@@ -62,20 +62,7 @@ const shopify = shopifyApp({
       trialDays: 7,
     },
   },
-  webhooks: {
-    CUSTOMERS_DATA_REQUEST: {
-      deliveryMethod: "http",
-      callbackUrl: "/webhooks/compliance",
-    },
-    CUSTOMERS_REDACT: {
-      deliveryMethod: "http",
-      callbackUrl: "/webhooks/compliance",
-    },
-    SHOP_REDACT: {
-      deliveryMethod: "http",
-      callbackUrl: "/webhooks/compliance",
-    },
-  },
+
   future: {
     expiringOfflineAccessTokens: true,
   },
