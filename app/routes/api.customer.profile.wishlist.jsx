@@ -1,0 +1,60 @@
+import { authenticate } from "../shopify.server";
+import db from "../db.server";
+import { checkPlanLimit } from "../utils/planLimit.server";
+
+export async function loader({ request }) {
+  const { sessionToken, cors } = await authenticate.public.customerAccount(request);
+
+  const shop = sessionToken?.dest;
+  const customerId = sessionToken?.sub?.split('/').pop() || null;
+
+  try {
+    // 1. Basic verification
+    const validateSession = await db.session.findFirst({
+      where: { shop }
+    });
+
+    if (!validateSession) {
+      return cors(new Response(JSON.stringify({ error: "Shop session not found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" }
+      }));
+    }
+
+    // 2. Fetch Wishlist and Check Plan Limit
+    const [wishlist, limitStatus] = await Promise.all([
+      db.wishlist.findFirst({
+        where: { shop, customerId: customerId },
+        include: { items: true }
+      }),
+      checkPlanLimit(shop)
+    ]);
+
+    const responseData = {
+      shop,
+      customerId,
+      items: wishlist?.items || [],
+      isExceeded: limitStatus.isExceeded
+    };
+
+    return cors(new Response(JSON.stringify(responseData), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    }));
+
+  } catch (error) {
+    console.error("Customer Wishlist API Error:", error);
+    return cors(new Response(JSON.stringify({ error: "Internal Server Error" }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" }
+    }));
+  }
+}
+
+export async function action({ request }) {
+  const { cors } = await authenticate.public.customerAccount(request);
+  return cors(new Response(JSON.stringify({ message: "Method not allowed" }), {
+    status: 405,
+    headers: { "Content-Type": "application/json" }
+  }));
+}

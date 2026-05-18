@@ -1,0 +1,154 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
+// enough when changing adapters.
+// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+model WishlistPage {
+  id         String  @id @default(cuid())
+  shop       String
+  pageName   String
+  pageHandle String  @unique
+  pageId     String  @unique
+  active     Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Wishlist {
+  id   String @id @default(cuid())
+  shop String
+
+  customerId String?
+  sessionId  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items     WishlistItem[]
+  analytics Analytics[]
+
+  @@index([customerId])
+  @@index([sessionId])
+}
+
+model Analytics {
+  id         String    @id @default(cuid())
+  shop       String
+  wishlistId String?
+  wishlist   Wishlist? @relation(fields: [wishlistId], references: [id], onDelete: SetNull)
+
+  eventType String // "ADD", "REMOVE", "ADD_TO_CART", "PURCHASE"
+  productId String
+  variantId String
+  orderId   String?
+
+  createdAt DateTime @default(now())
+
+  @@index([shop])
+  @@index([productId])
+  @@index([orderId])
+}
+
+model WishlistItem {
+  id String @id @default(cuid())
+
+  wishlistId String
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+
+  productId   String
+  variantId   String
+  variantItem Json
+  status      String
+
+  lastPrice          Float?
+  lastInventoryCount Int?
+
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Settings {
+  id                String  @id @default(cuid())
+  shop              String  @unique
+  klaviyoPublicId   String?
+  klaviyoPrivateKey String?
+
+  priceDropAlerts Boolean @default(false)
+  restockAlerts   Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Plan {
+  id               String    @id @default(cuid())
+  shop             String    @unique
+  planName         String // "Free", "Starter Monthly", "Starter Annual", "Pro Monthly", "Pro Annual"
+  subscriptionId   String? // Shopify subscription GID
+  status           String    @default("ACTIVE") // "ACTIVE", "CANCELLED", "EXPIRED"
+  currentPeriodEnd DateTime? // Billing cycle reset date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Customization {
+  id                          Int      @id @default(autoincrement())
+  shop                        String   @unique
+  // Product Card
+  cardIconColor               String   @default("#ff4d4d")
+  // Header
+  headerIconColor             String   @default("#ffffff")
+  headerCountBgColor          String   @default("#ff4d4d")
+  headerCountTextColor        String   @default("#ffffff")
+  // PDP Button
+  pdpBtnLabel                 String   @default("ADD TO WISHLIST")
+  pdpBtnAddedLabel            String   @default("ADDED TO WISHLIST")
+  pdpBtnBgColor               String   @default("#000000")
+  pdpBtnTextColor             String   @default("#ffffff")
+  // Wishlist Page
+  wishlistPageTitle           String   @default("My Wishlist")
+  wishlistPageBtnLabel        String   @default("Add to Cart")
+  wishlistPageAddedBtnLabel   String   @default("Added to Cart")
+  wishlistPageBtnBgColor      String   @default("#000000")
+  wishlistPageAddedBtnBgColor String   @default("#4CAF50")
+  wishlistPageBtnTextColor    String   @default("#ffffff")
+  wishlistPageRemoveIconColor String   @default("#ff4d4d")
+  // Share Button
+  shareBtnBgColor             String   @default("#000000")
+  shareBtnIconColor           String   @default("#ffffff")
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+}

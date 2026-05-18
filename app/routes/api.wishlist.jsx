@@ -1,0 +1,308 @@
+import { data } from "react-router";
+import { unauthenticated } from "../shopify.server";
+import db from "../db.server";
+import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
+import { trackKlaviyoEvent } from "../utils/klaviyo.server";
+
+async function getCorsHeaders(request, shop) {
+  const requestOrigin = request.headers.get("Origin");
+  const isAllowed = !!shop;
+
+  return {
+    "Access-Control-Allow-Origin": isAllowed ? requestOrigin : "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+  };
+}
+
+async function handleKlaviyoTracking(shop, customerId, eventName, properties) {
+  if (!customerId) return;
+  try {
+    const settings = await db.settings.findUnique({ where: { shop } });
+    if (settings?.klaviyoPublicId) {
+      const { admin } = await unauthenticated.admin(shop);
+      const response = await admin.graphql(GET_CUSTOMER_EMAIL, { variables: { id: `gid://shopify/Customer/${customerId}` } });
+      const json = await response.json();
+      const email = json.data?.customer?.email;
+
+      if (email) {
+        await trackKlaviyoEvent(settings.klaviyoPublicId, email, eventName, properties);
+      }
+    }
+  } catch (e) {
+    console.error("Klaviyo Tracking Error:", e);
+  }
+}
+
+export async function loader({ request }) {
+  const url = new URL(request.url);
+  const shop = url.searchParams.get("shop");
+  const customerId = url.searchParams.get("customerId");
+  const sessionId = url.searchParams.get("sessionId");
+  const sharedId = url.searchParams.get("sharedId");
+
+  if (!shop) return data({ error: "Missing shop" }, { status: 400 });
+
+  const headers = await getCorsHeaders(request, shop);
+  
+  // 2. Verify Session
+  const validateSession = await db.session.findFirst({
+    where: { shop }
+  });
+
+  if (!validateSession) {
+    return data({ error: "Shop session not found", shop }, { status: 404, headers });
+  }
+
+  // If sharedId is provided, fetch items for that specific wishlist
+  if (sharedId) {
+    const sharedWishlist = await db.wishlist.findUnique({
+      where: { id: sharedId },
+      include: { items: true },
+    });
+    return data({ items: sharedWishlist?.items || [], wishlistId: sharedWishlist?.id }, { headers });
+  }
+
+  // Sync/Merge Logic for current user
+  let wishlist = await syncWishlists(shop, customerId, sessionId);
+
+  // If no sync happened (e.g. no customerId), just find whatever we have
+  if (!wishlist) {
+    wishlist = await db.wishlist.findFirst({
+      where: {
+        shop,
+        OR: [
+          { customerId: customerId || "null" },
+          { sessionId: sessionId || "null" },
+        ],
+      },
+      include: { items: true },
+    });
+  }
+
+  return data({ 
+    items: wishlist?.items || [], 
+    wishlistId: wishlist?.id || null 
+  }, { headers });
+}
+
+async function syncWishlists(shop, customerId, sessionId) {
+  if (!customerId) return null;
+
+  const customerWishlist = await db.wishlist.findFirst({
+    where: { shop, customerId },
+    include: { items: true },
+  });
+
+  const guestWishlist = sessionId ? await db.wishlist.findFirst({
+    where: { shop, sessionId },
+    include: { items: true },
+  }) : null;
+
+  if (guestWishlist) {
+    if (!customerWishlist) {
+      // Convert guest wishlist to customer wishlist
+      return await db.wishlist.update({
+        where: { id: guestWishlist.id },
+        data: { customerId },
+        include: { items: true },
+      });
+    } else if (customerWishlist.id !== guestWishlist.id) {
+      // Merge items from guest to customer
+      for (const item of guestWishlist.items) {
+        const alreadyInCustomer = customerWishlist.items.some(i => i.variantId === item.variantId);
+        if (!alreadyInCustomer) {
+          await db.wishlistItem.update({
+            where: { id: item.id },
+            data: { wishlistId: customerWishlist.id }
+          });
+        }
+      }
+      await db.wishlist.delete({ where: { id: guestWishlist.id } });
+      return await db.wishlist.findUnique({
+        where: { id: customerWishlist.id },
+        include: { items: true }
+      });
+    }
+    return guestWishlist;
+  }
+  return customerWishlist;
+}
+
+export async function action({ request }) {
+  const method = request.method.toUpperCase();
+  const url = new URL(request.url);
+  const shop = url.searchParams.get("shop");
+  const headers = await getCorsHeaders(request, shop);
+
+  // 2. Verify Session
+  const validateSession = await db.session.findFirst({
+    where: { shop }
+  });
+
+  if (!validateSession) {
+    return data({ error: "Shop session not found", shop }, { status: 404, headers });
+  }
+
+  if (method === "OPTIONS") {
+    return new Response(null, { status: 204, headers });
+  }
+
+  if (method === "POST") {
+    try {
+      const body = await request.json();
+      const { customerId, sessionId, productId, variantId, variantItem, status } = body;
+
+      if (!shop) throw new Error("Missing shop");
+
+      // 1. Try to sync (merges guest into customer if logged in)
+      let wishlist = await syncWishlists(shop, customerId, sessionId);
+
+      // 2. If not synced (guest user), try to find an existing wishlist
+      if (!wishlist) {
+        wishlist = await db.wishlist.findFirst({
+          where: {
+            shop,
+            OR: [
+              ...(customerId ? [{ customerId }] : []),
+              ...(sessionId ? [{ sessionId }] : []),
+            ],
+          },
+          include: { items: true },
+        });
+      }
+
+      // 3. If still not found, create a new one
+      if (!wishlist) {
+        wishlist = await db.wishlist.create({
+          data: { 
+            shop, 
+            customerId: customerId || null, 
+            sessionId: sessionId || null 
+          },
+          include: { items: true },
+        });
+      }
+
+      if (status === "added") {
+        // Prevent duplicate items during direct addition
+        const existingItem = await db.wishlistItem.findFirst({
+            where: { wishlistId: wishlist.id, variantId: variantId.toString() }
+        });
+
+        if (!existingItem) {
+            await db.wishlistItem.create({
+                data: {
+                  wishlistId: wishlist.id,
+                  productId: productId.toString(),
+                  variantId: variantId.toString(),
+                  variantItem: variantItem,
+                  status: status.toString(),
+                },
+            });
+
+            // Log Analytics Event
+            await db.analytics.create({
+              data: {
+                shop,
+                wishlistId: wishlist.id,
+                eventType: "ADD",
+                productId: productId.toString(),
+                variantId: variantId.toString(),
+              }
+            });
+
+            // Klaviyo Integration: Track Wishlist Add
+            await handleKlaviyoTracking(shop, customerId, "Added to Wishlist", {
+              productId: productId.toString(),
+              variantId: variantId.toString(),
+              title: variantItem?.product_title || "Product"
+            });
+        }
+      } else if (status === "remove") {
+        await db.wishlistItem.deleteMany({
+          where: {
+            wishlistId: wishlist.id,
+            variantId: variantId.toString(),
+          },
+        });
+
+        // Log Analytics Event
+        await db.analytics.create({
+          data: {
+            shop,
+            wishlistId: wishlist.id,
+            eventType: "REMOVE",
+            productId: productId.toString(),
+            variantId: variantId.toString(),
+          }
+        });
+      } else if (status === "cart_add") {
+        // Log Analytics Event for Add to Cart from Wishlist
+        await db.analytics.create({
+          data: {
+            shop,
+            wishlistId: wishlist.id,
+            eventType: "ADD_TO_CART",
+            productId: productId?.toString() || "",
+            variantId: variantId.toString(),
+          }
+        });
+
+        // Klaviyo Integration: Track Wishlist to Cart
+        await handleKlaviyoTracking(shop, customerId, "Wishlist Item to Cart", {
+          variantId: variantId.toString(),
+          shop: shop
+        });
+      } else if (status === "bulk_add") {
+        const { items } = body; // Array of items to add
+        if (Array.isArray(items)) {
+          for (const item of items) {
+            const existingItem = await db.wishlistItem.findFirst({
+              where: { wishlistId: wishlist.id, variantId: item.variantId.toString() }
+            });
+
+            if (!existingItem) {
+              await db.wishlistItem.create({
+                data: {
+                  wishlistId: wishlist.id,
+                  productId: item.productId.toString(),
+                  variantId: item.variantId.toString(),
+                  variantItem: item.variantItem,
+                  status: "added",
+                },
+              });
+
+              await db.analytics.create({
+                data: {
+                  shop,
+                  wishlistId: wishlist.id,
+                  eventType: "ADD",
+                  productId: item.productId.toString(),
+                  variantId: item.variantId.toString(),
+                }
+              });
+            }
+          }
+        }
+      }
+
+      const updatedWishlist = await db.wishlist.findUnique({
+        where: { id: wishlist.id },
+        include: { items: true },
+      });
+
+      return data({ 
+        success: true, 
+        status, 
+        items: updatedWishlist?.items || [], 
+        wishlistId: updatedWishlist?.id 
+      }, { headers });
+    } catch (error) {
+      console.error("Wishlist Action Error:", error);
+      return data({ error: error.message }, { status: 400, headers });
+    }
+  }
+
+  return new Response("Method Not Allowed", { status: 405, headers });
+}

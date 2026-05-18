@@ -1,0 +1,365 @@
+<style id="wishlist-custom-styles">
+  :root {
+    --wishlist-card-icon-color: #ff4d4d;
+    --wishlist-header-icon-color: #121212;
+    --wishlist-header-count-bg: #ff4d4d;
+    --wishlist-header-count-text: #ffffff;
+    --wishlist-pdp-btn-bg: #000000;
+    --wishlist-pdp-btn-text: #ffffff;
+  }
+
+  .wishlist-btn-container.is-active .wishlist-icon-svg {
+    fill: var(--wishlist-card-icon-color) !important;
+    stroke: var(--wishlist-card-icon-color) !important;
+  }
+  .wishlist-toggle-btn:hover {
+    transform: scale(1.1);
+  }
+
+  /* Product Page Button Style */
+  .product-form__buttons .wishlist-product-page-btn {
+    width: 100% !important;
+    margin-top: 15px !important;
+    background: var(--wishlist-pdp-btn-bg) !important;
+    color: var(--wishlist-pdp-btn-text) !important;
+    border: 1px solid var(--wishlist-pdp-btn-bg) !important;
+    padding: 15px !important;
+    cursor: pointer !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.1rem !important;
+    transition: all 0.2s ease !important;
+    text-transform: uppercase !important;
+    border-radius: 4px !important;
+  }
+  .wishlist-product-page-btn:hover {
+    opacity: 0.8 !important;
+  }
+  .wishlist-product-page-btn svg {
+    margin-right: 12px;
+  }
+
+  .wishlist-count-badge {
+    background: var(--wishlist-header-count-bg) !important;
+    color: var(--wishlist-header-count-text) !important;
+  }
+
+  .header__icon--wishlist svg {
+    color: var(--wishlist-header-icon-color) !important;
+  }
+
+  /* Strictly hide any wishlist container on the main product details page section */
+  .product .wishlist-btn-container,
+  .product-section .wishlist-btn-container,
+  .shopify-section-main-product .wishlist-btn-container,
+  .product__media-wrapper .wishlist-btn-container,
+  .product__info-wrapper .wishlist-btn-container {
+    display: none !important;
+  }
+</style>
+
+<script>
+    const getMyshopifyDomain = '{{ shop.permanent_domain }}' || 'unknown-shop';
+    const customerId = '{{ customer.id }}' || null;
+
+    console.log(customerId,"customer log in")
+    
+    // Get the CDN base URL for this store (strips theme/asset paths)
+    const getCdnBase = (function() {
+        const assetUrl = "{{ 'wishlist.js' | asset_url }}";
+        const shopIdMatch = assetUrl.match(/\/files\/1\/([^\/]+\/[^\/]+\/[^\/]+)/);
+        return shopIdMatch ? `https://cdn.shopify.com/s/files/1/${shopIdMatch[1]}` : 'https://cdn.shopify.com/s';
+    })();
+    
+    // --- Global Liquid Data Map ---
+    const pageDataMap = {
+      {% if product %}
+        "{{ product.handle }}": Object.assign({{ product.selected_or_first_available_variant | json }}, { "product_id": {{ product.id }}, "product_handle": "{{ product.handle }}", "product_image": "{{ product.featured_image | image_url: '600x' }}", "product_title": "{{ product.title | escape }}" }),
+      {% endif %}
+      {% if collection %}
+        {% for prod in collection.products %}
+          "{{ prod.handle }}": Object.assign({{ prod.selected_or_first_available_variant | json }}, { "product_id": {{ prod.id }}, "product_handle": "{{ prod.handle }}", "product_image": "{{ prod.featured_image | image_url: '600x' }}", "product_title": "{{ prod.title | escape }}" }){% unless forloop.last %},{% endunless %}
+        {% endfor %}
+      {% endif %}
+      {% if search.results %}
+        {% for item in search.results %}
+          {% if item.object_type == 'product' %}
+            "{{ item.handle }}": Object.assign({{ item.selected_or_first_available_variant | json }}, { "product_id": {{ item.id }}, "product_handle": "{{ item.handle }}", "product_image": "{{ item.featured_image | image_url: '600x' }}", "product_title": "{{ item.title | escape }}" }){% unless forloop.last %},{% endunless %}
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+    };
+      
+    (function () {
+      if (window.wishlistInitialized) return;
+      window.wishlistInitialized = true;
+
+      const WISHLIST_KEY = 'shopify_wishlist';
+      const SESSION_KEY = 'wishlist_session_id';
+      const WISHLIST_PAGE_HANDLE = 'wishlist';
+      const APP_URL = 'https://identification-permit-discount-smoke.trycloudflare.com';
+
+      // --- Session Management ---
+      const getSessionId = () => {
+        let sid = localStorage.getItem(SESSION_KEY);
+        if (!sid) {
+          sid = 'guest_' + Math.random().toString(36).substr(2, 9) + Date.now();
+          localStorage.setItem(SESSION_KEY, sid);
+        }
+        return sid;
+      };
+
+      // --- Customization Data ---
+      let customConfig = {
+        pdpBtnLabel: "ADD TO WISHLIST",
+        pdpBtnAddedLabel: "ADDED TO WISHLIST"
+      };
+
+      const fetchCustomization = async () => {
+        try {
+          const res = await fetch(`${APP_URL}/api/customization?shop=${getMyshopifyDomain}`);
+          const data = await res.json();
+          if (data.id) {
+            customConfig = data;
+            const root = document.documentElement;
+            root.style.setProperty('--wishlist-card-icon-color', data.cardIconColor);
+            root.style.setProperty('--wishlist-header-icon-color', data.headerIconColor);
+            root.style.setProperty('--wishlist-header-count-bg', data.headerCountBgColor);
+            root.style.setProperty('--wishlist-header-count-text', data.headerCountTextColor);
+            root.style.setProperty('--wishlist-pdp-btn-bg', data.pdpBtnBgColor);
+            root.style.setProperty('--wishlist-pdp-btn-text', data.pdpBtnTextColor);
+            updateUI(); // Refresh UI with new labels/colors
+          }
+        } catch (err) { console.error("Customization Fetch Failed:", err); }
+      };
+
+      const getWishlist = () => {
+        try {
+          return JSON.parse(localStorage.getItem(WISHLIST_KEY)) || [];
+        } catch (e) { return []; }
+      };
+
+      // --- Plan Limit Protection ---
+      let isPlanExceeded = false;
+      const checkPlanStatus = async () => {
+        try {
+          const res = await fetch(`${APP_URL}/api/plan-status?shop=${getMyshopifyDomain}`);
+          const status = await res.json();
+          if (status.isExceeded) {
+            isPlanExceeded = true;
+            hideAllWishlistUI();
+            return true;
+          }
+        } catch (err) { console.error("Plan Status Check Failed:", err); }
+        return false;
+      };
+
+      const hideAllWishlistUI = () => {
+        document.querySelectorAll('.wishlist-btn-container, .wishlist-product-page-btn, .header__icon--wishlist').forEach(el => {
+          el.style.display = 'none';
+        });
+      };
+
+      // --- API Sync ---
+      const syncWithDB = async () => {
+        // First check if plan is exceeded
+        const exceeded = await checkPlanStatus();
+        if (exceeded) return;
+
+        const sid = getSessionId();
+        try {
+          const res = await fetch(`${APP_URL}/api/wishlist?shop=${getMyshopifyDomain}&customerId=${customerId || ''}&sessionId=${sid}`);
+          const data = await res.json();
+          if (data.items) {
+            const dbIds = data.items.map(item => item.variantId.toString());
+            const dbHandles = data.items.map(item => item.variantItem?.product_handle).filter(Boolean);
+            localStorage.setItem(WISHLIST_KEY, JSON.stringify(dbIds));
+            localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(dbHandles));
+            updateUI();
+          }
+        } catch (err) { console.error("Wishlist Sync Error:", err); }
+      };
+
+      const updateUI = () => {
+        const wishlist = getWishlist();
+        const wishlistHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || [];
+
+        document.querySelectorAll('.wishlist-btn-container, .wishlist-product-page-btn, .header__icon--wishlist').forEach((el) => {
+          // Cards use productHandle, but we sync by variantId. 
+          // Let's resolve the variantId from the handle if needed.
+          const handle = el.getAttribute('data-product-id');
+          const variantData = pageDataMap[handle];
+          const variantId = variantData ? variantData.id.toString() : handle;
+          
+          const isActive = wishlist.includes(variantId) || wishlistHandles.includes(handle);
+          if (handle) {
+            el.classList.toggle('is-active', isActive);
+            const svg = el.querySelector('svg');
+            if (svg) {
+              svg.style.fill = isActive ? '#ff4d4d' : 'none';
+              svg.style.stroke = isActive ? '#ff4d4d' : 'currentColor';
+            }
+            // Update Text
+            const text = el.querySelector('.wishlist-text');
+            if (text) {
+              text.textContent = isActive ? customConfig.pdpBtnAddedLabel : customConfig.pdpBtnLabel;
+            }
+          }
+          const badge = el.querySelector('.wishlist-count-badge');
+          if (badge) {
+            badge.textContent = wishlist.length;
+            badge.style.display = wishlist.length > 0 ? 'flex' : 'none';
+          }
+        });
+      };
+
+      function injectHeaderIcon() {
+        if (document.querySelector('.header__icon--wishlist')) return;
+        const headerIcons = document.querySelector('.header__icons, .site-header__icons-wrapper, .header-actions');
+        if (!headerIcons) return;
+        const wishlistLink = document.createElement('a');
+        wishlistLink.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
+        wishlistLink.className = 'header__icon header__icon--wishlist focus-inset';
+        wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; width: 4.4rem; height: 4.4rem; color: currentColor; cursor: pointer;';
+        wishlistLink.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: 0.5rem; right: 0.5rem; background: #ff4d4d; color: white; border-radius: 50%; min-width: 1.6rem; height: 1.6rem; padding: 0 4px; font-size: 10px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 1px solid white;">0</span>`;
+        
+        wishlistLink.addEventListener('click', async (e) => {
+          e.preventDefault();
+          try {
+            await fetch(`${APP_URL}/api/handle/wishlist/page?shop=${getMyshopifyDomain}&handle=${WISHLIST_PAGE_HANDLE}`);
+            window.location.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
+          } catch (e) { window.location.href = `/pages/${WISHLIST_PAGE_HANDLE}`; }
+        });
+
+        const cartLink = headerIcons.querySelector('a[href*="/cart"]');
+        if (cartLink) cartLink.parentNode.insertBefore(wishlistLink, cartLink);
+        else headerIcons.appendChild(wishlistLink);
+      }
+
+      let isUpdating = false;
+      function injectElements() {
+        if (isUpdating || isPlanExceeded) return;
+        isUpdating = true;
+        injectHeaderIcon();
+        document.querySelectorAll('.card-wrapper, .card__inner, .product-card, .grid-view-item').forEach((card) => {
+          if (card.querySelector('.wishlist-btn-container')) return;
+          if (card.closest('.product') || card.closest('.product-section') || card.closest('.shopify-section-main-product')) return;
+          const link = card.querySelector('a[href*="/products/"]');
+          if (!link) return;
+          const handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
+          if (handle) {
+            const div = document.createElement('div');
+            div.className = 'wishlist-btn-container';
+            div.setAttribute('data-product-id', handle);
+            div.style.cssText = 'position: absolute; top: 10px; right: 10px; z-index: 20;';
+            div.innerHTML = `<button type="button" class="wishlist-toggle-btn" style="background: white; border: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.12); padding: 0;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></button>`;
+            if (window.getComputedStyle(card).position === 'static') card.style.position = 'relative';
+            card.appendChild(div);
+          }
+        });
+        const productForm = document.querySelector('.product-form__buttons');
+        if (productForm && !document.querySelector('.wishlist-product-page-btn')) {
+          const handle = window.location.pathname.split('/products/')[1]?.split('?')[0];
+          if (handle) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'wishlist-product-page-btn';
+            btn.setAttribute('data-product-id', handle);
+            const variantData = pageDataMap[handle];
+            const isActive = getWishlist().includes(variantData?.id?.toString());
+            btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span class="wishlist-text">${isActive ? customConfig.pdpBtnAddedLabel : customConfig.pdpBtnLabel}</span>`;
+            productForm.appendChild(btn);
+          }
+        }
+        updateUI();
+        setTimeout(() => { isUpdating = false; }, 100);
+      }
+
+      document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.wishlist-toggle-btn, .wishlist-product-page-btn');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const handle = btn.closest('[data-product-id]').getAttribute('data-product-id');
+        let variantData = pageDataMap[handle];
+        
+        // --- Fallback for Home Page/Missing Data ---
+        if (!variantData) {
+          try {
+            const response = await fetch(`/products/${handle}.js`);
+            const productData = await response.json();
+            
+            // Get full absolute URL from images array if possible
+            let img = productData.featured_image;
+            if (productData.images && productData.images.length > 0) {
+                img = productData.images[0]; // This is usually the full URL in Ajax API
+            }
+            // Ensure protocol
+            if (img && img.startsWith('//')) img = 'https:' + img;
+
+            variantData = Object.assign(productData.variants[0], {
+              "product_id": productData.id,
+              "product_handle": productData.handle,
+              "product_image": img,
+              "product_title": productData.title
+            });
+            pageDataMap[handle] = variantData; 
+          } catch (err) {
+            console.error("Could not fetch product data:", err);
+            return;
+          }
+        }
+        // ------------------------------------------
+
+        const variantId = variantData.id.toString();
+        let wishlist = getWishlist();
+        const isRemoving = wishlist.includes(variantId);
+        
+        // Optimistic UI Update
+        wishlist = isRemoving ? wishlist.filter(id => id !== variantId) : [...wishlist, variantId];
+        localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist));
+
+        let wishlistHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || [];
+        wishlistHandles = isRemoving ? wishlistHandles.filter(h => h !== handle) : [...wishlistHandles, handle];
+        localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(wishlistHandles));
+
+        updateUI();
+
+        // Sync to Database
+        try {
+          const response = await fetch(`${APP_URL}/api/wishlist?shop=${getMyshopifyDomain}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              customerId: customerId,
+              sessionId: getSessionId(),
+              productId: variantData.product_id.toString(),
+              variantId: variantId,
+              variantItem: variantData,
+              status: isRemoving ? 'remove' : 'added'
+            })
+          });
+
+          const data = await response.json();
+          if (data.items) {
+            const dbIds = data.items.map(item => item.variantId.toString());
+            const dbHandles = data.items.map(item => item.variantItem?.product_handle).filter(Boolean);
+            localStorage.setItem(WISHLIST_KEY, JSON.stringify(dbIds));
+            localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(dbHandles));
+            updateUI();
+          }
+        } catch (err) { console.error("Database Sync Failed:", err); }
+      });
+
+      fetchCustomization();
+      syncWithDB();
+      const observer = new MutationObserver(injectElements);
+      observer.observe(document.body, { childList: true, subtree: true });
+      injectElements();
+      window.addEventListener('load', injectElements);
+    })();
+</script>
