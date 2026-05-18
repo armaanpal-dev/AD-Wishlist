@@ -1,4 +1,4 @@
-import { authenticate } from "app/shopify.server";
+import { authenticate } from "../shopify.server";
 
 export const action = async ({ request }) => {
   try {
