@@ -1,4 +1,4 @@
-import { authenticate } from "../shopify.server";
+import { authenticate } from "../[shopify.server](http://shopify.server)";
 
 export const action = async ({ request }) => {
   try {
@@ -7,12 +7,18 @@ export const action = async ({ request }) => {
     console.log(`✅ Webhook verified: ${topic} for ${shop}`);
     console.log("Payload:", payload);
 
-    return new Response("OK", { status: 200 });
+    switch (topic) {
+      case "CUSTOMERS_DATA_REQUEST":
+      case "CUSTOMERS_REDACT":
+      case "SHOP_REDACT":
+        return new Response(null, { status: 200 });
+
+      default:
+        return new Response("Unhandled webhook topic", { status: 404 });
+    }
   } catch (error) {
     console.error("❌ Webhook verification failed:", error);
     console.error("❌ Error message:", error?.message);
-    console.error("❌ Error stack:", error?.stack);
-
     return new Response("Unauthorized", { status: 401 });
   }
 };
