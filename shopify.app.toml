@@ -10,7 +10,7 @@ handle = "wishlist-growth"
 automatically_update_urls_on_dev = true
 
 [webhooks]
-api_version = "2026-04"
+api_version = "2024-07"
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/products_update"
@@ -28,12 +28,11 @@ api_version = "2026-04"
   uri = "/webhooks/app/uninstalled"
   topics = [ "app/uninstalled" ]
 
-  [webhooks]
-api_version = "2024-07"
+ 
 
 [[webhooks.subscriptions]]
 compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
-uri = "[wishlistgrowth.webvory.com/webhooks/compliance](https://wishlistgrowth.webvory.com/webhooks/compliance)"
+uri = "/webhooks/compliance"
 
 
 [access_scopes]
