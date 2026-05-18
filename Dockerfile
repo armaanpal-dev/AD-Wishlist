@@ -9,10 +9,19 @@ ENV NODE_ENV=production
 
 COPY package.json package-lock.json* ./
 
-RUN npm ci --omit=dev && npm cache clean --force
+# 1. Install ALL dependencies so that Vite and build tools are available
+RUN npm ci
 
 COPY . .
 
+# 2. Build the production build and generate Prisma Client
 RUN npm run build
+RUN npx prisma generate
+
+# 3. Clean up node_modules and re-install ONLY production dependencies to keep the image slim
+RUN rm -rf node_modules && npm ci --omit=dev && npm cache clean --force
+
+# 4. Re-run prisma generate inside the pruned node_modules
+RUN npx prisma generate
 
 CMD ["npm", "run", "docker-start"]
