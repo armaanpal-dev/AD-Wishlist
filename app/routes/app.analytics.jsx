@@ -207,9 +207,7 @@ export default function Analytics() {
           <s-list-item>
             <s-link href="/app/settings">App Settings</s-link>
           </s-list-item>
-          <s-list-item>
-            <s-link href="https://shopify.dev" target="_blank">Documentation</s-link>
-          </s-list-item>
+         
         </s-unordered-list>
       </s-section>
     </s-page>

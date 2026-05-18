@@ -2,7 +2,7 @@
 
 client_id = "85874efe2428e927a6246ecdfd3d3e8d"
 name = "Wishlist Growth"
-application_url = "https://identification-permit-discount-smoke.trycloudflare.com"
+application_url = "https://correct-betting-participants-greg.trycloudflare.com"
 embedded = true
 handle = "wishlist-growth"
 
@@ -10,7 +10,7 @@ handle = "wishlist-growth"
 automatically_update_urls_on_dev = true
 
 [webhooks]
-api_version = "2024-10"
+api_version = "2026-04"
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/products_update"
@@ -39,7 +39,7 @@ api_version = "2024-10"
 scopes = "read_customers,read_orders,write_metaobject_definitions,write_metaobjects,write_online_store_pages,write_orders,write_products,read_themes"
 
 [auth]
-redirect_urls = [ "https://identification-permit-discount-smoke.trycloudflare.com/api/auth" ]
+redirect_urls = [ "https://correct-betting-participants-greg.trycloudflare.com/api/auth" ]
 
 [pos]
 embedded = false

@@ -1,7 +1,7 @@
 (function () {
   const WISHLIST_KEY = "shopify_wishlist";
   const SESSION_KEY = "wishlist_session_id";
-  const APP_URL = "https://identification-permit-discount-smoke.trycloudflare.com";
+  const APP_URL = "https://correct-betting-participants-greg.trycloudflare.com";
   const SHOP =
     window.wishlist_shop_domain ||
     (window.Shopify && window.Shopify.shop) ||
@@ -186,6 +186,24 @@
           const isInCart = currentCartIds.includes(
             item.variantId.toString(),
           );
+          const isAvailable = data.available !== false;
+
+          let buttonHtml = '';
+          if (!isAvailable) {
+            buttonHtml = `
+              <button class="wishlist__add-to-cart sold-out" disabled>
+                Sold out
+              </button>
+            `;
+          } else {
+            buttonHtml = `
+              <button class="wishlist__add-to-cart" 
+                  style="background: ${isInCart ? customConfig.wishlistPageAddedBtnBgColor : customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
+                  onclick="toggleCart('${item.variantId}', this, ${isInCart})">
+                  ${isInCart ? customConfig.wishlistPageAddedBtnLabel : customConfig.wishlistPageBtnLabel}
+              </button>
+            `;
+          }
 
           return `
                         <div class="wishlist__item" data-variant-id="${item.variantId}">
@@ -199,11 +217,7 @@
                                 <a href="/products/${data.product_handle}" class="wishlist__title">${data.product_title}</a>
                                 <p class="wishlist__variant-title">${data.title !== "Default Title" ? data.title : ""}</p>
                                 <div class="wishlist__price">$${(data.price / 100).toFixed(2)}</div>
-                                <button class="wishlist__add-to-cart" 
-                                    style="background: ${isInCart ? customConfig.wishlistPageAddedBtnBgColor : customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
-                                    onclick="toggleCart('${item.variantId}', this, ${isInCart})">
-                                    ${isInCart ? customConfig.wishlistPageAddedBtnLabel : customConfig.wishlistPageBtnLabel}
-                                </button>
+                                ${buttonHtml}
                             </div>
                         </div>
                     `;

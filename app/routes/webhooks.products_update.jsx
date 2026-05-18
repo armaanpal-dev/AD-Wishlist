@@ -101,12 +101,25 @@ export const action = async ({ request }) => {
         });
       }
 
+      // Compute updated variantItem JSON to keep storefront rendering in sync
+      const isAvailable = variant.inventory_management === null || 
+                          variant.inventory_management === "" ||
+                          variant.inventory_policy === "continue" || 
+                          variant.inventory_quantity > 0;
+
+      const updatedVariantItem = {
+        ...(item.variantItem || {}),
+        price: Math.round(newPrice * 100),
+        available: isAvailable
+      };
+
       // Sync the new state to DB to avoid duplicate alerts on the next update
       await db.wishlistItem.update({
         where: { id: item.id },
         data: {
           lastPrice: newPrice,
-          lastInventoryCount: newInventory
+          lastInventoryCount: newInventory,
+          variantItem: updatedVariantItem
         }
       });
     }

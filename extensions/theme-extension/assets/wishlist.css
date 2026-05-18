@@ -113,6 +113,14 @@
   opacity: 1;
 }
 
+.wishlist__add-to-cart.sold-out:disabled {
+  background: #f4f4f4 !important;
+  color: #8c8c8c !important;
+  border: 1px solid #dcdcdc !important;
+  cursor: not-allowed !important;
+  opacity: 1 !important;
+}
+
 .wishlist__empty-message {
   text-align: center;
   padding: 100px 20px;

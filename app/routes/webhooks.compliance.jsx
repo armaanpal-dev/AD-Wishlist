@@ -2,11 +2,14 @@ import { authenticate } from "../shopify.server";
 
 export const action = async ({ request }) => {
   try {
-    const { topic, shop } = await authenticate.webhook(request);
+    const { topic, shop, payload } = await authenticate.webhook(request);
+
     console.log(`✅ Webhook verified: ${topic} for ${shop}`);
-    return new Response(null, { status: 200 });
+    console.log("Payload:", payload);
+
+    return new Response("OK", { status: 200 });
   } catch (error) {
-    console.error("❌ Webhook verification failed:", error.message);
-    return new Response(null, { status: 401 });
+    console.error("❌ Webhook verification failed:", error);
+    return new Response("Unauthorized", { status: 401 });
   }
 };
