@@ -2,10 +2,12 @@ import { authenticate } from "../shopify.server";
 
 
 export const action = async ({ request }) => {
-  const {  topic, shop } = await authenticate.webhook(request);
+  const { topic, shop, payload } = await authenticate.webhook(request);
 
-  console.log(`Received ${topic} webhook for ${shop}`);
- 
+  console.log("DATA REQUEST:", payload);
 
-  return new Response();
+  // You must return customer data if you store any
+  // For now, just acknowledge
+
+  return new Response(null, { status: 200 });
 };
