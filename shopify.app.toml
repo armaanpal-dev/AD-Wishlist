@@ -10,7 +10,7 @@ handle = "wishlist-growth"
 automatically_update_urls_on_dev = true
 
 [webhooks]
-api_version = "2026-04"
+api_version = "2024-10"
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/products_update"
@@ -30,9 +30,17 @@ api_version = "2026-04"
 
  
 
-[[webhooks.subscriptions]]
-compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
-uri = "https://wishlistgrowth.webvory.com/webhooks/compliance"
+ [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/data_request"
+  compliance_topics = ["customers/data_request"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/redact"
+  compliance_topics = ["customers/redact"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/shop/redact"
+  compliance_topics = ["shop/redact"]
 
 
 [access_scopes]
