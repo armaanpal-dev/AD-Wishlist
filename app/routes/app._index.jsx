@@ -26,7 +26,12 @@ export const loader = async ({ request }) => {
     }
 
     // Read plan from DB (source of truth)
-    const dbPlan = await db.plan.findUnique({ where: { shop } });
+    let dbPlan = await db.plan.findUnique({ where: { shop } });
+    if (!dbPlan) {
+      dbPlan = await db.plan.create({
+        data: { shop, planName: "Free", status: "ACTIVE" }
+      });
+    }
 
     // Calculate Limit Status
     let limitStatus = null;
@@ -43,7 +48,12 @@ export const loader = async ({ request }) => {
     };
   } catch (e) {
     console.error("[Billing] Check failed:", e);
-    const dbPlan = await db.plan.findUnique({ where: { shop } });
+    let dbPlan = await db.plan.findUnique({ where: { shop } });
+    if (!dbPlan) {
+      dbPlan = await db.plan.create({
+        data: { shop, planName: "Free", status: "ACTIVE" }
+      });
+    }
     let limitStatus = null;
     if (dbPlan) {
       const { checkPlanLimit } = await import("../utils/planLimit.server");
@@ -55,20 +65,35 @@ export const loader = async ({ request }) => {
 
 // ─── Action: handle Free plan selection OR paid billing ────────────────────────
 export const action = async ({ request }) => {
-  const { admin, session } = await authenticate.admin(request);
+  const { admin, session, billing } = await authenticate.admin(request);
   const formData = await request.formData();
   const intent = formData.get("intent");
   const planName = formData.get("plan");
   const shop = session.shop;
 
-  // Handle Free plan selection — just save to DB and redirect to analytics
+  // Handle Free plan selection — cancel active paid plan if exists, save to DB and redirect to analytics
   if (intent === "select_free") {
+    try {
+      const billingCheck = await billing.check();
+      const activeSubscription = billingCheck.appSubscriptions[0];
+      if (activeSubscription) {
+        console.log("[Billing] Downgrading: Cancelling active paid subscription:", activeSubscription.id);
+        await billing.cancel({
+          subscriptionId: activeSubscription.id,
+          isTest: true,
+          prorate: true,
+        });
+      }
+    } catch (e) {
+      console.error("[Billing] Failed to cancel paid subscription during downgrade:", e);
+    }
+
     await db.plan.upsert({
       where: { shop },
       update: { planName: "Free", status: "ACTIVE" },
       create: { shop, planName: "Free", status: "ACTIVE" },
     });
-    console.log("[Billing] Free plan selected for:", shop);
+    console.log("[Billing] Free plan selected/downgraded for:", shop);
     const { redirect } = await import("react-router");
     return redirect("/app");
   }

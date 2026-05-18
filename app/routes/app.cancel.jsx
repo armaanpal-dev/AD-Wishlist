@@ -20,7 +20,7 @@ async function cancelSubscription(request) {
 
   if (!subscription) {
     console.warn("[Billing] No active subscription to cancel.");
-    return redirect("/app/pricing");
+    return redirect("/app");
   }
 
   console.log("[Billing] Cancelling subscription:", subscription.id);
@@ -34,7 +34,7 @@ async function cancelSubscription(request) {
   // Reset plan in DB to Free after cancellation
   await db.plan.upsert({
     where: { shop },
-    update: { planName: "Free", status: "CANCELLED" },
+    update: { planName: "Free", status: "ACTIVE" },
     create: { shop, planName: "Free", status: "ACTIVE" },
   });
 

@@ -13,11 +13,11 @@ export const action = async ({ request }) => {
     await Promise.all([
       db.session.deleteMany({ where: { shop } }),
       db.plan.deleteMany({ where: { shop } }),
-      // db.wishlistPage.deleteMany({ where: { shop } }),
-      // db.wishlist.deleteMany({ where: { shop } }),
-      // db.analytics.deleteMany({ where: { shop } }),
-      // db.settings.deleteMany({ where: { shop } }),
-      // db.customization.deleteMany({ where: { shop } }),
+      db.wishlistPage.deleteMany({ where: { shop } }),
+      db.wishlist.deleteMany({ where: { shop } }),
+      db.analytics.deleteMany({ where: { shop } }),
+      db.settings.deleteMany({ where: { shop } }),
+      db.customization.deleteMany({ where: { shop } }),
     ]);
 
     console.log(`[Uninstall] Successfully deleted all data for ${shop}`);

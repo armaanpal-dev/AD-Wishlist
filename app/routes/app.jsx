@@ -55,7 +55,16 @@ export const loader = async ({ request }) => {
   }
 
   // ── Step 3: Read DB plan (source of truth — includes Free plan selections) ─
-  const dbPlan = await db.plan.findUnique({ where: { shop } });
+  let dbPlan = await db.plan.findUnique({ where: { shop } });
+  if (!dbPlan) {
+    dbPlan = await db.plan.create({
+      data: {
+        shop,
+        planName: "Free",
+        status: "ACTIVE",
+      }
+    });
+  }
   const hasPlan = !!dbPlan;
 
   // ── Step 4: Calculate Limit Status ───────────────────────────────────────
