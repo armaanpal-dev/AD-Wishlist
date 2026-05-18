@@ -11,7 +11,7 @@ function Extension() {
   const [errorMessage, setErrorMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const APP_URL = 'https://correct-betting-participants-greg.trycloudflare.com';
+  const APP_URL = 'https://wishlistgrowth.webvory.com';
 
   useEffect(() => {
     async function fetchCustomData() {
