@@ -10,7 +10,7 @@ name = "customer-account-ui"
 handle = "customer-account-ui"
 type = "ui_extension"
 uid = "9ebaa5f0-a0d8-25bf-6290-c55f579e4dfac7c7fcd2"
-
+   
 # Controls where in Shopify your extension will be injected,
 # and the file that contains your extension’s source code. Learn more:
 # https://shopify.dev/docs/api/customer-account-ui-extensions/unstable/extension-targets-overview
