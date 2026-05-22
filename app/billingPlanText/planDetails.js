@@ -22,5 +22,5 @@ export function getPlanDetails(planName) {
 export function getBillingReturnUrl(shop) {
   // Extract store name from myshopify domain: "my-store.myshopify.com" -> "my-store"
   const storeName = shop.replace(".myshopify.com", "");
-  return `https://admin.shopify.com/store/${storeName}/apps/wishlist-growth/app`;
+  return `https://admin.shopify.com/store/${storeName}/apps/wishlist-growth-new/app`;
 }
