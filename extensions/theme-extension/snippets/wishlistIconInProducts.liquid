@@ -28,11 +28,11 @@
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    font-size: 14px !important;
-    font-weight: 600 !important;
-    letter-spacing: 0.1rem !important;
+    font-size: inherit !important;
+    font-family: inherit !important;
+    font-weight: inherit !important;
+    letter-spacing: 0.1em !important;
     transition: all 0.2s ease !important;
-    text-transform: uppercase !important;
     border-radius: 4px !important;
   }
   .wishlist-product-page-btn:hover {
@@ -64,6 +64,18 @@
 <script>
     const getMyshopifyDomain = '{{ shop.permanent_domain }}' || 'unknown-shop';
     const customerId = '{{ customer.id }}' || null;
+    window.wishlist_locale_iso = "{{ request.locale.iso_code }}";
+    window.wishlist_is_primary_locale = {{ request.locale.primary }};
+    window.wishlist_translations = {
+      pdp_btn: "{{ 'wishlist.pdp_btn' | t | escape }}",
+      pdp_btn_added: "{{ 'wishlist.pdp_btn_added' | t | escape }}",
+      page_title: "{{ 'wishlist.page_title' | t | escape }}",
+      btn_label: "{{ 'wishlist.btn_label' | t | escape }}",
+      added_btn_label: "{{ 'wishlist.added_btn_label' | t | escape }}",
+      empty_message: "{{ 'wishlist.empty_message' | t | escape }}",
+      shop_now: "{{ 'wishlist.shop_now' | t | escape }}",
+      sold_out: "{{ 'wishlist.sold_out' | t | escape }}"
+    };
 
     console.log(customerId,"customer log in")
     
@@ -117,6 +129,18 @@
         pdpBtnLabel: "ADD TO WISHLIST",
         pdpBtnAddedLabel: "ADDED TO WISHLIST"
       };
+
+      function getTranslation(key, customVal) {
+        if (window.wishlist_is_primary_locale) {
+          return customVal;
+        }
+        const translations = window.wishlist_translations || {};
+        const trans = translations[key];
+        if (trans && !trans.includes("translation missing")) {
+          return trans;
+        }
+        return customVal;
+      }
 
       const fetchCustomization = async () => {
         try {
@@ -205,7 +229,9 @@
             // Update Text
             const text = el.querySelector('.wishlist-text');
             if (text) {
-              text.textContent = isActive ? customConfig.pdpBtnAddedLabel : customConfig.pdpBtnLabel;
+              const pdpBtnAdded = getTranslation('pdp_btn_added', customConfig.pdpBtnAddedLabel);
+              const pdpBtn = getTranslation('pdp_btn', customConfig.pdpBtnLabel);
+              text.textContent = isActive ? pdpBtnAdded : pdpBtn;
             }
           }
           const badge = el.querySelector('.wishlist-count-badge');
@@ -216,27 +242,61 @@
         });
       };
 
+      function createWishlistLink() {
+         const wishlistLink = document.createElement('a');
+         wishlistLink.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
+         wishlistLink.className = 'header__icon header__icon--wishlist';
+         wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; padding: 4px; margin: 0 2px; color: inherit; cursor: pointer; text-decoration: none;';
+         wishlistLink.innerHTML = `<svg style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor;" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: -2px; right: -6px; background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 16px; height: 16px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 1px solid white;">0</span>`;
+         wishlistLink.addEventListener('click', async (e) => {
+            e.preventDefault();
+            try {
+              await fetch(`${APP_URL}/api/handle/wishlist/page?shop=${getMyshopifyDomain}&handle=${WISHLIST_PAGE_HANDLE}`);
+              window.location.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
+            } catch (e) { window.location.href = `/pages/${WISHLIST_PAGE_HANDLE}`; }
+         });
+         return wishlistLink;
+      }
+
       function injectHeaderIcon() {
         if (document.querySelector('.header__icon--wishlist')) return;
-        const headerIcons = document.querySelector('.header__icons, .site-header__icons-wrapper, .header-actions');
-        if (!headerIcons) return;
-        const wishlistLink = document.createElement('a');
-        wishlistLink.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
-        wishlistLink.className = 'header__icon header__icon--wishlist focus-inset';
-        wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; width: 4.4rem; height: 4.4rem; color: currentColor; cursor: pointer;';
-        wishlistLink.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: 0.5rem; right: 0.5rem; background: #ff4d4d; color: white; border-radius: 50%; min-width: 1.6rem; height: 1.6rem; padding: 0 4px; font-size: 10px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 1px solid white;">0</span>`;
-        
-        wishlistLink.addEventListener('click', async (e) => {
-          e.preventDefault();
-          try {
-            await fetch(`${APP_URL}/api/handle/wishlist/page?shop=${getMyshopifyDomain}&handle=${WISHLIST_PAGE_HANDLE}`);
-            window.location.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
-          } catch (e) { window.location.href = `/pages/${WISHLIST_PAGE_HANDLE}`; }
-        });
 
-        const cartLink = headerIcons.querySelector('a[href*="/cart"]');
-        if (cartLink) cartLink.parentNode.insertBefore(wishlistLink, cartLink);
-        else headerIcons.appendChild(wishlistLink);
+        const wishlistLink = createWishlistLink();
+
+        // 1. Direct Container Match (Most Reliable)
+        const headerIcons = document.querySelector('.header__icons, .site-header__icons-wrapper, .header-actions, .header-right, .header-tools, .header__action-list, .header-wrapper--icons, .header__item--icons, .nav-user, .site-header__icons, .header__column--right, [data-testid="header-top-right"]');
+        
+        if (headerIcons) {
+            // Try to insert before the cart icon if we can find it inside this container
+            const cartLink = headerIcons.querySelector('a[href*="cart"], button[aria-controls*="cart"], button[class*="cart"], [data-testid*="cart"]');
+            if (cartLink) {
+                cartLink.parentNode.insertBefore(wishlistLink, cartLink);
+            } else {
+                headerIcons.appendChild(wishlistLink);
+            }
+            return;
+        }
+
+        // 2. Fallback: Find cart/account link anywhere inside the header
+        const findTarget = (selectors) => {
+            const elements = document.querySelectorAll(selectors);
+            for (const el of elements) {
+                // Must be inside header, and must not be inside a popup
+                if (el.closest('header, .header, .site-header, .header-wrapper, #shopify-section-header, .section-header') && 
+                    !el.closest('.drawer, .cart-drawer, #CartDrawer, .side-cart, .modal, .popup, [role="dialog"], .cart-notification')) {
+                    return el;
+                }
+            }
+            return null;
+        };
+        
+        let targetEl = findTarget('a[href*="cart"], a.header__icon--cart, a.site-header__cart');
+        if (!targetEl) targetEl = findTarget('button[aria-controls*="cart"], button[class*="cart"], .cart-icon, [data-cart-icon], .header-cart, .header__cart, [data-testid*="cart"]');
+        if (!targetEl) targetEl = findTarget('a[href*="account"], a[href*="login"], [data-testid*="account"]');
+
+        if (targetEl && targetEl.parentNode) {
+            targetEl.parentNode.insertBefore(wishlistLink, targetEl);
+        }
       }
 
       let isUpdating = false;
@@ -270,7 +330,9 @@
             btn.setAttribute('data-product-id', handle);
             const variantData = pageDataMap[handle];
             const isActive = getWishlist().includes(variantData?.id?.toString());
-            btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span class="wishlist-text">${isActive ? customConfig.pdpBtnAddedLabel : customConfig.pdpBtnLabel}</span>`;
+            const pdpBtnAdded = getTranslation('pdp_btn_added', customConfig.pdpBtnAddedLabel);
+            const pdpBtn = getTranslation('pdp_btn', customConfig.pdpBtnLabel);
+            btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span class="wishlist-text">${isActive ? pdpBtnAdded : pdpBtn}</span>`;
             productForm.appendChild(btn);
           }
         }

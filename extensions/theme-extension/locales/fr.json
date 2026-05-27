@@ -1,0 +1,20 @@
+{
+  "ratings": {
+    "stars": {
+      "label": "Évaluations"
+    },
+    "home": {
+      "recommendationText": "Produit recommandé !"
+    }
+  },
+  "wishlist": {
+    "pdp_btn": "AJOUTER AUX FAVORIS",
+    "pdp_btn_added": "AJOUTÉ AUX FAVORIS",
+    "page_title": "Mes Favoris",
+    "btn_label": "Ajouter au panier",
+    "added_btn_label": "Ajouté au panier",
+    "empty_message": "Votre liste de souhaits est vide.",
+    "shop_now": "Acheter",
+    "sold_out": "Épuisé"
+  }
+}

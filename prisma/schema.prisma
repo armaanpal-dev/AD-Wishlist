@@ -140,6 +140,7 @@ model Customization {
   pdpBtnTextColor             String   @default("#ffffff")
   // Wishlist Page
   wishlistPageTitle           String   @default("My Wishlist")
+  wishlistPageFont            String   @default("inherit")
   wishlistPageBtnLabel        String   @default("Add to Cart")
   wishlistPageAddedBtnLabel   String   @default("Added to Cart")
   wishlistPageBtnBgColor      String   @default("#000000")
@@ -149,6 +150,16 @@ model Customization {
   // Share Button
   shareBtnBgColor             String   @default("#000000")
   shareBtnIconColor           String   @default("#ffffff")
+  // Grid Layout
+  productCardGridGap          Int      @default(5)
+  productCardGridMobile       Int      @default(2)
+  productCardGridTablet       Int      @default(3)
+  productCardGridDesktop      Int      @default(4)
+  // Product Card Border
+  productCardBorderColor      String   @default("#e8e8e8")
+  productCardBorderStyle      String   @default("solid")
+  productCardBorderWidth      Int      @default(1)
+  productCardBorderRadius     Int      @default(8)
   createdAt                   DateTime @default(now())
   updatedAt                   DateTime @updatedAt
 }

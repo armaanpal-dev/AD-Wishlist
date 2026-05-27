@@ -37,6 +37,8 @@ export const loader = async ({ request }) => {
       pdpBtnAddedLabel: "ADDED TO WISHLIST",
       pdpBtnBgColor: "#000000",
       pdpBtnTextColor: "#ffffff",
+      wishlistPageTitle: "My Wishlist",
+      wishlistPageFont: "inherit",
       wishlistPageBtnLabel: "Add to Cart",
       wishlistPageAddedBtnLabel: "Added to Cart",
       wishlistPageBtnBgColor: "#000000",
@@ -45,6 +47,14 @@ export const loader = async ({ request }) => {
       wishlistPageRemoveIconColor: "#ff4d4d",
       shareBtnBgColor: "#000000",
       shareBtnIconColor: "#ffffff",
+      productCardGridGap: 5,
+      productCardGridMobile: 2,
+      productCardGridTablet: 3,
+      productCardGridDesktop: 4,
+      productCardBorderColor: "#e8e8e8",
+      productCardBorderStyle: "solid",
+      productCardBorderWidth: 1,
+      productCardBorderRadius: 8,
     },
   };
 };
@@ -71,6 +81,8 @@ export const action = async ({ request }) => {
       pdpBtnAddedLabel: data.pdpBtnAddedLabel,
       pdpBtnBgColor: data.pdpBtnBgColor,
       pdpBtnTextColor: data.pdpBtnTextColor,
+      wishlistPageTitle: data.wishlistPageTitle,
+      wishlistPageFont: data.wishlistPageFont,
       wishlistPageBtnLabel: data.wishlistPageBtnLabel,
       wishlistPageAddedBtnLabel: data.wishlistPageAddedBtnLabel,
       wishlistPageBtnBgColor: data.wishlistPageBtnBgColor,
@@ -79,6 +91,14 @@ export const action = async ({ request }) => {
       wishlistPageRemoveIconColor: data.wishlistPageRemoveIconColor,
       shareBtnBgColor: data.shareBtnBgColor,
       shareBtnIconColor: data.shareBtnIconColor,
+      productCardGridGap: parseInt(data.productCardGridGap, 10) || 5,
+      productCardGridMobile: parseInt(data.productCardGridMobile, 10) || 2,
+      productCardGridTablet: parseInt(data.productCardGridTablet, 10) || 3,
+      productCardGridDesktop: parseInt(data.productCardGridDesktop, 10) || 4,
+      productCardBorderColor: data.productCardBorderColor,
+      productCardBorderStyle: data.productCardBorderStyle,
+      productCardBorderWidth: parseInt(data.productCardBorderWidth, 10) || 0,
+      productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
     },
     create: {
       shop: session.shop,
@@ -90,6 +110,8 @@ export const action = async ({ request }) => {
       pdpBtnAddedLabel: data.pdpBtnAddedLabel,
       pdpBtnBgColor: data.pdpBtnBgColor,
       pdpBtnTextColor: data.pdpBtnTextColor,
+      wishlistPageTitle: data.wishlistPageTitle,
+      wishlistPageFont: data.wishlistPageFont,
       wishlistPageBtnLabel: data.wishlistPageBtnLabel,
       wishlistPageAddedBtnLabel: data.wishlistPageAddedBtnLabel,
       wishlistPageBtnBgColor: data.wishlistPageBtnBgColor,
@@ -98,6 +120,14 @@ export const action = async ({ request }) => {
       wishlistPageRemoveIconColor: data.wishlistPageRemoveIconColor,
       shareBtnBgColor: data.shareBtnBgColor,
       shareBtnIconColor: data.shareBtnIconColor,
+      productCardGridGap: parseInt(data.productCardGridGap, 10) || 5,
+      productCardGridMobile: parseInt(data.productCardGridMobile, 10) || 2,
+      productCardGridTablet: parseInt(data.productCardGridTablet, 10) || 3,
+      productCardGridDesktop: parseInt(data.productCardGridDesktop, 10) || 4,
+      productCardBorderColor: data.productCardBorderColor || "#e8e8e8",
+      productCardBorderStyle: data.productCardBorderStyle || "solid",
+      productCardBorderWidth: parseInt(data.productCardBorderWidth, 10) || 0,
+      productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
     },
   });
 
@@ -136,6 +166,8 @@ export default function Customization() {
       pdpBtnAddedLabel: "ADDED TO WISHLIST",
       pdpBtnBgColor: "#000000",
       pdpBtnTextColor: "#ffffff",
+      wishlistPageTitle: "My Wishlist",
+      wishlistPageFont: "inherit",
       wishlistPageBtnLabel: "Add to Cart",
       wishlistPageAddedBtnLabel: "Added to Cart",
       wishlistPageBtnBgColor: "#000000",
@@ -144,6 +176,10 @@ export default function Customization() {
       wishlistPageRemoveIconColor: "#ff4d4d",
       shareBtnBgColor: "#000000",
       shareBtnIconColor: "#ffffff",
+      productCardGridGap: 5,
+      productCardGridMobile: 2,
+      productCardGridTablet: 3,
+      productCardGridDesktop: 4,
     });
     shopify.modal.hide("reset-modal");
     shopify.toast.show("Defaults applied. Click save to persist.");
@@ -233,79 +269,143 @@ export default function Customization() {
 
         {/* --- 2. Styling Customization Sections --- */}
         <Form method="POST">
-          <s-stack direction="block" gap="loose">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(450px, 1fr))', gap: '20px', alignItems: 'start', marginBottom: '20px' }}>
+            
+            {/* Left Column */}
+            <s-stack direction="block" gap="loose">
+              {/* 1. Product Cards Section */}
+              <s-section heading="Product Cards Customization">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
+                  <s-stack direction="block" gap="base">
+                    <ColorField label="Heart Icon Color" name="cardIconColor" value={formState.cardIconColor} onChange={handleFieldChange} />
+                    
+                    <s-divider />
+                    <s-text weight="bold">Card Border</s-text>
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <ColorField label="Border Color" name="productCardBorderColor" value={formState.productCardBorderColor} onChange={handleFieldChange} />
+                      <SelectField 
+                        label="Border Style" 
+                        name="productCardBorderStyle" 
+                        value={formState.productCardBorderStyle} 
+                        onChange={handleFieldChange} 
+                        options={[{ label: 'Solid', value: 'solid' }, { label: 'Dashed', value: 'dashed' }, { label: 'Dotted', value: 'dotted' }, { label: 'None', value: 'none' }]} 
+                      />
+                      <TextField label="Border Width (px)" name="productCardBorderWidth" type="number" value={formState.productCardBorderWidth} onChange={handleFieldChange} />
+                      <TextField label="Border Radius (px)" name="productCardBorderRadius" type="number" value={formState.productCardBorderRadius} onChange={handleFieldChange} />
+                    </s-stack>
 
-            {/* 1. Product Cards Section */}
-            <s-section heading="Product Cards Customization">
-              <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
-                <s-stack direction="block" gap="base">
-                  <ColorField label="Heart Icon Color" name="cardIconColor" value={formState.cardIconColor} onChange={handleFieldChange} />
-                </s-stack>
-              </s-box>
-            </s-section>
+                    <s-divider />
+                    <s-text weight="bold">Grid Layout (Columns)</s-text>
+                    <TextField label="Grid Gap (px)" name="productCardGridGap" type="number" value={formState.productCardGridGap} onChange={handleFieldChange} />
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <SelectField 
+                        label="Mobile (Columns)" 
+                        name="productCardGridMobile" 
+                        value={formState.productCardGridMobile} 
+                        onChange={handleFieldChange} 
+                        options={[{ label: '1 Column', value: 1 }, { label: '2 Columns', value: 2 }]} 
+                      />
+                      <SelectField 
+                        label="Tablet (Columns)" 
+                        name="productCardGridTablet" 
+                        value={formState.productCardGridTablet} 
+                        onChange={handleFieldChange} 
+                        options={[{ label: '2 Columns', value: 2 }, { label: '3 Columns', value: 3 }, { label: '4 Columns', value: 4 }]} 
+                      />
+                      <SelectField 
+                        label="Desktop (Columns)" 
+                        name="productCardGridDesktop" 
+                        value={formState.productCardGridDesktop} 
+                        onChange={handleFieldChange} 
+                        options={[{ label: '3 Columns', value: 3 }, { label: '4 Columns', value: 4 }, { label: '5 Columns', value: 5 }]} 
+                      />
+                    </s-stack>
+                  </s-stack>
+                </s-box>
+              </s-section>
 
-            {/* 2. Header Section */}
-            <s-section heading="Header Customization">
-              <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
-                <s-stack direction="inline" gap="base" wrap="true">
-                  <ColorField label="Header Icon Color" name="headerIconColor" value={formState.headerIconColor} onChange={handleFieldChange} />
-                  <ColorField label="Badge Background Color" name="headerCountBgColor" value={formState.headerCountBgColor} onChange={handleFieldChange} />
-                  <ColorField label="Badge Text Color" name="headerCountTextColor" value={formState.headerCountTextColor} onChange={handleFieldChange} />
-                </s-stack>
-              </s-box>
-            </s-section>
-
-            {/* 3. Product Page Section */}
-            <s-section heading="Product Details Page (PDP)">
-              <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
-                <s-stack direction="block" gap="base">
-                  <s-stack direction="inline" gap="base" wrap="true">
-                    <TextField label="Button Label (Add)" name="pdpBtnLabel" value={formState.pdpBtnLabel} onChange={handleFieldChange} />
-                    <TextField label="Button Label (Added)" name="pdpBtnAddedLabel" value={formState.pdpBtnAddedLabel} onChange={handleFieldChange} />
+              {/* 3. Product Page Section */}
+              <s-section heading="Product Details Page (PDP)">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
+                  <s-stack direction="block" gap="base">
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <TextField label="Button Label (Add)" name="pdpBtnLabel" value={formState.pdpBtnLabel} onChange={handleFieldChange} />
+                      <TextField label="Button Label (Added)" name="pdpBtnAddedLabel" value={formState.pdpBtnAddedLabel} onChange={handleFieldChange} />
+                    </s-stack>
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <ColorField label="Button Background Color" name="pdpBtnBgColor" value={formState.pdpBtnBgColor} onChange={handleFieldChange} />
+                      <ColorField label="Button Text Color" name="pdpBtnTextColor" value={formState.pdpBtnTextColor} onChange={handleFieldChange} />
+                    </s-stack>
                   </s-stack>
-                  <s-stack direction="inline" gap="base" wrap="true">
-                    <ColorField label="Button Background Color" name="pdpBtnBgColor" value={formState.pdpBtnBgColor} onChange={handleFieldChange} />
-                    <ColorField label="Button Text Color" name="pdpBtnTextColor" value={formState.pdpBtnTextColor} onChange={handleFieldChange} />
-                  </s-stack>
-                </s-stack>
-              </s-box>
-            </s-section>
-
-            {/* 4. Wishlist Page Section */}
-            <s-section heading="Wishlist Page Customization">
-              <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
-                <s-stack direction="block" gap="base">
-                  <TextField label="Wishlist Page Title" name="wishlistPageTitle" value={formState.wishlistPageTitle} onChange={handleFieldChange} />
-                  <s-stack direction="inline" gap="base" wrap="true">
-                    <TextField label="Add to Cart Label" name="wishlistPageBtnLabel" value={formState.wishlistPageBtnLabel} onChange={handleFieldChange} />
-                    <TextField label="Added to Cart Label" name="wishlistPageAddedBtnLabel" value={formState.wishlistPageAddedBtnLabel} onChange={handleFieldChange} />
-                  </s-stack>
-                  <s-stack direction="inline" gap="base" wrap="true">
-                    <ColorField label="Button Background Color" name="wishlistPageBtnBgColor" value={formState.wishlistPageBtnBgColor} onChange={handleFieldChange} />
-                    <ColorField label="Added Button Background Color" name="wishlistPageAddedBtnBgColor" value={formState.wishlistPageAddedBtnBgColor} onChange={handleFieldChange} />
-                    <ColorField label="Button Text Color" name="wishlistPageBtnTextColor" value={formState.wishlistPageBtnTextColor} onChange={handleFieldChange} />
-                    <ColorField label="Remove (X) Icon Color" name="wishlistPageRemoveIconColor" value={formState.wishlistPageRemoveIconColor} onChange={handleFieldChange} />
-                  </s-stack>
-                  
-                  <s-divider />
-                  
-                  <s-text weight="bold">Floating Share Button</s-text>
-                  <s-stack direction="inline" gap="base" wrap="true">
-                    <ColorField label="Share Button Background" name="shareBtnBgColor" value={formState.shareBtnBgColor} onChange={handleFieldChange} />
-                    <ColorField label="Share Icon Color" name="shareBtnIconColor" value={formState.shareBtnIconColor} onChange={handleFieldChange} />
-                  </s-stack>
-                </s-stack>
-              </s-box>
-            </s-section>
-
-            <s-stack direction="inline" gap="base">
-              <s-button type="submit" variant="primary" disabled={isSaving}>
-                {isSaving ? "Saving..." : "Save Customization"}
-              </s-button>
-              <s-button type="button" variant="secondary" onClick={handleReset}>
-                Reset to Defaults
-              </s-button>
+                </s-box>
+              </s-section>
             </s-stack>
+
+            {/* Right Column */}
+            <s-stack direction="block" gap="loose">
+              {/* 2. Header Section */}
+              <s-section heading="Header Customization">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
+                  <s-stack direction="inline" gap="base" wrap="true">
+                    <ColorField label="Header Icon Color" name="headerIconColor" value={formState.headerIconColor} onChange={handleFieldChange} />
+                    <ColorField label="Badge Background Color" name="headerCountBgColor" value={formState.headerCountBgColor} onChange={handleFieldChange} />
+                    <ColorField label="Badge Text Color" name="headerCountTextColor" value={formState.headerCountTextColor} onChange={handleFieldChange} />
+                  </s-stack>
+                </s-box>
+              </s-section>
+
+              {/* 4. Wishlist Page Section */}
+              <s-section heading="Wishlist Page Customization">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
+                  <s-stack direction="block" gap="base">
+                    <TextField label="Wishlist Page Title" name="wishlistPageTitle" value={formState.wishlistPageTitle} onChange={handleFieldChange} />
+                    <SelectField 
+                      label="Wishlist Page Font" 
+                      name="wishlistPageFont" 
+                      value={formState.wishlistPageFont} 
+                      onChange={handleFieldChange} 
+                      options={[
+                        { label: 'Inherit (Theme Default)', value: 'inherit' },
+                        { label: 'Arial, sans-serif', value: 'Arial, sans-serif' },
+                        { label: 'Helvetica, sans-serif', value: 'Helvetica, sans-serif' },
+                        { label: 'Georgia, serif', value: 'Georgia, serif' },
+                        { label: 'Times New Roman, serif', value: 'Times New Roman, serif' },
+                        { label: 'Courier New, monospace', value: 'Courier New, monospace' },
+                        { label: 'Inter, sans-serif', value: 'Inter, sans-serif' },
+                        { label: 'Roboto, sans-serif', value: 'Roboto, sans-serif' }
+                      ]} 
+                    />
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <TextField label="Add to Cart Label" name="wishlistPageBtnLabel" value={formState.wishlistPageBtnLabel} onChange={handleFieldChange} />
+                      <TextField label="Added to Cart Label" name="wishlistPageAddedBtnLabel" value={formState.wishlistPageAddedBtnLabel} onChange={handleFieldChange} />
+                    </s-stack>
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <ColorField label="Button Background Color" name="wishlistPageBtnBgColor" value={formState.wishlistPageBtnBgColor} onChange={handleFieldChange} />
+                      <ColorField label="Added Button Background Color" name="wishlistPageAddedBtnBgColor" value={formState.wishlistPageAddedBtnBgColor} onChange={handleFieldChange} />
+                      <ColorField label="Button Text Color" name="wishlistPageBtnTextColor" value={formState.wishlistPageBtnTextColor} onChange={handleFieldChange} />
+                      <ColorField label="Remove (X) Icon Color" name="wishlistPageRemoveIconColor" value={formState.wishlistPageRemoveIconColor} onChange={handleFieldChange} />
+                    </s-stack>
+                    
+                    <s-divider />
+                    
+                    <s-text weight="bold">Floating Share Button</s-text>
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <ColorField label="Share Button Background" name="shareBtnBgColor" value={formState.shareBtnBgColor} onChange={handleFieldChange} />
+                      <ColorField label="Share Icon Color" name="shareBtnIconColor" value={formState.shareBtnIconColor} onChange={handleFieldChange} />
+                    </s-stack>
+                  </s-stack>
+                </s-box>
+              </s-section>
+            </s-stack>
+
+          </div>
+          <s-stack direction="inline" gap="base">
+            <s-button type="submit" variant="primary" disabled={isSaving}>
+              {isSaving ? "Saving..." : "Save Customization"}
+            </s-button>
+            <s-button type="button" variant="secondary" onClick={handleReset}>
+              Reset to Defaults
+            </s-button>
           </s-stack>
         </Form>
 
@@ -347,15 +447,33 @@ const ColorField = ({ label, name, value, onChange }) => (
   </s-stack>
 );
 
-const TextField = ({ label, name, value, onChange }) => (
+const TextField = ({ label, name, value, onChange, type = "text" }) => (
   <s-stack direction="block" gap="extra-tight">
     <label htmlFor={name} style={{ fontSize: '13px', fontWeight: '500' }}>{label}</label>
     <input
+      type={type}
       id={name}
       name={name}
       value={value}
       onChange={(e) => onChange(name, e.target.value)}
       style={{ padding: '8px 12px', borderRadius: '4px', border: '1px solid #ccc', width: '250px' }}
     />
+  </s-stack>
+);
+
+const SelectField = ({ label, name, value, options, onChange }) => (
+  <s-stack direction="block" gap="extra-tight">
+    <label htmlFor={name} style={{ fontSize: '13px', fontWeight: '500' }}>{label}</label>
+    <select
+      id={name}
+      name={name}
+      value={value}
+      onChange={(e) => onChange(name, e.target.value)}
+      style={{ padding: '8px 12px', borderRadius: '4px', border: '1px solid #ccc', width: '250px', background: '#fff' }}
+    >
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value}>{opt.label}</option>
+      ))}
+    </select>
   </s-stack>
 );
