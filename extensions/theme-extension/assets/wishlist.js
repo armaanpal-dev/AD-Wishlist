@@ -33,6 +33,67 @@
     }
     return customVal;
   }
+
+  // Intercept Cart AJAX requests to keep wishlist buttons in sync with theme cart drawer
+  let isSyncing = false;
+  async function syncCartState() {
+      if (isSyncing) return;
+      isSyncing = true;
+      try {
+          const cartRes = await window.originalFetch ? window.originalFetch("/cart.js") : fetch("/cart.js");
+          const cartData = await cartRes.json();
+          currentCartIds = cartData.items.map((item) => item.variant_id.toString());
+          
+          document.querySelectorAll('.wishlist__item').forEach(itemEl => {
+              const variantId = itemEl.getAttribute('data-variant-id');
+              const btn = itemEl.querySelector('.wishlist__add-to-cart');
+              if (btn && !btn.disabled && btn.getAttribute('onclick') && btn.getAttribute('onclick').includes('toggleCart')) {
+                  const isInCart = currentCartIds.includes(variantId);
+                  const btnAdded = getTranslation('added_btn_label', customConfig.wishlistPageAddedBtnLabel);
+                  const btnLabel = getTranslation('btn_label', customConfig.wishlistPageBtnLabel);
+                  
+                  btn.innerText = isInCart ? btnAdded : btnLabel;
+                  btn.style.background = isInCart ? customConfig.wishlistPageAddedBtnBgColor : customConfig.wishlistPageBtnBgColor;
+                  btn.setAttribute('onclick', `toggleCart('${variantId}', this, ${isInCart})`);
+              }
+          });
+      } catch(e) {}
+      setTimeout(() => isSyncing = false, 500);
+  }
+
+  // Intercept Fetch
+  if (!window.originalFetch) {
+      window.originalFetch = window.fetch;
+      window.fetch = async function () {
+        const response = await window.originalFetch.apply(this, arguments);
+        const url = (arguments[0] && typeof arguments[0] === 'string') ? arguments[0] : (arguments[0] && arguments[0].url ? arguments[0].url : "");
+        if (url && (url.includes('/cart/add') || url.includes('/cart/change') || url.includes('/cart/update') || url.includes('/cart/clear'))) {
+            setTimeout(syncCartState, 500);
+        }
+        return response;
+      };
+  }
+
+  // Intercept XMLHttpRequest
+  if (!window.wishlistXHRIntercepted) {
+      window.wishlistXHRIntercepted = true;
+      const originalXHR = window.XMLHttpRequest;
+      function newXHR() {
+          const xhr = new originalXHR();
+          xhr.addEventListener('load', function() {
+              if (xhr._url && (xhr._url.includes('/cart/add') || xhr._url.includes('/cart/change') || xhr._url.includes('/cart/update') || xhr._url.includes('/cart/clear'))) {
+                  setTimeout(syncCartState, 500);
+              }
+          });
+          const originalOpen = xhr.open;
+          xhr.open = function(method, url) {
+              this._url = url;
+              return originalOpen.apply(this, arguments);
+          };
+          return xhr;
+      }
+      window.XMLHttpRequest = newXHR;
+  }
   function hasAllowedTag() {
     if (!customConfig.allowCustomer) return false;
     try {
@@ -115,6 +176,18 @@
       }
 
       renderWishlist(items);
+
+      // Trigger 3rd party currency converters to re-scan the DOM for new .money elements
+      setTimeout(() => {
+          if (typeof Currency !== 'undefined' && Currency.convertAll && window.shopCurrency) {
+              try { Currency.convertAll(window.shopCurrency, document.querySelector('[name=currencies]') ? document.querySelector('[name=currencies]').value : Currency.currentCurrency); } catch(e) {}
+          }
+          if (typeof doubly !== 'undefined' && doubly.init) {
+              try { doubly.init(); } catch(e) {}
+          }
+          document.dispatchEvent(new CustomEvent('currency:update'));
+          document.dispatchEvent(new CustomEvent('doubly:reload'));
+      }, 500);
 
       // 4. Handle Shared Wishlist if present in URL
       handleSharedWishlist();
@@ -237,7 +310,8 @@
       currencyDisplay: 'narrowSymbol'
     }).format(priceInCents / 100);
     
-    return `${formatted} ${isoCode}`;
+    // Wrap in money class for 3rd party currency converters
+    return `<span class="money" data-currency-${isoCode}="${formatted}">${formatted}</span>`;
   }
 
   function formatImageUrl(url) {
