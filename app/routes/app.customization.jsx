@@ -194,17 +194,18 @@ export default function Customization() {
 
   return (
     <s-page heading="Customization Settings">
-      <s-stack direction="block" gap="loose">
+      <PremiumStyles />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
 
         {/* --- 1. Theme App Extension Section --- */}
-        <s-section heading="Theme App Extension Setup">
-          <s-stack direction="block" gap="loose">
-            <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
-              <s-stack direction="block" gap="base">
+        <s-section heading="🚀 Theme App Extension Setup">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <s-text weight="bold" variant="body-md">1. Enable Heart Icons (App Embed)</s-text>
                 <s-text color="subdued">This enables the wishlist heart icons on your product cards and product pages.</s-text>
                 
-                <s-stack direction="inline" gap="base">
+                <div>
                   <s-button
                     variant="primary"
                     onClick={() =>
@@ -216,25 +217,25 @@ export default function Customization() {
                   >
                     Enable Wishlist App Embed
                   </s-button>
-                </s-stack>
+                </div>
 
                 <s-divider />
 
-                <s-stack direction="block" gap="extra-tight">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <s-text variant="body-sm" weight="bold">Quick Steps:</s-text>
                   <s-text variant="body-sm">1. Click the button above to open the editor.</s-text>
                   <s-text variant="body-sm">2. Find <b>"Wishlist Auto-Inject"</b> and toggle it <b>ON</b>.</s-text>
                   <s-text variant="body-sm">3. Click <b>Save</b> (top right).</s-text>
-                </s-stack>
-              </s-stack>
+                </div>
+              </div>
             </s-box>
 
-            <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
-              <s-stack direction="block" gap="base">
+            <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <s-text weight="bold" variant="body-md">2. Setup Wishlist Page</s-text>
                 <s-text color="subdued">Ensure the dedicated wishlist page is correctly displayed in your theme.</s-text>
                 
-                <s-stack direction="inline" gap="base">
+                <div>
                   <s-button
                     variant="primary"
                     onClick={() =>
@@ -246,39 +247,39 @@ export default function Customization() {
                   >
                     Customize Wishlist Page
                   </s-button>
-                </s-stack>
+                </div>
 
                 <s-divider />
 
-                <s-stack direction="block" gap="extra-tight">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <s-text variant="body-sm" weight="bold">Quick Steps:</s-text>
                   <s-text variant="body-sm">1. Click the button to go to the Wishlist page preview.</s-text>
                   <s-text variant="body-sm">2. In the <b>"Template"</b> section, click <b>"Add block"</b>.</s-text>
                   <s-text variant="body-sm">3. Select the <b>"Wishlist Page"</b> app block from the list.</s-text>
                   <s-text variant="body-sm">4. Click <b>Save</b> (top right).</s-text>
-                </s-stack>
-              </s-stack>
+                </div>
+              </div>
             </s-box>
 
             {/* Manual Setup for Advanced Users */}
             <s-box padding="base" background="subdued" borderRadius="base">
-              <s-stack direction="block" gap="tight">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <s-text weight="bold">Manual Setup (Alternative):</s-text>
                 <s-text variant="body-sm">Go to <b>Online Store &gt; Themes</b>, click <b>Customize</b> on your live theme. Then navigate to <b>App Embeds</b> icon on the left sidebar to find and enable "Wishlist Auto-Inject".</s-text>
-              </s-stack>
+              </div>
             </s-box>
-          </s-stack>
+          </div>
         </s-section>
 
         {/* --- 2. Styling Customization Sections --- */}
         <Form method="POST">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(450px, 1fr))', gap: '20px', alignItems: 'start', marginBottom: '20px' }}>
+          <div className="customization-grid">
             
             {/* Left Column */}
-            <s-stack direction="block" gap="loose">
+            <div className="column-stack">
               {/* 0. General Settings Section */}
-              <s-section heading="General Settings">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
+              <s-section heading="⚙️ General Settings">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
                   <s-stack direction="block" gap="base">
                     <SelectField 
                       label="Type of Store" 
@@ -292,9 +293,20 @@ export default function Customization() {
                 </s-box>
               </s-section>
 
+              {/* 2. Header Section */}
+              <s-section heading="🔝 Header Customization">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
+                  <s-stack direction="inline" gap="base" wrap="true">
+                    <ColorField label="Header Icon Color" name="headerIconColor" value={formState.headerIconColor} onChange={handleFieldChange} />
+                    <ColorField label="Badge Background Color" name="headerCountBgColor" value={formState.headerCountBgColor} onChange={handleFieldChange} />
+                    <ColorField label="Badge Text Color" name="headerCountTextColor" value={formState.headerCountTextColor} onChange={handleFieldChange} />
+                  </s-stack>
+                </s-box>
+              </s-section>
+
               {/* 1. Product Cards Section */}
-              <s-section heading="Product Cards Customization">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
+              <s-section heading="🎨 Product Cards Customization">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
                   <s-stack direction="block" gap="base">
                     <ColorField label="Heart Icon Color" name="cardIconColor" value={formState.cardIconColor} onChange={handleFieldChange} />
                     
@@ -318,21 +330,21 @@ export default function Customization() {
                     <TextField label="Grid Gap (px)" name="productCardGridGap" type="number" value={formState.productCardGridGap} onChange={handleFieldChange} />
                     <s-stack direction="inline" gap="base" wrap="true">
                       <SelectField 
-                        label="Mobile (Columns)" 
+                        label="Mobile" 
                         name="productCardGridMobile" 
                         value={formState.productCardGridMobile} 
                         onChange={handleFieldChange} 
                         options={[{ label: '1 Column', value: 1 }, { label: '2 Columns', value: 2 }]} 
                       />
                       <SelectField 
-                        label="Tablet (Columns)" 
+                        label="Tablet" 
                         name="productCardGridTablet" 
                         value={formState.productCardGridTablet} 
                         onChange={handleFieldChange} 
                         options={[{ label: '2 Columns', value: 2 }, { label: '3 Columns', value: 3 }, { label: '4 Columns', value: 4 }]} 
                       />
                       <SelectField 
-                        label="Desktop (Columns)" 
+                        label="Desktop" 
                         name="productCardGridDesktop" 
                         value={formState.productCardGridDesktop} 
                         onChange={handleFieldChange} 
@@ -342,40 +354,13 @@ export default function Customization() {
                   </s-stack>
                 </s-box>
               </s-section>
-
-              {/* 3. Product Page Section */}
-              <s-section heading="Product Details Page (PDP)">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
-                  <s-stack direction="block" gap="base">
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <TextField label="Button Label (Add)" name="pdpBtnLabel" value={formState.pdpBtnLabel} onChange={handleFieldChange} />
-                      <TextField label="Button Label (Added)" name="pdpBtnAddedLabel" value={formState.pdpBtnAddedLabel} onChange={handleFieldChange} />
-                    </s-stack>
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <ColorField label="Button Background Color" name="pdpBtnBgColor" value={formState.pdpBtnBgColor} onChange={handleFieldChange} />
-                      <ColorField label="Button Text Color" name="pdpBtnTextColor" value={formState.pdpBtnTextColor} onChange={handleFieldChange} />
-                    </s-stack>
-                  </s-stack>
-                </s-box>
-              </s-section>
-            </s-stack>
+            </div>
 
             {/* Right Column */}
-            <s-stack direction="block" gap="loose">
-              {/* 2. Header Section */}
-              <s-section heading="Header Customization">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
-                  <s-stack direction="inline" gap="base" wrap="true">
-                    <ColorField label="Header Icon Color" name="headerIconColor" value={formState.headerIconColor} onChange={handleFieldChange} />
-                    <ColorField label="Badge Background Color" name="headerCountBgColor" value={formState.headerCountBgColor} onChange={handleFieldChange} />
-                    <ColorField label="Badge Text Color" name="headerCountTextColor" value={formState.headerCountTextColor} onChange={handleFieldChange} />
-                  </s-stack>
-                </s-box>
-              </s-section>
-
+            <div className="column-stack">
               {/* 4. Wishlist Page Section */}
-              <s-section heading="Wishlist Page Customization">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
+              <s-section heading="🛒 Wishlist Page Customization">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
                   <s-stack direction="block" gap="base">
                     <TextField label="Wishlist Page Title" name="wishlistPageTitle" value={formState.wishlistPageTitle} onChange={handleFieldChange} />
                     <SelectField 
@@ -415,7 +400,23 @@ export default function Customization() {
                   </s-stack>
                 </s-box>
               </s-section>
-            </s-stack>
+
+              {/* 3. Product Page Section */}
+              <s-section heading="🛍️ Product Details Page (PDP)">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
+                  <s-stack direction="block" gap="base">
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <TextField label="Button Label (Add)" name="pdpBtnLabel" value={formState.pdpBtnLabel} onChange={handleFieldChange} />
+                      <TextField label="Button Label (Added)" name="pdpBtnAddedLabel" value={formState.pdpBtnAddedLabel} onChange={handleFieldChange} />
+                    </s-stack>
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <ColorField label="Button Background Color" name="pdpBtnBgColor" value={formState.pdpBtnBgColor} onChange={handleFieldChange} />
+                      <ColorField label="Button Text Color" name="pdpBtnTextColor" value={formState.pdpBtnTextColor} onChange={handleFieldChange} />
+                    </s-stack>
+                  </s-stack>
+                </s-box>
+              </s-section>
+            </div>
 
           </div>
           <s-stack direction="inline" gap="base">
@@ -437,7 +438,7 @@ export default function Customization() {
           <s-button slot="primary-action" onClick={confirmReset} variant="primary">Reset</s-button>
           <s-button slot="secondary-action" onClick={() => shopify.modal.hide("reset-modal")}>Cancel</s-button>
         </s-modal>
-      </s-stack>
+      </div>
     </s-page>
   );
 }
@@ -445,54 +446,135 @@ export default function Customization() {
 // --- Helper Components (Moved outside for better performance & no lint warnings) ---
 
 const ColorField = ({ label, name, value, onChange }) => (
-  <s-stack direction="block" gap="extra-tight">
-    <label htmlFor={name} style={{ fontSize: '13px', fontWeight: '500' }}>{label}</label>
-    <s-stack direction="inline" align="center" gap="tight">
-      <input
-        type="color"
-        id={name}
-        name={name}
-        value={value}
-        onChange={(e) => onChange(name, e.target.value)}
-        style={{ width: '40px', height: '40px', padding: '0', border: 'none', background: 'none', cursor: 'pointer' }}
-      />
+  <div style={{ marginBottom: '16px' }}>
+    <label className="premium-label" htmlFor={name}>{label}</label>
+    <div className="color-swatch-wrapper">
+      <div className="color-swatch" style={{ backgroundColor: value }}>
+        <input
+          type="color"
+          id={name}
+          name={name}
+          value={value}
+          onChange={(e) => onChange(name, e.target.value)}
+        />
+      </div>
       <input
         type="text"
+        className="premium-input hex-input"
         value={value}
         onChange={(e) => onChange(name, e.target.value)}
-        style={{ padding: '8px', borderRadius: '4px', border: '1px solid #ccc', width: '100px' }}
+        maxLength={7}
       />
-    </s-stack>
-  </s-stack>
+    </div>
+  </div>
 );
 
 const TextField = ({ label, name, value, onChange, type = "text" }) => (
-  <s-stack direction="block" gap="extra-tight">
-    <label htmlFor={name} style={{ fontSize: '13px', fontWeight: '500' }}>{label}</label>
+  <div style={{ marginBottom: '16px' }}>
+    <label className="premium-label" htmlFor={name}>{label}</label>
     <input
       type={type}
       id={name}
       name={name}
+      className="premium-input"
       value={value}
       onChange={(e) => onChange(name, e.target.value)}
-      style={{ padding: '8px 12px', borderRadius: '4px', border: '1px solid #ccc', width: '250px' }}
     />
-  </s-stack>
+  </div>
 );
 
 const SelectField = ({ label, name, value, options, onChange }) => (
-  <s-stack direction="block" gap="extra-tight">
-    <label htmlFor={name} style={{ fontSize: '13px', fontWeight: '500' }}>{label}</label>
+  <div style={{ marginBottom: '16px' }}>
+    <label className="premium-label" htmlFor={name}>{label}</label>
     <select
       id={name}
       name={name}
+      className="premium-input"
       value={value}
       onChange={(e) => onChange(name, e.target.value)}
-      style={{ padding: '8px 12px', borderRadius: '4px', border: '1px solid #ccc', width: '250px', background: '#fff' }}
     >
       {options.map((opt) => (
         <option key={opt.value} value={opt.value}>{opt.label}</option>
       ))}
     </select>
-  </s-stack>
+  </div>
+);
+
+const PremiumStyles = () => (
+  <style dangerouslySetInnerHTML={{__html: `
+    .premium-input {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #c9cccf;
+      width: 250px;
+      background: #ffffff;
+      font-size: 14px;
+      color: #202223;
+      transition: all 0.2s ease;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+    .premium-input:focus {
+      outline: none;
+      border-color: #2c6ecb;
+      box-shadow: 0 0 0 2px rgba(44, 110, 203, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+    .premium-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #45474b;
+      margin-bottom: 4px;
+      display: block;
+    }
+    .color-swatch-wrapper {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .color-swatch {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+      cursor: pointer;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .color-swatch:hover {
+      transform: scale(1.05);
+      box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+    }
+    .color-swatch input[type="color"] {
+      width: 150%;
+      height: 150%;
+      padding: 0;
+      border: none;
+      background: none;
+      cursor: pointer;
+    }
+    .hex-input {
+      width: 90px;
+      font-family: monospace;
+      text-transform: uppercase;
+    }
+    .customization-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 24px;
+      align-items: start;
+      margin-bottom: 24px;
+    }
+    .column-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    s-box {
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+  `}} />
 );
