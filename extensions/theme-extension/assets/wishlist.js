@@ -149,41 +149,30 @@
   };
 
   document.addEventListener("DOMContentLoaded", () => {
-  // Fix for Dawn/Horizon themes: Injecting HTML via JS often breaks <link media="print" onload="...">
-  if (window.location.pathname.includes('/pages/')) {
-      // 1. Force all cart AJAX requests to fetch sections from a page that definitely has the perfect cart-drawer (like /collections/all)
-      const originalFetch = window.fetch;
-      window.fetch = async function() {
-          const url = arguments[0];
-          if (url && typeof url === 'string' && (url.includes('/cart/change') || url.includes('/cart/add') || url.includes('/cart/update'))) {
-              if (arguments[1] && arguments[1].body) {
-                  if (arguments[1].body instanceof FormData) {
-                      arguments[1].body.set('sections_url', '/collections/all');
-                  } else if (typeof arguments[1].body === 'string') {
-                      try {
-                          let json = JSON.parse(arguments[1].body);
-                          if (json.sections || json.sections_url) {
-                              json.sections_url = '/collections/all';
-                              arguments[1].body = JSON.stringify(json);
-                          }
-                      } catch(e) {}
-                  }
-              }
-          }
-          return originalFetch.apply(this, arguments);
-      };
+    // Fix for Shopify Section API: dynamically injected CSS via innerHTML gets stuck on media="print"
+    if (window.location.pathname.includes('/pages/')) {
+        const fixPrintStyles = () => {
+            document.querySelectorAll('link[media="print"]').forEach(link => {
+                if (link.href && link.href.includes('cdn.shopify.com') && (link.href.includes('component') || link.href.includes('section') || link.href.includes('cart'))) {
+                    link.media = 'all';
+                }
+            });
+        };
+        
+        fixPrintStyles(); // Initial check
+        
+        const observer = new MutationObserver((mutations) => {
+            let shouldFix = false;
+            mutations.forEach((mutation) => {
+                if (mutation.addedNodes.length > 0) shouldFix = true;
+            });
+            if (shouldFix) fixPrintStyles();
+        });
+        
+        observer.observe(document.body, { childList: true, subtree: true });
+    }
 
-      // 2. Fix all unstyled CSS links injected by Shopify Section API
-      setInterval(() => {
-          document.querySelectorAll('link[media="print"]').forEach(link => {
-              if (link.href && (link.href.includes('cart') || link.href.includes('component'))) {
-                  link.media = 'all';
-              }
-          });
-      }, 500);
-  }
-
-  const container = document.getElementById("wishlist-page-container");
+    const container = document.getElementById("wishlist-page-container");
     const shareBtn = document.getElementById('wishlist-share-btn');
     if (shareBtn) {
       shareBtn.addEventListener('click', window.handleShare);
@@ -361,16 +350,13 @@
           formData.append('properties[_eventType]', 'PURCHASE');
       }
 
-      if (!isInCart) {
-        cartComponent = document.querySelector('cart-notification') || document.querySelector('cart-drawer');
-        if (cartComponent && typeof cartComponent.getSectionsToRender === 'function') {
-          try {
-            const sections = cartComponent.getSectionsToRender().map(s => s.id);
-            formData.append('sections', sections.join(','));
-            const safeUrl = window.location.pathname.includes('/pages/') ? '/collections/all' : window.location.pathname;
-            formData.append('sections_url', safeUrl);
-          } catch(e) {}
-        }
+      cartComponent = document.querySelector('cart-notification') || document.querySelector('cart-drawer');
+      if (cartComponent && typeof cartComponent.getSectionsToRender === 'function') {
+        try {
+          const sections = cartComponent.getSectionsToRender().map(s => s.id);
+          formData.append('sections', sections.join(','));
+          formData.append('sections_url', window.location.pathname);
+        } catch(e) {}
       }
 
       const response = await fetch(url, {
@@ -383,7 +369,8 @@
         const parsedState = await response.json();
         
         const btnAdded = getTranslation('added_btn_label', customConfig.wishlistPageAddedBtnLabel);
-        btn.innerText = isInCart ? "Removed!" : btnAdded;
+        const btnAdd = getTranslation('btn_label', customConfig.wishlistPageBtnLabel);
+        btn.innerText = isInCart ? btnAdd : btnAdded;
         if (!isInCart) {
           btn.style.background = customConfig.wishlistPageAddedBtnBgColor;
           // Log to Analytics silently
@@ -404,14 +391,22 @@
         btn.setAttribute('onclick', `toggleCart('${variantId}', this, ${!isInCart})`);
 
         // Trigger UI Updates
-        if (!isInCart && cartComponent && typeof cartComponent.renderContents === 'function') {
+        if (cartComponent && typeof cartComponent.renderContents === 'function') {
             // Fix for Horizon/Dawn: Ensure the drawer knows it's not empty before rendering
             // Otherwise, async trapFocus will look for .drawer__inner-empty and crash on null
-            if (cartComponent.classList.contains('is-empty')) {
+            if (!isInCart && cartComponent.classList.contains('is-empty')) {
                 cartComponent.classList.remove('is-empty');
             }
             
             cartComponent.renderContents(parsedState);
+
+            // Fix for Dawn/Horizon empty state: Ensure is-empty is added to the drawer when cart is cleared
+            if (parsedState.item_count === 0) {
+                const drawer = document.querySelector('cart-drawer');
+                if (drawer) drawer.classList.add('is-empty');
+                const drawerItems = document.querySelector('cart-drawer-items');
+                if (drawerItems) drawerItems.classList.add('is-empty');
+            }
         } else {
             // Other Themes: Dispatch standard events
             fetch('/cart.js').then(r=>r.json()).then(cart => {

@@ -1,22 +1,7 @@
-<!-- Ensure cart drawer CSS is loaded on custom pages -->
-{{ 'component-cart-drawer.css' | asset_url | stylesheet_tag }}
-{{ 'component-cart.css' | asset_url | stylesheet_tag }}
-{{ 'component-totals.css' | asset_url | stylesheet_tag }}
-{{ 'component-price.css' | asset_url | stylesheet_tag }}
-{{ 'component-discounts.css' | asset_url | stylesheet_tag }}
-
 <style id="wishlist-custom-styles">
-  /* Force the tax note to display properly on custom pages */
-  .cart-drawer .tax-note {
+  /* Fallback for Dawn-based themes: Unhide tax note if theme's native component-totals.css is missing on custom pages */
+  cart-drawer .tax-note {
     display: block !important;
-    text-align: left !important;
-    font-size: 1.3rem !important;
-    color: rgba(var(--color-foreground, 0, 0, 0), 0.75) !important;
-    margin-top: 1rem !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    height: auto !important;
-    line-height: 1.5 !important;
   }
 
   :root {
