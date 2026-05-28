@@ -40,7 +40,8 @@
       if (isSyncing) return;
       isSyncing = true;
       try {
-          const cartRes = await window.originalFetch ? window.originalFetch("/cart.js") : fetch("/cart.js");
+          // Use standard fetch instead of originalFetch to avoid Illegal Invocation errors
+          const cartRes = await fetch("/cart.js");
           const cartData = await cartRes.json();
           currentCartIds = cartData.items.map((item) => item.variant_id.toString());
           
@@ -57,17 +58,36 @@
                   btn.setAttribute('onclick', `toggleCart('${variantId}', this, ${isInCart})`);
               }
           });
-      } catch(e) {}
+      } catch(e) { console.error("Wishlist Cart Sync Error", e); }
       setTimeout(() => isSyncing = false, 500);
   }
 
+  // Fallback: Mutation Observer for Cart Drawer DOM changes
+  function observeCartDOM() {
+      const drawer = document.querySelector('cart-drawer, #CartDrawer, .drawer, .cart-drawer, #cart-notification');
+      if (drawer && !window.wishlistCartObserved) {
+          window.wishlistCartObserved = true;
+          const observer = new MutationObserver((mutations) => {
+              let shouldSync = false;
+              for (const m of mutations) {
+                  if (m.type === 'childList' && m.removedNodes.length > 0) shouldSync = true;
+              }
+              if (shouldSync) setTimeout(syncCartState, 600);
+          });
+          observer.observe(drawer, { childList: true, subtree: true });
+      }
+  }
+  document.addEventListener('DOMContentLoaded', observeCartDOM);
+  setTimeout(observeCartDOM, 2000); // Check again after 2s in case it was injected late
+
   // Intercept Fetch
-  if (!window.originalFetch) {
-      window.originalFetch = window.fetch;
+  if (!window.wishlistFetchIntercepted) {
+      window.wishlistFetchIntercepted = true;
+      const originalFetch = window.fetch;
       window.fetch = async function () {
-        const response = await window.originalFetch.apply(this, arguments);
+        const response = await originalFetch.apply(this, arguments);
         const url = (arguments[0] && typeof arguments[0] === 'string') ? arguments[0] : (arguments[0] && arguments[0].url ? arguments[0].url : "");
-        if (url && (url.includes('/cart/add') || url.includes('/cart/change') || url.includes('/cart/update') || url.includes('/cart/clear'))) {
+        if (url && (url.includes('cart/add') || url.includes('cart/change') || url.includes('cart/update') || url.includes('cart/clear'))) {
             setTimeout(syncCartState, 500);
         }
         return response;
@@ -81,7 +101,7 @@
       function newXHR() {
           const xhr = new originalXHR();
           xhr.addEventListener('load', function() {
-              if (xhr._url && (xhr._url.includes('/cart/add') || xhr._url.includes('/cart/change') || xhr._url.includes('/cart/update') || xhr._url.includes('/cart/clear'))) {
+              if (xhr._url && (xhr._url.includes('cart/add') || xhr._url.includes('cart/change') || xhr._url.includes('cart/update') || xhr._url.includes('cart/clear'))) {
                   setTimeout(syncCartState, 500);
               }
           });
