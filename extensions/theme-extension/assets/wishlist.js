@@ -153,19 +153,24 @@
         try {
           const enrichedItems = await Promise.all(items.map(async (item) => {
             try {
-              const pRes = await fetch('/products/' + item.product_handle + '.js');
+              const pRes = await fetch('/products/' + item.product_handle + '?variant=' + item.variantId);
               if (pRes.ok) {
-                const productData = await pRes.json();
-                const variant = productData.variants.find(v => v.id.toString() === item.variantId.toString());
-                if (variant) {
-                  item.price = variant.price; 
-                  item.available = variant.available;
-                } else {
-                  item.price = productData.price;
+                const htmlText = await pRes.text();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(htmlText, 'text/html');
+                
+                // Get the exact Liquid-rendered price HTML (including theme classes for sale/regular)
+                const priceEl = doc.querySelector('.price, .product__price, [data-price-wrapper], .product-single__price');
+                if (priceEl) {
+                    item.price_html_override = priceEl.outerHTML;
                 }
+                
+                // Determine availability from the add-to-cart button or sold-out classes
+                const submitBtn = doc.querySelector('.product-form__submit, [name="add"]');
+                item.available = submitBtn ? !submitBtn.disabled : true;
               }
             } catch(e) {
-              console.warn("Failed to fetch live product data for", item.product_handle);
+              console.warn("Failed to fetch live product HTML for", item.product_handle);
             }
             return item;
           }));
@@ -408,7 +413,9 @@
                             <div class="wishlist__content">
                                 <a href="/products/${data.product_handle}" class="wishlist__title">${data.product_title}</a>
                                 <p class="wishlist__variant-title">${data.title !== "Default Title" ? data.title : ""}</p>
-                                <div class="wishlist__price">${formatPrice(data.price)}</div>
+                                <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">
+                                    ${item.price_html_override ? item.price_html_override : `<div class="wishlist__price">${formatPrice(data.price)}</div>`}
+                                </div>
                                 ${buttonHtml}
                             </div>
                         </div>
