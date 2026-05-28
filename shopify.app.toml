@@ -2,7 +2,7 @@
 
 client_id = "e674df584cad658ea460c705efe5bdf3"
 name = "Wishlist Growth"
-application_url = "https://ctrl-annually-lawsuit-warranty.trycloudflare.com"
+application_url = "https://wishlistgrowth.webvory.com"
 embedded = true
 
 [access_scopes]
@@ -68,7 +68,7 @@ api_version = "2026-07"
 
 
 [auth]
-redirect_urls = [ "https://ctrl-annually-lawsuit-warranty.trycloudflare.com/api/auth" ]
+redirect_urls = [ "https://wishlistgrowth.webvory.com/api/auth" ]
 
 [build]
 automatically_update_urls_on_dev = true
