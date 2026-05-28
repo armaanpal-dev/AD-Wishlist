@@ -173,24 +173,40 @@
         try {
           const enrichedItems = await Promise.all(items.map(async (item) => {
             try {
-              const pRes = await fetch('/products/' + item.product_handle + '?variant=' + item.variantId);
+              const rootUrl = window.wishlist_root_url || '/';
+              const apiPrefix = rootUrl.endsWith('/') ? rootUrl : rootUrl + '/';
+              
+              // First get the JSON for the variant data (always works, but may be in base currency)
+              const pRes = await fetch(apiPrefix + 'products/' + item.product_handle + '.js');
               if (pRes.ok) {
-                const htmlText = await pRes.text();
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(htmlText, 'text/html');
-                
-                // Get the exact Liquid-rendered price HTML (including theme classes for sale/regular)
-                const priceEl = doc.querySelector('.price, .product__price, [data-price-wrapper], .product-single__price');
-                if (priceEl) {
-                    item.price_html_override = priceEl.outerHTML;
+                const productData = await pRes.json();
+                const variant = productData.variants.find(v => v.id.toString() === item.variantId.toString());
+                if (variant) {
+                  item.price = variant.price; 
+                  item.available = variant.available;
+                } else {
+                  item.price = productData.price;
                 }
-                
-                // Determine availability from the add-to-cart button or sold-out classes
-                const submitBtn = doc.querySelector('.product-form__submit, [name="add"]');
-                item.available = submitBtn ? !submitBtn.disabled : true;
               }
+
+              // Then safely fetch the localized HTML for the exact price string (Shopify Markets)
+              try {
+                const htmlRes = await fetch(apiPrefix + 'products/' + item.product_handle + '?variant=' + item.variantId);
+                if (htmlRes.ok) {
+                  const htmlText = await htmlRes.text();
+                  const parser = new DOMParser();
+                  const doc = parser.parseFromString(htmlText, 'text/html');
+                  
+                  // Safely find the main product info container ONLY, avoiding headers/footers/related products
+                  const mainInfo = doc.querySelector('.product__info-container, .product__info-wrapper, #ProductInfo, .product-single__meta, [data-section-type="product-template"], #MainContent, main');
+                  if (mainInfo) {
+                      const priceEl = mainInfo.querySelector('.price, .product__price, [data-price-wrapper], .product-single__price');
+                      if (priceEl) item.price_html_override = priceEl.outerHTML;
+                  }
+                }
+              } catch(e) { console.warn("Failed localized HTML fetch", e); }
             } catch(e) {
-              console.warn("Failed to fetch live product HTML for", item.product_handle);
+              console.warn("Failed to fetch live product data for", item.product_handle);
             }
             return item;
           }));
@@ -202,17 +218,8 @@
 
       renderWishlist(items);
 
-      // Trigger 3rd party currency converters to re-scan the DOM for new .money elements
-      setTimeout(() => {
-          if (typeof Currency !== 'undefined' && Currency.convertAll && window.shopCurrency) {
-              try { Currency.convertAll(window.shopCurrency, document.querySelector('[name=currencies]') ? document.querySelector('[name=currencies]').value : Currency.currentCurrency); } catch(e) {}
-          }
-          if (typeof doubly !== 'undefined' && doubly.init) {
-              try { doubly.init(); } catch(e) {}
-          }
-          document.dispatchEvent(new CustomEvent('currency:update'));
-          document.dispatchEvent(new CustomEvent('doubly:reload'));
-      }, 500);
+      // Trigger 3rd party currency converters immediately
+      setTimeout(triggerCurrencyApps, 500);
 
       // 4. Handle Shared Wishlist if present in URL
       handleSharedWishlist();
@@ -335,9 +342,39 @@
       currencyDisplay: 'narrowSymbol'
     }).format(priceInCents / 100);
     
-    // Wrap in money class for 3rd party currency converters
-    return `<span class="money" data-currency-${isoCode}="${formatted}">${formatted}</span>`;
+    // Include both money and price-item to cover all major currency apps.
+    // Wrap the raw amount so apps can parse it easily.
+    return `<span class="money price-item price-item--regular" data-currency="${isoCode}" data-currency-${isoCode}="${formatted}">${formatted}</span>`;
   }
+
+  // Helper to trigger 3rd party currency apps on our dynamic content
+  function triggerCurrencyApps() {
+      if (typeof Currency !== 'undefined' && Currency.convertAll && window.shopCurrency) {
+          try { 
+              let targetCurrency = Currency.currentCurrency;
+              const picker = document.querySelector('[name=currencies]');
+              if (picker) targetCurrency = picker.value;
+              Currency.convertAll(window.shopCurrency, targetCurrency); 
+          } catch(e) {}
+      }
+      if (typeof doubly !== 'undefined' && doubly.init) {
+          try { doubly.init(); } catch(e) {}
+      }
+      document.dispatchEvent(new CustomEvent('currency:update'));
+      document.dispatchEvent(new CustomEvent('doubly:reload'));
+  }
+
+  // 3rd party currency apps often cache DOM elements on load.
+  // When the user changes the dropdown, they don't know about our dynamically injected wishlist prices.
+  // This mutation observer watches for changes on the body (like class="currency-sar") or currency pickers
+  // to forcefully re-trigger conversion on our wishlist.
+  document.addEventListener('click', (e) => {
+      // If user clicks anything resembling a currency/country dropdown
+      if (e.target.closest('select') || e.target.closest('.disclosure') || e.target.closest('.currency-picker') || e.target.closest('form[action="/localization"]')) {
+          setTimeout(triggerCurrencyApps, 500);
+          setTimeout(triggerCurrencyApps, 1500);
+      }
+  });
 
   function formatImageUrl(url) {
     if (!url)

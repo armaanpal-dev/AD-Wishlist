@@ -18,6 +18,7 @@
     window.wishlist_shop_domain = "{{ shop.permanent_domain }}";
     window.wishlist_currency_iso = "{{ cart.currency.iso_code }}";
     window.wishlist_locale_iso = "{{ request.locale.iso_code }}";
+    window.wishlist_root_url = "{{ routes.root_url }}";
     window.wishlist_is_primary_locale = {{ request.locale.primary }};
     window.wishlist_translations = {
       pdp_btn: "{{ 'wishlist.pdp_btn' | t | escape }}",
