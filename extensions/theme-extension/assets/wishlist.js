@@ -1,7 +1,7 @@
 (function () {
   const WISHLIST_KEY = "shopify_wishlist";
   const SESSION_KEY = "wishlist_session_id";
-  const APP_URL = "https://wishlistgrowth.webvory.com";
+  const APP_URL = "https://ctrl-annually-lawsuit-warranty.trycloudflare.com";
   const SHOP =
     window.wishlist_shop_domain ||
     (window.Shopify && window.Shopify.shop) ||
@@ -148,27 +148,37 @@
     }
   };
 
-  // Attach event listener to the floating share button
   document.addEventListener("DOMContentLoaded", () => {
   // Fix for Dawn/Horizon themes: Injecting HTML via JS often breaks <link media="print" onload="...">
-  // and custom pages (/pages/...) often return broken cart-drawer sections.
   if (window.location.pathname.includes('/pages/')) {
-      // 1. Force all cart AJAX requests to fetch sections from the homepage (pristine layout)
+      // 1. Force all cart AJAX requests to fetch sections from a page that definitely has the perfect cart-drawer (like /collections/all)
       const originalFetch = window.fetch;
       window.fetch = async function() {
           const url = arguments[0];
           if (url && typeof url === 'string' && (url.includes('/cart/change') || url.includes('/cart/add') || url.includes('/cart/update'))) {
-              if (arguments[1] && arguments[1].body && arguments[1].body instanceof FormData) {
-                  arguments[1].body.set('sections_url', '/');
+              if (arguments[1] && arguments[1].body) {
+                  if (arguments[1].body instanceof FormData) {
+                      arguments[1].body.set('sections_url', '/collections/all');
+                  } else if (typeof arguments[1].body === 'string') {
+                      try {
+                          let json = JSON.parse(arguments[1].body);
+                          if (json.sections || json.sections_url) {
+                              json.sections_url = '/collections/all';
+                              arguments[1].body = JSON.stringify(json);
+                          }
+                      } catch(e) {}
+                  }
               }
           }
           return originalFetch.apply(this, arguments);
       };
 
-      // 2. Fix unstyled CSS links
+      // 2. Fix all unstyled CSS links injected by Shopify Section API
       setInterval(() => {
-          document.querySelectorAll('link[media="print"][href*="cart"]').forEach(link => {
-              link.media = 'all';
+          document.querySelectorAll('link[media="print"]').forEach(link => {
+              if (link.href && (link.href.includes('cart') || link.href.includes('component'))) {
+                  link.media = 'all';
+              }
           });
       }, 500);
   }
@@ -251,6 +261,14 @@
             buttonHtml = `
               <button class="wishlist__add-to-cart sold-out" disabled>
                 ${soldOut}
+              </button>
+            `;
+          } else if (customConfig.storeType === 'wholesale' && !CUSTOMER_ID) {
+            buttonHtml = `
+              <button class="wishlist__add-to-cart" 
+                  style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
+                  onclick="window.location.href='/account/login'">
+                  LogIn to add to cart
               </button>
             `;
           } else {
@@ -349,7 +367,7 @@
           try {
             const sections = cartComponent.getSectionsToRender().map(s => s.id);
             formData.append('sections', sections.join(','));
-            const safeUrl = window.location.pathname.includes('/pages/') ? '/' : window.location.pathname;
+            const safeUrl = window.location.pathname.includes('/pages/') ? '/collections/all' : window.location.pathname;
             formData.append('sections_url', safeUrl);
           } catch(e) {}
         }

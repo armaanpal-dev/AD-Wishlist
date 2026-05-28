@@ -55,6 +55,7 @@ export const loader = async ({ request }) => {
       productCardBorderStyle: "solid",
       productCardBorderWidth: 1,
       productCardBorderRadius: 8,
+      storeType: "retail",
     },
   };
 };
@@ -99,6 +100,7 @@ export const action = async ({ request }) => {
       productCardBorderStyle: data.productCardBorderStyle,
       productCardBorderWidth: parseInt(data.productCardBorderWidth, 10) || 0,
       productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
+      storeType: data.storeType || "retail",
     },
     create: {
       shop: session.shop,
@@ -128,6 +130,7 @@ export const action = async ({ request }) => {
       productCardBorderStyle: data.productCardBorderStyle || "solid",
       productCardBorderWidth: parseInt(data.productCardBorderWidth, 10) || 0,
       productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
+      storeType: data.storeType || "retail",
     },
   });
 
@@ -273,6 +276,22 @@ export default function Customization() {
             
             {/* Left Column */}
             <s-stack direction="block" gap="loose">
+              {/* 0. General Settings Section */}
+              <s-section heading="General Settings">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">
+                  <s-stack direction="block" gap="base">
+                    <SelectField 
+                      label="Type of Store" 
+                      name="storeType" 
+                      value={formState.storeType || "retail"} 
+                      onChange={handleFieldChange} 
+                      options={[{ label: 'Retail', value: 'retail' }, { label: 'Wholesale (B2B)', value: 'wholesale' }]} 
+                    />
+                    <s-text color="subdued" variant="body-sm">If Wholesale is selected, users who are not logged in will be prompted to "LogIn to add to cart" on the wishlist page.</s-text>
+                  </s-stack>
+                </s-box>
+              </s-section>
+
               {/* 1. Product Cards Section */}
               <s-section heading="Product Cards Customization">
                 <s-box padding="base" background="surface" borderWidth="base" borderRadius="base">

@@ -1,4 +1,24 @@
+<!-- Ensure cart drawer CSS is loaded on custom pages -->
+{{ 'component-cart-drawer.css' | asset_url | stylesheet_tag }}
+{{ 'component-cart.css' | asset_url | stylesheet_tag }}
+{{ 'component-totals.css' | asset_url | stylesheet_tag }}
+{{ 'component-price.css' | asset_url | stylesheet_tag }}
+{{ 'component-discounts.css' | asset_url | stylesheet_tag }}
+
 <style id="wishlist-custom-styles">
+  /* Force the tax note to display properly on custom pages */
+  .cart-drawer .tax-note {
+    display: block !important;
+    text-align: left !important;
+    font-size: 1.3rem !important;
+    color: rgba(var(--color-foreground, 0, 0, 0), 0.75) !important;
+    margin-top: 1rem !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    height: auto !important;
+    line-height: 1.5 !important;
+  }
+
   :root {
     --wishlist-card-icon-color: #ff4d4d;
     --wishlist-header-icon-color: #ffffff;
@@ -59,6 +79,7 @@
   .product__info-wrapper .wishlist-btn-container {
     display: none !important;
   }
+
 </style>
 
 <script>
@@ -112,7 +133,7 @@
       const WISHLIST_KEY = 'shopify_wishlist';
       const SESSION_KEY = 'wishlist_session_id';
       const WISHLIST_PAGE_HANDLE = 'wishlist';
-      const APP_URL = 'https://wishlistgrowth.webvory.com';
+      const APP_URL = 'https://ctrl-annually-lawsuit-warranty.trycloudflare.com';
 
       // --- Session Management ---
       const getSessionId = () => {
@@ -246,8 +267,8 @@
          const wishlistLink = document.createElement('a');
          wishlistLink.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
          wishlistLink.className = 'header__icon header__icon--wishlist';
-         wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; padding: 4px; margin: 0 2px; color: inherit; cursor: pointer; text-decoration: none;';
-         wishlistLink.innerHTML = `<svg style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor;" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: -2px; right: -6px; background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 16px; height: 16px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 1px solid white;">0</span>`;
+         wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; padding: 4px; margin: 0 2px; color: inherit; cursor: pointer; text-decoration: none; overflow: visible !important;';
+         wishlistLink.innerHTML = `<svg style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; overflow: visible;" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: -4px; right: -4px; background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 2px solid var(--color-background, #fff); box-sizing: border-box;">0</span>`;
          wishlistLink.addEventListener('click', async (e) => {
             e.preventDefault();
             try {
