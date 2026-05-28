@@ -56,6 +56,7 @@ export const loader = async ({ request }) => {
       productCardBorderWidth: 1,
       productCardBorderRadius: 8,
       storeType: "retail",
+      allowCustomer: "",
     },
   };
 };
@@ -101,6 +102,7 @@ export const action = async ({ request }) => {
       productCardBorderWidth: parseInt(data.productCardBorderWidth, 10) || 0,
       productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
       storeType: data.storeType || "retail",
+      allowCustomer: data.allowCustomer || "",
     },
     create: {
       shop: session.shop,
@@ -131,6 +133,7 @@ export const action = async ({ request }) => {
       productCardBorderWidth: parseInt(data.productCardBorderWidth, 10) || 0,
       productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
       storeType: data.storeType || "retail",
+      allowCustomer: data.allowCustomer || "",
     },
   });
 
@@ -288,7 +291,17 @@ export default function Customization() {
                       onChange={handleFieldChange} 
                       options={[{ label: 'Retail', value: 'retail' }, { label: 'Wholesale (B2B)', value: 'wholesale' }]} 
                     />
-                    <s-text color="subdued" variant="body-sm">If Wholesale is selected, users who are not logged in will be prompted to "LogIn to add to cart" on the wishlist page.</s-text>
+                    {formState.storeType === 'wholesale' && (
+                      <>
+                        <s-text color="subdued" variant="body-sm">If Wholesale is selected, users who are not logged in will be prompted to "LogIn to add to cart" on the wishlist page.</s-text>
+                        <TagsField 
+                          label="Customer Tags" 
+                          name="allowCustomer" 
+                          value={formState.allowCustomer || "[]"} 
+                          onChange={handleFieldChange} 
+                        />
+                      </>
+                    )}
                   </s-stack>
                 </s-box>
               </s-section>
@@ -499,6 +512,88 @@ const SelectField = ({ label, name, value, options, onChange }) => (
     </select>
   </div>
 );
+
+const TagsField = ({ label, name, value, onChange }) => {
+  const [inputValue, setInputValue] = useState("");
+  
+  let tags = [];
+  try {
+    tags = (value && value.startsWith('[')) ? JSON.parse(value) : (value ? value.split(',').filter(Boolean) : []);
+  } catch(e) {
+    tags = [];
+  }
+
+  const handleAddTag = () => {
+    const newTag = inputValue.trim();
+    if (newTag && !tags.includes(newTag)) {
+      const newTags = [...tags, newTag];
+      onChange(name, JSON.stringify(newTags));
+    }
+    setInputValue("");
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      handleAddTag();
+    }
+  };
+
+  const removeTag = (tagToRemove) => {
+    const newTags = tags.filter(tag => tag !== tagToRemove);
+    onChange(name, JSON.stringify(newTags));
+  };
+
+  return (
+    <div style={{ marginBottom: '16px' }}>
+      <label className="premium-label" htmlFor={name}>{label}</label>
+      <div style={{ position: 'relative', width: '250px' }}>
+        <input 
+          type="text" 
+          className="premium-input" 
+          value={inputValue} 
+          onChange={(e) => setInputValue(e.target.value)} 
+          onKeyDown={handleKeyDown}
+          style={{ width: '100%' }}
+        />
+        {inputValue.trim() !== "" && (
+          <div style={{
+            position: 'absolute', top: '100%', left: 0, right: 0, marginTop: '4px',
+            background: 'white', border: '1px solid #c9cccf', borderRadius: '6px', 
+            boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 10, padding: '4px'
+          }}>
+            <button 
+              type="button" 
+              onClick={handleAddTag}
+              style={{
+                width: '100%', textAlign: 'left', padding: '8px 12px', background: '#f4f6f8',
+                border: 'none', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px'
+              }}
+            >
+              <span style={{ fontSize: '18px', color: '#5c5f62', fontWeight: 'bold' }}>+</span>
+              <span style={{ fontSize: '14px' }}>Add <strong style={{color: '#202223'}}>{inputValue.trim()}</strong></span>
+            </button>
+          </div>
+        )}
+      </div>
+      <input type="hidden" name={name} value={value} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+        {tags.map(tag => (
+          <span key={tag} style={{ background: '#e3e3e3', padding: '4px 10px', borderRadius: '16px', display: 'flex', alignItems: 'center', fontSize: '13px' }}>
+            {tag} 
+            <button 
+              type="button" 
+              onClick={() => removeTag(tag)} 
+              style={{ background: 'none', border: 'none', marginLeft: '6px', cursor: 'pointer', padding: '0', fontSize: '14px', color: '#666' }}
+            >
+              &times;
+            </button>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 const PremiumStyles = () => (
   <style dangerouslySetInnerHTML={{__html: `

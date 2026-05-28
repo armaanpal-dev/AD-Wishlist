@@ -70,6 +70,7 @@
 <script>
     const getMyshopifyDomain = '{{ shop.permanent_domain }}' || 'unknown-shop';
     const customerId = '{{ customer.id }}' || null;
+  const customerTags = {{ customer.tags | json | default: '[]' }};
     window.wishlist_locale_iso = "{{ request.locale.iso_code }}";
     window.wishlist_is_primary_locale = {{ request.locale.primary }};
     window.wishlist_translations = {
@@ -84,6 +85,7 @@
     };
 
     console.log(customerId,"customer log in")
+    console.log(customerTags,"customer have tags")
     
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {

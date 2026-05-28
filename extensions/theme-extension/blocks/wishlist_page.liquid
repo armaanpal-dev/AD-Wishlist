@@ -14,6 +14,7 @@
 
 <script>
     window.wishlist_customer_id = "{{ customer.id }}";
+    window.wishlist_customer_tags = {{ customer.tags | json }} || [];
     window.wishlist_shop_domain = "{{ shop.permanent_domain }}";
     window.wishlist_currency_iso = "{{ cart.currency.iso_code }}";
     window.wishlist_locale_iso = "{{ request.locale.iso_code }}";

@@ -33,6 +33,19 @@
     }
     return customVal;
   }
+  function hasAllowedTag() {
+    if (!customConfig.allowCustomer) return false;
+    try {
+      const allowedTags = JSON.parse(customConfig.allowCustomer);
+      if (!Array.isArray(allowedTags) || allowedTags.length === 0) return false;
+      const customerTags = window.wishlist_customer_tags || [];
+      return customerTags.some(userTag => 
+        allowedTags.some(allowedTag => allowedTag.toLowerCase() === userTag.toLowerCase())
+      );
+    } catch(e) {
+      return false;
+    }
+  }
  
   async function fetchCustomization() {
     try {
@@ -258,6 +271,14 @@
                   style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
                   onclick="window.location.href='/account/login'">
                   LogIn to add to cart
+              </button>
+            `;
+          } else if (customConfig.storeType === 'wholesale' && CUSTOMER_ID && !hasAllowedTag()) {
+            buttonHtml = `
+              <button class="wishlist__add-to-cart" 
+                  style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
+                  onclick="window.location.href='/products/${data.product_handle}'">
+                  Quick View
               </button>
             `;
           } else {

@@ -162,6 +162,8 @@ model Customization {
   productCardBorderRadius     Int      @default(8)
   // Store Type
   storeType                   String   @default("retail")
+  // Customer Tags
+  allowCustomer               String   @default("")
   createdAt                   DateTime @default(now())
   updatedAt                   DateTime @updatedAt
 }
