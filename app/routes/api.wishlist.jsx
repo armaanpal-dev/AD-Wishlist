@@ -233,8 +233,8 @@ export async function action({ request }) {
             shop,
             wishlistId: wishlist.id,
             eventType: "REMOVE",
-            productId: productId.toString(),
-            variantId: variantId.toString(),
+            productId: productId ? productId.toString() : "",
+            variantId: variantId ? variantId.toString() : "",
           }
         });
       } else if (status === "cart_add") {
