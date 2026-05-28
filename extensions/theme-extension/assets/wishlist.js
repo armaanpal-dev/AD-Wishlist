@@ -84,9 +84,39 @@
       );
       const data = await res.json();
       currentWishlistId = data.wishlistId;
-      renderWishlist(data.items || []);
+      
+      let items = data.items || [];
 
-      // 3. Handle Shared Wishlist if present in URL
+      // 3. Enrich items with live localized prices from Shopify
+      if (items.length > 0) {
+        try {
+          const enrichedItems = await Promise.all(items.map(async (item) => {
+            try {
+              const pRes = await fetch('/products/' + item.product_handle + '.js');
+              if (pRes.ok) {
+                const productData = await pRes.json();
+                const variant = productData.variants.find(v => v.id.toString() === item.variantId.toString());
+                if (variant) {
+                  item.price = variant.price; 
+                  item.available = variant.available;
+                } else {
+                  item.price = productData.price;
+                }
+              }
+            } catch(e) {
+              console.warn("Failed to fetch live product data for", item.product_handle);
+            }
+            return item;
+          }));
+          items = enrichedItems;
+        } catch(e) {
+          console.error("Enrichment error", e);
+        }
+      }
+
+      renderWishlist(items);
+
+      // 4. Handle Shared Wishlist if present in URL
       handleSharedWishlist();
     } catch (err) {
       console.error("Wishlist Fetch Error:", err);
@@ -201,11 +231,13 @@
   function formatPrice(priceInCents) {
     const isoCode = window.wishlist_currency_iso || "USD";
     const localeCode = window.wishlist_locale_iso || undefined;
-    return new Intl.NumberFormat(localeCode, {
+    const formatted = new Intl.NumberFormat(localeCode, {
       style: 'currency',
       currency: isoCode,
       currencyDisplay: 'narrowSymbol'
     }).format(priceInCents / 100);
+    
+    return `${formatted} ${isoCode}`;
   }
 
   function formatImageUrl(url) {
@@ -429,26 +461,10 @@
                 if (drawerItems) drawerItems.classList.add('is-empty');
             }
         } else {
-            // Other Themes: Dispatch standard events
-            fetch('/cart.js').then(r=>r.json()).then(cart => {
-                document.documentElement.dispatchEvent(new CustomEvent('cart:updated', { bubbles: true, detail: { cart } }));
-                document.documentElement.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true, detail: { cart } }));
-                window.dispatchEvent(new Event('cart:refresh'));
-                
-                if (!isInCart) {
-                    document.dispatchEvent(new CustomEvent('ajaxProduct:added', { detail: { product: cart } }));
-                    document.dispatchEvent(new CustomEvent('cart:build', { bubbles: true }));
-                    document.dispatchEvent(new CustomEvent('cart:open', { bubbles: true }));
-                    
-                    // Force open the cart drawer if available
-                    setTimeout(() => {
-                        const cartIcon = document.querySelector('a[href*="cart"], button[aria-controls*="cart"], button[class*="cart"], .cart-icon, .header__icon--cart, .site-header__cart, .header-cart');
-                        if (cartIcon && !document.querySelector('.drawer.is-open, .cart-drawer.is-active, .cart-drawer.is-open')) {
-                            cartIcon.click();
-                        }
-                    }, 100);
-                }
-            });
+            // Fallback for custom/premium themes:
+            // Since proprietary themes have custom cart drawer logic that we cannot reliably trigger via JS,
+            // the safest and most accurate way to update the header cart count and drawer state is a page reload.
+            window.location.reload();
         }
       } else {
         throw new Error("Cart Update Failed");
