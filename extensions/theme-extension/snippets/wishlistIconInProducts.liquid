@@ -85,7 +85,7 @@
     };
 
     console.log(customerId,"customer log in")
-   console.log("hello sahjad y")
+   console.log("hello sahjad ccc")
     
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -330,11 +330,11 @@
         });
         let productForm = document.querySelector('.product-form__buttons');
         if (!productForm) {
-            const addBtn = document.querySelector('button[name="add"], button.add-to-cart, .product-form__submit, form[action*="/cart/add"] button[type="submit"]');
+            const addBtn = document.querySelector('button[name="add"], button.add-to-cart, .product-form__submit, form[action*="/cart/add"] button[type="submit"], .bulk-add-btn, .js-bulk-add-btn');
             if (addBtn) {
                 productForm = addBtn.parentNode;
             } else {
-                productForm = document.querySelector('form[action*="/cart/add"]');
+                productForm = document.querySelector('form[action*="/cart/add"], product-form');
             }
         }
         
@@ -373,23 +373,36 @@
         const handle = btn.closest('[data-product-id]').getAttribute('data-product-id');
         let variantData = pageDataMap[handle];
         
-        // --- Dynamic Variant Selection for Product Page ---
+        // --- Dynamic Variant Selection ---
         let currentVariantId = null;
-        if (window.location.pathname.includes('/products/')) {
+
+        // 1. Check if clicked on a Collection Card with Swatches (URL has variant=)
+        const card = btn.closest('.card-wrapper, .card__inner, .product-card, .grid-view-item, .product-item, .grid-product');
+        if (card) {
+            const link = card.querySelector('a[href*="/products/"][href*="variant="]');
+            if (link) {
+                const v = new URLSearchParams(link.href.split('?')[1]).get('variant');
+                if (v) currentVariantId = v;
+            }
+        }
+        
+        // 2. Check if clicked on Product Page
+        if (!currentVariantId && window.location.pathname.includes('/products/')) {
             const pageHandle = window.location.pathname.split('/products/')[1]?.split('?')[0];
             // Only use dynamic selection if this button belongs to the main product on the page
             if (handle === pageHandle) {
                 const urlParams = new URLSearchParams(window.location.search);
                 currentVariantId = urlParams.get('variant');
+                
                 if (!currentVariantId) {
-                    const form = btn.closest('form');
+                    const form = btn.closest('form, product-form');
                     if (form) {
-                        const idInput = form.querySelector('input[name="id"], select[name="id"]');
+                        const idInput = form.querySelector('input[name="id"], select[name="id"], input[name="variant_id"], input[name*="[id]"]');
                         if (idInput) currentVariantId = idInput.value;
                     }
                 }
                 if (!currentVariantId) {
-                    const globalInput = document.querySelector('input[name="id"], select[name="id"]');
+                    const globalInput = document.querySelector('input[name="id"], select[name="id"], input[name="variant_id"], input[name*="[id]"]');
                     if (globalInput) currentVariantId = globalInput.value;
                 }
             }
