@@ -38,15 +38,24 @@ export const loader = async ({ request }) => {
       pdpBtnBgColor: "#000000",
       pdpBtnTextColor: "#ffffff",
       wishlistPageTitle: "My Wishlist",
+      wishlistPageTitleAlignment: "center",
       wishlistPageFont: "inherit",
       wishlistPageBtnLabel: "Add to Cart",
       wishlistPageAddedBtnLabel: "Added to Cart",
       wishlistPageBtnBgColor: "#000000",
-      wishlistPageAddedBtnBgColor: "#4CAF50",
       wishlistPageBtnTextColor: "#ffffff",
       wishlistPageRemoveIconColor: "#ff4d4d",
+      emptyWishlistText: "Your wishlist is empty.",
+      emptyWishlistTextColor: "#555555",
+      shopNowBtnText: "Shop Now",
+      shopNowBtnUrl: "/collections/all",
+      shopNowBtnBgColor: "#000000",
+      shopNowBtnTextColor: "#ffffff",
       shareBtnBgColor: "#000000",
       shareBtnIconColor: "#ffffff",
+      shareBtnPosition: "bottom-right",
+      shareBtnOffsetX: 30,
+      shareBtnOffsetY: 30,
       productCardGridGap: 5,
       productCardGridMobile: 2,
       productCardGridTablet: 3,
@@ -84,15 +93,24 @@ export const action = async ({ request }) => {
       pdpBtnBgColor: data.pdpBtnBgColor,
       pdpBtnTextColor: data.pdpBtnTextColor,
       wishlistPageTitle: data.wishlistPageTitle,
+      wishlistPageTitleAlignment: data.wishlistPageTitleAlignment,
       wishlistPageFont: data.wishlistPageFont,
       wishlistPageBtnLabel: data.wishlistPageBtnLabel,
       wishlistPageAddedBtnLabel: data.wishlistPageAddedBtnLabel,
       wishlistPageBtnBgColor: data.wishlistPageBtnBgColor,
-      wishlistPageAddedBtnBgColor: data.wishlistPageAddedBtnBgColor,
       wishlistPageBtnTextColor: data.wishlistPageBtnTextColor,
       wishlistPageRemoveIconColor: data.wishlistPageRemoveIconColor,
-      shareBtnBgColor: data.shareBtnBgColor,
+      emptyWishlistText: data.emptyWishlistText,
+      emptyWishlistTextColor: data.emptyWishlistTextColor,
+      shopNowBtnText: data.shopNowBtnText,
+      shopNowBtnUrl: data.shopNowBtnUrl,
+      shopNowBtnBgColor: data.shopNowBtnBgColor,
+      shopNowBtnTextColor: data.shopNowBtnTextColor,
+      wishlistPageRemoveIconColor: data.wishlistPageRemoveIconColor,
       shareBtnIconColor: data.shareBtnIconColor,
+      shareBtnPosition: data.shareBtnPosition,
+      shareBtnOffsetX: parseInt(data.shareBtnOffsetX, 10) || 30,
+      shareBtnOffsetY: parseInt(data.shareBtnOffsetY, 10) || 30,
       productCardGridGap: parseInt(data.productCardGridGap, 10) || 5,
       productCardGridMobile: parseInt(data.productCardGridMobile, 10) || 2,
       productCardGridTablet: parseInt(data.productCardGridTablet, 10) || 3,
@@ -115,15 +133,24 @@ export const action = async ({ request }) => {
       pdpBtnBgColor: data.pdpBtnBgColor,
       pdpBtnTextColor: data.pdpBtnTextColor,
       wishlistPageTitle: data.wishlistPageTitle,
+      wishlistPageTitleAlignment: data.wishlistPageTitleAlignment,
       wishlistPageFont: data.wishlistPageFont,
       wishlistPageBtnLabel: data.wishlistPageBtnLabel,
       wishlistPageAddedBtnLabel: data.wishlistPageAddedBtnLabel,
       wishlistPageBtnBgColor: data.wishlistPageBtnBgColor,
-      wishlistPageAddedBtnBgColor: data.wishlistPageAddedBtnBgColor,
       wishlistPageBtnTextColor: data.wishlistPageBtnTextColor,
       wishlistPageRemoveIconColor: data.wishlistPageRemoveIconColor,
-      shareBtnBgColor: data.shareBtnBgColor,
+      emptyWishlistText: data.emptyWishlistText,
+      emptyWishlistTextColor: data.emptyWishlistTextColor,
+      shopNowBtnText: data.shopNowBtnText,
+      shopNowBtnUrl: data.shopNowBtnUrl,
+      shopNowBtnBgColor: data.shopNowBtnBgColor,
+      shopNowBtnTextColor: data.shopNowBtnTextColor,
+      wishlistPageRemoveIconColor: data.wishlistPageRemoveIconColor,
       shareBtnIconColor: data.shareBtnIconColor,
+      shareBtnPosition: data.shareBtnPosition || "bottom-right",
+      shareBtnOffsetX: parseInt(data.shareBtnOffsetX, 10) || 30,
+      shareBtnOffsetY: parseInt(data.shareBtnOffsetY, 10) || 30,
       productCardGridGap: parseInt(data.productCardGridGap, 10) || 5,
       productCardGridMobile: parseInt(data.productCardGridMobile, 10) || 2,
       productCardGridTablet: parseInt(data.productCardGridTablet, 10) || 3,
@@ -173,15 +200,24 @@ export default function Customization() {
       pdpBtnBgColor: "#000000",
       pdpBtnTextColor: "#ffffff",
       wishlistPageTitle: "My Wishlist",
+      wishlistPageTitleAlignment: "center",
       wishlistPageFont: "inherit",
       wishlistPageBtnLabel: "Add to Cart",
       wishlistPageAddedBtnLabel: "Added to Cart",
       wishlistPageBtnBgColor: "#000000",
-      wishlistPageAddedBtnBgColor: "#4CAF50",
       wishlistPageBtnTextColor: "#ffffff",
       wishlistPageRemoveIconColor: "#ff4d4d",
-      shareBtnBgColor: "#000000",
+      emptyWishlistText: "Your wishlist is empty.",
+      emptyWishlistTextColor: "#555555",
+      shopNowBtnText: "Shop Now",
+      shopNowBtnUrl: "/collections/all",
+      shopNowBtnBgColor: "#000000",
+      shopNowBtnTextColor: "#ffffff",
+      wishlistPageRemoveIconColor: "#ff4d4d",
       shareBtnIconColor: "#ffffff",
+      shareBtnPosition: "bottom-right",
+      shareBtnOffsetX: 30,
+      shareBtnOffsetY: 30,
       productCardGridGap: 5,
       productCardGridMobile: 2,
       productCardGridTablet: 3,
@@ -376,6 +412,17 @@ export default function Customization() {
                 <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
                   <s-stack direction="block" gap="base">
                     <TextField label="Wishlist Page Title" name="wishlistPageTitle" value={formState.wishlistPageTitle} onChange={handleFieldChange} />
+                    <SelectField
+                      label="Title Alignment"
+                      name="wishlistPageTitleAlignment"
+                      options={[
+                        {label: 'Left', value: 'left'},
+                        {label: 'Center', value: 'center'},
+                        {label: 'Right', value: 'right'}
+                      ]}
+                      onChange={handleFieldChange}
+                      value={formState.wishlistPageTitleAlignment}
+                    />
                     <SelectField 
                       label="Wishlist Page Font" 
                       name="wishlistPageFont" 
@@ -405,10 +452,44 @@ export default function Customization() {
                     
                     <s-divider />
                     
+                    <s-text weight="bold">Empty Wishlist State</s-text>
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <TextField label="Empty Wishlist Message" name="emptyWishlistText" value={formState.emptyWishlistText} onChange={handleFieldChange} />
+                      <ColorField label="Message Text Color" name="emptyWishlistTextColor" value={formState.emptyWishlistTextColor} onChange={handleFieldChange} />
+                    </s-stack>
+                    
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <TextField label="Shop Now Button Text" name="shopNowBtnText" value={formState.shopNowBtnText} onChange={handleFieldChange} />
+                      <TextField label="Shop Now Button URL" name="shopNowBtnUrl" value={formState.shopNowBtnUrl} onChange={handleFieldChange} />
+                    </s-stack>
+                    
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <ColorField label="Shop Now Button Background" name="shopNowBtnBgColor" value={formState.shopNowBtnBgColor} onChange={handleFieldChange} />
+                      <ColorField label="Shop Now Button Text Color" name="shopNowBtnTextColor" value={formState.shopNowBtnTextColor} onChange={handleFieldChange} />
+                    </s-stack>
+
+                    <s-divider />
+                    
                     <s-text weight="bold">Floating Share Button</s-text>
                     <s-stack direction="inline" gap="base" wrap="true">
                       <ColorField label="Share Button Background" name="shareBtnBgColor" value={formState.shareBtnBgColor} onChange={handleFieldChange} />
                       <ColorField label="Share Icon Color" name="shareBtnIconColor" value={formState.shareBtnIconColor} onChange={handleFieldChange} />
+                    </s-stack>
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <SelectField
+                        label="Button Position"
+                        name="shareBtnPosition"
+                        options={[
+                          {label: 'Bottom Right', value: 'bottom-right'},
+                          {label: 'Bottom Left', value: 'bottom-left'},
+                          {label: 'Top Right', value: 'top-right'},
+                          {label: 'Top Left', value: 'top-left'}
+                        ]}
+                        onChange={handleFieldChange}
+                        value={formState.shareBtnPosition}
+                      />
+                      <TextField type="number" label="Horizontal Margin (px)" name="shareBtnOffsetX" value={formState.shareBtnOffsetX.toString()} onChange={handleFieldChange} />
+                      <TextField type="number" label="Vertical Margin (px)" name="shareBtnOffsetY" value={formState.shareBtnOffsetY.toString()} onChange={handleFieldChange} />
                     </s-stack>
                   </s-stack>
                 </s-box>

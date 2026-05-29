@@ -189,8 +189,10 @@
 /* Floating Share Button */
 .wishlist__share-floating-btn {
   position: fixed;
-  bottom: 30px;
-  right: 30px;
+  top: var(--wishlist-share-top, auto);
+  bottom: var(--wishlist-share-bottom, 30px);
+  left: var(--wishlist-share-left, auto);
+  right: var(--wishlist-share-right, 30px);
   width: 56px;
   height: 56px;
   border-radius: 50%;

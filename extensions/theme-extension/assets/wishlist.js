@@ -14,12 +14,19 @@
   let currentWishlistId = null;
   let customConfig = {
     wishlistPageTitle: "My Wishlist",
+    wishlistPageTitleAlignment: "center",
     wishlistPageBtnLabel: "Add to Cart",
     wishlistPageAddedBtnLabel: "Added to Cart",
     wishlistPageBtnBgColor: "#000000",
     wishlistPageAddedBtnBgColor: "#4CAF50",
     wishlistPageBtnTextColor: "#ffffff",
-    wishlistPageRemoveIconColor: "#ff4d4d"
+    wishlistPageRemoveIconColor: "#ff4d4d",
+    emptyWishlistText: "Your wishlist is empty.",
+    emptyWishlistTextColor: "#555555",
+    shopNowBtnText: "Shop Now",
+    shopNowBtnUrl: "/collections/all",
+    shopNowBtnBgColor: "#000000",
+    shopNowBtnTextColor: "#ffffff"
   };
 
   function getTranslation(key, customVal) {
@@ -141,6 +148,16 @@
         root.style.setProperty('--wishlist-page-remove-color', data.wishlistPageRemoveIconColor);
         root.style.setProperty('--wishlist-share-bg', data.shareBtnBgColor);
         root.style.setProperty('--wishlist-share-icon', data.shareBtnIconColor);
+        
+        const pos = data.shareBtnPosition || 'bottom-right';
+        const offsetX = (data.shareBtnOffsetX !== undefined ? data.shareBtnOffsetX : 30) + 'px';
+        const offsetY = (data.shareBtnOffsetY !== undefined ? data.shareBtnOffsetY : 30) + 'px';
+        
+        if (pos.includes('top')) { root.style.setProperty('--wishlist-share-top', offsetY); root.style.setProperty('--wishlist-share-bottom', 'auto'); }
+        else { root.style.setProperty('--wishlist-share-bottom', offsetY); root.style.setProperty('--wishlist-share-top', 'auto'); }
+        
+        if (pos.includes('left')) { root.style.setProperty('--wishlist-share-left', offsetX); root.style.setProperty('--wishlist-share-right', 'auto'); }
+        else { root.style.setProperty('--wishlist-share-right', offsetX); root.style.setProperty('--wishlist-share-left', 'auto'); }
         root.style.setProperty('--wishlist-page-font', data.wishlistPageFont || 'inherit');
         root.style.setProperty('--grid-mobile', data.productCardGridMobile || 2);
         root.style.setProperty('--grid-tablet', data.productCardGridTablet || 3);
@@ -160,7 +177,7 @@
            const title = getTranslation('page_title', customConfig.wishlistPageTitle || 'My Wishlist');
            
            container.innerHTML = `
-              <header class="section-header text-center" style="margin-bottom: 30px;">
+              <header class="section-header" style="text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
                   <h1 class="wishlist__title-page">${title}</h1>
               </header>
               <div class="wishlist__grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px;">
@@ -181,22 +198,26 @@
       } catch (e) {}
     }
 
-    await fetchCustomization(); // Load styles first
     const sid = getSessionId();
+    let cartData = { items: [] };
+    let data = { items: [] };
+
     try {
-      // 1. Fetch Cart first to check for existing items and get the TRUE uncached currency
-      const cartRes = await fetch("/cart.js");
-      const cartData = await cartRes.json();
-      currentCartIds = cartData.items.map((item) => item.variant_id.toString());
+      // 1. Fetch Customization, Cart, and Wishlist concurrently!
+      const [cartRes, res, _] = await Promise.all([
+        fetch("/cart.js").then(r => r.json()).catch(() => ({ items: [] })),
+        fetch(`${APP_URL}/api/wishlist?shop=${SHOP}&customerId=${CUSTOMER_ID || ""}&sessionId=${sid || ""}`).then(r => r.json()).catch(() => ({ items: [] })),
+        fetchCustomization()
+      ]);
+
+      cartData = cartRes;
+      data = res;
+
+      currentCartIds = (cartData.items || []).map((item) => item.variant_id.toString());
       if (cartData.currency) {
           window.wishlist_currency_iso = cartData.currency;
       }
 
-      // 2. Fetch Wishlist
-      const res = await fetch(
-        `${APP_URL}/api/wishlist?shop=${SHOP}&customerId=${CUSTOMER_ID || ""}&sessionId=${sid || ""}`,
-      );
-      const data = await res.json();
       console.log("Full Wishlist JSON:", data);
       currentWishlistId = data.wishlistId;
       
@@ -207,12 +228,11 @@
         try {
           const rootUrl = window.wishlist_root_url || '/';
           const apiPrefix = rootUrl.endsWith('/') ? rootUrl : rootUrl + '/';
-          const countryParam = window.wishlist_country_iso ? '&country=' + window.wishlist_country_iso : '';
           
-          const enrichedItems = [];
-          for (const item of items) {
+          // Map over items to create an array of promises running concurrently
+          const enrichmentPromises = items.map(async (item) => {
             const handle = item.variantItem ? item.variantItem.product_handle : null;
-            if (!handle) continue; // Skip if no handle
+            if (!handle) return item;
             
             // Initialize with database values as fallback
             item.price = item.variantItem ? item.variantItem.price : undefined;
@@ -222,11 +242,15 @@
 
             try {
               let baseProductMinPrice = null;
-              // First get the JSON for the variant data (always works, but may be in base currency)
-              // IMPORTANT: Do NOT use apiPrefix here. Shopify .js endpoints don't support locale prefixes and return 404 HTML.
-              try {
-                const pRes = await fetch('/products/' + handle + '.js', { credentials: 'include' });
-                if (pRes.ok) {
+              
+              // Run the two product fetches (base data & localized price) in parallel
+              const [pRes, searchRes] = await Promise.all([
+                fetch('/products/' + handle + '.js', { credentials: 'include' }).catch(() => null),
+                fetch(apiPrefix + 'search/suggest.json?q=handle:' + handle + '&resources[type]=product', { credentials: 'include' }).catch(() => null)
+              ]);
+
+              if (pRes && pRes.ok) {
+                try {
                   const productData = await pRes.json();
                   baseProductMinPrice = productData.price; // Base minimum price in cents
                   const variant = productData.variants?.find(v => v.id.toString() === item.variantId.toString());
@@ -236,40 +260,35 @@
                   } else if (productData.price && !item.price) {
                     item.price = productData.price;
                   }
-                }
-              } catch(e) { console.warn("Failed to fetch/parse .js JSON for", handle, e); }
+                } catch(e) { console.warn("Failed to parse .js JSON for", handle, e); }
+              }
 
-              // Calculate Localized Market Price Ratio using Predictive Search API (natively localized, returns major units)
-              try {
-                const searchRes = await fetch(apiPrefix + 'search/suggest.json?q=handle:' + handle + '&resources[type]=product', { credentials: 'include' });
-                if (searchRes.ok) {
+              if (searchRes && searchRes.ok) {
+                try {
                   const searchJson = await searchRes.json();
                   const searchProduct = searchJson.resources?.results?.products?.[0];
-                  if (searchProduct) {
-                    if (searchProduct.price) {
-                      // searchProduct.price is in major units (e.g. "728.00" min price). Convert to cents.
-                      const localizedMinPriceCents = Math.round(parseFloat(searchProduct.price) * 100);
-                      if (!isNaN(localizedMinPriceCents)) {
-                        if (baseProductMinPrice && baseProductMinPrice > 0 && item.price) {
-                           // Calculate the market ratio (Localized Min Price / Base Min Price)
-                           // and apply it to the specific variant's base price to get the specific variant's localized price!
-                           const marketRatio = localizedMinPriceCents / baseProductMinPrice;
-                           item.price = Math.round(item.price * marketRatio);
-                        } else if (!item.price) {
-                           item.price = localizedMinPriceCents;
-                        }
+                  if (searchProduct && searchProduct.price) {
+                    const localizedMinPriceCents = Math.round(parseFloat(searchProduct.price) * 100);
+                    if (!isNaN(localizedMinPriceCents)) {
+                      if (baseProductMinPrice && baseProductMinPrice > 0 && item.price) {
+                         const marketRatio = localizedMinPriceCents / baseProductMinPrice;
+                         item.price = Math.round(item.price * marketRatio);
+                      } else if (!item.price) {
+                         item.price = localizedMinPriceCents;
                       }
                     }
                   }
-                }
-              } catch(e) { console.warn("Failed predictive search fetch"); }
+                } catch(e) { console.warn("Failed to parse predictive search JSON", e); }
+              }
             } catch(e) {
               console.warn("Failed to fetch live product data for", handle);
             }
             console.log(`[Wishlist Page] Resolved price for ${handle} variant ${item.variantId}:`, item.price);
-            enrichedItems.push(item);
-          }
-          items = enrichedItems;
+            return item;
+          });
+
+          // Await all enrichments simultaneously
+          items = await Promise.all(enrichmentPromises);
         } catch(e) {
           console.error("Enrichment error", e);
         }
@@ -458,20 +477,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const title = getTranslation('page_title', customConfig.wishlistPageTitle);
-    const emptyMsg = getTranslation('empty_message', 'Your wishlist is empty.');
-    const shopNow = getTranslation('shop_now', 'Shop Now');
+    const emptyMsg = getTranslation('empty_message', customConfig.emptyWishlistText || 'Your wishlist is empty.');
+    const shopNow = getTranslation('shop_now', customConfig.shopNowBtnText || 'Shop Now');
+    const shopNowUrl = customConfig.shopNowBtnUrl || '/collections/all';
+    const emptyTextColor = customConfig.emptyWishlistTextColor || '#555555';
+    const shopNowBg = customConfig.shopNowBtnBgColor || '#000000';
+    const shopNowText = customConfig.shopNowBtnTextColor || '#ffffff';
 
     if (!items || items.length === 0) {
       container.innerHTML = `
-            <header class="section-header text-center" style="margin-bottom: 30px;">
+            <header class="section-header" style="text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
                 <h1 class="wishlist__title-page">${title}</h1>
             </header>
-            <div class="wishlist__empty-message">${emptyMsg} <br><br> <a href="/collections/all" class="button button--primary">${shopNow}</a></div>`;
+            <div class="wishlist__empty-message" style="color: ${emptyTextColor};">${emptyMsg} <br><br> <a href="${shopNowUrl}" class="button button--primary" style="background-color: ${shopNowBg}; color: ${shopNowText}; border-color: ${shopNowBg};">${shopNow}</a></div>`;
       return;
     }
 
     container.innerHTML = `
-            <header class="section-header text-center" style="margin-bottom: 30px;">
+            <header class="section-header" style="text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
                 <h1 class="wishlist__title-page">${title}</h1>
             </header>
             <div class="wishlist__grid" style="--wishlist-card-border-color: ${customConfig.productCardBorderColor || '#e8e8e8'}; --wishlist-card-border-style: ${customConfig.productCardBorderStyle || 'solid'}; --wishlist-card-border-width: ${customConfig.productCardBorderWidth !== undefined ? customConfig.productCardBorderWidth : 1}px; --wishlist-card-border-radius: ${customConfig.productCardBorderRadius !== undefined ? customConfig.productCardBorderRadius : 8}px;">
@@ -526,7 +549,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                             </button>
                             <div class="wishlist__image-wrapper">
-                                <img src="${imgSrc}" class="wishlist__image" alt="${data.product_title}">
+                                <img src="${imgSrc}" class="wishlist__image" alt="${data.product_title}" loading="lazy">
                             </div>
                             <div class="wishlist__content">
                                 <a href="/products/${data.product_handle}" class="wishlist__title">${data.product_title}</a>
@@ -568,7 +591,30 @@ document.addEventListener("DOMContentLoaded", () => {
       localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist));
       window.dispatchEvent(new CustomEvent("wishlist:changed"));
 
-      fetchWishlist(); // Re-render
+      // Instantly remove from UI instead of reloading everything
+      if (itemEl) {
+        itemEl.remove();
+      }
+
+      // If no items left, show the empty message
+      if (wishlist.length === 0) {
+        const container = document.getElementById("wishlist-grid-container");
+        if (container) {
+          const title = getTranslation('page_title', customConfig.wishlistPageTitle || 'My Wishlist');
+          const emptyMsg = getTranslation('empty_message', customConfig.emptyWishlistText || 'Your wishlist is empty.');
+          const shopNow = getTranslation('shop_now', customConfig.shopNowBtnText || 'Shop Now');
+          const shopNowUrl = customConfig.shopNowBtnUrl || '/collections/all';
+          const emptyTextColor = customConfig.emptyWishlistTextColor || '#555555';
+          const shopNowBg = customConfig.shopNowBtnBgColor || '#000000';
+          const shopNowText = customConfig.shopNowBtnTextColor || '#ffffff';
+
+          container.innerHTML = `
+            <header class="section-header" style="text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
+                <h1 class="wishlist__title-page">${title}</h1>
+            </header>
+            <div class="wishlist__empty-message" style="color: ${emptyTextColor};">${emptyMsg} <br><br> <a href="${shopNowUrl}" class="button button--primary" style="background-color: ${shopNowBg}; color: ${shopNowText}; border-color: ${shopNowBg};">${shopNow}</a></div>`;
+        }
+      }
     } catch (err) {
       console.error("Remove Error:", err);
       if (itemEl) itemEl.style.opacity = "1";
