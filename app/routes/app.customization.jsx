@@ -644,12 +644,22 @@ const PremiumStyles = () => (
       box-shadow: 0 3px 8px rgba(0,0,0,0.2);
     }
     .color-swatch input[type="color"] {
-      width: 150%;
-      height: 150%;
+      width: 200%;
+      height: 200%;
       padding: 0;
       border: none;
       background: none;
       cursor: pointer;
+      -webkit-appearance: none;
+    }
+    .color-swatch input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    .color-swatch input[type="color"]::-webkit-color-swatch {
+      border: none;
+    }
+    .color-swatch input[type="color"]::-moz-color-swatch {
+      border: none;
     }
     .hex-input {
       width: 90px;
