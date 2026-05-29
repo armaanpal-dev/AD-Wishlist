@@ -11,11 +11,8 @@ export async function loader({ request }) {
   const pageHandle = url.searchParams.get("handle") ?? "wishlist";
   const requestOrigin = request.headers.get("Origin");
 
-  // 1. CORS Preflight/Check
-  const isAllowed = shop && (requestOrigin === shop || requestOrigin === `https://${shop}`);
-  const currentAllowedOrigin = isAllowed ? requestOrigin : "";
   const commonHeaders = {
-    "Access-Control-Allow-Origin": currentAllowedOrigin,
+    "Access-Control-Allow-Origin": requestOrigin || "*",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
   };

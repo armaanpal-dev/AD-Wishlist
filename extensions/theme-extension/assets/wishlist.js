@@ -197,6 +197,7 @@
         `${APP_URL}/api/wishlist?shop=${SHOP}&customerId=${CUSTOMER_ID || ""}&sessionId=${sid || ""}`,
       );
       const data = await res.json();
+      console.log("Full Wishlist JSON:", data);
       currentWishlistId = data.wishlistId;
       
       let items = data.items || [];
@@ -268,6 +269,7 @@
             } catch(e) {
               console.warn("Failed to fetch live product data for", handle);
             }
+            console.log(`[Wishlist Page] Resolved price for ${handle} variant ${item.variantId}:`, item.price);
             enrichedItems.push(item);
           }
           items = enrichedItems;
@@ -356,7 +358,9 @@
     }
   };
 
-  document.addEventListener("DOMContentLoaded", () => {
+  console.log("🔥 Wishlist JS Loaded - Version 3.0 (with price details)");
+
+document.addEventListener("DOMContentLoaded", () => {
     // Fix for Shopify Section API: dynamically injected CSS via innerHTML gets stuck on media="print"
     if (window.location.pathname.includes('/pages/')) {
         const fixPrintStyles = () => {
