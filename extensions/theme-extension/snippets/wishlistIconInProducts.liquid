@@ -430,18 +430,23 @@
 
             let handle = window.location.pathname.split('/products/')[1]?.split('?')[0];
 
+            // Check if this addBtn is inside a standard collection card
+            const isCard = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item');
+            const isModal = addBtn.closest('.quick-add-modal, .quickview, [id^="QuickAdd"], [id^="BulkGrid-quickadd"], .modal, dialog');
+            const isFeaturedProduct = addBtn.closest('.featured-product, .product-section, .shopify-section-main-product');
+
+            // If it's a card but not a modal, don't inject the big button (cards already have the top-right heart icon)
+            if (isCard && !isModal && !isFeaturedProduct && !window.location.pathname.includes('/products/')) {
+                return;
+            }
+
             // If not a direct product page, look inside the modal or container
             if (!handle || window.location.pathname === '/' || !window.location.pathname.includes('/products/')) {
-                const modal = addBtn.closest('.quick-add-modal, .quickview, [id^="QuickAdd"], [id^="BulkGrid-quickadd"], .modal, dialog');
-                if (modal) {
-                    const link = modal.querySelector('a[href*="/products/"]');
+                if (isModal) {
+                    const link = isModal.querySelector('a[href*="/products/"]');
                     if (link) handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
-                }
-            }
-            if (!handle) {
-                const wrapper = addBtn.closest('.card-wrapper, .product, .product-section, .shopify-section, .grid-item');
-                if (wrapper) {
-                    const link = wrapper.querySelector('a[href*="/products/"]');
+                } else if (isFeaturedProduct) {
+                    const link = isFeaturedProduct.querySelector('a[href*="/products/"]');
                     if (link) handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
                 }
             }
