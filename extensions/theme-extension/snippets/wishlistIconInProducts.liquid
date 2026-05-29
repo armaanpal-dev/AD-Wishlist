@@ -85,7 +85,7 @@
     };
 
     console.log(customerId,"customer log in")
-   console.log("hello sahjad")
+   console.log("hello sahjad y")
     
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -360,13 +360,21 @@
         // --- Dynamic Variant Selection for Product Page ---
         let currentVariantId = null;
         if (window.location.pathname.includes('/products/')) {
-            const urlParams = new URLSearchParams(window.location.search);
-            currentVariantId = urlParams.get('variant');
-            if (!currentVariantId) {
-                const form = btn.closest('form[action*="/cart/add"]');
-                if (form) {
-                    const idInput = form.querySelector('input[name="id"]');
-                    if (idInput) currentVariantId = idInput.value;
+            const pageHandle = window.location.pathname.split('/products/')[1]?.split('?')[0];
+            // Only use dynamic selection if this button belongs to the main product on the page
+            if (handle === pageHandle) {
+                const urlParams = new URLSearchParams(window.location.search);
+                currentVariantId = urlParams.get('variant');
+                if (!currentVariantId) {
+                    const form = btn.closest('form');
+                    if (form) {
+                        const idInput = form.querySelector('input[name="id"], select[name="id"]');
+                        if (idInput) currentVariantId = idInput.value;
+                    }
+                }
+                if (!currentVariantId) {
+                    const globalInput = document.querySelector('input[name="id"], select[name="id"]');
+                    if (globalInput) currentVariantId = globalInput.value;
                 }
             }
         }

@@ -260,9 +260,6 @@
                         }
                       }
                     }
-                    if (searchProduct.available !== undefined) {
-                      item.available = searchProduct.available;
-                    }
                   }
                 }
               } catch(e) { console.warn("Failed predictive search fetch"); }
@@ -669,10 +666,21 @@ document.addEventListener("DOMContentLoaded", () => {
             window.location.reload();
         }
       } else {
-        throw new Error("Cart Update Failed");
+        let errDesc = "Cart Update Failed";
+        try {
+           const errData = await response.json();
+           if (errData.description) errDesc = errData.description;
+        } catch(e) {}
+        throw new Error(errDesc);
       }
     } catch (err) {
       console.error("Cart Toggle Error:", err);
+      if (err.message && err.message.toLowerCase().includes("sold out")) {
+          btn.innerText = getTranslation('sold_out', 'Sold out');
+          btn.classList.add('sold-out');
+          btn.disabled = true;
+          return;
+      }
       btn.innerText = "Error";
       setTimeout(() => {
         btn.disabled = false;
