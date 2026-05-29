@@ -154,10 +154,13 @@
     await fetchCustomization(); // Load styles first
     const sid = getSessionId();
     try {
-      // 1. Fetch Cart first to check for existing items
+      // 1. Fetch Cart first to check for existing items and get the TRUE uncached currency
       const cartRes = await fetch("/cart.js");
       const cartData = await cartRes.json();
       currentCartIds = cartData.items.map((item) => item.variant_id.toString());
+      if (cartData.currency) {
+          window.wishlist_currency_iso = cartData.currency;
+      }
 
       // 2. Fetch Wishlist
       const res = await fetch(
@@ -171,45 +174,72 @@
       // 3. Enrich items with live localized prices from Shopify
       if (items.length > 0) {
         try {
-          const enrichedItems = await Promise.all(items.map(async (item) => {
-            try {
-              const rootUrl = window.wishlist_root_url || '/';
-              const apiPrefix = rootUrl.endsWith('/') ? rootUrl : rootUrl + '/';
-              
-              // First get the JSON for the variant data (always works, but may be in base currency)
-              const pRes = await fetch(apiPrefix + 'products/' + item.product_handle + '.js');
-              if (pRes.ok) {
-                const productData = await pRes.json();
-                const variant = productData.variants.find(v => v.id.toString() === item.variantId.toString());
-                if (variant) {
-                  item.price = variant.price; 
-                  item.available = variant.available;
-                } else {
-                  item.price = productData.price;
-                }
-              }
+          const rootUrl = window.wishlist_root_url || '/';
+          const apiPrefix = rootUrl.endsWith('/') ? rootUrl : rootUrl + '/';
+          const countryParam = window.wishlist_country_iso ? '&country=' + window.wishlist_country_iso : '';
+          
+          const enrichedItems = [];
+          for (const item of items) {
+            const handle = item.variantItem ? item.variantItem.product_handle : null;
+            if (!handle) continue; // Skip if no handle
+            
+            // Initialize with database values as fallback
+            item.price = item.variantItem ? item.variantItem.price : undefined;
+            if (item.variantItem && item.variantItem.available !== undefined) {
+                item.available = item.variantItem.available;
+            }
 
-              // Then safely fetch the localized HTML for the exact price string (Shopify Markets)
+            try {
+              let baseProductMinPrice = null;
+              // First get the JSON for the variant data (always works, but may be in base currency)
+              // IMPORTANT: Do NOT use apiPrefix here. Shopify .js endpoints don't support locale prefixes and return 404 HTML.
               try {
-                const htmlRes = await fetch(apiPrefix + 'products/' + item.product_handle + '?variant=' + item.variantId);
-                if (htmlRes.ok) {
-                  const htmlText = await htmlRes.text();
-                  const parser = new DOMParser();
-                  const doc = parser.parseFromString(htmlText, 'text/html');
-                  
-                  // Safely find the main product info container ONLY, avoiding headers/footers/related products
-                  const mainInfo = doc.querySelector('.product__info-container, .product__info-wrapper, #ProductInfo, .product-single__meta, [data-section-type="product-template"], #MainContent, main');
-                  if (mainInfo) {
-                      const priceEl = mainInfo.querySelector('.price, .product__price, [data-price-wrapper], .product-single__price');
-                      if (priceEl) item.price_html_override = priceEl.outerHTML;
+                const pRes = await fetch('/products/' + handle + '.js', { credentials: 'include' });
+                if (pRes.ok) {
+                  const productData = await pRes.json();
+                  baseProductMinPrice = productData.price; // Base minimum price in cents
+                  const variant = productData.variants?.find(v => v.id.toString() === item.variantId.toString());
+                  if (variant) {
+                    item.price = variant.price; // Base variant price in cents
+                    item.available = variant.available;
+                  } else if (productData.price && !item.price) {
+                    item.price = productData.price;
                   }
                 }
-              } catch(e) { console.warn("Failed localized HTML fetch", e); }
+              } catch(e) { console.warn("Failed to fetch/parse .js JSON for", handle, e); }
+
+              // Calculate Localized Market Price Ratio using Predictive Search API (natively localized, returns major units)
+              try {
+                const searchRes = await fetch(apiPrefix + 'search/suggest.json?q=handle:' + handle + '&resources[type]=product', { credentials: 'include' });
+                if (searchRes.ok) {
+                  const searchJson = await searchRes.json();
+                  const searchProduct = searchJson.resources?.results?.products?.[0];
+                  if (searchProduct) {
+                    if (searchProduct.price) {
+                      // searchProduct.price is in major units (e.g. "728.00" min price). Convert to cents.
+                      const localizedMinPriceCents = Math.round(parseFloat(searchProduct.price) * 100);
+                      if (!isNaN(localizedMinPriceCents)) {
+                        if (baseProductMinPrice && baseProductMinPrice > 0 && item.price) {
+                           // Calculate the market ratio (Localized Min Price / Base Min Price)
+                           // and apply it to the specific variant's base price to get the specific variant's localized price!
+                           const marketRatio = localizedMinPriceCents / baseProductMinPrice;
+                           item.price = Math.round(item.price * marketRatio);
+                        } else if (!item.price) {
+                           item.price = localizedMinPriceCents;
+                        }
+                      }
+                    }
+                    if (searchProduct.available !== undefined) {
+                      item.available = searchProduct.available;
+                    }
+                  }
+                }
+              } catch(e) { console.warn("Failed predictive search fetch"); }
             } catch(e) {
-              console.warn("Failed to fetch live product data for", item.product_handle);
+              console.warn("Failed to fetch live product data for", handle);
             }
-            return item;
-          }));
+            enrichedItems.push(item);
+          }
           items = enrichedItems;
         } catch(e) {
           console.error("Enrichment error", e);
@@ -421,7 +451,7 @@
           const isInCart = currentCartIds.includes(
             item.variantId.toString(),
           );
-          const isAvailable = data.available !== false;
+          const isAvailable = item.available !== undefined ? item.available : data.available !== false;
 
           const btnAdded = getTranslation('added_btn_label', customConfig.wishlistPageAddedBtnLabel);
           const btnLabel = getTranslation('btn_label', customConfig.wishlistPageBtnLabel);
@@ -471,7 +501,7 @@
                                 <a href="/products/${data.product_handle}" class="wishlist__title">${data.product_title}</a>
                                 <p class="wishlist__variant-title">${data.title !== "Default Title" ? data.title : ""}</p>
                                 <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">
-                                    ${item.price_html_override ? item.price_html_override : `<div class="wishlist__price">${formatPrice(data.price)}</div>`}
+                                    ${item.price_html_override ? item.price_html_override : `<div class="wishlist__price">${formatPrice(item.price || data.price)}</div>`}
                                 </div>
                                 ${buttonHtml}
                             </div>

@@ -85,7 +85,7 @@
     };
 
     console.log(customerId,"customer log in")
-  // console.log("hello sahjadxx")
+   console.log("hello sahjad")
     
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -357,6 +357,39 @@
         const handle = btn.closest('[data-product-id]').getAttribute('data-product-id');
         let variantData = pageDataMap[handle];
         
+        // --- Dynamic Variant Selection for Product Page ---
+        let currentVariantId = null;
+        if (window.location.pathname.includes('/products/')) {
+            const urlParams = new URLSearchParams(window.location.search);
+            currentVariantId = urlParams.get('variant');
+            if (!currentVariantId) {
+                const form = btn.closest('form[action*="/cart/add"]');
+                if (form) {
+                    const idInput = form.querySelector('input[name="id"]');
+                    if (idInput) currentVariantId = idInput.value;
+                }
+            }
+        }
+
+        // If the user selected a specific variant that is different from the cached one, fetch its details
+        if (currentVariantId && variantData && variantData.id.toString() !== currentVariantId.toString()) {
+            try {
+                const response = await fetch(`/products/${handle}.js`);
+                const productData = await response.json();
+                const selectedVariant = productData.variants.find(v => v.id.toString() === currentVariantId.toString());
+                if (selectedVariant) {
+                    let img = selectedVariant.featured_image ? selectedVariant.featured_image.src : productData.featured_image;
+                    if (img && img.startsWith('//')) img = 'https:' + img;
+                    variantData = Object.assign(selectedVariant, {
+                        "product_id": productData.id,
+                        "product_handle": productData.handle,
+                        "product_image": img,
+                        "product_title": productData.title
+                    });
+                }
+            } catch (err) { console.error("Could not fetch selected variant:", err); }
+        }
+
         // --- Fallback for Home Page/Missing Data ---
         if (!variantData) {
           try {
