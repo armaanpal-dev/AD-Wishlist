@@ -85,7 +85,7 @@
     };
 
     console.log(customerId,"customer log in")
-   console.log("hello sahjad")
+   console.log("hello sahjad x")
     
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -323,7 +323,7 @@
             div.className = 'wishlist-btn-container';
             div.setAttribute('data-product-id', handle);
             div.style.cssText = 'position: absolute; top: 10px; right: 10px; z-index: 2;';
-            div.innerHTML = `<button type="button" class="wishlist-toggle-btn" style="background: white; border: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.12); padding: 0;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></button>`;
+            div.innerHTML = `<button type="button" class="wishlist-toggle-btn" style="background: white; border: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.12); padding: 0;"><svg class="wishlist-icon-svg" style="overflow: visible;" width="18" height="18" viewBox="-1 -1 26 26" fill="none" stroke="#121212" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></button>`;
             if (window.getComputedStyle(card).position === 'static') card.style.position = 'relative';
             card.appendChild(div);
           }
@@ -340,7 +340,7 @@
             const isActive = getWishlist().includes(variantData?.id?.toString());
             const pdpBtnAdded = getTranslation('pdp_btn_added', customConfig.pdpBtnAddedLabel);
             const pdpBtn = getTranslation('pdp_btn', customConfig.pdpBtnLabel);
-            btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span class="wishlist-text">${isActive ? pdpBtnAdded : pdpBtn}</span>`;
+            btn.innerHTML = `<svg class="wishlist-icon-svg" style="overflow: visible;" width="20" height="20" viewBox="-1 -1 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.78-8.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg><span class="wishlist-text">${isActive ? pdpBtnAdded : pdpBtn}</span>`;
             productForm.appendChild(btn);
           }
         }

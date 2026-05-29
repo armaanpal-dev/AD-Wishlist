@@ -151,6 +151,36 @@
   }
 
   async function fetchWishlist() {
+    // Show skeleton loaders instantly based on localStorage count
+    const container = document.getElementById("wishlist-grid-container");
+    if (container) {
+      try {
+        const localWishlist = JSON.parse(localStorage.getItem(WISHLIST_KEY)) || [];
+        if (localWishlist.length > 0) {
+           const title = getTranslation('page_title', customConfig.wishlistPageTitle || 'My Wishlist');
+           
+           container.innerHTML = `
+              <header class="section-header text-center" style="margin-bottom: 30px;">
+                  <h1 class="wishlist__title-page">${title}</h1>
+              </header>
+              <div class="wishlist__grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px;">
+                  ${Array(localWishlist.length).fill(`
+                  <div class="skel-card">
+                      <div class="skel-img">&nbsp;</div>
+                      <div class="skel-content">
+                          <div class="skel-line" style="height: 18px; width: 80%;">&nbsp;</div>
+                          <div class="skel-line" style="height: 14px; width: 50%;">&nbsp;</div>
+                          <div class="skel-line" style="height: 20px; width: 40%;">&nbsp;</div>
+                          <div class="skel-line" style="height: 44px; width: 100%; margin-top: 8px;">&nbsp;</div>
+                      </div>
+                  </div>
+                  `).join("")}
+              </div>
+           `;
+        }
+      } catch (e) {}
+    }
+
     await fetchCustomization(); // Load styles first
     const sid = getSessionId();
     try {

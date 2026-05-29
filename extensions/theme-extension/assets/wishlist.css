@@ -5,6 +5,13 @@
   margin-top: 40px;
 }
 
+@media (max-width: 767px) {
+  .wishlist__grid {
+    grid-template-columns: repeat(var(--grid-mobile, 2), 1fr);
+    gap: var(--grid-gap, 5px);
+  }
+}
+
 @media (min-width: 768px) {
   .wishlist__grid {
     grid-template-columns: repeat(var(--grid-tablet, 3), 1fr);
@@ -83,6 +90,7 @@
   flex-grow: 1;
   display: flex;
   flex-direction: column;
+  color: #121212;
 }
 
 .wishlist__title {
@@ -209,3 +217,10 @@
   height: 24px;
   fill: currentColor;
 }
+
+/* Skeleton Loaders */
+@keyframes skel-pulse { 0% { opacity: 0.6; } 50% { opacity: 0.3; } 100% { opacity: 0.6; } }
+.skel-card { border: 1px solid var(--wishlist-card-border-color, #e8e8e8); border-radius: var(--wishlist-card-border-radius, 8px); display: flex; flex-direction: column; overflow: hidden; background: #ffffff; min-height: 380px; }
+.skel-img { background-color: #dddddd; padding-bottom: 100%; width: 100%; display: block; animation: skel-pulse 1.5s infinite; color: transparent; user-select: none; }
+.skel-content { padding: 15px; display: flex; flex-direction: column; gap: 12px; width: 100%; box-sizing: border-box; }
+.skel-line { background-color: #dddddd; border-radius: 4px; display: block; animation: skel-pulse 1.5s infinite; color: transparent; user-select: none; }
