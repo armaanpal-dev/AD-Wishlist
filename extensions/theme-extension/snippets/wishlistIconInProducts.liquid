@@ -129,7 +129,7 @@
     };
 
     console.log(customerId,"customer log in")
-    console.log("check once again")
+    console.log("check once")
 
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -433,20 +433,28 @@
 
             // Check if this addBtn is inside a standard collection card or related product card
             const isCard = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item');
-            const isModal = addBtn.closest('.quick-add-modal, .quickview, [id^="QuickAdd"], [id^="BulkGrid-quickadd"], .modal, dialog, .mfp-content, .fancybox-inner, .t4s-mfp-content, .product-quickview, [id*="quick-view"]');
+            
+            // Strict Modal check: Only true popup overlays/dialogs
+            const isStrictModal = addBtn.closest('dialog, .modal, quick-add-modal, [role="dialog"], .fancybox-inner, .mfp-content, .t4s-mfp-content, .drawer');
             const isMainProduct = addBtn.closest('.shopify-section-main-product, .main-product, #MainContent');
             const isFeaturedProduct = addBtn.closest('.featured-product, .product-section, .shopify-section-main-product');
 
-            // If it's a card but not a modal and not the main product, don't inject the big button!
-            if (isCard && !isModal && !isMainProduct) {
+            // Do not inject next to "Quick View" trigger buttons
+            const btnText = addBtn.textContent ? addBtn.textContent.toLowerCase().trim() : '';
+            if (btnText === 'quick view' || btnText === 'quickview') {
+                return;
+            }
+
+            // If it's a card but not a STRICT modal and not the main product, don't inject the big button!
+            if (isCard && !isStrictModal && !isMainProduct) {
                 return;
             }
 
             // Extract the handle robustly
-            if (!handle || window.location.pathname === '/' || !window.location.pathname.includes('/products/') || isModal || isCard) {
+            if (!handle || window.location.pathname === '/' || !window.location.pathname.includes('/products/') || isStrictModal || isCard) {
                 let link = null;
-                if (isModal) {
-                    link = isModal.querySelector('a[href*="/products/"]');
+                if (isStrictModal) {
+                    link = isStrictModal.querySelector('a[href*="/products/"]');
                     if (!link && isCard) {
                         // Modal is inside the card wrapper, find link in the card
                         link = isCard.querySelector('a[href*="/products/"]');
