@@ -129,7 +129,7 @@
     };
 
     console.log(customerId,"customer log in")
-    console.log("check once")
+    console.log("check once again")
 
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -431,24 +431,39 @@
 
             let handle = window.location.pathname.split('/products/')[1]?.split('?')[0];
 
-            // Check if this addBtn is inside a standard collection card
-            const isCard = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item');
-            const isModal = addBtn.closest('.quick-add-modal, .quickview, [id^="QuickAdd"], [id^="BulkGrid-quickadd"], .modal, dialog');
+            // Check if this addBtn is inside a standard collection card or related product card
+            const isCard = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item');
+            const isModal = addBtn.closest('.quick-add-modal, .quickview, [id^="QuickAdd"], [id^="BulkGrid-quickadd"], .modal, dialog, .mfp-content, .fancybox-inner, .t4s-mfp-content, .product-quickview, [id*="quick-view"]');
+            const isMainProduct = addBtn.closest('.shopify-section-main-product, .main-product, #MainContent');
             const isFeaturedProduct = addBtn.closest('.featured-product, .product-section, .shopify-section-main-product');
 
-            // If it's a card but not a modal, don't inject the big button (cards already have the top-right heart icon)
-            if (isCard && !isModal && !isFeaturedProduct && !window.location.pathname.includes('/products/')) {
+            // If it's a card but not a modal and not the main product, don't inject the big button!
+            if (isCard && !isModal && !isMainProduct) {
                 return;
             }
 
-            // If not a direct product page, look inside the modal or container
-            if (!handle || window.location.pathname === '/' || !window.location.pathname.includes('/products/')) {
+            // Extract the handle robustly
+            if (!handle || window.location.pathname === '/' || !window.location.pathname.includes('/products/') || isModal || isCard) {
+                let link = null;
                 if (isModal) {
-                    const link = isModal.querySelector('a[href*="/products/"]');
-                    if (link) handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
+                    link = isModal.querySelector('a[href*="/products/"]');
+                    if (!link && isCard) {
+                        // Modal is inside the card wrapper, find link in the card
+                        link = isCard.querySelector('a[href*="/products/"]');
+                    }
                 } else if (isFeaturedProduct) {
-                    const link = isFeaturedProduct.querySelector('a[href*="/products/"]');
-                    if (link) handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
+                    link = isFeaturedProduct.querySelector('a[href*="/products/"]');
+                } else if (isCard) {
+                    link = isCard.querySelector('a[href*="/products/"]');
+                }
+
+                if (link) {
+                    handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
+                }
+
+                if (!handle && isCard) {
+                    const heartBtn = isCard.querySelector('.wishlist-btn-container');
+                    if (heartBtn) handle = heartBtn.getAttribute('data-product-id');
                 }
             }
 
