@@ -85,7 +85,7 @@
     };
 
     console.log(customerId,"customer log in")
-   console.log("hello sahjad ccc")
+   console.log("hello sahjad ")
     
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -394,15 +394,34 @@
                 const urlParams = new URLSearchParams(window.location.search);
                 currentVariantId = urlParams.get('variant');
                 
+                const isInputActive = (el) => {
+                    if (el.type !== 'hidden' && el.offsetParent !== null) return true;
+                    let parent = el.parentElement;
+                    while (parent && parent.tagName !== 'BODY' && parent !== document) {
+                        const style = window.getComputedStyle(parent);
+                        if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
+                        parent = parent.parentElement;
+                    }
+                    return true;
+                };
+
                 if (!currentVariantId) {
                     const form = btn.closest('form, product-form');
                     if (form) {
-                        const idInput = form.querySelector('input[name="id"], select[name="id"], input[name="variant_id"], input[name*="[id]"]');
+                        let idInput = form.querySelector('input[name="id"], select[name="id"], input[name="variant_id"]');
+                        if (!idInput) {
+                            const bulkInputs = form.querySelectorAll('input[name*="[id]"]');
+                            idInput = Array.from(bulkInputs).find(isInputActive) || bulkInputs[0];
+                        }
                         if (idInput) currentVariantId = idInput.value;
                     }
                 }
                 if (!currentVariantId) {
-                    const globalInput = document.querySelector('input[name="id"], select[name="id"], input[name="variant_id"], input[name*="[id]"]');
+                    let globalInput = document.querySelector('input[name="id"], select[name="id"], input[name="variant_id"]');
+                    if (!globalInput) {
+                        const bulkInputs = document.querySelectorAll('input[name*="[id]"]');
+                        globalInput = Array.from(bulkInputs).find(isInputActive) || bulkInputs[0];
+                    }
                     if (globalInput) currentVariantId = globalInput.value;
                 }
             }
