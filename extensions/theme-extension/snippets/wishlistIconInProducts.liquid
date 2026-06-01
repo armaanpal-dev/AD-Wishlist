@@ -11,6 +11,7 @@
     --wishlist-header-count-text: #ffffff;
     --wishlist-pdp-btn-bg: #000000;
     --wishlist-pdp-btn-text: #ffffff;
+    --wishlist-pdp-btn-icon: #ffffff;
   }
 
   .wishlist-btn-container.is-active .wishlist-icon-svg {
@@ -45,6 +46,11 @@
   }
   .wishlist-product-page-btn svg {
     margin-right: 12px;
+    stroke: var(--wishlist-pdp-btn-icon) !important;
+    fill: none !important;
+  }
+  .wishlist-product-page-btn.is-active svg {
+    fill: var(--wishlist-pdp-btn-icon) !important;
   }
 
   .wishlist-count-badge {
@@ -129,7 +135,7 @@
     };
 
     console.log(customerId,"customer log in")
-    console.log("check once z index")
+    console.log("It's Done")
 
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -141,17 +147,17 @@
     // --- Global Liquid Data Map ---
     const pageDataMap = {
       {% if product %}
-        "{{ product.handle }}": Object.assign({{ product.selected_or_first_available_variant | json }}, { "product_id": {{ product.id }}, "product_handle": "{{ product.handle }}", "product_image": "{{ product.featured_image | image_url: '600x' }}", "product_title": "{{ product.title | escape }}" }),
+        "{{ product.handle }}": Object.assign({{ product.selected_or_first_available_variant | json }}, { "product_id": {{ product.id }}, "product_handle": "{{ product.handle }}", "product_image": "{{ product.featured_image | image_url: width: 600 }}", "product_title": "{{ product.title | escape }}" }),
       {% endif %}
       {% if collection %}
         {% for prod in collection.products %}
-          "{{ prod.handle }}": Object.assign({{ prod.selected_or_first_available_variant | json }}, { "product_id": {{ prod.id }}, "product_handle": "{{ prod.handle }}", "product_image": "{{ prod.featured_image | image_url: '600x' }}", "product_title": "{{ prod.title | escape }}" }){% unless forloop.last %},{% endunless %}
+          "{{ prod.handle }}": Object.assign({{ prod.selected_or_first_available_variant | json }}, { "product_id": {{ prod.id }}, "product_handle": "{{ prod.handle }}", "product_image": "{{ prod.featured_image | image_url: width: 600 }}", "product_title": "{{ prod.title | escape }}" }){% unless forloop.last %},{% endunless %}
         {% endfor %}
       {% endif %}
       {% if search.results %}
         {% for item in search.results %}
           {% if item.object_type == 'product' %}
-            "{{ item.handle }}": Object.assign({{ item.selected_or_first_available_variant | json }}, { "product_id": {{ item.id }}, "product_handle": "{{ item.handle }}", "product_image": "{{ item.featured_image | image_url: '600x' }}", "product_title": "{{ item.title | escape }}" }){% unless forloop.last %},{% endunless %}
+            "{{ item.handle }}": Object.assign({{ item.selected_or_first_available_variant | json }}, { "product_id": {{ item.id }}, "product_handle": "{{ item.handle }}", "product_image": "{{ item.featured_image | image_url: width: 600 }}", "product_title": "{{ item.title | escape }}" }){% unless forloop.last %},{% endunless %}
           {% endif %}
         {% endfor %}
       {% endif %}
@@ -179,7 +185,12 @@
       // --- Customization Data ---
       let customConfig = {
         pdpBtnLabel: "ADD TO WISHLIST",
-        pdpBtnAddedLabel: "ADDED TO WISHLIST"
+        pdpBtnAddedLabel: "ADDED TO WISHLIST",
+        showToast: true,
+        toastSavedText: "Item Saved",
+        toastRemovedText: "Item Removed",
+        toastBgColor: "#ffffff",
+        toastTextColor: "#333333"
       };
 
       try {
@@ -193,6 +204,9 @@
           if (cachedConfig.headerCountTextColor) root.style.setProperty('--wishlist-header-count-text', cachedConfig.headerCountTextColor);
           if (cachedConfig.pdpBtnBgColor) root.style.setProperty('--wishlist-pdp-btn-bg', cachedConfig.pdpBtnBgColor);
           if (cachedConfig.pdpBtnTextColor) root.style.setProperty('--wishlist-pdp-btn-text', cachedConfig.pdpBtnTextColor);
+          if (cachedConfig.pdpBtnIconColor) root.style.setProperty('--wishlist-pdp-btn-icon', cachedConfig.pdpBtnIconColor);
+          if (cachedConfig.headerCountOffsetX !== undefined) root.style.setProperty('--wishlist-header-count-x', cachedConfig.headerCountOffsetX + 'px');
+          if (cachedConfig.headerCountOffsetY !== undefined) root.style.setProperty('--wishlist-header-count-y', cachedConfig.headerCountOffsetY + 'px');
         }
       } catch (e) {}
 
@@ -221,6 +235,9 @@
             root.style.setProperty('--wishlist-header-count-text', data.headerCountTextColor);
             root.style.setProperty('--wishlist-pdp-btn-bg', data.pdpBtnBgColor);
             root.style.setProperty('--wishlist-pdp-btn-text', data.pdpBtnTextColor);
+            if (data.pdpBtnIconColor) root.style.setProperty('--wishlist-pdp-btn-icon', data.pdpBtnIconColor);
+            if (data.headerCountOffsetX !== undefined) root.style.setProperty('--wishlist-header-count-x', data.headerCountOffsetX + 'px');
+            if (data.headerCountOffsetY !== undefined) root.style.setProperty('--wishlist-header-count-y', data.headerCountOffsetY + 'px');
             
             localStorage.setItem('wishlist_custom_config', JSON.stringify(data));
             
@@ -314,11 +331,7 @@
           const isActive = wishlist.includes(variantId) || wishlistHandles.includes(handle);
           if (handle) {
             el.classList.toggle('is-active', isActive);
-            const svg = el.querySelector('svg');
-            if (svg) {
-              svg.style.fill = isActive ? '#ff4d4d' : 'none';
-              svg.style.stroke = isActive ? '#ff4d4d' : 'currentColor';
-            }
+            // Color logic is handled by CSS classes (.is-active) now
             // Update Text
             const text = el.querySelector('.wishlist-text');
             if (text) {
@@ -336,6 +349,8 @@
       };
 
       function showWishlistToast(imageSrc, message, isDark) {
+        if (customConfig.showToast === false) return;
+        
         let container = document.getElementById('wishlist-toast-container');
         if (!container) {
           container = document.createElement('div');
@@ -344,11 +359,16 @@
         }
 
         const toast = document.createElement('div');
-        toast.className = `wishlist-toast ${isDark ? 'wishlist-toast-removed' : ''}`;
+        toast.className = `wishlist-toast`;
+        toast.style.backgroundColor = customConfig.toastBgColor || (isDark ? '#333' : '#fff');
+        toast.style.color = customConfig.toastTextColor || (isDark ? '#fff' : '#333');
         
         let imgHtml = '';
         if (imageSrc) {
-            imgHtml = `<img src="${imageSrc}" alt="Product" />`;
+            if (imageSrc.startsWith('//')) imageSrc = 'https:' + imageSrc;
+            if (!imageSrc.includes('no-image')) {
+                imgHtml = `<img src="${imageSrc}" alt="Product" />`;
+            }
         }
         
         toast.innerHTML = `${imgHtml}<span>${message}</span>`;
@@ -374,8 +394,8 @@
          const wishlistLink = document.createElement('a');
          wishlistLink.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
          wishlistLink.className = 'header__icon header__icon--wishlist';
-         wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; padding: 4px; margin: 0 2px; color: inherit; cursor: pointer; text-decoration: none; overflow: visible !important;';
-         wishlistLink.innerHTML = `<svg style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; overflow: visible;" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: 3px; right: 0px; background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 2px solid var(--color-background, #fff); box-sizing: border-box;">0</span>`;
+         wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; color: inherit; cursor: pointer; text-decoration: none; overflow: visible !important;';
+         wishlistLink.innerHTML = `<svg style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; overflow: visible;" viewBox="0 0 24 24" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: var(--wishlist-header-count-y, 3px); right: var(--wishlist-header-count-x, 0px); background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 2px solid var(--color-background, #fff); box-sizing: border-box;">0</span>`;
          wishlistLink.addEventListener('click', async (e) => {
             e.preventDefault();
             try {
@@ -639,11 +659,6 @@
 
             if (targetId) {
                 selectedVariant = productData.variants.find(v => v.id.toString() === targetId);
-                // Intelligently find an available size in the same color if the targeted one is sold out
-                if (selectedVariant && !selectedVariant.available) {
-                    const sameColorAvailable = productData.variants.find(v => v.option1 === selectedVariant.option1 && v.available);
-                    if (sameColorAvailable) selectedVariant = sameColorAvailable;
-                }
             } else {
                 // If no specific variant is targeted, pick the first available one in the product
                 selectedVariant = productData.variants.find(v => v.available) || productData.variants[0];
@@ -683,9 +698,9 @@
         updateUI();
 
         if (isRemoving) {
-            showWishlistToast(variantData.product_image, "Item Removed", true);
+            showWishlistToast(variantData.product_image, customConfig.toastRemovedText || "Item Removed", true);
         } else {
-            showWishlistToast(variantData.product_image, "Item Saved", false);
+            showWishlistToast(variantData.product_image, customConfig.toastSavedText || "Item Saved", false);
         }
 
         // Sync to Database

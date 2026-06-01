@@ -34,6 +34,8 @@ export const loader = async ({ request }) => {
       headerIconColor: "#ffffff",
       headerCountBgColor: "#ff4d4d",
       headerCountTextColor: "#ffffff",
+      headerCountOffsetX: 0,
+      headerCountOffsetY: 3,
       pdpBtnLabel: "ADD TO WISHLIST",
       pdpBtnAddedLabel: "ADDED TO WISHLIST",
       pdpBtnBgColor: "#000000",
@@ -90,10 +92,13 @@ export const action = async ({ request }) => {
       headerIconColor: data.headerIconColor,
       headerCountBgColor: data.headerCountBgColor,
       headerCountTextColor: data.headerCountTextColor,
+      headerCountOffsetX: parseInt(data.headerCountOffsetX, 10) || 0,
+      headerCountOffsetY: parseInt(data.headerCountOffsetY, 10) || 0,
       pdpBtnLabel: data.pdpBtnLabel,
       pdpBtnAddedLabel: data.pdpBtnAddedLabel,
       pdpBtnBgColor: data.pdpBtnBgColor,
       pdpBtnTextColor: data.pdpBtnTextColor,
+      pdpBtnIconColor: data.pdpBtnIconColor || "#ffffff",
       wishlistPageTitle: data.wishlistPageTitle,
       wishlistPageTitleAlignment: data.wishlistPageTitleAlignment,
       wishlistPageFont: data.wishlistPageFont,
@@ -123,6 +128,11 @@ export const action = async ({ request }) => {
       productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
       storeType: data.storeType || "retail",
       allowCustomer: data.allowCustomer || "",
+      showToast: data.showToast === 'on' || data.showToast === 'true' || data.showToast === true,
+      toastSavedText: data.toastSavedText || "Item Saved",
+      toastRemovedText: data.toastRemovedText || "Item Removed",
+      toastBgColor: data.toastBgColor || "#ffffff",
+      toastTextColor: data.toastTextColor || "#333333",
     },
     create: {
       shop: session.shop,
@@ -131,10 +141,13 @@ export const action = async ({ request }) => {
       headerIconColor: data.headerIconColor,
       headerCountBgColor: data.headerCountBgColor,
       headerCountTextColor: data.headerCountTextColor,
+      headerCountOffsetX: parseInt(data.headerCountOffsetX, 10) || 0,
+      headerCountOffsetY: parseInt(data.headerCountOffsetY, 10) || 0,
       pdpBtnLabel: data.pdpBtnLabel,
       pdpBtnAddedLabel: data.pdpBtnAddedLabel,
       pdpBtnBgColor: data.pdpBtnBgColor,
       pdpBtnTextColor: data.pdpBtnTextColor,
+      pdpBtnIconColor: data.pdpBtnIconColor || "#ffffff",
       wishlistPageTitle: data.wishlistPageTitle,
       wishlistPageTitleAlignment: data.wishlistPageTitleAlignment,
       wishlistPageFont: data.wishlistPageFont,
@@ -164,6 +177,11 @@ export const action = async ({ request }) => {
       productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
       storeType: data.storeType || "retail",
       allowCustomer: data.allowCustomer || "",
+      showToast: data.showToast === 'on' || data.showToast === 'true' || data.showToast === true,
+      toastSavedText: data.toastSavedText || "Item Saved",
+      toastRemovedText: data.toastRemovedText || "Item Removed",
+      toastBgColor: data.toastBgColor || "#ffffff",
+      toastTextColor: data.toastTextColor || "#333333",
     },
   });
 
@@ -203,6 +221,7 @@ export default function Customization() {
       pdpBtnAddedLabel: "ADDED TO WISHLIST",
       pdpBtnBgColor: "#000000",
       pdpBtnTextColor: "#ffffff",
+      pdpBtnIconColor: "#ffffff",
       wishlistPageTitle: "My Wishlist",
       wishlistPageTitleAlignment: "center",
       wishlistPageFont: "inherit",
@@ -226,6 +245,11 @@ export default function Customization() {
       productCardGridMobile: 2,
       productCardGridTablet: 3,
       productCardGridDesktop: 4,
+      showToast: true,
+      toastSavedText: "Item Saved",
+      toastRemovedText: "Item Removed",
+      toastBgColor: "#ffffff",
+      toastTextColor: "#333333",
     });
     shopify.modal.hide("reset-modal");
     shopify.toast.show("Defaults applied. Click save to persist.");
@@ -354,6 +378,12 @@ export default function Customization() {
                     <ColorField label="Badge Background Color" name="headerCountBgColor" value={formState.headerCountBgColor} onChange={handleFieldChange} />
                     <ColorField label="Badge Text Color" name="headerCountTextColor" value={formState.headerCountTextColor} onChange={handleFieldChange} />
                   </s-stack>
+                  <s-divider />
+                  <s-text weight="bold">Badge Position (Offset)</s-text>
+                  <s-stack direction="inline" gap="base" wrap="true">
+                    <TextField label="Offset X (Pixels)" name="headerCountOffsetX" type="number" value={formState.headerCountOffsetX} onChange={handleFieldChange} />
+                    <TextField label="Offset Y (Pixels)" name="headerCountOffsetY" type="number" value={formState.headerCountOffsetY} onChange={handleFieldChange} />
+                  </s-stack>
                 </s-box>
               </s-section>
 
@@ -418,6 +448,39 @@ export default function Customization() {
                         options={[{ label: '3 Columns', value: 3 }, { label: '4 Columns', value: 4 }, { label: '5 Columns', value: 5 }]} 
                       />
                     </s-stack>
+                  </s-stack>
+                </s-box>
+              </s-section>
+
+              {/* 4. Notification / Toast Section */}
+              <s-section heading="🔔 Notification Settings (Toast)">
+                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
+                  <s-stack direction="block" gap="base">
+                    <div style={{ marginBottom: '16px' }}>
+                      <label className="premium-label" style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          name="showToast"
+                          checked={formState.showToast !== false}
+                          onChange={(e) => handleFieldChange("showToast", e.target.checked)}
+                          style={{ width: '18px', height: '18px' }}
+                        />
+                        Enable Notification Toasts
+                      </label>
+                      <s-text color="subdued">Show a small popup message when an item is added or removed from the wishlist.</s-text>
+                    </div>
+                    {formState.showToast !== false && (
+                      <>
+                        <s-stack direction="inline" gap="base" wrap="true">
+                          <TextField label="Text (Item Saved)" name="toastSavedText" value={formState.toastSavedText} onChange={handleFieldChange} />
+                          <TextField label="Text (Item Removed)" name="toastRemovedText" value={formState.toastRemovedText} onChange={handleFieldChange} />
+                        </s-stack>
+                        <s-stack direction="inline" gap="base" wrap="true">
+                          <ColorField label="Background Color" name="toastBgColor" value={formState.toastBgColor} onChange={handleFieldChange} />
+                          <ColorField label="Text Color" name="toastTextColor" value={formState.toastTextColor} onChange={handleFieldChange} />
+                        </s-stack>
+                      </>
+                    )}
                   </s-stack>
                 </s-box>
               </s-section>
@@ -524,6 +587,7 @@ export default function Customization() {
                     <s-stack direction="inline" gap="base" wrap="true">
                       <ColorField label="Button Background Color" name="pdpBtnBgColor" value={formState.pdpBtnBgColor} onChange={handleFieldChange} />
                       <ColorField label="Button Text Color" name="pdpBtnTextColor" value={formState.pdpBtnTextColor} onChange={handleFieldChange} />
+                      <ColorField label="Heart Icon Color" name="pdpBtnIconColor" value={formState.pdpBtnIconColor} onChange={handleFieldChange} />
                     </s-stack>
                   </s-stack>
                 </s-box>

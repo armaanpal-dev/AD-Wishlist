@@ -134,11 +134,14 @@ model Customization {
   headerIconColor             String   @default("#ffffff")
   headerCountBgColor          String   @default("#ff4d4d")
   headerCountTextColor        String   @default("#ffffff")
+  headerCountOffsetX          Int      @default(0)
+  headerCountOffsetY          Int      @default(3)
   // PDP Button
   pdpBtnLabel                 String   @default("ADD TO WISHLIST")
   pdpBtnAddedLabel            String   @default("ADDED TO WISHLIST")
   pdpBtnBgColor               String   @default("#000000")
   pdpBtnTextColor             String   @default("#ffffff")
+  pdpBtnIconColor             String   @default("#ffffff")
   // Wishlist Page
   wishlistPageTitle           String   @default("My Wishlist")
   wishlistPageTitleAlignment  String   @default("center")
@@ -176,6 +179,13 @@ model Customization {
   storeType                   String   @default("retail")
   // Customer Tags
   allowCustomer               String   @default("")
+  // Toast Notification
+  showToast                   Boolean  @default(true)
+  toastSavedText              String   @default("Item Saved")
+  toastRemovedText            String   @default("Item Removed")
+  toastBgColor                String   @default("#ffffff")
+  toastTextColor              String   @default("#333333")
+  
   createdAt                   DateTime @default(now())
   updatedAt                   DateTime @updatedAt
 }
