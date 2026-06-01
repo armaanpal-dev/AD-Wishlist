@@ -30,6 +30,7 @@ export const loader = async ({ request }) => {
     editThemeUrl,
     customization: customization || {
       cardIconColor: "#ff4d4d",
+      cardIconPosition: "top-right",
       headerIconColor: "#ffffff",
       headerCountBgColor: "#ff4d4d",
       headerCountTextColor: "#ffffff",
@@ -85,6 +86,7 @@ export const action = async ({ request }) => {
     where: { shop: session.shop },
     update: {
       cardIconColor: data.cardIconColor,
+      cardIconPosition: data.cardIconPosition || "top-right",
       headerIconColor: data.headerIconColor,
       headerCountBgColor: data.headerCountBgColor,
       headerCountTextColor: data.headerCountTextColor,
@@ -125,6 +127,7 @@ export const action = async ({ request }) => {
     create: {
       shop: session.shop,
       cardIconColor: data.cardIconColor,
+      cardIconPosition: data.cardIconPosition || "top-right",
       headerIconColor: data.headerIconColor,
       headerCountBgColor: data.headerCountBgColor,
       headerCountTextColor: data.headerCountTextColor,
@@ -192,6 +195,7 @@ export default function Customization() {
   const confirmReset = () => {
     setFormState({
       cardIconColor: "#ff4d4d",
+      cardIconPosition: "top-right",
       headerIconColor: "#ffffff",
       headerCountBgColor: "#ff4d4d",
       headerCountTextColor: "#ffffff",
@@ -358,6 +362,20 @@ export default function Customization() {
                 <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
                   <s-stack direction="block" gap="base">
                     <ColorField label="Heart Icon Color" name="cardIconColor" value={formState.cardIconColor} onChange={handleFieldChange} />
+                    <s-stack direction="inline" gap="base" wrap="true">
+                      <SelectField
+                        label="Button Position"
+                        name="cardIconPosition"
+                        options={[
+                          {label: 'Top Right', value: 'top-right'},
+                          {label: 'Top Left', value: 'top-left'},
+                          {label: 'Bottom Right', value: 'bottom-right'},
+                          {label: 'Bottom Left', value: 'bottom-left'}
+                        ]}
+                        onChange={handleFieldChange}
+                        value={formState.cardIconPosition}
+                      />
+                    </s-stack>
                     
                     <s-divider />
                     <s-text weight="bold">Card Border</s-text>

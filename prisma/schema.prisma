@@ -129,6 +129,7 @@ model Customization {
   shop                        String   @unique
   // Product Card
   cardIconColor               String   @default("#ff4d4d")
+  cardIconPosition            String   @default("top-right")
   // Header
   headerIconColor             String   @default("#ffffff")
   headerCountBgColor          String   @default("#ff4d4d")

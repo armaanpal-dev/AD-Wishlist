@@ -129,7 +129,7 @@
     };
 
     console.log(customerId,"customer log in")
-    console.log("check once")
+    console.log("check once again")
 
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -223,6 +223,31 @@
             root.style.setProperty('--wishlist-pdp-btn-text', data.pdpBtnTextColor);
             
             localStorage.setItem('wishlist_custom_config', JSON.stringify(data));
+            
+            // Re-apply position styles if they change
+            document.querySelectorAll('.wishlist-btn-container').forEach(el => {
+                const pos = data.cardIconPosition || 'top-right';
+                const appendTarget = el.parentNode;
+                let topOffset = 10, bottomOffset = 10, leftOffset = 10, rightOffset = 10;
+                
+                const badge = appendTarget ? appendTarget.querySelector('.card__badge, .badge, .sale-badge, .product-label') : null;
+                if (badge) {
+                    const badgeClass = badge.className.toLowerCase();
+                    if (pos === 'bottom-left' && badgeClass.includes('bottom') && badgeClass.includes('left')) bottomOffset = 45;
+                    else if (pos === 'bottom-right' && badgeClass.includes('bottom') && badgeClass.includes('right')) bottomOffset = 45;
+                    else if (pos === 'top-left' && badgeClass.includes('top') && badgeClass.includes('left')) topOffset = 45;
+                    else if (pos === 'top-right' && badgeClass.includes('top') && badgeClass.includes('right')) topOffset = 45;
+                    else if (pos === 'bottom-left' && !badgeClass.includes('top') && !badgeClass.includes('right')) bottomOffset = 45;
+                }
+                
+                let positionStyles = `top: ${topOffset}px; right: ${rightOffset}px;`;
+                if (pos === 'top-left') positionStyles = `top: ${topOffset}px; left: ${leftOffset}px;`;
+                if (pos === 'bottom-right') positionStyles = `bottom: ${bottomOffset}px; right: ${rightOffset}px;`;
+                if (pos === 'bottom-left') positionStyles = `bottom: ${bottomOffset}px; left: ${leftOffset}px;`;
+                
+                el.style.cssText = `position: absolute; ${positionStyles} z-index: 2;`;
+            });
+            
             updateUI(); // Refresh UI with new labels/colors
           }
         } catch (err) { console.error("Customization Fetch Failed:", err); }
@@ -407,24 +432,46 @@
         if (isUpdating || isPlanExceeded) return;
         isUpdating = true;
         injectHeaderIcon();
-        document.querySelectorAll('.card-wrapper, .card__inner, .product-card, .grid-view-item').forEach((card) => {
+        document.querySelectorAll('.card-wrapper, .product-card, .grid-view-item, .product-item, .t4s-product, .pr_grid_item').forEach((card) => {
           if (card.querySelector('.wishlist-btn-container')) return;
           if (card.closest('.product') || card.closest('.product-section') || card.closest('.shopify-section-main-product')) return;
           const link = card.querySelector('a[href*="/products/"]');
           if (!link) return;
           const handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
           if (handle) {
+            let appendTarget = card.querySelector('.card__inner, .product-card__image-wrapper, .card__media, .t4s-product-img, .pr_lazy_img, .product-image') || card;
+            if (window.getComputedStyle(appendTarget).position === 'static') appendTarget.style.position = 'relative';
+
             const div = document.createElement('div');
             div.className = 'wishlist-btn-container';
             div.setAttribute('data-product-id', handle);
-            div.style.cssText = 'position: absolute; top: 10px; right: 10px; z-index: 2;';
+            const pos = customConfig.cardIconPosition || 'top-right';
+            let topOffset = 10, bottomOffset = 10, leftOffset = 10, rightOffset = 10;
+            
+            const badge = appendTarget.querySelector('.card__badge, .badge, .sale-badge, .product-label');
+            if (badge) {
+                const badgeClass = badge.className.toLowerCase();
+                if (pos === 'bottom-left' && badgeClass.includes('bottom') && badgeClass.includes('left')) bottomOffset = 45;
+                else if (pos === 'bottom-right' && badgeClass.includes('bottom') && badgeClass.includes('right')) bottomOffset = 45;
+                else if (pos === 'top-left' && badgeClass.includes('top') && badgeClass.includes('left')) topOffset = 45;
+                else if (pos === 'top-right' && badgeClass.includes('top') && badgeClass.includes('right')) topOffset = 45;
+                else if (pos === 'bottom-left' && !badgeClass.includes('top') && !badgeClass.includes('right')) bottomOffset = 45;
+            }
+            
+            let positionStyles = `top: ${topOffset}px; right: ${rightOffset}px;`;
+            if (pos === 'top-left') positionStyles = `top: ${topOffset}px; left: ${leftOffset}px;`;
+            if (pos === 'bottom-right') positionStyles = `bottom: ${bottomOffset}px; right: ${rightOffset}px;`;
+            if (pos === 'bottom-left') positionStyles = `bottom: ${bottomOffset}px; left: ${leftOffset}px;`;
+            div.style.cssText = `position: absolute; ${positionStyles} z-index: 2;`;
             div.innerHTML = `<button type="button" class="wishlist-toggle-btn" style="background: transparent; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; outline: none; box-shadow: none;"><svg class="wishlist-icon-svg" style="overflow: visible;" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg></button>`;
-            if (window.getComputedStyle(card).position === 'static') card.style.position = 'relative';
-            card.appendChild(div);
+            appendTarget.appendChild(div);
           }
         });
         const addBtns = document.querySelectorAll('button[name="add"], button.add-to-cart, .product-form__submit, form[action*="/cart/add"] button[type="submit"], .bulk-add-btn, .js-bulk-add-btn');
         addBtns.forEach(addBtn => {
+            // Hide the big button on PDP and Quick View if the user is a guest
+            if (!customerId || customerId === 'null') return;
+
             const productForm = addBtn.parentNode;
             if (!productForm) return;
             if (productForm.querySelector('.wishlist-product-page-btn')) return;
@@ -432,16 +479,16 @@
             let handle = window.location.pathname.split('/products/')[1]?.split('?')[0];
 
             // Check if this addBtn is inside a standard collection card or related product card
-            const isCard = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item');
+            const isCard = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, li');
             
             // Strict Modal check: Only true popup overlays/dialogs
             const isStrictModal = addBtn.closest('dialog, .modal, quick-add-modal, [role="dialog"], .fancybox-inner, .mfp-content, .t4s-mfp-content, .drawer');
             const isMainProduct = addBtn.closest('.shopify-section-main-product, .main-product, #MainContent');
             const isFeaturedProduct = addBtn.closest('.featured-product, .product-section, .shopify-section-main-product');
 
-            // Do not inject next to "Quick View" trigger buttons
+            // Do not inject next to "Quick View" trigger buttons or "modal-opener" triggers on cards
             const btnText = addBtn.textContent ? addBtn.textContent.toLowerCase().trim() : '';
-            if (btnText === 'quick view' || btnText === 'quickview') {
+            if (btnText === 'quick view' || btnText === 'quickview' || addBtn.closest('modal-opener, .quick-add__submit')) {
                 return;
             }
 
