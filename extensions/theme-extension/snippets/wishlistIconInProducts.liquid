@@ -434,7 +434,7 @@
         injectHeaderIcon();
         document.querySelectorAll('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper').forEach((card) => {
           if (card.querySelector('.wishlist-btn-container')) return;
-          if (card.closest('.product') || card.closest('.product-section') || card.closest('.shopify-section-main-product')) return;
+          if (card.closest('.shopify-section-main-product') && !card.closest('.related-products, .product-recommendations')) return;
           const link = card.querySelector('a[href*="/products/"]');
           if (!link) return;
           const handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
