@@ -5,6 +5,11 @@ import { getPlanDetails, getBillingReturnUrl } from "../billingPlanText/planDeta
 import { APP_SUBSCRIPTION_CREATE } from "../graphQl/mutations";
 import { useState, useEffect, useRef } from "react";
 import db from "../db.server";
+import styles from "../styles/pricing.css?url";
+
+export const links = () => [
+  { rel: "stylesheet", href: styles },
+];
 
 // ─── Loader: check current active subscription + sync to DB ───────────────────
 export const loader = async ({ request }) => {
@@ -133,7 +138,10 @@ export default function Pricing() {
   const { currentPlan, hasPlan, limitStatus } = useLoaderData();
   const upgradeFetcher = useFetcher();
   const cancelFetcher = useFetcher();
-  const [isAnnual, setIsAnnual] = useState(false);
+  
+  // Pre-select Annual tab if current active plan is an Annual plan
+  const isAnnualPlanActive = planData.some(plan => plan.annualName && plan.annualName === currentPlan);
+  const [isAnnual, setIsAnnual] = useState(isAnnualPlanActive);
   const [loadingPlan, setLoadingPlan] = useState(null);
   const cancelModalRef = useRef(null); // ref for the cancel confirmation modal
 
@@ -207,207 +215,137 @@ export default function Pricing() {
         </s-section>
       )}
 
-      {/* Monthly / Annual Toggle */}
-      <s-section>
-        <div style={{ display: 'flex', justifyContent: 'center', width: '100%', marginBottom: '20px' }}>
-          <s-stack
-            direction="inline"
-            gap="tight"
-            align="center"
-            style={{ background: '#f4f4f4', padding: '4px', borderRadius: '8px' }}
-          >
+      <div className="pricing-page-container">
+        <div className="pricing-header">
+          <h1 className="pricing-title">Find the Perfect Plan</h1>
+          <p className="pricing-subtitle">
+            Scale your store with our high-converting wishlist platform. Choose a plan that grows with your business.
+          </p>
+        </div>
+
+        {/* Monthly / Annual Toggle */}
+        <div className="toggle-wrapper">
+          <div className="custom-toggle-container">
             <button
               onClick={() => setIsAnnual(false)}
-              style={{
-                padding: '8px 24px',
-                borderRadius: '6px',
-                border: 'none',
-                cursor: 'pointer',
-                fontWeight: '600',
-                background: !isAnnual ? '#303030' : 'transparent',
-                color: !isAnnual ? 'white' : '#616161',
-              }}
+              className={`toggle-btn ${!isAnnual ? 'active' : ''}`}
             >
               Monthly
             </button>
             <button
               onClick={() => setIsAnnual(true)}
-              style={{
-                padding: '8px 24px',
-                borderRadius: '6px',
-                border: 'none',
-                cursor: 'pointer',
-                fontWeight: '600',
-                background: isAnnual ? '#303030' : 'transparent',
-                color: isAnnual ? 'white' : '#616161',
-              }}
+              className={`toggle-btn ${isAnnual ? 'active' : ''}`}
             >
-              Annual{" "}
-              <span style={{ marginLeft: '8px', background: '#e7f3ff', color: '#007ace', fontSize: '12px', padding: '2px 8px', borderRadius: '4px' }}>
-                17% off
-              </span>
+              Annual
+              <span className="discount-badge">17% OFF</span>
             </button>
-          </s-stack>
+          </div>
         </div>
-      </s-section>
 
-      {/* Plan Cards */}
-      <s-section>
-        <div style={{ width: '100%', overflowX: 'auto', overflowY: 'visible', padding: '10px 0 20px' }}>
-          <s-stack direction="inline" gap="base" wrap="false" style={{ alignItems: 'stretch', width: '100%', overflow: 'visible' }}>
-          {planData.map((plan, index) => {
-            const planName = isAnnual ? (plan.annualName || plan.name) : plan.name;
-            const isCurrent = currentPlan === planName;
-            const displayPrice = isAnnual ? (plan.annualPrice || plan.price) : plan.price;
-            const isFree = plan.title === "Free";
+        {/* Plan Cards Grid */}
+        <div className="pricing-scroll-wrapper">
+          <div className="pricing-grid">
+            {planData.map((plan, index) => {
+              const planName = isAnnual ? (plan.annualName || plan.name) : plan.name;
+              const isCurrent = currentPlan === planName;
+              const displayPrice = isAnnual ? (plan.annualPrice || plan.price) : plan.price;
+              const isFree = plan.title === "Free";
+              const isPro = plan.title === "Pro";
+              const cardBadge = plan.badge || (isPro ? "Popular / Elite" : null);
 
-            return (
-              <div key={index} style={{
-                flex: "1 1 0",
-                minWidth: "280px",
-                display: 'flex',
-                flexDirection: 'column',
-                position: 'relative'
-              }}>
-                {/* Current Plan Badge Area (Fixed height to avoid clipping) */}
-                <div style={{ height: '40px', display: 'flex', justifyContent: 'center', alignItems: 'flex-end', paddingBottom: '10px' }}>
+              return (
+                <div
+                  key={index}
+                  className={`luxury-card ${isCurrent ? 'current-active' : ''} ${isPro ? 'featured-card' : ''}`}
+                >
+                  {/* Current Plan Badge Area */}
                   {isCurrent && (
-                    <div style={{
-                      background: '#008060',
-                      color: 'white',
-                      padding: '4px 16px',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      fontWeight: 'bold',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.8px',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                      zIndex: '2'
-                    }}>
-                      CURRENT PLAN
+                    <div className="card-status-badge">
+                      Current Plan
                     </div>
                   )}
-                </div>
 
-                <s-box
-                  padding="base"
-                  borderWidth="base"
-                  borderRadius="base"
-                  background="surface"
-                  style={{
-                    flex: "1",
-                    display: 'flex',
-                    flexDirection: 'column',
-                    border: isCurrent ? '2px solid #008060' : plan.badge ? '2px solid #9c6ade' : '1px solid #e1e3e5',
-                    paddingTop: '20px',
-                  }}
-                >
-                <s-stack direction="block" gap="base" style={{ height: '100%' }}>
-
-                  {/* Title + Badge */}
-                  <s-stack direction="inline" align="center" gap="tight">
-                    <s-heading variant="heading-lg">{plan.title}</s-heading>
-                    {plan.badge && (
-                      <span style={{ background: '#e7f3ff', color: '#007ace', padding: '4px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: '600' }}>
-                        {plan.badge}
-                      </span>
-                    )}
-                  </s-stack>
-
-                  {/* Description */}
-                  <s-text color="subdued">{plan.description}</s-text>
+                  <div className="card-header-section">
+                    <div className="card-title-row">
+                      <h2 className="card-title">{plan.title}</h2>
+                      {cardBadge && (
+                        <span className={`card-premium-badge ${isPro ? 'pro-badge' : ''}`}>
+                          {cardBadge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="card-desc">{plan.description}</p>
+                  </div>
 
                   {/* Price */}
-                  <s-stack direction="inline" align="baseline" gap="tight">
-                    <s-heading variant="heading-xl">${displayPrice}</s-heading>
-                    <s-text color="subdued">USD / month</s-text>
-                  </s-stack>
+                  <div className="price-section">
+                    <span className="price-symbol">$</span>
+                    <span className="price-amount">{displayPrice}</span>
+                    <span className="price-period">/ month</span>
+                  </div>
 
-                  {/* Limit + Trial Badge */}
-                  <s-stack direction="inline" gap="base" align="center">
-                    <s-box background="subdued" padding="tight" borderRadius="base" style={{ padding: '4px 10px' }}>
-                      <s-text variant="body-sm" weight="bold">{plan.limit}</s-text>
-                    </s-box>
+                  {/* Limit + Trial Info */}
+                  <div className="info-pills-row">
+                    <div className="info-pill">{plan.limit}</div>
                     {plan.trialDays && (
-                      <s-box padding="tight" borderRadius="base" style={{ background: '#f0fdf4', padding: '4px 10px', border: '1px solid #bbf7d0' }}>
-                        <s-text variant="body-sm" weight="bold" style={{ color: '#15803d' }}>
-                          {plan.trialDays}
-                        </s-text>
-                      </s-box>
+                      <div className="info-pill trial">{plan.trialDays}</div>
                     )}
-                  </s-stack>
+                  </div>
 
                   {/* Features */}
-                  <s-stack direction="block" gap="base" style={{ flexGrow: 1, marginTop: '24px' }}>
+                  <div className="features-container">
                     {!isFree && (
-                      <s-text weight="bold" variant="body-sm" style={{ color: '#4b5563', marginBottom: '8px', display: 'block' }}>
-                        Includes everything in {planData[index - 1]?.title}:
-                      </s-text>
+                      <p className="features-intro">
+                        Everything in {planData[index - 1]?.title} plus:
+                      </p>
                     )}
                     {plan.features.map((feature, i) => (
-                      <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', marginBottom: '8px' }}>
-                        <div style={{ 
-                          color: plan.badge ? '#9c6ade' : '#000000', 
-                          marginTop: '2px',
-                          flexShrink: '0',
-                          width: '18px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}>
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <div key={i} className="feature-item">
+                        <div className="feature-icon-wrapper">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="20 6 9 17 4 12"></polyline>
                           </svg>
                         </div>
-                        <s-text variant="body-sm" style={{ color: '#374151', lineHeight: '1.5' }}>{feature}</s-text>
+                        <span className="feature-text">{feature}</span>
                       </div>
                     ))}
-                  </s-stack>
+                  </div>
 
                   {/* Action Buttons */}
-                  {isCurrent && !isFree ? (
-                    // Active paid plan: show only Cancel option
-                    <s-stack direction="block" gap="tight" style={{ marginTop: '24px' }}>
-                      <s-button
-                        variant="secondary"
-                        tone="critical"
+                  <div className="card-action-btn-wrapper">
+                    {isCurrent && !isFree ? (
+                      <button
                         disabled={isCancelling}
                         onClick={handleCancel}
-                        style={{ width: '100%', color: '#d82c0d', borderColor: '#d82c0d' }}
+                        className="luxury-btn btn-destructive"
                       >
                         {isCancelling ? "Cancelling..." : "Cancel Plan"}
-                      </s-button>
-                    </s-stack>
-                  ) : isFree ? (
-                    // Free plan logic
-                    <s-button
-                      variant={isCurrent ? "secondary" : "primary"}
-                      disabled={isCurrent || isPlanLoading("Free")}
-                      onClick={!isCurrent ? handleSelectFree : undefined}
-                      style={{ width: '100%', marginTop: '24px' }}
-                    >
-                      {isPlanLoading("Free") ? "Saving..." : isCurrent ? "Active Plan" : !hasPlan ? "Get Started Free" : "Downgrade to Free"}
-                    </s-button>
-                  ) : (
-                    // Upgrade button for non-current paid plans
-                    <s-button
-                      variant="primary"
-                      disabled={isPlanLoading(planName)}
-                      onClick={() => handleUpgrade(planName)}
-                      style={{ width: '100%', marginTop: '24px' }}
-                    >
-                      {isPlanLoading(planName) ? "Redirecting..." : "Upgrade"}
-                    </s-button>
-                  )}
-
-                </s-stack>
-              </s-box>
-              </div>
-            );
-          })}
-        </s-stack>
+                      </button>
+                    ) : isFree ? (
+                      <button
+                        disabled={isCurrent || isPlanLoading("Free")}
+                        onClick={!isCurrent ? handleSelectFree : undefined}
+                        className={`luxury-btn ${isCurrent ? 'btn-active' : 'btn-secondary'}`}
+                      >
+                        {isPlanLoading("Free") ? "Saving..." : isCurrent ? "Active Plan" : !hasPlan ? "Get Started Free" : "Downgrade to Free"}
+                      </button>
+                    ) : (
+                      <button
+                        disabled={isPlanLoading(planName)}
+                        onClick={() => handleUpgrade(planName)}
+                        className={`luxury-btn ${isPro ? 'btn-premium-pro' : 'btn-primary'}`}
+                      >
+                        {isPlanLoading(planName) ? "Redirecting..." : "Upgrade"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </s-section>
+      </div>
+
       {/* ── Cancel Subscription Confirmation Modal ── */}
       <s-modal
         ref={cancelModalRef}
@@ -445,8 +383,6 @@ export default function Pricing() {
           Keep Plan
         </s-button>
       </s-modal>
-
     </s-page>
-
   );
 }
