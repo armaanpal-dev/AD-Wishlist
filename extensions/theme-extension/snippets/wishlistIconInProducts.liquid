@@ -328,7 +328,12 @@
           const variantData = pageDataMap[handle];
           const variantId = variantData ? variantData.id.toString() : handle;
           
-          const isActive = wishlist.includes(variantId) || wishlistHandles.includes(handle);
+          let isActive = false;
+          if (el.classList.contains('wishlist-product-page-btn')) {
+            isActive = wishlist.includes(variantId);
+          } else {
+            isActive = wishlist.includes(variantId) || wishlistHandles.includes(handle);
+          }
           if (handle) {
             el.classList.toggle('is-active', isActive);
             // Color logic is handled by CSS classes (.is-active) now
