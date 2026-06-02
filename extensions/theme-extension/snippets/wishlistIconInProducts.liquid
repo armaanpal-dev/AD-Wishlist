@@ -135,7 +135,7 @@
     };
 
     console.log(customerId,"customer log in")
-    console.log("It's Done")
+    console.log("It's Done 2")
 
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -147,17 +147,17 @@
     // --- Global Liquid Data Map ---
     const pageDataMap = {
       {% if product %}
-        "{{ product.handle }}": Object.assign({{ product.selected_or_first_available_variant | json }}, { "product_id": {{ product.id }}, "product_handle": "{{ product.handle }}", "product_image": "{{ product.featured_image | image_url: width: 600 }}", "product_title": "{{ product.title | escape }}" }),
+        "{{ product.handle }}": Object.assign({{ product.variants.first | json }}, { "product_id": {{ product.id }}, "product_handle": "{{ product.handle }}", "product_image": "{{ product.featured_image | image_url: width: 600 }}", "product_title": "{{ product.title | escape }}" }),
       {% endif %}
       {% if collection %}
         {% for prod in collection.products %}
-          "{{ prod.handle }}": Object.assign({{ prod.selected_or_first_available_variant | json }}, { "product_id": {{ prod.id }}, "product_handle": "{{ prod.handle }}", "product_image": "{{ prod.featured_image | image_url: width: 600 }}", "product_title": "{{ prod.title | escape }}" }){% unless forloop.last %},{% endunless %}
+          "{{ prod.handle }}": Object.assign({{ prod.variants.first | json }}, { "product_id": {{ prod.id }}, "product_handle": "{{ prod.handle }}", "product_image": "{{ prod.featured_image | image_url: width: 600 }}", "product_title": "{{ prod.title | escape }}" }){% unless forloop.last %},{% endunless %}
         {% endfor %}
       {% endif %}
       {% if search.results %}
         {% for item in search.results %}
           {% if item.object_type == 'product' %}
-            "{{ item.handle }}": Object.assign({{ item.selected_or_first_available_variant | json }}, { "product_id": {{ item.id }}, "product_handle": "{{ item.handle }}", "product_image": "{{ item.featured_image | image_url: width: 600 }}", "product_title": "{{ item.title | escape }}" }){% unless forloop.last %},{% endunless %}
+            "{{ item.handle }}": Object.assign({{ item.variants.first | json }}, { "product_id": {{ item.id }}, "product_handle": "{{ item.handle }}", "product_image": "{{ item.featured_image | image_url: width: 600 }}", "product_title": "{{ item.title | escape }}" }){% unless forloop.last %},{% endunless %}
           {% endif %}
         {% endfor %}
       {% endif %}
