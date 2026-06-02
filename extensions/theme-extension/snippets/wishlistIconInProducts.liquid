@@ -135,7 +135,7 @@
     };
 
     console.log(customerId,"customer log in")
-    console.log("It's Done 2")
+    console.log("It's Done 3")
 
     // Get the CDN base URL for this store (strips theme/asset paths)
     const getCdnBase = (function() {
@@ -665,8 +665,8 @@
             if (targetId) {
                 selectedVariant = productData.variants.find(v => v.id.toString() === targetId);
             } else {
-                // If no specific variant is targeted, pick the first available one in the product
-                selectedVariant = productData.variants.find(v => v.available) || productData.variants[0];
+                // If no specific variant is targeted, pick the first one in the product
+                selectedVariant = productData.variants[0];
             }
 
             // Ultimate fallback
