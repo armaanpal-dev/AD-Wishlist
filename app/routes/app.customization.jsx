@@ -194,17 +194,43 @@ export default function Customization() {
   const navigation = useNavigation();
   const shopify = useAppBridge();
 
-  console.log(editThemeUrl, "Edit Theme URL from Loader");
-
   const isSaving = navigation.state === "submitting";
 
   const [formState, setFormState] = useState(customization);
+  const [activeTab, setActiveTab] = useState('cards');
+  
+  // Interactive preview states
+  const [previewMode, setPreviewMode] = useState('grid');
+  const [pdpAdded, setPdpAdded] = useState(false);
+  const [gridItems, setGridItems] = useState([
+    { id: 1, name: 'Silk Slip Dress', price: '$240.00', added: true, image: '👗' },
+    { id: 2, name: 'Gold Statement Ring', price: '$180.00', added: false, image: '💍' },
+    { id: 3, name: 'Cashmere Knit Sweater', price: '$320.00', added: false, image: '🧥' }
+  ]);
+  const [wishlistItems, setWishlistItems] = useState([
+    { id: 1, name: 'Silk Slip Dress', price: '$240.00', image: '👗' },
+    { id: 2, name: 'Gold Statement Ring', price: '$180.00', image: '💍' }
+  ]);
+  const [toastActive, setToastActive] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const [showEmptyWishlist, setShowEmptyWishlist] = useState(false);
 
   useEffect(() => {
     if (actionData?.success) {
-      shopify.toast.show("Customization saved!");
+      shopify.toast.show("Customization saved successfully!");
     }
   }, [actionData, shopify]);
+
+  // Sync preview mode with active customizer tab
+  useEffect(() => {
+    if (activeTab === 'cards') {
+      setPreviewMode('grid');
+    } else if (activeTab === 'buttons') {
+      setPreviewMode('pdp');
+    } else if (activeTab === 'page') {
+      setPreviewMode('wishlist');
+    }
+  }, [activeTab]);
 
   const handleReset = () => {
     shopify.modal.show("reset-modal");
@@ -217,6 +243,8 @@ export default function Customization() {
       headerIconColor: "#ffffff",
       headerCountBgColor: "#ff4d4d",
       headerCountTextColor: "#ffffff",
+      headerCountOffsetX: 0,
+      headerCountOffsetY: 3,
       pdpBtnLabel: "ADD TO WISHLIST",
       pdpBtnAddedLabel: "ADDED TO WISHLIST",
       pdpBtnBgColor: "#000000",
@@ -245,6 +273,12 @@ export default function Customization() {
       productCardGridMobile: 2,
       productCardGridTablet: 3,
       productCardGridDesktop: 4,
+      productCardBorderColor: "#e8e8e8",
+      productCardBorderStyle: "solid",
+      productCardBorderWidth: 1,
+      productCardBorderRadius: 8,
+      storeType: "retail",
+      allowCustomer: "",
       showToast: true,
       toastSavedText: "Item Saved",
       toastRemovedText: "Item Removed",
@@ -259,373 +293,1025 @@ export default function Customization() {
     setFormState((prev) => ({ ...prev, [name]: value }));
   };
 
+  const triggerToast = (msg) => {
+    if (formState.showToast !== false) {
+      setToastMessage(msg);
+      setToastActive(true);
+      setTimeout(() => setToastActive(false), 2500);
+    }
+  };
+
+  const handlePdpHeartClick = () => {
+    const willAdd = !pdpAdded;
+    setPdpAdded(willAdd);
+    triggerToast(willAdd ? (formState.toastSavedText || "Item Saved") : (formState.toastRemovedText || "Item Removed"));
+  };
+
+  const handleGridHeartClick = (itemId) => {
+    setGridItems(prev => prev.map(item => {
+      if (item.id === itemId) {
+        const nextState = !item.added;
+        triggerToast(nextState ? (formState.toastSavedText || "Item Saved") : (formState.toastRemovedText || "Item Removed"));
+        return { ...item, added: nextState };
+      }
+      return item;
+    }));
+  };
+
+  const handleWishlistRemove = (itemId) => {
+    setWishlistItems(prev => prev.filter(item => item.id !== itemId));
+    triggerToast(formState.toastRemovedText || "Item Removed");
+  };
+
+  // Safe defaults for forms
+  const showToast = formState.showToast !== false;
+  const toastSavedText = formState.toastSavedText || "Item Saved";
+  const toastRemovedText = formState.toastRemovedText || "Item Removed";
+  const toastBgColor = formState.toastBgColor || "#ffffff";
+  const toastTextColor = formState.toastTextColor || "#333333";
+  const pdpBtnIconColor = formState.pdpBtnIconColor || "#ffffff";
+
+  // Calculate wishlist count inside preview
+  const activeGridItemsCount = gridItems.filter(i => i.added).length;
+  const activeWishlistItemsCount = wishlistItems.length;
+  const activePdpItemCount = pdpAdded ? 1 : 0;
+  const totalPreviewWishCount = activeGridItemsCount + activeWishlistItemsCount + activePdpItemCount;
+
+  const getShareBtnStyle = () => {
+    const pos = formState.shareBtnPosition || 'bottom-right';
+    const style = {
+      position: 'absolute',
+      backgroundColor: formState.shareBtnBgColor,
+      color: formState.shareBtnIconColor,
+      zIndex: 10,
+      width: '40px',
+      height: '40px',
+      borderRadius: '50%',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+      cursor: 'pointer',
+      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+    };
+
+    const offsetX = parseInt(formState.shareBtnOffsetX, 10) || 30;
+    const offsetY = parseInt(formState.shareBtnOffsetY, 10) || 30;
+
+    const ox = `${offsetX}px`;
+    const oy = pos.includes('top')
+      ? `${offsetY + 70}px`
+      : `${offsetY}px`;
+
+    if (pos.includes('top')) style.top = oy;
+    else style.bottom = oy;
+
+    if (pos.includes('left')) style.left = ox;
+    else style.right = ox;
+
+    return style;
+  };
+
   return (
-    <s-page heading="Customization Settings">
+    <s-page heading="Customization Settings" >
       <PremiumStyles />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-
-        {/* --- 1. Theme App Extension Section --- */}
-        <s-section heading="🚀 Theme App Extension Setup">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <s-text weight="bold" variant="body-md">1. Enable Heart Icons (App Embed)</s-text>
-                <s-text color="subdued">This enables the wishlist heart icons on your product cards and product pages.</s-text>
-                
-                <div>
-                  <s-button
-                    variant="primary"
-                    onClick={() =>
-                      window.open(
-                        `${editThemeUrl}?context=apps`,
-                        "_blank",
-                      )
-                    }
-                  >
-                    Enable Wishlist App Embed
-                  </s-button>
-                </div>
-
-                <s-divider />
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <s-text variant="body-sm" weight="bold">Quick Steps:</s-text>
-                  <s-text variant="body-sm">1. Click the button above to open the editor.</s-text>
-                  <s-text variant="body-sm">2. Find <b>"Wishlist Auto-Inject"</b> and toggle it <b>ON</b>.</s-text>
-                  <s-text variant="body-sm">3. Click <b>Save</b> (top right).</s-text>
-                </div>
-              </div>
-            </s-box>
-
-            <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <s-text weight="bold" variant="body-md">2. Setup Wishlist Page</s-text>
-                <s-text color="subdued">Ensure the dedicated wishlist page is correctly displayed in your theme.</s-text>
-                
-                <div>
-                  <s-button
-                    variant="primary"
-                    onClick={() =>
-                      window.open(
-                        `${editThemeUrl}?previewPath=%2Fpages%2Fwishlist`,
-                        "_blank",
-                      )
-                    }
-                  >
-                    Customize Wishlist Page
-                  </s-button>
-                </div>
-
-                <s-divider />
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <s-text variant="body-sm" weight="bold">Quick Steps:</s-text>
-                  <s-text variant="body-sm">1. Click the button to go to the Wishlist page preview.</s-text>
-                  <s-text variant="body-sm">2. In the <b>"Template"</b> section, click <b>"Add block"</b>.</s-text>
-                  <s-text variant="body-sm">3. Select the <b>"Wishlist Page"</b> app block from the list.</s-text>
-                  <s-text variant="body-sm">4. Click <b>Save</b> (top right).</s-text>
-                </div>
-              </div>
-            </s-box>
-
-            {/* Manual Setup for Advanced Users */}
-            <s-box padding="base" background="subdued" borderRadius="base">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <s-text weight="bold">Manual Setup (Alternative):</s-text>
-                <s-text variant="body-sm">Go to <b>Online Store &gt; Themes</b>, click <b>Customize</b> on your live theme. Then navigate to <b>App Embeds</b> icon on the left sidebar to find and enable "Wishlist Auto-Inject".</s-text>
-              </div>
-            </s-box>
+      
+      <div className="customizer-main-wrap">
+        {/* Theme App Extension Setup (Always Visible, Full Width) */}
+        <div className="premium-card setup-onboarding-card">
+        <h2 className="setup-onboarding-title" style={{ fontFamily: 'var(--luxury-font-display)', fontSize: '22px', fontWeight: '500', color: 'var(--luxury-primary)', marginBottom: '16px', borderBottom: '1px solid var(--luxury-border)', paddingBottom: '20px' }}><PremiumIcon name="rocket" size={20} /> Theme App Extension Setup</h2>
+        <div className="setup-grid-cols">
+          <div className="setup-col">
+            <div className="step-badge">01</div>
+            <h3 className="step-heading">Enable Heart Icons (App Embed)</h3>
+            <p className="step-desc">This enables the wishlist heart icons on your product cards and product pages.</p>
+            <div className="setup-btn-wrapper">
+              <button
+                type="button"
+                className="luxury-setup-btn"
+                onClick={() => window.open(`${editThemeUrl}?context=apps`, "_blank")}
+              >
+                Enable Wishlist App Embed
+              </button>
+            </div>
+            <div className="step-bullets">
+              <span>1. Click the button above to open the editor.</span>
+              <span>2. Find <strong>"Wishlist Auto-Inject"</strong> and toggle it <strong>ON</strong>.</span>
+              <span>3. Click <strong>Save</strong> (top right).</span>
+            </div>
           </div>
-        </s-section>
 
-        {/* --- 2. Styling Customization Sections --- */}
-        <Form method="POST">
-          <div className="customization-grid">
-            
-            {/* Left Column */}
-            <div className="column-stack">
-              {/* 0. General Settings Section */}
-              <s-section heading="⚙️ General Settings">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
-                  <s-stack direction="block" gap="base">
-                    <SelectField 
-                      label="Type of Store" 
-                      name="storeType" 
-                      value={formState.storeType || "retail"} 
-                      onChange={handleFieldChange} 
-                      options={[{ label: 'Retail', value: 'retail' }, { label: 'Wholesale (B2B)', value: 'wholesale' }]} 
-                    />
-                    {formState.storeType === 'wholesale' && (
-                      <>
-                        <s-text color="subdued" variant="body-sm">If Wholesale is selected, users who are not logged in will be prompted to "LogIn to add to cart" on the wishlist page.</s-text>
-                        <TagsField 
-                          label="Customer Tags" 
-                          name="allowCustomer" 
-                          value={formState.allowCustomer || "[]"} 
-                          onChange={handleFieldChange} 
-                        />
-                      </>
-                    )}
-                  </s-stack>
-                </s-box>
-              </s-section>
+          <div className="setup-col">
+            <div className="step-badge">02</div>
+            <h3 className="step-heading">Setup Wishlist Page</h3>
+            <p className="step-desc">Ensure the dedicated wishlist page is correctly displayed in your theme.</p>
+            <div className="setup-btn-wrapper">
+              <button
+                type="button"
+                className="luxury-setup-btn"
+                onClick={() => window.open(`${editThemeUrl}?previewPath=%2Fpages%2Fwishlist`, "_blank")}
+              >
+                Customize Wishlist Page
+              </button>
+            </div>
+            <div className="step-bullets">
+              <span>1. Click the button to go to the Wishlist page preview.</span>
+              <span>2. In the <strong>"Template"</strong> section, click <strong>"Add block"</strong>.</span>
+              <span>3. Select the <strong>"Wishlist Page"</strong> app block from the list.</span>
+              <span>4. Click <strong>Save</strong> (top right).</span>
+            </div>
+          </div>
+        </div>
+        <div className="setup-alternative-note">
+          <strong>Manual Setup (Alternative):</strong> Go to <strong>Online Store &gt; Themes</strong>, click <strong>Customize</strong> on your live theme. Then navigate to the <strong>App Embeds</strong> icon on the left sidebar to find and enable "Wishlist Auto-Inject".
+        </div>
+      </div>
 
-              {/* 2. Header Section */}
-              <s-section heading="🔝 Header Customization">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
-                  <s-stack direction="inline" gap="base" wrap="true">
-                    <ColorField label="Header Icon Color" name="headerIconColor" value={formState.headerIconColor} onChange={handleFieldChange} />
-                    <ColorField label="Badge Background Color" name="headerCountBgColor" value={formState.headerCountBgColor} onChange={handleFieldChange} />
-                    <ColorField label="Badge Text Color" name="headerCountTextColor" value={formState.headerCountTextColor} onChange={handleFieldChange} />
-                  </s-stack>
+      <div className="customization-layout">
+        
+        {/* Left Side: Settings Panel */}
+        <div className="settings-panel">
+          
+          <div className="custom-tabs-container">
+            <button 
+              type="button" 
+              className={`tab-button ${activeTab === 'cards' ? 'active' : ''}`} 
+              onClick={() => setActiveTab('cards')}
+            >
+              <PremiumIcon name="grid" size={16} /> Cards & Grid
+            </button>
+            <button 
+              type="button" 
+              className={`tab-button ${activeTab === 'buttons' ? 'active' : ''}`} 
+              onClick={() => setActiveTab('buttons')}
+            >
+              <PremiumIcon name="bag" size={16} /> Buttons & Badge
+            </button>
+            <button 
+              type="button" 
+              className={`tab-button ${activeTab === 'page' ? 'active' : ''}`} 
+              onClick={() => setActiveTab('page')}
+            >
+              <PremiumIcon name="settings" size={16} /> Page & Toast
+            </button>
+          </div>
+
+          <Form method="POST" className="settings-form">
+
+            {/* Cards & Grid Tab */}
+            <div style={{ display: activeTab === 'cards' ? 'block' : 'none' }}>
+              <s-section heading="Card Icons & Styling">
+                <div className="premium-card form-group-card">
+                  <h3 className="form-group-title">Heart Overlay & Grid Layout</h3>
+                  
+                  <ColorField 
+                    label="Heart Icon Color" 
+                    name="cardIconColor" 
+                    value={formState.cardIconColor} 
+                    onChange={handleFieldChange} 
+                  />
+
+                  <SegmentedControlField
+                    label="Heart Icon Position"
+                    name="cardIconPosition"
+                    options={[
+                      { label: 'Top Right', value: 'top-right' },
+                      { label: 'Top Left', value: 'top-left' },
+                      { label: 'Bottom Right', value: 'bottom-right' },
+                      { label: 'Bottom Left', value: 'bottom-left' }
+                    ]}
+                    value={formState.cardIconPosition}
+                    onChange={handleFieldChange}
+                  />
+
                   <s-divider />
-                  <s-text weight="bold">Badge Position (Offset)</s-text>
-                  <s-stack direction="inline" gap="base" wrap="true">
-                    <TextField label="Offset X (Pixels)" name="headerCountOffsetX" type="number" value={formState.headerCountOffsetX} onChange={handleFieldChange} />
-                    <TextField label="Offset Y (Pixels)" name="headerCountOffsetY" type="number" value={formState.headerCountOffsetY} onChange={handleFieldChange} />
-                  </s-stack>
-                </s-box>
-              </s-section>
 
-              {/* 1. Product Cards Section */}
-              <s-section heading="🎨 Product Cards Customization">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
-                  <s-stack direction="block" gap="base">
-                    <ColorField label="Heart Icon Color" name="cardIconColor" value={formState.cardIconColor} onChange={handleFieldChange} />
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <SelectField
-                        label="Button Position"
-                        name="cardIconPosition"
-                        options={[
-                          {label: 'Top Right', value: 'top-right'},
-                          {label: 'Top Left', value: 'top-left'},
-                          {label: 'Bottom Right', value: 'bottom-right'},
-                          {label: 'Bottom Left', value: 'bottom-left'}
-                        ]}
-                        onChange={handleFieldChange}
-                        value={formState.cardIconPosition}
-                      />
-                    </s-stack>
-                    
-                    <s-divider />
-                    <s-text weight="bold">Card Border</s-text>
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <ColorField label="Border Color" name="productCardBorderColor" value={formState.productCardBorderColor} onChange={handleFieldChange} />
-                      <SelectField 
-                        label="Border Style" 
-                        name="productCardBorderStyle" 
-                        value={formState.productCardBorderStyle} 
-                        onChange={handleFieldChange} 
-                        options={[{ label: 'Solid', value: 'solid' }, { label: 'Dashed', value: 'dashed' }, { label: 'Dotted', value: 'dotted' }, { label: 'None', value: 'none' }]} 
-                      />
-                      <TextField label="Border Width (px)" name="productCardBorderWidth" type="number" value={formState.productCardBorderWidth} onChange={handleFieldChange} />
-                      <TextField label="Border Radius (px)" name="productCardBorderRadius" type="number" value={formState.productCardBorderRadius} onChange={handleFieldChange} />
-                    </s-stack>
+                  <h4 className="sub-group-title">Product Card Borders</h4>
+                  <div className="grid-2-col">
+                    <ColorField 
+                      label="Border Color" 
+                      name="productCardBorderColor" 
+                      value={formState.productCardBorderColor} 
+                      onChange={handleFieldChange} 
+                    />
+                    <SelectField 
+                      label="Border Style" 
+                      name="productCardBorderStyle" 
+                      value={formState.productCardBorderStyle} 
+                      onChange={handleFieldChange} 
+                      options={[
+                        { label: 'Solid Line', value: 'solid' },
+                        { label: 'Dashed Line', value: 'dashed' },
+                        { label: 'Dotted Line', value: 'dotted' },
+                        { label: 'No Border', value: 'none' }
+                      ]} 
+                    />
+                  </div>
 
-                    <s-divider />
-                    <s-text weight="bold">Grid Layout (Columns)</s-text>
-                    <TextField label="Grid Gap (px)" name="productCardGridGap" type="number" value={formState.productCardGridGap} onChange={handleFieldChange} />
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <SelectField 
-                        label="Mobile" 
-                        name="productCardGridMobile" 
-                        value={formState.productCardGridMobile} 
-                        onChange={handleFieldChange} 
-                        options={[{ label: '1 Column', value: 1 }, { label: '2 Columns', value: 2 }]} 
-                      />
-                      <SelectField 
-                        label="Tablet" 
-                        name="productCardGridTablet" 
-                        value={formState.productCardGridTablet} 
-                        onChange={handleFieldChange} 
-                        options={[{ label: '2 Columns', value: 2 }, { label: '3 Columns', value: 3 }, { label: '4 Columns', value: 4 }]} 
-                      />
-                      <SelectField 
-                        label="Desktop" 
-                        name="productCardGridDesktop" 
-                        value={formState.productCardGridDesktop} 
-                        onChange={handleFieldChange} 
-                        options={[{ label: '3 Columns', value: 3 }, { label: '4 Columns', value: 4 }, { label: '5 Columns', value: 5 }]} 
-                      />
-                    </s-stack>
-                  </s-stack>
-                </s-box>
-              </s-section>
+                  <div className="grid-2-col">
+                    <SliderField 
+                      label="Border Width (px)" 
+                      name="productCardBorderWidth" 
+                      min={0} max={6} 
+                      value={formState.productCardBorderWidth} 
+                      onChange={handleFieldChange} 
+                    />
+                    <SliderField 
+                      label="Border Radius (px)" 
+                      name="productCardBorderRadius" 
+                      min={0} max={24} 
+                      value={formState.productCardBorderRadius} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
 
-              {/* 4. Notification / Toast Section */}
-              <s-section heading="🔔 Notification Settings (Toast)">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
-                  <s-stack direction="block" gap="base">
-                    <div style={{ marginBottom: '16px' }}>
-                      <label className="premium-label" style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          name="showToast"
-                          checked={formState.showToast !== false}
-                          onChange={(e) => handleFieldChange("showToast", e.target.checked)}
-                          style={{ width: '18px', height: '18px' }}
-                        />
-                        Enable Notification Toasts
-                      </label>
-                      <s-text color="subdued">Show a small popup message when an item is added or removed from the wishlist.</s-text>
-                    </div>
-                    {formState.showToast !== false && (
-                      <>
-                        <s-stack direction="inline" gap="base" wrap="true">
-                          <TextField label="Text (Item Saved)" name="toastSavedText" value={formState.toastSavedText} onChange={handleFieldChange} />
-                          <TextField label="Text (Item Removed)" name="toastRemovedText" value={formState.toastRemovedText} onChange={handleFieldChange} />
-                        </s-stack>
-                        <s-stack direction="inline" gap="base" wrap="true">
-                          <ColorField label="Background Color" name="toastBgColor" value={formState.toastBgColor} onChange={handleFieldChange} />
-                          <ColorField label="Text Color" name="toastTextColor" value={formState.toastTextColor} onChange={handleFieldChange} />
-                        </s-stack>
-                      </>
-                    )}
-                  </s-stack>
-                </s-box>
+                  <s-divider />
+
+                  <h4 className="sub-group-title">Grid Layout Columns</h4>
+                  <SliderField 
+                    label="Grid Gap spacing (px)" 
+                    name="productCardGridGap" 
+                    min={2} max={30} 
+                    value={formState.productCardGridGap} 
+                    onChange={handleFieldChange} 
+                  />
+
+                  <div className="grid-3-col">
+                    <SelectField 
+                      label="Mobile Cols" 
+                      name="productCardGridMobile" 
+                      value={formState.productCardGridMobile} 
+                      onChange={handleFieldChange} 
+                      options={[{ label: '1 Col', value: 1 }, { label: '2 Cols', value: 2 }]} 
+                    />
+                    <SelectField 
+                      label="Tablet Cols" 
+                      name="productCardGridTablet" 
+                      value={formState.productCardGridTablet} 
+                      onChange={handleFieldChange} 
+                      options={[{ label: '2 Cols', value: 2 }, { label: '3 Cols', value: 3 }, { label: '4 Cols', value: 4 }]} 
+                    />
+                    <SelectField 
+                      label="Desktop Cols" 
+                      name="productCardGridDesktop" 
+                      value={formState.productCardGridDesktop} 
+                      onChange={handleFieldChange} 
+                      options={[{ label: '3 Cols', value: 3 }, { label: '4 Cols', value: 4 }, { label: '5 Cols', value: 5 }]} 
+                    />
+                  </div>
+
+                </div>
               </s-section>
             </div>
 
-            {/* Right Column */}
-            <div className="column-stack">
-              {/* 4. Wishlist Page Section */}
-              <s-section heading="🛒 Wishlist Page Customization">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
-                  <s-stack direction="block" gap="base">
-                    <TextField label="Wishlist Page Title" name="wishlistPageTitle" value={formState.wishlistPageTitle} onChange={handleFieldChange} />
-                    <SelectField
+            {/* Buttons & Badge Tab */}
+            <div style={{ display: activeTab === 'buttons' ? 'block' : 'none' }}>
+              <s-section heading="Interactive Detail Page Buttons">
+                <div className="premium-card form-group-card">
+                  <h3 className="form-group-title">PDP Add Button</h3>
+                  
+                  <div className="grid-2-col">
+                    <TextField 
+                      label="Button Label (Normal)" 
+                      name="pdpBtnLabel" 
+                      value={formState.pdpBtnLabel} 
+                      onChange={handleFieldChange} 
+                    />
+                    <TextField 
+                      label="Button Label (Added)" 
+                      name="pdpBtnAddedLabel" 
+                      value={formState.pdpBtnAddedLabel} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+
+                  <div className="grid-3-col">
+                    <ColorField 
+                      label="Button Background" 
+                      name="pdpBtnBgColor" 
+                      value={formState.pdpBtnBgColor} 
+                      onChange={handleFieldChange} 
+                    />
+                    <ColorField 
+                      label="Button Text" 
+                      name="pdpBtnTextColor" 
+                      value={formState.pdpBtnTextColor} 
+                      onChange={handleFieldChange} 
+                    />
+                    <ColorField 
+                      label="Button Heart Icon" 
+                      name="pdpBtnIconColor" 
+                      value={formState.pdpBtnIconColor} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+                </div>
+
+                <div className="premium-card form-group-card" style={{ marginTop: '24px' }}>
+                  <h3 className="form-group-title"><PremiumIcon name="arrowUp" size={18} /> Header Icon & Badge</h3>
+                  
+                  <div className="grid-3-col">
+                    <ColorField 
+                      label="Navbar Heart Color" 
+                      name="headerIconColor" 
+                      value={formState.headerIconColor} 
+                      onChange={handleFieldChange} 
+                    />
+                    <ColorField 
+                      label="Badge Background" 
+                      name="headerCountBgColor" 
+                      value={formState.headerCountBgColor} 
+                      onChange={handleFieldChange} 
+                    />
+                    <ColorField 
+                      label="Badge Text Color" 
+                      name="headerCountTextColor" 
+                      value={formState.headerCountTextColor} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+
+                  <s-divider />
+
+                  <h4 className="sub-group-title">Badge Position Offset</h4>
+                  <div className="grid-2-col">
+                    <SliderField 
+                      label="Horizontal Offset X" 
+                      name="headerCountOffsetX" 
+                      min={-15} max={15} 
+                      value={formState.headerCountOffsetX} 
+                      onChange={handleFieldChange} 
+                    />
+                    <SliderField 
+                      label="Vertical Offset Y" 
+                      name="headerCountOffsetY" 
+                      min={-15} max={15} 
+                      value={formState.headerCountOffsetY} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+                </div>
+              </s-section>
+            </div>
+
+            {/* Page & Toast Tab */}
+            <div style={{ display: activeTab === 'page' ? 'block' : 'none' }}>
+              <s-section heading="General & Wholesaler Settings">
+                <div className="premium-card form-group-card">
+                  <h3 className="form-group-title">Store Type Settings</h3>
+                  
+                  <SegmentedControlField 
+                    label="Store Target Type" 
+                    name="storeType" 
+                    value={formState.storeType || "retail"} 
+                    onChange={handleFieldChange} 
+                    options={[
+                      { label: 'Retail (General Store)', value: 'retail' },
+                      { label: 'Wholesale (B2B Accounts)', value: 'wholesale' }
+                    ]} 
+                  />
+
+                  {formState.storeType === 'wholesale' && (
+                    <div className="wholesale-settings-box animate-fade-in">
+                      <p className="field-notes">Non-logged-in wholesale clients will be redirected to Log In before they can save or view items.</p>
+                      <TagsField 
+                        label="Authorized Customer Tags" 
+                        name="allowCustomer" 
+                        value={formState.allowCustomer || "[]"} 
+                        onChange={handleFieldChange} 
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="premium-card form-group-card" style={{ marginTop: '24px' }}>
+                  <h3 className="form-group-title"><PremiumIcon name="file" size={18} /> Wishlist Sanctuary Page</h3>
+                  
+                  <div className="grid-2-col">
+                    <TextField 
+                      label="Page Header Title" 
+                      name="wishlistPageTitle" 
+                      value={formState.wishlistPageTitle} 
+                      onChange={handleFieldChange} 
+                    />
+                    <SegmentedControlField
                       label="Title Alignment"
                       name="wishlistPageTitleAlignment"
                       options={[
-                        {label: 'Left', value: 'left'},
-                        {label: 'Center', value: 'center'},
-                        {label: 'Right', value: 'right'}
+                        { label: 'Align Left', value: 'left' },
+                        { label: 'Align Center', value: 'center' },
+                        { label: 'Align Right', value: 'right' }
                       ]}
-                      onChange={handleFieldChange}
                       value={formState.wishlistPageTitleAlignment}
+                      onChange={handleFieldChange}
                     />
+                  </div>
+
+                  <div className="grid-2-col">
                     <SelectField 
-                      label="Wishlist Page Font" 
+                      label="Page Typography Font" 
                       name="wishlistPageFont" 
                       value={formState.wishlistPageFont} 
                       onChange={handleFieldChange} 
                       options={[
                         { label: 'Inherit (Theme Default)', value: 'inherit' },
+                        { label: 'Baskerville, Georgia, serif', value: 'Georgia, serif' },
+                        { label: 'Inter, sans-serif', value: 'Inter, sans-serif' },
+                        { label: 'Outfit, sans-serif', value: 'Outfit, sans-serif' },
                         { label: 'Arial, sans-serif', value: 'Arial, sans-serif' },
                         { label: 'Helvetica, sans-serif', value: 'Helvetica, sans-serif' },
-                        { label: 'Georgia, serif', value: 'Georgia, serif' },
-                        { label: 'Times New Roman, serif', value: 'Times New Roman, serif' },
-                        { label: 'Courier New, monospace', value: 'Courier New, monospace' },
-                        { label: 'Inter, sans-serif', value: 'Inter, sans-serif' },
-                        { label: 'Roboto, sans-serif', value: 'Roboto, sans-serif' }
+                        { label: 'Monospace Typo', value: 'Courier New, monospace' }
                       ]} 
                     />
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <TextField label="Add to Cart Label" name="wishlistPageBtnLabel" value={formState.wishlistPageBtnLabel} onChange={handleFieldChange} />
-                      <TextField label="Added to Cart Label" name="wishlistPageAddedBtnLabel" value={formState.wishlistPageAddedBtnLabel} onChange={handleFieldChange} />
-                    </s-stack>
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <ColorField label="Button Background Color" name="wishlistPageBtnBgColor" value={formState.wishlistPageBtnBgColor} onChange={handleFieldChange} />
-                      <ColorField label="Added Button Background Color" name="wishlistPageAddedBtnBgColor" value={formState.wishlistPageAddedBtnBgColor} onChange={handleFieldChange} />
-                      <ColorField label="Button Text Color" name="wishlistPageBtnTextColor" value={formState.wishlistPageBtnTextColor} onChange={handleFieldChange} />
-                      <ColorField label="Remove (X) Icon Color" name="wishlistPageRemoveIconColor" value={formState.wishlistPageRemoveIconColor} onChange={handleFieldChange} />
-                    </s-stack>
-                    
-                    <s-divider />
-                    
-                    <s-text weight="bold">Empty Wishlist State</s-text>
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <TextField label="Empty Wishlist Message" name="emptyWishlistText" value={formState.emptyWishlistText} onChange={handleFieldChange} />
-                      <ColorField label="Message Text Color" name="emptyWishlistTextColor" value={formState.emptyWishlistTextColor} onChange={handleFieldChange} />
-                    </s-stack>
-                    
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <TextField label="Shop Now Button Text" name="shopNowBtnText" value={formState.shopNowBtnText} onChange={handleFieldChange} />
-                      <TextField label="Shop Now Button URL" name="shopNowBtnUrl" value={formState.shopNowBtnUrl} onChange={handleFieldChange} />
-                    </s-stack>
-                    
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <ColorField label="Shop Now Button Background" name="shopNowBtnBgColor" value={formState.shopNowBtnBgColor} onChange={handleFieldChange} />
-                      <ColorField label="Shop Now Button Text Color" name="shopNowBtnTextColor" value={formState.shopNowBtnTextColor} onChange={handleFieldChange} />
-                    </s-stack>
+                    <ColorField 
+                      label="Remove Icon (X) Color" 
+                      name="wishlistPageRemoveIconColor" 
+                      value={formState.wishlistPageRemoveIconColor} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
 
-                    <s-divider />
-                    
-                    <s-text weight="bold">Floating Share Button</s-text>
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <ColorField label="Share Button Background" name="shareBtnBgColor" value={formState.shareBtnBgColor} onChange={handleFieldChange} />
-                      <ColorField label="Share Icon Color" name="shareBtnIconColor" value={formState.shareBtnIconColor} onChange={handleFieldChange} />
-                    </s-stack>
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <SelectField
-                        label="Button Position"
-                        name="shareBtnPosition"
-                        options={[
-                          {label: 'Bottom Right', value: 'bottom-right'},
-                          {label: 'Bottom Left', value: 'bottom-left'},
-                          {label: 'Top Right', value: 'top-right'},
-                          {label: 'Top Left', value: 'top-left'}
-                        ]}
-                        onChange={handleFieldChange}
-                        value={formState.shareBtnPosition}
+                  <s-divider />
+
+                  <h4 className="sub-group-title">Wishlist Card Actions</h4>
+                  <div className="grid-2-col">
+                    <TextField 
+                      label="Add to Cart Text" 
+                      name="wishlistPageBtnLabel" 
+                      value={formState.wishlistPageBtnLabel} 
+                      onChange={handleFieldChange} 
+                    />
+                    <TextField 
+                      label="Added to Cart Text" 
+                      name="wishlistPageAddedBtnLabel" 
+                      value={formState.wishlistPageAddedBtnLabel} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+
+                  <div className="grid-2-col">
+                    <ColorField 
+                      label="Action Button Background" 
+                      name="wishlistPageBtnBgColor" 
+                      value={formState.wishlistPageBtnBgColor} 
+                      onChange={handleFieldChange} 
+                    />
+                    <ColorField 
+                      label="Action Button Text Color" 
+                      name="wishlistPageBtnTextColor" 
+                      value={formState.wishlistPageBtnTextColor} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+
+                  <s-divider />
+
+                  <div className="wishlist-empty-state-header">
+                    <h4 className="sub-group-title">Empty State Customization</h4>
+                    <label className="checkbox-subtext-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', cursor: 'pointer' }}>
+                      <input 
+                        type="checkbox" 
+                        checked={showEmptyWishlist} 
+                        onChange={(e) => setShowEmptyWishlist(e.target.checked)} 
                       />
-                      <TextField type="number" label="Horizontal Margin (px)" name="shareBtnOffsetX" value={formState.shareBtnOffsetX.toString()} onChange={handleFieldChange} />
-                      <TextField type="number" label="Vertical Margin (px)" name="shareBtnOffsetY" value={formState.shareBtnOffsetY.toString()} onChange={handleFieldChange} />
-                    </s-stack>
-                  </s-stack>
-                </s-box>
-              </s-section>
+                      <span>Preview empty state in mockup</span>
+                    </label>
+                  </div>
 
-              {/* 3. Product Page Section */}
-              <s-section heading="🛍️ Product Details Page (PDP)">
-                <s-box padding="base" background="surface" borderWidth="base" borderRadius="base" className="premium-card">
-                  <s-stack direction="block" gap="base">
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <TextField label="Button Label (Add)" name="pdpBtnLabel" value={formState.pdpBtnLabel} onChange={handleFieldChange} />
-                      <TextField label="Button Label (Added)" name="pdpBtnAddedLabel" value={formState.pdpBtnAddedLabel} onChange={handleFieldChange} />
-                    </s-stack>
-                    <s-stack direction="inline" gap="base" wrap="true">
-                      <ColorField label="Button Background Color" name="pdpBtnBgColor" value={formState.pdpBtnBgColor} onChange={handleFieldChange} />
-                      <ColorField label="Button Text Color" name="pdpBtnTextColor" value={formState.pdpBtnTextColor} onChange={handleFieldChange} />
-                      <ColorField label="Heart Icon Color" name="pdpBtnIconColor" value={formState.pdpBtnIconColor} onChange={handleFieldChange} />
-                    </s-stack>
-                  </s-stack>
-                </s-box>
+                  <div className="grid-2-col">
+                    <TextField 
+                      label="Empty Message" 
+                      name="emptyWishlistText" 
+                      value={formState.emptyWishlistText} 
+                      onChange={handleFieldChange} 
+                    />
+                    <ColorField 
+                      label="Empty Message Text Color" 
+                      name="emptyWishlistTextColor" 
+                      value={formState.emptyWishlistTextColor} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+
+                  <div className="grid-2-col">
+                    <TextField 
+                      label="Shop Now Button text" 
+                      name="shopNowBtnText" 
+                      value={formState.shopNowBtnText} 
+                      onChange={handleFieldChange} 
+                    />
+                    <TextField 
+                      label="Shop Now Button URL link" 
+                      name="shopNowBtnUrl" 
+                      value={formState.shopNowBtnUrl} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+
+                  <div className="grid-2-col">
+                    <ColorField 
+                      label="Shop Now Button Background" 
+                      name="shopNowBtnBgColor" 
+                      value={formState.shopNowBtnBgColor} 
+                      onChange={handleFieldChange} 
+                    />
+                    <ColorField 
+                      label="Shop Now Button Text Color" 
+                      name="shopNowBtnTextColor" 
+                      value={formState.shopNowBtnTextColor} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+
+                  <s-divider />
+
+                  <h4 className="sub-group-title">Floating Share Button</h4>
+                  <div className="grid-2-col">
+                    <ColorField 
+                      label="Share Button Background" 
+                      name="shareBtnBgColor" 
+                      value={formState.shareBtnBgColor} 
+                      onChange={handleFieldChange} 
+                    />
+                    <ColorField 
+                      label="Share Button Icon Color" 
+                      name="shareBtnIconColor" 
+                      value={formState.shareBtnIconColor} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+
+                  <div className="grid-3-col">
+                    <SelectField
+                      label="Float Position"
+                      name="shareBtnPosition"
+                      options={[
+                        { label: 'Bottom Right', value: 'bottom-right' },
+                        { label: 'Bottom Left', value: 'bottom-left' },
+                        { label: 'Top Right', value: 'top-right' },
+                        { label: 'Top Left', value: 'top-left' }
+                      ]}
+                      onChange={handleFieldChange}
+                      value={formState.shareBtnPosition}
+                    />
+                    <TextField 
+                      type="number" 
+                      label="Margin X (px)" 
+                      name="shareBtnOffsetX" 
+                      value={formState.shareBtnOffsetX.toString()} 
+                      onChange={handleFieldChange} 
+                    />
+                    <TextField 
+                      type="number" 
+                      label="Margin Y (px)" 
+                      name="shareBtnOffsetY" 
+                      value={formState.shareBtnOffsetY.toString()} 
+                      onChange={handleFieldChange} 
+                    />
+                  </div>
+
+                </div>
+
+                <div className="premium-card form-group-card" style={{ marginTop: '24px' }}>
+                  <h3 className="form-group-title"><PremiumIcon name="bell" size={18} /> Toast Alerts</h3>
+                  
+                  <SwitchField 
+                    label="Enable Live Notification Toasts"
+                    description="Provide shoppers with direct reassurance popups when items slide into or out of their wishlist."
+                    name="showToast"
+                    checked={showToast}
+                    onChange={handleFieldChange}
+                  />
+
+                  {showToast && (
+                    <div className="animate-fade-in">
+                      <div className="grid-2-col">
+                        <TextField 
+                          label="Saved Message" 
+                          name="toastSavedText" 
+                          value={toastSavedText} 
+                          onChange={handleFieldChange} 
+                        />
+                        <TextField 
+                          label="Removed Message" 
+                          name="toastRemovedText" 
+                          value={toastRemovedText} 
+                          onChange={handleFieldChange} 
+                        />
+                      </div>
+                      
+                      <div className="grid-2-col">
+                        <ColorField 
+                          label="Toast Box Background" 
+                          name="toastBgColor" 
+                          value={toastBgColor} 
+                          onChange={handleFieldChange} 
+                        />
+                        <ColorField 
+                          label="Toast Box Text Color" 
+                          name="toastTextColor" 
+                          value={toastTextColor} 
+                          onChange={handleFieldChange} 
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </s-section>
             </div>
 
-          </div>
-          <s-stack direction="inline" gap="base">
-            <s-button type="submit" variant="primary" disabled={isSaving}>
-              {isSaving ? "Saving..." : "Save Customization"}
-            </s-button>
-            <s-button type="button" variant="secondary" onClick={handleReset}>
-              Reset to Defaults
-            </s-button>
-          </s-stack>
-        </Form>
+            {/* Bottom Actions Row */}
+            <div className="bottom-actions-row">
+              <s-button type="submit" variant="primary" disabled={isSaving}>
+                {isSaving ? "Publishing design..." : "Publish Customization"}
+              </s-button>
+              <s-button type="button" variant="secondary" onClick={handleReset}>
+                Reset to Default Design
+              </s-button>
+            </div>
+          </Form>
+        </div>
 
-        {/* Reset Confirmation Modal */}
-        <s-modal id="reset-modal">
-          <span slot="heading">Reset to Defaults?</span>
-          <s-box padding="base">
-            <s-text>This will revert all colors and labels to their original settings. You will need to click "Save Customization" to apply these changes permanently.</s-text>
-          </s-box>
-          <s-button slot="primary-action" onClick={confirmReset} variant="primary">Reset</s-button>
-          <s-button slot="secondary-action" onClick={() => shopify.modal.hide("reset-modal")}>Cancel</s-button>
-        </s-modal>
+        {/* Right Side: Interactive Store Mockup (WOW component) */}
+        <div className="preview-sidebar">
+          <div className="preview-sticky-container">
+            <div className="preview-header-meta">
+              <div className="badge-live-dot">
+                <span className="live-dot"></span>
+                <span className="live-text">PREVIEW</span>
+              </div>
+              <p className="preview-subtitle-text">Click elements to preview add/remove actions, animations, and responsive components.</p>
+            </div>
+
+            <div className="preview-browser-frame">
+              {/* Browser bar */}
+              <div className="browser-top-bar">
+                <div className="browser-circles">
+                  <span className="circle"></span>
+                  <span className="circle"></span>
+                  <span className="circle"></span>
+                </div>
+                <div className="browser-address">
+                  <span>your-luxury-boutique.myshopify.com</span>
+                </div>
+                <div className="browser-reload">↻</div>
+              </div>
+
+              {/* View selectors */}
+              <div className="browser-preview-tabs">
+                <button 
+                  type="button" 
+                  className={`preview-tab-btn ${previewMode === 'grid' ? 'active' : ''}`}
+                  onClick={() => setPreviewMode('grid')}
+                >
+                  Collection Grid
+                </button>
+                <button 
+                  type="button" 
+                  className={`preview-tab-btn ${previewMode === 'pdp' ? 'active' : ''}`}
+                  onClick={() => setPreviewMode('pdp')}
+                >
+                  Product PDP
+                </button>
+                <button 
+                  type="button" 
+                  className={`preview-tab-btn ${previewMode === 'wishlist' ? 'active' : ''}`}
+                  onClick={() => setPreviewMode('wishlist')}
+                >
+                  Wishlist Sanctuary
+                </button>
+              </div>
+
+              {/* Mock Shopify Store Canvas */}
+              <div className="mock-store-canvas">
+                
+                {/* Store Header Navigation */}
+                <header className="mock-header-nav">
+                  <span className="mock-brand-logo">L A R O C H E</span>
+                  <nav className="mock-nav-links">
+                    <span>Shop</span>
+                    <span>Exclusive</span>
+                    <span>Curated</span>
+                  </nav>
+                  
+                  <div className="mock-nav-actions">
+                    {/* Header Heart Wishlist Icon */}
+                    <div className="mock-nav-heart-wrapper">
+                      <svg 
+                        xmlns="http://www.w3.org/2000/svg" 
+                        viewBox="0 0 24 24" 
+                        width="20" 
+                        height="20" 
+                        fill={formState.headerIconColor || '#111111'}
+                      >
+                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                      </svg>
+                      <span 
+                        className="mock-nav-badge-bubble"
+                        style={{
+                          backgroundColor: formState.headerCountBgColor || '#ff4d4d',
+                          color: formState.headerCountTextColor || '#ffffff',
+                          transform: `translate(${formState.headerCountOffsetX || 0}px, ${-(formState.headerCountOffsetY || 3)}px)`
+                        }}
+                      >
+                        {totalPreviewWishCount}
+                      </span>
+                    </div>
+                    
+                    {/* Mock Cart Bag */}
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="feather feather-shopping-bag" style={{color: '#111111'}}>
+                      <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                      <line x1="3" y1="6" x2="21" y2="6"></line>
+                      <path d="M16 10a4 4 0 0 1-8 0"></path>
+                    </svg>
+                  </div>
+                </header>
+
+                {/* Main preview body */}
+                <div className="preview-canvas-content" style={{ fontFamily: formState.wishlistPageFont === 'inherit' ? 'inherit' : formState.wishlistPageFont }}>
+                  
+                  {/* Mode 1: Product Grid */}
+                  {previewMode === 'grid' && (
+                    <div className="mock-grid-wrapper animate-fade-in">
+                      <div className="mock-view-headline">Featured Collection</div>
+                      <div className="mock-grid-layout" style={{ gap: `${formState.productCardGridGap || 5}px` }}>
+                        {gridItems.map((item) => (
+                          <div 
+                            key={item.id} 
+                            className="mock-product-card"
+                            style={{
+                              borderColor: formState.productCardBorderColor || '#e8e8e8',
+                              borderStyle: formState.productCardBorderStyle || 'solid',
+                              borderWidth: `${formState.productCardBorderWidth ?? 1}px`,
+                              borderRadius: `${formState.productCardBorderRadius ?? 8}px`,
+                              transition: 'all 0.3s ease'
+                            }}
+                          >
+                            <div className="mock-card-img-container">
+                              <span className="mock-product-emoji">{item.image}</span>
+                              
+                              {/* Customizable heart overlay button */}
+                              <button 
+                                type="button"
+                                className={`mock-heart-overlay-btn ${formState.cardIconPosition || 'top-right'}`}
+                                onClick={() => handleGridHeartClick(item.id)}
+                                style={{
+                                  transition: 'transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275)'
+                                }}
+                              >
+                                <svg 
+                                  xmlns="http://www.w3.org/2000/svg" 
+                                  viewBox="0 0 24 24" 
+                                  width="16" 
+                                  height="16" 
+                                  fill={item.added ? (formState.cardIconColor || '#ff4d4d') : '#c8c8c8'}
+                                >
+                                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                                </svg>
+                              </button>
+                            </div>
+                            <div className="mock-card-info">
+                              <span className="mock-item-name">{item.name}</span>
+                              <span className="mock-item-price">{item.price}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Mode 2: Product Detail Page */}
+                  {previewMode === 'pdp' && (
+                    <div className="mock-pdp-wrapper animate-fade-in">
+                      <div className="mock-pdp-cols">
+                        <div className="mock-pdp-img-col">
+                          <div className="mock-pdp-large-img">
+                            <span style={{ fontSize: '48px' }}>👗</span>
+                          </div>
+                        </div>
+                        <div className="mock-pdp-meta-col">
+                          <span className="mock-pdp-vendor">LA ROCHE EDITORIAL</span>
+                          <h2 className="mock-pdp-title" style={{ fontSize: '16px', fontWeight: 'bold' }}>Silk Slip Dress</h2>
+                          <div className="mock-pdp-price">$240.00</div>
+                          
+                          <div className="mock-pdp-sizes">
+                            <span className="size-badge">XS</span>
+                            <span className="size-badge active">S</span>
+                            <span className="size-badge">M</span>
+                            <span className="size-badge">L</span>
+                          </div>
+
+                          <div className="mock-pdp-actions">
+                            <button type="button" className="mock-pdp-atc-btn">Add to Cart</button>
+                            
+                            {/* PDP Wishlist Button */}
+                            <button 
+                              type="button" 
+                              className="mock-pdp-wish-btn"
+                              onClick={handlePdpHeartClick}
+                              style={{
+                                backgroundColor: formState.pdpBtnBgColor || '#000000',
+                                color: formState.pdpBtnTextColor || '#ffffff'
+                              }}
+                            >
+                              <svg 
+                                xmlns="http://www.w3.org/2000/svg" 
+                                viewBox="0 0 24 24" 
+                                width="15" 
+                                height="15" 
+                                fill={pdpBtnIconColor}
+                                style={{
+                                  marginRight: '8px',
+                                  transition: 'transform 0.2s ease',
+                                  transform: pdpAdded ? 'scale(1.15)' : 'scale(1)'
+                                }}
+                              >
+                                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                              </svg>
+                              {pdpAdded ? (formState.pdpBtnAddedLabel || "ADDED TO WISHLIST") : (formState.pdpBtnLabel || "ADD TO WISHLIST")}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Mode 3: Wishlist Sanctuary Page */}
+                  {previewMode === 'wishlist' && (
+                    <div className="mock-wishlist-page-wrapper animate-fade-in">
+                      
+                      {/* Title alignment */}
+                      <h2 
+                        className="mock-wishlist-page-title"
+                        style={{
+                          textAlign: formState.wishlistPageTitleAlignment || 'center',
+                          color: '#111111',
+                          fontSize: '18px',
+                          fontWeight: 'bold',
+                          marginTop: '8px'
+                        }}
+                      >
+                        {formState.wishlistPageTitle || "My Wishlist"}
+                      </h2>
+
+                      {/* Conditional display of empty state or grid */}
+                      {showEmptyWishlist || wishlistItems.length === 0 ? (
+                        <div className="mock-wishlist-empty-state">
+                          <p 
+                            className="mock-empty-text"
+                            style={{ color: formState.emptyWishlistTextColor || '#555555' }}
+                          >
+                            {formState.emptyWishlistText || "Your wishlist is empty."}
+                          </p>
+                          <button 
+                            type="button" 
+                            className="mock-empty-cta"
+                            onClick={() => triggerToast("Navigating to shop...")}
+                            style={{
+                              backgroundColor: formState.shopNowBtnBgColor || '#000000',
+                              color: formState.shopNowBtnTextColor || '#ffffff'
+                            }}
+                          >
+                            {formState.shopNowBtnText || "Shop Now"}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="mock-wishlist-grid">
+                          {wishlistItems.map((item) => (
+                            <div key={item.id} className="mock-wishlist-card">
+                              
+                              {/* Remove item button */}
+                              <button 
+                                type="button" 
+                                className="mock-wishlist-remove"
+                                onClick={() => handleWishlistRemove(item.id)}
+                                style={{ color: formState.wishlistPageRemoveIconColor || '#ff4d4d' }}
+                              >
+                                ✕
+                              </button>
+                              
+                              <div className="mock-wishlist-img-box">
+                                <span className="mock-wishlist-emoji">{item.image}</span>
+                              </div>
+                              <div className="mock-wishlist-details">
+                                <div className="mock-wishlist-name">{item.name}</div>
+                                <div className="mock-wishlist-price">{item.price}</div>
+                                
+                                {/* Add to Cart button */}
+                                <button 
+                                  type="button" 
+                                  className="mock-wishlist-atc"
+                                  onClick={() => triggerToast("Added to Cart!")}
+                                  style={{
+                                    backgroundColor: formState.wishlistPageBtnBgColor || '#000000',
+                                    color: formState.wishlistPageBtnTextColor || '#ffffff'
+                                  }}
+                                >
+                                  {formState.wishlistPageBtnLabel || "Add to Cart"}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Mock Interactive Toast Alert Popup */}
+                  <div 
+                    className={`preview-toast-widget ${toastActive ? 'active' : ''}`}
+                    style={{
+                      backgroundColor: toastBgColor,
+                      color: toastTextColor
+                    }}
+                  >
+                    <svg 
+                      xmlns="http://www.w3.org/2000/svg" 
+                      viewBox="0 0 24 24" 
+                      width="14" 
+                      height="14" 
+                      fill={toastTextColor} 
+                      style={{ marginRight: '8px' }}
+                    >
+                      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                    </svg>
+                    <span>{toastMessage}</span>
+                  </div>
+
+                </div>
+              </div>
+              
+              {/* Floating share button simulation */}
+              {previewMode === 'wishlist' && (
+                <div style={getShareBtnStyle()} onClick={() => triggerToast("Copied Wishlist Share Link!")}>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="feather feather-share-2">
+                    <circle cx="18" cy="5" r="3"></circle>
+                    <circle cx="6" cy="12" r="3"></circle>
+                    <circle cx="18" cy="19" r="3"></circle>
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                  </svg>
+                </div>
+              )}
+            </div>
+            
+            <div className="simulation-control-row">
+              <span className="sim-helper-text">Trigger simulator action:</span>
+              <button 
+                type="button" 
+                className="sim-action-btn"
+                onClick={() => triggerToast(formState.toastSavedText || "Item Saved")}
+              >
+                Simulate Save Toast
+              </button>
+              <button 
+                type="button" 
+                className="sim-action-btn"
+                onClick={() => triggerToast(formState.toastRemovedText || "Item Removed")}
+              >
+                Simulate Remove Toast
+              </button>
+            </div>
+          </div>
+        </div>
+
       </div>
+
+      </div>
+
+      {/* Reset Modal Overlay */}
+      <s-modal id="reset-modal">
+        <span slot="heading">Reset Customizer Style?</span>
+        <s-box padding="base">
+          <s-text>Revert all colors, label text, and offset metrics back to their original defaults. You must click 'Publish Customization' to make these modifications permanent on your storefront.</s-text>
+        </s-box>
+        <s-button slot="primary-action" onClick={confirmReset} variant="primary">Reset to Defaults</s-button>
+        <s-button slot="secondary-action" onClick={() => shopify.modal.hide("reset-modal")}>Cancel</s-button>
+      </s-modal>
     </s-page>
   );
 }
 
-// --- Helper Components (Moved outside for better performance & no lint warnings) ---
+/* Helper Custom Form Controls */
+
+const PremiumIcon = ({ name, size = 18, style = {} }) => {
+  const icons = {
+    rocket: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>,
+    grid: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>,
+    bag: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>,
+    settings: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>,
+    bell: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>,
+    file: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>,
+    arrowUp: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+  };
+  return <span style={{ display: 'inline-flex', alignItems: 'center', marginRight: '6px', verticalAlign: 'text-bottom', ...style }}>{icons[name] || icons.grid}</span>;
+};
 
 const ColorField = ({ label, name, value, onChange }) => (
-  <div style={{ marginBottom: '16px' }}>
+  <div className="premium-field-wrapper">
     <label className="premium-label" htmlFor={name}>{label}</label>
-    <div className="color-swatch-wrapper">
-      <div className="color-swatch" style={{ backgroundColor: value }}>
+    <div className="color-picker-container">
+      <div className="color-swatch-circle" style={{ backgroundColor: value }}>
         <input
           type="color"
           id={name}
@@ -636,7 +1322,7 @@ const ColorField = ({ label, name, value, onChange }) => (
       </div>
       <input
         type="text"
-        className="premium-input hex-input"
+        className="premium-hex-input"
         value={value}
         onChange={(e) => onChange(name, e.target.value)}
         maxLength={7}
@@ -646,13 +1332,13 @@ const ColorField = ({ label, name, value, onChange }) => (
 );
 
 const TextField = ({ label, name, value, onChange, type = "text" }) => (
-  <div style={{ marginBottom: '16px' }}>
+  <div className="premium-field-wrapper">
     <label className="premium-label" htmlFor={name}>{label}</label>
     <input
       type={type}
       id={name}
       name={name}
-      className="premium-input"
+      className="premium-text-input"
       value={value}
       onChange={(e) => onChange(name, e.target.value)}
     />
@@ -660,19 +1346,79 @@ const TextField = ({ label, name, value, onChange, type = "text" }) => (
 );
 
 const SelectField = ({ label, name, value, options, onChange }) => (
-  <div style={{ marginBottom: '16px' }}>
+  <div className="premium-field-wrapper">
     <label className="premium-label" htmlFor={name}>{label}</label>
-    <select
-      id={name}
-      name={name}
-      className="premium-input"
-      value={value}
-      onChange={(e) => onChange(name, e.target.value)}
-    >
+    <div className="premium-select-wrapper">
+      <select
+        id={name}
+        name={name}
+        className="premium-select"
+        value={value}
+        onChange={(e) => onChange(name, e.target.value)}
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>{opt.label}</option>
+        ))}
+      </select>
+    </div>
+  </div>
+);
+
+const SegmentedControlField = ({ label, name, value, options, onChange }) => (
+  <div className="premium-field-wrapper">
+    <label className="premium-label">{label}</label>
+    <div className="segmented-control">
       {options.map((opt) => (
-        <option key={opt.value} value={opt.value}>{opt.label}</option>
+        <button
+          key={opt.value}
+          type="button"
+          className={`segmented-button ${value === opt.value ? 'active' : ''}`}
+          onClick={() => onChange(name, opt.value)}
+        >
+          {opt.label}
+        </button>
       ))}
-    </select>
+    </div>
+    <input type="hidden" name={name} value={value} />
+  </div>
+);
+
+const SliderField = ({ label, name, min, max, value, onChange }) => (
+  <div className="premium-field-wrapper">
+    <label className="premium-label" htmlFor={name}>{label}</label>
+    <div className="slider-row">
+      <input
+        type="range"
+        id={name}
+        name={name}
+        min={min}
+        max={max}
+        className="premium-range-slider"
+        value={value}
+        onChange={(e) => onChange(name, parseInt(e.target.value, 10))}
+      />
+      <span className="slider-value-display">{value}px</span>
+    </div>
+  </div>
+);
+
+const SwitchField = ({ label, description, name, checked, onChange }) => (
+  <div className="premium-field-wrapper">
+    <div className="switch-row-container">
+      <label className="ios-toggle-switch">
+        <input
+          type="checkbox"
+          name={name}
+          checked={checked}
+          onChange={(e) => onChange(name, e.target.checked)}
+        />
+        <span className="ios-toggle-slider"></span>
+      </label>
+      <div className="switch-label-meta">
+        <span className="premium-label" style={{ margin: 0 }}>{label}</span>
+        {description && <span className="premium-field-desc">{description}</span>}
+      </div>
+    </div>
   </div>
 );
 
@@ -708,141 +1454,1248 @@ const TagsField = ({ label, name, value, onChange }) => {
   };
 
   return (
-    <div style={{ marginBottom: '16px' }}>
+    <div className="premium-field-wrapper">
       <label className="premium-label" htmlFor={name}>{label}</label>
-      <div style={{ position: 'relative', width: '250px' }}>
+      <div className="tags-input-container">
         <input 
           type="text" 
-          className="premium-input" 
+          className="premium-text-input tags-input" 
           value={inputValue} 
           onChange={(e) => setInputValue(e.target.value)} 
           onKeyDown={handleKeyDown}
-          style={{ width: '100%' }}
+          placeholder="Type tag and press Enter"
         />
-        {inputValue.trim() !== "" && (
-          <div style={{
-            position: 'absolute', top: '100%', left: 0, right: 0, marginTop: '4px',
-            background: 'white', border: '1px solid #c9cccf', borderRadius: '6px', 
-            boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 10, padding: '4px'
-          }}>
-            <button 
-              type="button" 
-              onClick={handleAddTag}
-              style={{
-                width: '100%', textAlign: 'left', padding: '8px 12px', background: '#f4f6f8',
-                border: 'none', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px'
-              }}
-            >
-              <span style={{ fontSize: '18px', color: '#5c5f62', fontWeight: 'bold' }}>+</span>
-              <span style={{ fontSize: '14px' }}>Add <strong style={{color: '#202223'}}>{inputValue.trim()}</strong></span>
-            </button>
-          </div>
-        )}
+        <button 
+          type="button" 
+          className="add-tag-pill-btn"
+          onClick={handleAddTag}
+          disabled={!inputValue.trim()}
+        >
+          Add
+        </button>
       </div>
+      
       <input type="hidden" name={name} value={value} />
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+      
+      <div className="tags-pills-list">
         {tags.map(tag => (
-          <span key={tag} style={{ background: '#e3e3e3', padding: '4px 10px', borderRadius: '16px', display: 'flex', alignItems: 'center', fontSize: '13px' }}>
+          <span key={tag} className="tag-badge-pill">
             {tag} 
             <button 
               type="button" 
+              className="remove-tag-btn"
               onClick={() => removeTag(tag)} 
-              style={{ background: 'none', border: 'none', marginLeft: '6px', cursor: 'pointer', padding: '0', fontSize: '14px', color: '#666' }}
             >
-              &times;
+              ✕
             </button>
           </span>
         ))}
+        {tags.length === 0 && <span className="no-tags-notice">No authorized tags defined. Anyone can add to cart.</span>}
       </div>
     </div>
   );
 };
 
+/* Unified Luxury Design CSS */
+
 const PremiumStyles = () => (
   <style dangerouslySetInnerHTML={{__html: `
-    .premium-input {
-      padding: 8px 12px;
-      border-radius: 6px;
-      border: 1px solid #c9cccf;
-      width: 250px;
-      background: #ffffff;
-      font-size: 14px;
-      color: #202223;
-      transition: all 0.2s ease;
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,300..900;1,300..900&display=swap');
+
+        /* Override Shopify Polaris default width limits for Visual Customizer */
+        s-page,
+        .Polaris-Page,
+        .Polaris-Page-Content,
+        .Polaris-Layout,
+        .Polaris-Layout__Section,
+        div[class*="Polaris-Page"],
+        div[class*="Polaris-Layout"] {
+          max-width: 100% !important;
+          width: 100% !important;
+          padding: 0 16px !important;
+        }
+
+        :root {
+          --luxury-primary: #111111;
+          --luxury-accent: #c5a880;
+          --luxury-accent-light: #f5f2eb;
+          --luxury-bg: #faf9f6;
+          --luxury-text: #2d3748;
+          --luxury-muted: #718096;
+          --luxury-border: rgba(0, 0, 0, 0.06);
+          --luxury-shadow: 0 2px 12px rgba(0, 0, 0, 0.015);
+          --luxury-shadow-hover: 0 4px 20px rgba(0, 0, 0, 0.03);
+          --luxury-font-display: 'Playfair Display', serif;
+          --luxury-font-sans: 'Outfit', sans-serif;
+        }
+
+        /* Layout Reset & Banner */
+        .customizer-main-wrap,
+        .customization-layout,
+        .customization-layout * {
+          box-sizing: border-box;
+        }
+        .customizer-main-wrap {
+          display: flex;
+          flex-direction: column;
+          gap: 28px;
+          width: 100% !important;
+          max-width: 100% !important;
+        }
+        .customization-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+          gap: 20px;
+          align-items: start;
+          font-family: var(--luxury-font-sans);
+          color: var(--luxury-text);
+          background-color: var(--luxury-bg);
+          padding: 14px;
+          border-radius: 12px;
+          max-width: 100% !important;
+          width: 100% !important;
+          margin: 0 auto;
+        }
+        @media (max-width: 1024px) {
+          .customization-layout {
+            grid-template-columns: 1fr;
+          }
+        }
+
+    .customizer-header-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(135deg, #111111 0%, #2c2c2c 100%);
+      padding: 32px 40px;
+      border-radius: 20px;
+      margin-bottom: 32px;
+      color: #ffffff;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
     }
-    .premium-input:focus {
-      outline: none;
-      border-color: #2c6ecb;
-      box-shadow: 0 0 0 2px rgba(44, 110, 203, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.05);
+    @media (max-width: 768px) {
+      .customizer-header-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+        padding: 24px;
+      }
     }
-    .premium-label {
+    .luxury-banner-btn {
+      background: transparent;
+      color: #ffffff;
+      border: 1px solid var(--luxury-accent);
+      padding: 10px 22px;
+      font-family: var(--luxury-font-sans);
       font-size: 13px;
-      font-weight: 600;
-      color: #45474b;
-      margin-bottom: 4px;
-      display: block;
-    }
-    .color-swatch-wrapper {
-      position: relative;
+      font-weight: 500;
+      border-radius: 30px;
+      cursor: pointer;
+      transition: all 0.25s ease;
       display: inline-flex;
       align-items: center;
+      gap: 6px;
+    }
+    .luxury-banner-btn:hover {
+      background: var(--luxury-accent);
+      color: #111111;
+      border-color: var(--luxury-accent);
+      box-shadow: 0 4px 15px rgba(197, 168, 128, 0.25);
+    }
+    .luxury-title {
+      font-family: var(--luxury-font-display);
+      font-size: 32px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      margin: 0 0 8px 0;
+      color: var(--luxury-accent);
+    }
+    .luxury-subtitle {
+      font-size: 15px;
+      color: #e2e8f0;
+      max-width: 600px;
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    /* Onboarding Card styling */
+    .setup-onboarding-card {
+      background: #ffffff !important;
+      border: 1px solid rgba(197, 168, 128, 0.15) !important;
+      border-radius: 16px !important;
+      padding: 10px 20px !important;
+
+    }
+    .setup-grid-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 768px) {
+      .setup-grid-cols {
+        grid-template-columns: 1fr;
+        gap: 32px;
+      }
+    }
+    .setup-col {
+      position: relative;
+      padding-left: 40px;
+      padding-right: 16px;
+    }
+    .setup-col:first-child {
+      border-right: 1px solid var(--luxury-border);
+    }
+    @media (max-width: 768px) {
+      .setup-col:first-child {
+        border-right: none;
+        border-bottom: 1px solid var(--luxury-border);
+        padding-bottom: 32px;
+        margin-bottom: 8px;
+      }
+      .setup-col {
+        padding-right: 0;
+      }
+    }
+    .setup-col .step-badge {
+      position: absolute;
+      left: 0;
+      top: 0;
+      font-family: var(--luxury-font-display);
+      font-size: 28px;
+      font-weight: 600;
+      color: var(--luxury-accent);
+      line-height: 1;
+    }
+    .setup-col .step-heading {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 8px 0;
+      color: var(--luxury-primary);
+    }
+    .setup-col .step-desc {
+      font-size: 14px;
+      color: var(--luxury-muted);
+      margin: 0 0 18px 0;
+      line-height: 1.5;
+    }
+    .setup-col .step-bullets {
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: #4a5568;
+      border-top: 1px solid var(--luxury-border);
+      padding-top: 12px;
+    }
+    .setup-btn-wrapper {
+      margin-bottom: 8px;
+    }
+    .luxury-setup-btn {
+      background: #111111;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 10px 24px;
+      font-family: var(--luxury-font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 30px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+    .luxury-setup-btn:hover {
+      background: var(--luxury-accent);
+      color: #111111;
+      border-color: var(--luxury-accent);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(197, 168, 128, 0.15);
+    }
+    .luxury-setup-btn:active {
+      transform: translateY(0);
+    }
+    .setup-alternative-note {
+      font-size: 13px;
+      color: var(--luxury-muted);
+      background: #fbfbf9;
+      padding: 14px 20px;
+      border-radius: 10px;
+      border: 1px dashed var(--luxury-border);
+      line-height: 1.5;
+    }
+
+    /* Tab Controls */
+    .custom-tabs-container {
+      display: flex;
+      background: #f1f0ea;
+      padding: 6px;
+      border-radius: 14px;
+      gap: 6px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+      border: 1px solid rgba(0, 0, 0, 0.03);
+    }
+    .tab-button {
+      flex: 1;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--luxury-muted);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      border-radius: 10px;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .tab-button:hover {
+      color: var(--luxury-primary);
+      background: rgba(255, 255, 255, 0.4);
+    }
+    .tab-button.active {
+      background: #ffffff;
+      color: var(--luxury-primary);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+      font-weight: 600;
+    }
+
+    /* Cards & Components */
+    .premium-card {
+      background: #ffffff !important;
+      border: 1px solid var(--luxury-border) !important;
+      border-radius: 12px !important;
+      padding: 12px !important;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+    .premium-card:hover {
+      border-color: rgba(197, 168, 128, 0.2) !important;
+    }
+
+    .form-group-title {
+      font-family: var(--luxury-font-display);
+      font-size: 20px;
+      color: var(--luxury-primary);
+      margin: 0 0 20px 0;
+      border-bottom: 1px solid var(--luxury-border);
+      padding-bottom: 12px;
+      font-weight: 500;
+    }
+    .sub-group-title {
+      font-family: var(--luxury-font-sans);
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--luxury-primary);
+      margin: 24px 0 16px 0;
+      font-weight: 600;
+    }
+
+    /* Grid helpers */
+    .grid-2-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 20px;
+    }
+    .grid-3-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
       gap: 12px;
     }
-    .color-swatch {
+    @media (max-width: 600px) {
+      .grid-2-col, .grid-3-col {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+    }
+
+    /* Form Fields */
+    .premium-field-wrapper {
+      margin-bottom: 22px;
+    }
+    .premium-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--luxury-primary);
+      margin-bottom: 8px;
+      display: block;
+    }
+    .premium-text-input {
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--luxury-border);
+      width: 100%;
+      background: #ffffff;
+      font-size: 14px;
+      color: var(--luxury-primary);
+      transition: all 0.25s ease;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.01);
+    }
+    .premium-text-input:focus {
+      outline: none;
+      border-color: var(--luxury-accent);
+      box-shadow: 0 0 0 3px rgba(197, 168, 128, 0.15);
+    }
+
+    /* Color picker dropdown */
+    .color-picker-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .color-swatch-circle {
       width: 36px;
       height: 36px;
       border-radius: 50%;
-      border: 2px solid #fff;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
       cursor: pointer;
+      position: relative;
       overflow: hidden;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.15);
+      flex-shrink: 0;
     }
-    .color-swatch:hover {
-      transform: scale(1.05);
-      box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+    .color-swatch-circle:hover {
+      transform: scale(1.08);
+      box-shadow: 0 0px 4px rgba(0, 0, 0, 0.06);
     }
-    .color-swatch input[type="color"] {
+    .color-swatch-circle input[type="color"] {
+      position: absolute;
+      top: -50%;
+      left: -50%;
       width: 200%;
       height: 200%;
-      padding: 0;
-      border: none;
-      background: none;
+      opacity: 0;
       cursor: pointer;
-      -webkit-appearance: none;
     }
-    .color-swatch input[type="color"]::-webkit-color-swatch-wrapper {
-      padding: 0;
-    }
-    .color-swatch input[type="color"]::-webkit-color-swatch {
-      border: none;
-    }
-    .color-swatch input[type="color"]::-moz-color-swatch {
-      border: none;
-    }
-    .hex-input {
-      width: 90px;
+    .premium-hex-input {
       font-family: monospace;
+      font-size: 10px;
+      font-weight: 600;
       text-transform: uppercase;
+      color: #333333;
+      border: 1px solid var(--luxury-border);
+      padding: 8px 10px;
+      border-radius: 4px;
+      width: 80px;
+      text-align: center;
+      background: #ffffff;
     }
-    .customization-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-      gap: 24px;
-      align-items: start;
-      margin-bottom: 24px;
+    .premium-hex-input:focus {
+      outline: none;
+      border-color: var(--luxury-accent);
     }
-    .column-stack {
+
+    /* Select element */
+    .premium-select-wrapper {
+      position: relative;
+      width: 100%;
+    }
+    .premium-select {
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--luxury-border);
+      width: 100%;
+      background: #ffffff;
+      font-size: 14px;
+      color: var(--luxury-primary);
+      cursor: pointer;
+      appearance: none;
+      transition: all 0.25s ease;
+    }
+    .premium-select-wrapper:after {
+      content: "▼";
+      font-size: 10px;
+      position: absolute;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--luxury-muted);
+      pointer-events: none;
+    }
+    .premium-select:focus {
+      outline: none;
+      border-color: var(--luxury-accent);
+    }
+
+    /* Range slider styling */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .premium-range-slider {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: #e2e8f0;
+      outline: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+    .premium-range-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--luxury-primary);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      transition: transform 0.15s ease;
+    }
+    .premium-range-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+    .slider-value-display {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--luxury-primary);
+      width: 48px;
+      text-align: right;
+    }
+
+    /* Segmented Controls */
+    .segmented-control {
+      display: flex;
+      background: #f1f0ea;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 2px;
+      width: fit-content;
+    }
+    .segmented-button {
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--luxury-muted);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: all 0.25s ease;
+    }
+    .segmented-button:hover {
+      color: var(--luxury-primary);
+    }
+    .segmented-button.active {
+      background: #ffffff;
+      color: var(--luxury-primary);
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+      font-weight: 600;
+    }
+
+    /* iOS Toggle Switch */
+    .switch-row-container {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .ios-toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 52px;
+      height: 28px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ios-toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .ios-toggle-slider {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #e2e8f0;
+      transition: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      border-radius: 34px;
+    }
+    .ios-toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #ffffff;
+      transition: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .ios-toggle-switch input:checked + .ios-toggle-slider {
+      background-color: var(--luxury-primary);
+    }
+    .ios-toggle-switch input:checked + .ios-toggle-slider:before {
+      transform: translateX(24px);
+    }
+    .switch-label-meta {
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 2px;
     }
-    s-box {
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    .premium-field-desc {
+      font-size: 13px;
+      color: var(--luxury-muted);
+    }
+
+    /* Tag badges for Wholesaler setting */
+    .tags-input-container {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tags-input {
+      max-width: 220px;
+    }
+    .add-tag-pill-btn {
+      padding: 10px 16px;
+      background: var(--luxury-primary);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .add-tag-pill-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .tags-pills-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tag-badge-pill {
+      background: var(--luxury-accent-light);
+      border: 1px solid rgba(197, 168, 128, 0.25);
+      color: var(--luxury-primary);
+      padding: 6px 12px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .remove-tag-btn {
+      background: none;
+      border: none;
+      color: var(--luxury-muted);
+      cursor: pointer;
+      padding: 0;
+      font-size: 12px;
+    }
+    .remove-tag-btn:hover {
+      color: #ff4d4d;
+    }
+    .no-tags-notice, .field-notes {
+      font-size: 13px;
+      color: var(--luxury-muted);
+      font-style: italic;
+    }
+    .wholesale-settings-box {
+      margin-top: 16px;
+      padding: 16px;
+      background: #fbfbfa;
+      border-radius: 12px;
+      border-left: 3px solid var(--luxury-accent);
+    }
+
+    /* Setup step cards */
+    .setup-guide-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .setup-step-card {
+      position: relative;
+      padding-left: 80px !important;
+    }
+    .step-badge {
+      position: absolute;
+      left: 24px;
+      top: 28px;
+      font-family: var(--luxury-font-display);
+      font-size: 28px;
+      font-weight: 600;
+      color: var(--luxury-accent);
+    }
+    .step-heading {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 6px 0;
+      color: var(--luxury-primary);
+    }
+    .step-desc {
+      font-size: 14px;
+      color: var(--luxury-muted);
+      margin: 0 0 16px 0;
+      line-height: 1.5;
+    }
+    .step-bullets {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: #4a5568;
+      border-top: 1px solid var(--luxury-border);
+      padding-top: 12px;
+    }
+    .onboarding-notice {
+      background: #fbfafa;
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px dashed var(--luxury-border);
+    }
+    .onboarding-notice h4 {
+      margin: 0 0 8px 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--luxury-primary);
+    }
+    .onboarding-notice p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--luxury-muted);
+      line-height: 1.5;
+    }
+
+    /* Live Preview Section Styles */
+    .preview-sidebar {
+      position: sticky;
+      top: 24px;
+      z-index: 10;
+    }
+    @media (max-width: 1024px) {
+      .preview-sidebar {
+        position: static !important;
+        margin-top: 32px;
+      }
+    }
+    .preview-sticky-container {
+      background: #ffffff;
+      border: 1px solid var(--luxury-border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: var(--luxury-shadow);
+    }
+    .preview-header-meta {
+      margin-bottom: 20px;
+    }
+    .badge-live-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f0ea;
+      padding: 4px 10px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      background: #48bb78;
+      border-radius: 50%;
+      animation: pulse 1.8s infinite;
+    }
+    .live-text {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--luxury-primary);
+    }
+    .preview-subtitle-text {
+      font-size: 13px;
+      color: var(--luxury-muted);
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    /* Browser Mockup Frame */
+    .preview-browser-frame {
+      border: 1px solid var(--luxury-border);
+      border-radius: 16px;
+      overflow: hidden;
+      background: #ffffff;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.01);
+      position: relative;
+    }
+    .browser-top-bar {
+      display: flex;
+      align-items: center;
+      background: #f7f6f2;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--luxury-border);
+      gap: 12px;
+    }
+    .browser-circles {
+      display: flex;
+      gap: 6px;
+    }
+    .browser-circles .circle {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #e2e8f0;
+    }
+    .browser-address {
+      flex: 1;
+      background: #ffffff;
+      border: 1px solid rgba(0,0,0,0.04);
+      border-radius: 6px;
+      font-size: 11px;
+      color: var(--luxury-muted);
+      text-align: center;
+      padding: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .browser-reload {
+      color: var(--luxury-muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Browser navigation tabs */
+    .browser-preview-tabs {
+      display: flex;
+      background: #fafaf9;
+      border-bottom: 1px solid var(--luxury-border);
+      padding: 2px;
+    }
+    .preview-tab-btn {
+      flex: 1;
+      padding: 10px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--luxury-muted);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      border-radius: 4px;
+    }
+    .preview-tab-btn.active {
+      background: #ffffff;
+      color: var(--luxury-primary);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+    }
+
+    /* Mock Canvas */
+    .mock-store-canvas {
+      height: 380px;
+      overflow-y: auto;
+      background: #ffffff;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      scrollbar-width: none;
+    }
+    .mock-store-canvas::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Canvas Header */
+    .mock-header-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--luxury-border);
+      background: #ffffff;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    .mock-brand-logo {
+      font-family: var(--luxury-font-display);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .mock-nav-links {
+      display: none; /* Hidden by default in sidebar browser mockup header to prevent wrapping */
+    }
+    .mock-nav-actions {
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: var(--luxury-primary);
+    }
+    .mock-nav-heart-wrapper {
+      position: relative;
+      cursor: pointer;
+    }
+    .mock-nav-badge-bubble {
+      position: absolute;
+      top: -5px;
+      right: -7px;
+      font-size: 9px;
+      font-weight: bold;
+      border-radius: 50%;
+      min-width: 14px;
+      height: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    /* Content Area inside canvas */
+    .preview-canvas-content {
+      padding: 20px;
+      flex: 1;
+    }
+    .mock-view-headline {
+      font-family: var(--luxury-font-display);
+      font-size: 16px;
+      margin-bottom: 14px;
+      text-align: center;
+      color: var(--luxury-primary);
+    }
+
+    /* Grid Mockup */
+    .mock-grid-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      justify-content: center;
+    }
+    .mock-product-card {
+      background: #ffffff;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .mock-card-img-container {
+      position: relative;
+      background: #f6f5f0;
+      height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mock-product-emoji {
+      font-size: 32px;
+    }
+    .mock-heart-overlay-btn {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      background: #ffffff;
+      border: 1px solid rgba(0,0,0,0.04);
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .mock-heart-overlay-btn:hover {
+      transform: scale(1.1);
+    }
+    .mock-heart-overlay-btn.top-right { top: 8px; right: 8px; }
+    .mock-heart-overlay-btn.top-left { top: 8px; left: 8px; }
+    .mock-heart-overlay-btn.bottom-right { bottom: 8px; right: 8px; }
+    .mock-heart-overlay-btn.bottom-left { bottom: 8px; left: 8px; }
+    
+    .mock-card-info {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .mock-item-name {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--luxury-primary);
+    }
+    .mock-item-price {
+      font-size: 11px;
+      color: var(--luxury-muted);
+    }
+
+    /* PDP Mockup */
+    .mock-pdp-cols {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 16px;
+    }
+    .mock-pdp-img-col {
+      background: #f6f5f0;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 160px;
+    }
+    .mock-pdp-meta-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .mock-pdp-vendor {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--luxury-muted);
+      margin-bottom: 4px;
+    }
+    .mock-pdp-title {
+      font-family: var(--luxury-font-display);
+      font-size: 18px;
+      font-weight: 500;
+      margin: 0 0 6px 0;
+      color: var(--luxury-primary);
+    }
+    .mock-pdp-price {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--luxury-primary);
+      margin-bottom: 12px;
+    }
+    .mock-pdp-sizes {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .mock-pdp-sizes .size-badge {
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--luxury-border);
+      border-radius: 50%;
+      font-size: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--luxury-muted);
+    }
+    .mock-pdp-sizes .size-badge.active {
+      border-color: var(--luxury-primary);
+      color: var(--luxury-primary);
+      font-weight: bold;
+    }
+    .mock-pdp-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mock-pdp-atc-btn {
+      width: 100%;
+      padding: 10px;
+      background: transparent;
+      border: 1px solid var(--luxury-primary);
+      color: var(--luxury-primary);
+      border-radius: 6px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mock-pdp-wish-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+      transition: opacity 0.2s;
+    }
+    .mock-pdp-wish-btn:hover {
+      opacity: 0.9;
+    }
+
+    /* Wishlist Page Mockup */
+    .mock-wishlist-page-wrapper {
+      position: relative;
+      min-height: 220px;
+    }
+    .mock-wishlist-page-title {
+      font-family: var(--luxury-font-display);
+      font-size: 20px;
+      font-weight: 500;
+      margin: 0 0 18px 0;
+    }
+    .mock-wishlist-empty-state {
+      text-align: center;
+      padding: 24px 0;
+    }
+    .mock-empty-text {
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .mock-empty-cta {
+      padding: 8px 20px;
+      border-radius: 6px;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mock-wishlist-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .mock-wishlist-card {
+      border: 1px solid var(--luxury-border);
+      border-radius: 8px;
+      padding: 8px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+    }
+    .mock-wishlist-remove {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: none;
+      border: none;
+      font-size: 10px;
+      cursor: pointer;
+      padding: 4px;
+      line-height: 1;
+      z-index: 2;
+    }
+    .mock-wishlist-img-box {
+      background: #f6f5f0;
+      height: 80px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mock-wishlist-emoji {
+      font-size: 24px;
+    }
+    .mock-wishlist-details {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .mock-wishlist-name {
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .mock-wishlist-price {
+      font-size: 10px;
+      color: var(--luxury-muted);
+      margin-bottom: 6px;
+    }
+    .mock-wishlist-atc {
+      padding: 6px;
+      border: none;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      width: 100%;
+    }
+
+    /* Simulation Control Row & Interactive Toasts */
+    .simulation-control-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    .sim-helper-text {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--luxury-muted);
+    }
+    .sim-action-btn {
+      padding: 6px 12px;
+      font-size: 10px;
+      background: #ffffff;
+      border: 1px solid var(--luxury-border);
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--luxury-primary);
+      transition: all 0.2s;
+    }
+    .sim-action-btn:hover {
+      background: #f1f0ea;
+      border-color: var(--luxury-accent);
+    }
+
+    .preview-toast-widget {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(40px);
+      opacity: 0;
+      padding: 8px 16px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      width: max-content;
+      max-width: 80%;
+      border: 1px solid rgba(0,0,0,0.04);
+      transition: all 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 100;
+      pointer-events: none;
+    }
+    .preview-toast-widget.active {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* Bottom actions saving row */
+    .bottom-actions-row {
+      display: flex;
+      gap: 12px;
+      border-top: 1px solid var(--luxury-border);
+      padding-top: 24px;
+    }
+
+    /* Animations */
+    .animate-fade-in {
+      animation: fadeIn 0.4s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(72, 187, 120, 0.4); }
+      70% { box-shadow: 0 0 0 6px rgba(72, 187, 120, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(72, 187, 120, 0); }
     }
   `}} />
 );
