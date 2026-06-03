@@ -1528,15 +1528,15 @@ const PremiumStyles = () => (
         }
 
         :root {
-          --luxury-primary: #111111;
-          --luxury-accent: #c5a880;
-          --luxury-accent-light: #f5f2eb;
-          --luxury-bg: #faf9f6;
-          --luxury-text: #2d3748;
-          --luxury-muted: #718096;
-          --luxury-border: rgba(0, 0, 0, 0.06);
-          --luxury-shadow: 0 2px 12px rgba(0, 0, 0, 0.015);
-          --luxury-shadow-hover: 0 4px 20px rgba(0, 0, 0, 0.03);
+          --luxury-primary: #1e1b4b;
+          --luxury-accent: #4f46e5;
+          --luxury-accent-light: rgba(79, 70, 229, 0.06);
+          --luxury-bg: #f8fafc;
+          --luxury-text: #1e293b;
+          --luxury-muted: #64748b;
+          --luxury-border: rgba(226, 232, 240, 0.8);
+          --luxury-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+          --luxury-shadow-hover: 0 10px 30px rgba(79, 70, 229, 0.08);
           --luxury-font-display: 'Playfair Display', serif;
           --luxury-font-sans: 'Outfit', sans-serif;
         }
@@ -1578,12 +1578,12 @@ const PremiumStyles = () => (
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: linear-gradient(135deg, #111111 0%, #2c2c2c 100%);
+      background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 50%, #8b5cf6 100%);
       padding: 32px 40px;
       border-radius: 20px;
       margin-bottom: 32px;
       color: #ffffff;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+      box-shadow: 0 10px 30px rgba(79, 70, 229, 0.15);
     }
     @media (max-width: 768px) {
       .customizer-header-banner {
@@ -1607,12 +1607,34 @@ const PremiumStyles = () => (
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+    .luxury-banner-btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255, 255, 255, 0.25),
+        transparent
+      );
+      transition: 0.5s;
+    }
+    .luxury-banner-btn:hover::before {
+      left: 100%;
+      transition: 0.7s;
     }
     .luxury-banner-btn:hover {
-      background: var(--luxury-accent);
-      color: #111111;
-      border-color: var(--luxury-accent);
-      box-shadow: 0 4px 15px rgba(197, 168, 128, 0.25);
+      background: #25225e;
+      color: #ffffff;
+      border-color: #25225e;
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 4px 10px rgba(30, 27, 75, 0.12);
     }
     .luxury-title {
       font-family: var(--luxury-font-display);
@@ -1620,7 +1642,7 @@ const PremiumStyles = () => (
       font-weight: 500;
       letter-spacing: 0.02em;
       margin: 0 0 8px 0;
-      color: var(--luxury-accent);
+      color: #ffffff;
     }
     .luxury-subtitle {
       font-size: 15px;
@@ -1633,7 +1655,7 @@ const PremiumStyles = () => (
     /* Onboarding Card styling */
     .setup-onboarding-card {
       background: #ffffff !important;
-      border: 1px solid rgba(197, 168, 128, 0.15) !important;
+      border: 1px solid rgba(79, 70, 229, 0.15) !important;
       border-radius: 16px !important;
       padding: 10px 20px !important;
 
@@ -1705,7 +1727,7 @@ const PremiumStyles = () => (
       margin-bottom: 8px;
     }
     .luxury-setup-btn {
-      background: #111111;
+      background: var(--luxury-primary);
       color: #ffffff;
       border: 1px solid rgba(255, 255, 255, 0.1);
       padding: 10px 24px;
@@ -1719,13 +1741,34 @@ const PremiumStyles = () => (
       gap: 8px;
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
       box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      position: relative;
+      overflow: hidden;
+    }
+    .luxury-setup-btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255, 255, 255, 0.25),
+        transparent
+      );
+      transition: 0.5s;
+    }
+    .luxury-setup-btn:hover::before {
+      left: 100%;
+      transition: 0.7s;
     }
     .luxury-setup-btn:hover {
-      background: var(--luxury-accent);
-      color: #111111;
-      border-color: var(--luxury-accent);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(197, 168, 128, 0.15);
+      background: #25225e;
+      color: #ffffff;
+      border-color: #25225e;
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 4px 10px rgba(30, 27, 75, 0.12);
     }
     .luxury-setup-btn:active {
       transform: translateY(0);
@@ -1733,7 +1776,7 @@ const PremiumStyles = () => (
     .setup-alternative-note {
       font-size: 13px;
       color: var(--luxury-muted);
-      background: #fbfbf9;
+      background: #f8fafc;
       padding: 14px 20px;
       border-radius: 10px;
       border: 1px dashed var(--luxury-border);
@@ -1743,7 +1786,7 @@ const PremiumStyles = () => (
     /* Tab Controls */
     .custom-tabs-container {
       display: flex;
-      background: #f1f0ea;
+      background: #f1f5f9;
       padding: 6px;
       border-radius: 14px;
       gap: 6px;
@@ -1773,9 +1816,9 @@ const PremiumStyles = () => (
       background: rgba(255, 255, 255, 0.4);
     }
     .tab-button.active {
-      background: #ffffff;
-      color: var(--luxury-primary);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+      background: var(--luxury-primary);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(30, 27, 75, 0.15);
       font-weight: 600;
     }
 
@@ -1788,7 +1831,7 @@ const PremiumStyles = () => (
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
     }
     .premium-card:hover {
-      border-color: rgba(197, 168, 128, 0.2) !important;
+      border-color: rgba(79, 70, 229, 0.25) !important;
     }
 
     .form-group-title {
@@ -1855,7 +1898,7 @@ const PremiumStyles = () => (
     .premium-text-input:focus {
       outline: none;
       border-color: var(--luxury-accent);
-      box-shadow: 0 0 0 3px rgba(197, 168, 128, 0.15);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
     }
 
     /* Color picker dropdown */
@@ -1978,7 +2021,7 @@ const PremiumStyles = () => (
     /* Segmented Controls */
     .segmented-control {
       display: flex;
-      background: #f1f0ea;
+      background: #e2e8f0;
       padding: 4px;
       border-radius: 10px;
       gap: 2px;
@@ -2089,7 +2132,7 @@ const PremiumStyles = () => (
     }
     .tag-badge-pill {
       background: var(--luxury-accent-light);
-      border: 1px solid rgba(197, 168, 128, 0.25);
+      border: 1px solid rgba(79, 70, 229, 0.25);
       color: var(--luxury-primary);
       padding: 6px 12px;
       border-radius: 20px;
@@ -2118,7 +2161,7 @@ const PremiumStyles = () => (
     .wholesale-settings-box {
       margin-top: 16px;
       padding: 16px;
-      background: #fbfbfa;
+      background: #f8fafc;
       border-radius: 12px;
       border-left: 3px solid var(--luxury-accent);
     }
@@ -2165,7 +2208,7 @@ const PremiumStyles = () => (
       padding-top: 12px;
     }
     .onboarding-notice {
-      background: #fbfafa;
+      background: #f8fafc;
       padding: 20px;
       border-radius: 12px;
       border: 1px dashed var(--luxury-border);
