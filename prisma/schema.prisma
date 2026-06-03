@@ -179,6 +179,7 @@ model Customization {
   storeType                   String   @default("retail")
   // Customer Tags
   allowCustomer               String   @default("")
+  hidePriceGuest              Boolean  @default(false)
   // Toast Notification
   showToast                   Boolean  @default(true)
   toastSavedText              String   @default("Item Saved")

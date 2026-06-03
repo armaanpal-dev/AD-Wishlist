@@ -555,7 +555,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 <a href="/products/${data.product_handle}" class="wishlist__title">${data.product_title}</a>
                                 <p class="wishlist__variant-title">${data.title !== "Default Title" ? data.title : ""}</p>
                                 <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">
-                                    ${item.price_html_override ? item.price_html_override : `<div class="wishlist__price">${formatPrice(item.price || data.price)}</div>`}
+                                    ${(customConfig.storeType === 'wholesale' && customConfig.hidePriceGuest && !CUSTOMER_ID) ? '' : (item.price_html_override ? item.price_html_override : `<div class="wishlist__price">${formatPrice(item.price || data.price)}</div>`)}
                                 </div>
                                 ${buttonHtml}
                             </div>

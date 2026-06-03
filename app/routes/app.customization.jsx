@@ -69,6 +69,7 @@ export const loader = async ({ request }) => {
       productCardBorderRadius: 8,
       storeType: "retail",
       allowCustomer: "",
+      hidePriceGuest: false,
     },
   };
 };
@@ -128,6 +129,7 @@ export const action = async ({ request }) => {
       productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
       storeType: data.storeType || "retail",
       allowCustomer: data.allowCustomer || "",
+      hidePriceGuest: data.hidePriceGuest === 'on' || data.hidePriceGuest === 'true' || data.hidePriceGuest === true,
       showToast: data.showToast === 'on' || data.showToast === 'true' || data.showToast === true,
       toastSavedText: data.toastSavedText || "Item Saved",
       toastRemovedText: data.toastRemovedText || "Item Removed",
@@ -177,6 +179,7 @@ export const action = async ({ request }) => {
       productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
       storeType: data.storeType || "retail",
       allowCustomer: data.allowCustomer || "",
+      hidePriceGuest: data.hidePriceGuest === 'on' || data.hidePriceGuest === 'true' || data.hidePriceGuest === true,
       showToast: data.showToast === 'on' || data.showToast === 'true' || data.showToast === true,
       toastSavedText: data.toastSavedText || "Item Saved",
       toastRemovedText: data.toastRemovedText || "Item Removed",
@@ -680,6 +683,15 @@ export default function Customization() {
                         value={formState.allowCustomer || "[]"} 
                         onChange={handleFieldChange} 
                       />
+                      <div style={{ marginTop: '16px' }}>
+                        <SwitchField 
+                          label="Hide Prices for Guests"
+                          description="Hide product prices on wishlist page for non-logged-in users."
+                          name="hidePriceGuest"
+                          checked={formState.hidePriceGuest === true || formState.hidePriceGuest === 'true'}
+                          onChange={handleFieldChange}
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
