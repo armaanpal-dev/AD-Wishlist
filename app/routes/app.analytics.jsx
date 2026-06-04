@@ -4,6 +4,11 @@ import { authenticate } from "../shopify.server";
 import { useLoaderData } from "react-router";
 import db from "../db.server";
 import { GET_VARIANT_DETAILS } from "../graphQl/query";
+import styles from "../styles/analytics.css?url";
+
+export const links = () => [
+  { rel: "stylesheet", href: styles },
+];
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -80,10 +85,47 @@ export default function Analytics() {
   console.log(limitStatus,"limitStatuslimitStatus")
 
   const statCards = [
-    { label: "Total Wishlists", value: stats.totalWishlists },
-    { label: "Lifetime Actions", value: `${limitStatus.used} / ${limitStatus.type === 'lifetime' ? limitStatus.limit : 'Monthly'}` },
-    { label: "Guest Sessions", value: stats.guestSessions },
-    { label: "Conversions", value: `${stats.conversion}%` },
+    { 
+      label: "Total Wishlists", 
+      value: stats.totalWishlists,
+      icon: (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+        </svg>
+      )
+    },
+    { 
+      label: "Lifetime Actions", 
+      value: `${limitStatus.used} / ${limitStatus.type === 'lifetime' ? limitStatus.limit : 'Monthly'}`,
+      icon: (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+      )
+    },
+    { 
+      label: "Guest Sessions", 
+      value: stats.guestSessions,
+      icon: (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+      )
+    },
+    { 
+      label: "Conversions", 
+      value: `${stats.conversion}%`,
+      icon: (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 8 8 12 12 16"></polyline>
+          <line x1="16" y1="12" x2="8" y2="12"></line>
+        </svg>
+      )
+    },
   ];
 
   return (
@@ -122,94 +164,111 @@ export default function Analytics() {
         </s-section>
       )}
 
-      {/* Stats Grid */}
-      <s-section>
-        <s-stack direction="inline" gap="base" wrap="true">
+      <div className="analytics-dashboard">
+        {/* Header Section */}
+        <div className="dashboard-header">
+          <h1 className="dashboard-title">Performance Insights</h1>
+          <p className="dashboard-subtitle">Monitor your wishlist engagement, popular styles, and customer conversion trends.</p>
+        </div>
+
+        {/* Stats Grid */}
+        <div className="stats-grid">
           {statCards.map((stat, index) => (
-            <s-box
-              key={index}
-              padding="base"
-              borderWidth="base"
-              borderRadius="base"
-              background="surface"
-              style={{ minWidth: "200px", flex: "1" }}
-            >
-              <s-stack direction="block" gap="extra-tight">
-                <s-text variant="body-sm" color="subdued">{stat.label}</s-text>
-                <s-stack direction="inline" align="center" gap="tight">
-                  <s-heading variant="heading-lg">{stat.value}</s-heading>
-                </s-stack>
-              </s-stack>
-            </s-box>
+            <div key={index} className="stat-card">
+              <div className="stat-icon-wrapper">
+                {stat.icon}
+              </div>
+              <div className="stat-info">
+                <span className="stat-label">{stat.label}</span>
+                <span className="stat-value">{stat.value}</span>
+              </div>
+            </div>
           ))}
-        </s-stack>
-      </s-section>
+        </div>
 
-      {/* Top Products Table */}
-      <s-section heading="Top Wishlisted Products">
-        <s-box padding="none" borderWidth="base" borderRadius="base" background="surface">
-          {topProducts.length > 0 ? (
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr style={{ textAlign: "left", borderBottom: "1px solid #e1e3e5" }}>
-                  <th style={{ padding: "12px 16px" }}>Product</th>
-                  <th style={{ padding: "12px 16px" }}>Price</th>
-                  <th style={{ padding: "12px 16px", textAlign: "right" }}>Wishlist Count</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topProducts.map((product) => (
-                  <tr key={product.id} style={{ borderBottom: "1px solid #e1e3e5" }}>
-                    <td style={{ padding: "12px 16px" }}>
-                      <s-stack direction="inline" gap="tight" align="center">
-                        <img src={product.image} alt={product.title} style={{ width: "40px", height: "40px", borderRadius: "4px", objectFit: "cover" }} />
-                        <s-text weight="bold">{product.title}</s-text>
-                      </s-stack>
-                    </td>
-                    <td style={{ padding: "12px 16px" }}>${product.price}</td>
-                    <td style={{ padding: "12px 16px", textAlign: "right" }}>
-                      <s-text weight="bold">{product.count}</s-text>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <s-box padding="base" textAlign="center">
-              <s-text color="subdued">No products wishlisted yet.</s-text>
-            </s-box>
-          )}
-        </s-box>
-      </s-section>
+        {/* Two-Column Layout */}
+        <div className="dashboard-layout">
+          {/* Main Content Area */}
+          <div className="main-content-panel">
+            <div className="table-card">
+              <div className="card-title-bar">
+                <h2 className="panel-title">Top Wishlisted Products</h2>
+                <span className="panel-badge">Popular Items</span>
+              </div>
+              {topProducts.length > 0 ? (
+                <div className="table-responsive">
+                  <table className="luxury-table">
+                    <thead>
+                      <tr>
+                        <th style={{ textAlign: "left" }}>Product</th>
+                        <th style={{ textAlign: "left" }}>Price</th>
+                        <th style={{ textAlign: "right" }}>Wishlist Count</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {topProducts.map((product) => (
+                        <tr key={product.id}>
+                          <td>
+                            <div className="product-cell">
+                              <img src={product.image} alt={product.title} className="product-thumbnail" />
+                              <span className="product-title">{product.title}</span>
+                            </div>
+                          </td>
+                          <td className="product-price">${product.price}</td>
+                          <td style={{ textAlign: "right" }}>
+                            <span className="count-badge">{product.count}</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="empty-state">
+                  <p>No products wishlisted yet.</p>
+                </div>
+              )}
+            </div>
+          </div>
 
-      {/* Recent Activity Sidebar */}
-      <s-section slot="aside" heading="Recent Activity">
-        <s-stack direction="block" gap="base">
-          {recentActivity.length > 0 ? recentActivity.map((activity) => (
-            <s-box key={activity.id} padding="tight" borderWidth="none" background="subdued" borderRadius="base">
-              <s-stack direction="block" gap="extra-tight">
-                <s-text variant="body-sm">
-                   Product <b>#{activity.productId.slice(-4)}</b> was <b>{activity.eventType.toLowerCase()}ed</b>.
-                </s-text>
-                <s-text variant="body-xs" color="subdued">
-                  {new Date(activity.createdAt).toLocaleTimeString()}
-                </s-text>
-              </s-stack>
-            </s-box>
-          )) : (
-            <s-text variant="body-sm" color="subdued">No recent activity.</s-text>
-          )}
-        </s-stack>
-      </s-section>
+          {/* Sidebar Area */}
+          <div className="sidebar-panel">
+            <div className="sidebar-card">
+              <h2 className="panel-title">Recent Activity</h2>
+              <div className="activity-timeline">
+                {recentActivity.length > 0 ? recentActivity.map((activity) => (
+                  <div key={activity.id} className="timeline-item">
+                    <div className="timeline-dot"></div>
+                    <div className="timeline-content">
+                      <p className="timeline-text">
+                        Product <span className="highlight-id">#{activity.productId.slice(-4)}</span> was <span className="highlight-event">{activity.eventType.toLowerCase()}ed</span>.
+                      </p>
+                      <span className="timeline-time">
+                        {new Date(activity.createdAt).toLocaleTimeString()}
+                      </span>
+                    </div>
+                  </div>
+                )) : (
+                  <p className="empty-timeline">No recent activity.</p>
+                )}
+              </div>
+            </div>
 
-      <s-section slot="aside" heading="Quick Links">
-        <s-unordered-list>
-          <s-list-item>
-            <s-link href="/app/settings">App Settings</s-link>
-          </s-list-item>
-         
-        </s-unordered-list>
-      </s-section>
+            <div className="sidebar-card quick-links-card">
+              <h2 className="panel-title">Quick Links</h2>
+              <div className="quick-links-list">
+                <a href="/app/settings" className="quick-link-btn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                  </svg>
+                  App Settings
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </s-page>
   );
 }
@@ -217,3 +276,4 @@ export default function Analytics() {
 export const headers = (headersArgs) => {
   return boundary.headers(headersArgs);
 };
+

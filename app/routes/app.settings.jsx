@@ -1,8 +1,17 @@
-import { useActionData, useLoaderData, useNavigation, Form } from "react-router";
+import {
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  Form,
+  Link,
+} from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { useEffect, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
+import styles from "../styles/settings.css?url";
+
+export const links = () => [{ rel: "stylesheet", href: styles }];
 
 export const loader = async ({ request }) => {
   const { session } = await authenticate.admin(request);
@@ -58,7 +67,7 @@ export default function Settings() {
   const actionData = useActionData();
   const navigation = useNavigation();
   const shopify = useAppBridge();
-  
+
   const [showKey, setShowKey] = useState(false);
   const isSaving = navigation.state === "submitting";
 
@@ -69,7 +78,7 @@ export default function Settings() {
   }, [actionData, shopify]);
 
   return (
-    <s-page heading="Klaviyo Integration Settings">
+    <s-page heading="Klaviyo Settings">
       {/* ── Limit Reached Banner ── */}
       {limitStatus?.isExceeded && (
         <s-section>
@@ -78,221 +87,234 @@ export default function Settings() {
               Your wishlist limit has been reached. Please upgrade to a paid
               plan to continue using the app features and integrations.
             </s-text>
-            <s-button
-              slot="secondary-actions"
-              variant="secondary"
-              href="/app"
-             
-            >
+            <s-button slot="secondary-actions" variant="secondary" href="/app">
               Upgrade Now
             </s-button>
           </s-banner>
         </s-section>
       )}
+      <div className="settings-dashboard-container">
+        {/* Header Section */}
+        <div className="settings-header">
+          <h1 className="settings-title">Marketing Integrations</h1>
+          <p className="settings-subtitle">
+            Connect your boutique store with world-class marketing tools to
+            scale your relationship campaigns.
+          </p>
+        </div>
 
-      {isFreePlan ? (
-        // ── FREE PLAN: Show upgrade card in main area ──────────────────────
-        <s-section>
-          <s-box
-            padding="base"
-            borderWidth="base"
-            borderRadius="base"
-            background="surface"
+        <div className="settings-relative-wrapper">
+          {/* ── FREE PLAN OVERLAY: Show glass split-lock overlay on top ── */}
+          {isFreePlan && (
+            <div className="frosted-lock-overlay">
+              <div className="premium-split-lock-card">
+                {/* Left side: Interactive Visual */}
+                <div className="split-card-visual">
+                  <div className="visual-glow-orb"></div>
+                  <div className="lock-badge-icon">
+                    <span className="floating-sparkle sparkle-1">✦</span>
+                    <svg
+                      width="64"
+                      height="64"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="interactive-lock-svg"
+                    >
+                      <path d="M7 11V7a5 5 0 0 1 10 0v7" className="lock-shackle"></path>
+                      <rect x="3" y="11" width="18" height="11" rx="2.5" ry="2.5" className="lock-body"></rect>
+                      <circle cx="12" cy="15.5" r="1.2" className="lock-keyhole-circle" fill="currentColor"></circle>
+                      <path d="M12 16.5V18.5" className="lock-keyhole-stem"></path>
+                      <circle cx="17" cy="14" r="0.75" className="lock-status-dot"></circle>
+                    </svg>
+                    <span className="floating-sparkle sparkle-2">✦</span>
+                  </div>
+                  <div className="visual-badge">Premium Extension</div>
+                </div>
+
+                {/* Right side: Information and Action */}
+                <div className="split-card-content">
+                  <h2 className="lock-title">Unlock Klaviyo Flows</h2>
+                  <p className="lock-description">
+                    Synchronize shopper wishlists with your marketing campaigns.
+                    Automatically send personalized price-drop and back-in-stock
+                    alerts to drive conversions.
+                  </p>
+                  
+                  <div className="lock-features-list">
+                    <div className="feature-item">
+                      <svg className="feature-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                      <span>Automated Price-Drop Flows</span>
+                    </div>
+                    <div className="feature-item">
+                      <svg className="feature-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                      <span>Back-in-Stock Alerts</span>
+                    </div>
+                    <div className="feature-item">
+                      <svg className="feature-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                      <span>Real-time Profile Sync</span>
+                    </div>
+                  </div>
+
+                  <Link
+                    to="/app"
+                    className="premium-action-btn upgrade-btn"
+                    style={{ textDecoration: "none" }}
+                  >
+                    <span>Upgrade Plan to Unlock</span>
+                    <svg className="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
+                      <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── SETTINGS CONFIGURATION PANEL (Blurred for Free Tier) ── */}
+          <div
+            className={`settings-layout ${isFreePlan ? "locked-layout-preview" : ""}`}
             style={{
-              maxWidth: "480px",
               opacity: limitStatus?.isExceeded ? 0.6 : 1,
-              pointerEvents: limitStatus?.isExceeded ? "none" : "auto",
+              pointerEvents: (limitStatus?.isExceeded || isFreePlan) ? "none" : "auto",
             }}
           >
-            <s-stack direction="block" gap="base">
-              {/* Lock icon + title row */}
-              <s-stack direction="inline" gap="tight" align="center">
-                <div
-                  style={{
-                    width: "44px",
-                    height: "44px",
-                    borderRadius: "8px",
-                    background: "#f1f1f1",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "20px",
-                    flexShrink: 0,
-                  }}
-                >
-                  🔒
-                </div>
-                <s-stack direction="block" gap="extra-tight">
-                  <s-text weight="bold" variant="body-md">
-                    Klaviyo
-                  </s-text>
-                  <s-text variant="body-sm" color="subdued">
-                    Email &amp; SMS Marketing
-                  </s-text>
-                </s-stack>
-              </s-stack>
-
-              {/* Description */}
-              <s-text variant="body-sm">
-                Connect to Klaviyo to personalize your email and SMS marketing
-                campaigns.
-              </s-text>
-              <s-link href="https://help.klaviyo.com" target="_blank">
-                <s-text variant="body-sm">Learn more</s-text>
-              </s-link>
-
-              {/* Upgrade button */}
-              <s-button
-                variant="secondary"
-                href="/app"
-                style={{ width: "100%" }}
-              >
-                🔒 Upgrade
-              </s-button>
-            </s-stack>
-          </s-box>
-        </s-section>
-      ) : (
-        // ── PAID PLAN: Show full Klaviyo settings form ─────────────────────
-        <div
-          style={{
-            opacity: limitStatus?.isExceeded ? 0.6 : 1,
-            pointerEvents: limitStatus?.isExceeded ? "none" : "auto",
-          }}
-        >
-          <s-section>
-            <s-box
-              padding="base"
-              background="surface"
-              borderWidth="base"
-              borderRadius="base"
-            >
+            {/* Configuration Form */}
+            <div className="config-card">
               <Form method="POST">
-                <s-stack direction="block" gap="loose">
-                  <s-stack direction="block" gap="tight">
-                    <s-text variant="heading-md">Klaviyo API Keys</s-text>
-                    <s-text color="subdued">
-                      You can find these in your Klaviyo account settings under
-                      &apos;API Keys&apos;.
-                    </s-text>
-                  </s-stack>
+                <h2 className="config-group-title">Klaviyo Connection Settings</h2>
+                <p className="config-group-desc">Connect your store using your secure API credentials generated in your Klaviyo Dashboard.</p>
 
-                  <s-stack direction="block" gap="tight">
-                    <label htmlFor="klaviyoPublicId">
-                      Klaviyo Public API Key (Site ID)
-                    </label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  <div className="premium-field-wrapper">
+                    <label className="input-label" htmlFor="klaviyoPublicId">Klaviyo Public API Key (Site ID)</label>
                     <input
                       id="klaviyoPublicId"
                       name="klaviyoPublicId"
+                      className="premium-settings-input"
                       defaultValue={settings.klaviyoPublicId || ""}
                       placeholder="e.g. AB12CD"
-                      style={{
-                        padding: "8px",
-                        borderRadius: "4px",
-                        border: "1px solid #ccc",
-                        width: "100%",
-                      }}
                     />
-                  </s-stack>
+                  </div>
 
-                  <s-stack direction="block" gap="tight">
-                    <label htmlFor="klaviyoPrivateKey">
-                      Klaviyo Private API Key
-                    </label>
-                    <s-stack direction="inline" gap="tight" align="center">
+                  <div className="premium-field-wrapper">
+                    <label className="input-label" htmlFor="klaviyoPrivateKey">Klaviyo Private API Key</label>
+                    <div className="private-key-input-wrapper">
                       <input
                         id="klaviyoPrivateKey"
                         name="klaviyoPrivateKey"
                         type={showKey ? "text" : "password"}
+                        className="premium-settings-input private-key-input"
                         defaultValue={settings.klaviyoPrivateKey || ""}
                         placeholder="pk_xxxxxxxxxxxxxxxx"
-                        style={{
-                          padding: "8px",
-                          borderRadius: "4px",
-                          border: "1px solid #ccc",
-                          flex: "1",
-                        }}
                       />
-                      <s-button 
-                        type="button" 
-                        variant="secondary" 
+                      <button
+                        type="button"
+                        className="private-key-toggle-btn"
                         onClick={() => setShowKey(!showKey)}
                       >
                         {showKey ? "Hide" : "Show"}
-                      </s-button>
-                    </s-stack>
-                  </s-stack>
+                      </button>
+                    </div>
+                  </div>
+                </div>
 
-                  <s-stack direction="block" gap="tight">
-                    <s-text variant="heading-md">Automation Preferences</s-text>
-                    <s-text color="subdued">
-                      Select which alerts you want to send to Klaviyo.
-                    </s-text>
-                  </s-stack>
+                <div className="section-divider"></div>
 
-                  <s-stack direction="inline" align="center" gap="base">
-                    <input
-                      type="checkbox"
-                      id="priceDropAlerts"
-                      name="priceDropAlerts"
-                      value="true"
-                      defaultChecked={settings.priceDropAlerts}
-                    />
-                    <label htmlFor="priceDropAlerts">
-                      Enable Price Drop Notifications
+                <h2 className="config-group-title">Automation Preferences</h2>
+                <p className="config-group-desc">Select which event logs to sync into your Klaviyo profile flow triggers.</p>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
+                  
+                  <div className="luxury-checkbox-row" onClick={() => document.getElementById("priceDropAlerts").click()}>
+                    <div className="checkbox-label-meta">
+                      <span className="checkbox-main-title">Enable Price Drop Notifications</span>
+                      <span className="checkbox-sub-title">Automatically log price drops to trigger discount campaigns</span>
+                    </div>
+                    <label className="settings-toggle-switch" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        id="priceDropAlerts"
+                        name="priceDropAlerts"
+                        value="true"
+                        defaultChecked={settings.priceDropAlerts}
+                      />
+                      <span className="settings-toggle-slider"></span>
                     </label>
-                  </s-stack>
+                  </div>
 
-                  <s-stack direction="inline" align="center" gap="base">
-                    <input
-                      type="checkbox"
-                      id="restockAlerts"
-                      name="restockAlerts"
-                      value="true"
-                      defaultChecked={settings.restockAlerts}
-                    />
-                    <label htmlFor="restockAlerts">
-                      Enable Back-in-Stock Notifications
+                  <div className="luxury-checkbox-row" onClick={() => document.getElementById("restockAlerts").click()}>
+                    <div className="checkbox-label-meta">
+                      <span className="checkbox-main-title">Enable Back-in-Stock Notifications</span>
+                      <span className="checkbox-sub-title">Notify customer profiles when high-demand inventory restocks</span>
+                    </div>
+                    <label className="settings-toggle-switch" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        id="restockAlerts"
+                        name="restockAlerts"
+                        value="true"
+                        defaultChecked={settings.restockAlerts}
+                      />
+                      <span className="settings-toggle-slider"></span>
                     </label>
-                  </s-stack>
+                  </div>
 
-                  <s-button type="submit" variant="primary" disabled={isSaving}>
-                    {isSaving ? "Saving..." : "Save Settings"}
-                  </s-button>
-                </s-stack>
+                </div>
+
+                <button type="submit" className="premium-action-btn save-config-btn" disabled={isSaving}>
+                  {isSaving ? "Saving Credentials..." : "Save Configuration"}
+                </button>
               </Form>
-            </s-box>
-          </s-section>
+            </div>
 
-          {/* Setup Guide — only on paid plan */}
-          <s-section slot="aside" heading="Setup Guide">
-            <s-stack direction="block" gap="base">
-              <s-text weight="bold">How to find API Keys:</s-text>
-              <s-stack direction="block" gap="extra-tight">
-                <s-text variant="body-sm">1. Log in to your <b>Klaviyo</b> account.</s-text>
-                <s-text variant="body-sm">2. Click your <b>Account Name</b> (bottom-left) &gt; <b>Settings</b>.</s-text>
-                <s-text variant="body-sm">3. Click on <b>API Keys</b> in the menu.</s-text>
-                <s-text variant="body-sm">4. Copy the <b>Public API Key</b> (Site ID).</s-text>
-                <s-text variant="body-sm">5. Click <b>Create Private API Key</b> to generate a Private Key.</s-text>
-              </s-stack>
+            {/* Sidebar Setup Guide */}
+            <div className="guide-card">
+              <h3 className="guide-title">Integration Steps</h3>
+              <div className="guide-step-list">
+                <div className="guide-step">
+                  Log in to your <b>Klaviyo</b> dashboard.
+                </div>
+                <div className="guide-step">
+                  Navigate to <b>Settings &gt; API Keys</b>.
+                </div>
+                <div className="guide-step">
+                  Locate and copy your <b>Public API Key (Site ID)</b>.
+                </div>
+                <div className="guide-step">
+                  Click <b>Create Private API Key</b> and generate a key with full-access scope.
+                </div>
+              </div>
 
-              <s-divider />
+              <div className="metrics-box">
+                <span className="metrics-box-title">Required Metric Flows</span>
+                <ul className="metrics-list">
+                  <li>Wishlist Price Drop</li>
+                  <li>Wishlist Back in Stock</li>
+                </ul>
+              </div>
 
-              <s-text>
-                To use these features, ensure you have created the following{" "}
-                <b>Metric-Triggered Flows</b> in Klaviyo:
-              </s-text>
-              <s-unordered-list>
-                <s-list-item>Wishlist Price Drop</s-list-item>
-                <s-list-item>Wishlist Back in Stock</s-list-item>
-              </s-unordered-list>
-              <s-link href="https://help.klaviyo.com" target="_blank">
-                View Guide
-              </s-link>
-            </s-stack>
-          </s-section>
+              <a href="https://help.klaviyo.com" target="_blank" rel="noreferrer" className="guide-link">
+                View Documentation
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                  <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+              </a>
+            </div>
+          </div>
         </div>
-      )}
+      </div>
     </s-page>
   );
 }
