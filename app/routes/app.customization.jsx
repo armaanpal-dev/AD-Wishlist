@@ -46,6 +46,7 @@ export const loader = async ({ request }) => {
       wishlistPageBtnLabel: "Add to Cart",
       wishlistPageAddedBtnLabel: "Added to Cart",
       wishlistPageBtnBgColor: "#000000",
+      wishlistPageAddedBtnBgColor: "#4CAF50",
       wishlistPageBtnTextColor: "#ffffff",
       wishlistPageRemoveIconColor: "#ff4d4d",
       emptyWishlistText: "Your wishlist is empty.",
@@ -106,6 +107,7 @@ export const action = async ({ request }) => {
       wishlistPageBtnLabel: data.wishlistPageBtnLabel,
       wishlistPageAddedBtnLabel: data.wishlistPageAddedBtnLabel,
       wishlistPageBtnBgColor: data.wishlistPageBtnBgColor,
+      wishlistPageAddedBtnBgColor: data.wishlistPageAddedBtnBgColor,
       wishlistPageBtnTextColor: data.wishlistPageBtnTextColor,
       wishlistPageRemoveIconColor: data.wishlistPageRemoveIconColor,
       emptyWishlistText: data.emptyWishlistText,
@@ -156,6 +158,7 @@ export const action = async ({ request }) => {
       wishlistPageBtnLabel: data.wishlistPageBtnLabel,
       wishlistPageAddedBtnLabel: data.wishlistPageAddedBtnLabel,
       wishlistPageBtnBgColor: data.wishlistPageBtnBgColor,
+      wishlistPageAddedBtnBgColor: data.wishlistPageAddedBtnBgColor || "#4CAF50",
       wishlistPageBtnTextColor: data.wishlistPageBtnTextColor,
       wishlistPageRemoveIconColor: data.wishlistPageRemoveIconColor,
       emptyWishlistText: data.emptyWishlistText,
@@ -761,11 +764,17 @@ export default function Customization() {
                     />
                   </div>
 
-                  <div className="grid-2-col">
+                  <div className="grid-3-col">
                     <ColorField 
                       label="Action Button Background" 
                       name="wishlistPageBtnBgColor" 
                       value={formState.wishlistPageBtnBgColor} 
+                      onChange={handleFieldChange} 
+                    />
+                    <ColorField 
+                      label="Added Button Background" 
+                      name="wishlistPageAddedBtnBgColor" 
+                      value={formState.wishlistPageAddedBtnBgColor} 
                       onChange={handleFieldChange} 
                     />
                     <ColorField 
