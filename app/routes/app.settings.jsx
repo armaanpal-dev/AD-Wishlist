@@ -49,6 +49,7 @@ export const action = async ({ request }) => {
       klaviyoPrivateKey: data.klaviyoPrivateKey,
       priceDropAlerts: data.priceDropAlerts === "true",
       restockAlerts: data.restockAlerts === "true",
+      shopifyFlowEnabled: data.shopifyFlowEnabled === "true",
     },
     create: {
       shop: session.shop,
@@ -56,6 +57,7 @@ export const action = async ({ request }) => {
       klaviyoPrivateKey: data.klaviyoPrivateKey,
       priceDropAlerts: data.priceDropAlerts === "true",
       restockAlerts: data.restockAlerts === "true",
+      shopifyFlowEnabled: data.shopifyFlowEnabled === "true",
     },
   });
 
@@ -270,6 +272,30 @@ export default function Settings() {
                     </label>
                   </div>
 
+                </div>
+
+                <div className="section-divider"></div>
+
+                <h2 className="config-group-title">Shopify Flow Integration</h2>
+                <p className="config-group-desc">Emit events to Shopify Flow to create custom automation workflows.</p>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
+                  <div className="luxury-checkbox-row" onClick={() => document.getElementById("shopifyFlowEnabled").click()}>
+                    <div className="checkbox-label-meta">
+                      <span className="checkbox-main-title">Enable Shopify Flow Triggers</span>
+                      <span className="checkbox-sub-title">Emit events like Added to Wishlist and Price Drops to Shopify Flow</span>
+                    </div>
+                    <label className="settings-toggle-switch" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        id="shopifyFlowEnabled"
+                        name="shopifyFlowEnabled"
+                        value="true"
+                        defaultChecked={settings.shopifyFlowEnabled}
+                      />
+                      <span className="settings-toggle-slider"></span>
+                    </label>
+                  </div>
                 </div>
 
                 <button type="submit" className="premium-action-btn save-config-btn" disabled={isSaving}>

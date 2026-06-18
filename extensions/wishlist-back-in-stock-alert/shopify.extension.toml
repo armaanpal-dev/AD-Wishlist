@@ -1,0 +1,22 @@
+[[extensions]]
+name = "t:name"
+handle = "wishlist-back-in-stock-alert"
+type = "flow_template"
+uid = "dfab94b8-2563-905d-cf13-89eb86db432267259b50"
+description = "t:description"
+
+[extensions.template]
+
+categories = ["orders", "risk"]
+
+module = "./template.flow"
+
+# When require_app is true your template will only be visible to users who have
+# your app installed. Below are the common selections:
+# Public apps require_app = false
+# Non public apps require_app = true
+require_app = false
+
+discoverable = true
+
+enabled = true

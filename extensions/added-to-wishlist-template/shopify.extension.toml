@@ -1,0 +1,22 @@
+[[extensions]]
+name = "t:name"
+handle = "added-to-wishlist-template"
+type = "flow_template"
+uid = "dfdd3c63-80e8-b824-81d6-aa2cf19d30208ed1a6ce"
+description = "t:description"
+
+[extensions.template]
+
+categories = ["orders", "promotion"]
+
+module = "./template.flow"
+
+# When require_app is true your template will only be visible to users who have
+# your app installed. Below are the common selections:
+# Public apps require_app = false
+# Non public apps require_app = true
+require_app = false
+
+discoverable = true
+
+enabled = true

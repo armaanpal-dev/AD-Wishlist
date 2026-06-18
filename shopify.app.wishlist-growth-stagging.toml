@@ -1,0 +1,52 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+client_id = "df06c3e843042c9c8cf26aedcdff4cae"
+application_url = "https://seasons-mysterious-matthew-dish.trycloudflare.com"
+embedded = true
+name = "wishlist-growth-stagging"
+
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "read_customers,read_orders,write_metaobject_definitions,write_metaobjects,write_online_store_pages,write_orders,write_products,read_themes"
+
+
+[webhooks]
+api_version = "2026-07"
+
+ [[webhooks.subscriptions]]
+  uri = "/webhooks/products_update"
+  topics = [ "products/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/order_create"
+  topics = [ "orders/create" ] 
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/scopes_update"
+  topics = [ "app/scopes_update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = [ "app/uninstalled" ]
+
+
+  
+ [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/data_request"
+  compliance_topics = ["customers/data_request"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/redact"
+  compliance_topics = ["customers/redact"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/shop/redact"
+  compliance_topics = ["shop/redact"]
+
+
+[auth]
+redirect_urls = [ "https://seasons-mysterious-matthew-dish.trycloudflare.com/api/auth" ]
+
+[build]
+automatically_update_urls_on_dev = true

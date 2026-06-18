@@ -107,6 +107,7 @@ model Settings {
 
   priceDropAlerts Boolean @default(false)
   restockAlerts   Boolean @default(false)
+  shopifyFlowEnabled Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

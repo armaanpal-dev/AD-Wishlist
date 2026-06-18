@@ -1,0 +1,5 @@
+{
+  "name": "Wishlist 24 Hour Reminder",
+  "description": "Send a reminder email 24 hours after a customer adds a product to their wishlist.",
+  "preInstallNote": "Ensure you have configured Shopify Email or a compatible email app."
+}

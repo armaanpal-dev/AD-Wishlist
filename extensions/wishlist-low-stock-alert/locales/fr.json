@@ -1,0 +1,5 @@
+{
+  "name": "Alerte de stock faible de la liste de souhaits",
+  "description": "Envoyez un e-mail lorsqu'un article de la liste de souhaits est en faible stock.",
+  "preInstallNote": "Veuillez vous assurer que vous avez configuré les paramètres de messagerie de votre boutique."
+}

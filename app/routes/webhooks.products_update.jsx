@@ -1,6 +1,7 @@
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { trackKlaviyoEvent } from "../utils/klaviyo.server";
+import { triggerShopifyFlowEvent } from "../utils/flow.server";
 import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
 
 export const action = async ({ request }) => {
@@ -70,6 +71,18 @@ export const action = async ({ request }) => {
           productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
         });
         console.log(checkRe, "Klaviyo event response");
+
+        if (settings.shopifyFlowEnabled) {
+          await triggerShopifyFlowEvent(admin, "wishlist-price-drop", {
+            customer_id: Number(customerId),
+            customerEmail,
+            productTitle: product.title,
+            variantTitle: variant.title,
+            oldPrice: lastPrice.toFixed(2),
+            newPrice: newPrice.toFixed(2),
+            productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
+          });
+        }
       }
 
       // 2. Out of Stock Logic
@@ -79,6 +92,16 @@ export const action = async ({ request }) => {
           variantTitle: variant.title,
           productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
         });
+
+        if (settings.shopifyFlowEnabled) {
+          await triggerShopifyFlowEvent(admin, "wishlist-out-of-stock", {
+            customer_id: Number(customerId),
+            customerEmail,
+            productTitle: product.title,
+            variantTitle: variant.title,
+            productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
+          });
+        }
       }
 
       // 3. Low Stock Logic
@@ -89,6 +112,17 @@ export const action = async ({ request }) => {
           inventory: newInventory,
           productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
         });
+
+        if (settings.shopifyFlowEnabled) {
+          await triggerShopifyFlowEvent(admin, "wishlist-low-stock", {
+            customer_id: Number(customerId),
+            customerEmail,
+            productTitle: product.title,
+            variantTitle: variant.title,
+            inventory: String(newInventory),
+            productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
+          });
+        }
       }
 
       // 4. Back in Stock Logic
@@ -99,6 +133,17 @@ export const action = async ({ request }) => {
           inventory: newInventory,
           productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
         });
+
+        if (settings.shopifyFlowEnabled) {
+          await triggerShopifyFlowEvent(admin, "wishlist-back-in-stock", {
+            customer_id: Number(customerId),
+            customerEmail,
+            productTitle: product.title,
+            variantTitle: variant.title,
+            inventory: String(newInventory),
+            productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
+          });
+        }
       }
 
       // Compute updated variantItem JSON to keep storefront rendering in sync
