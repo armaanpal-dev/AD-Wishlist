@@ -10,6 +10,6 @@ description = "t:description"
 [extensions.template]
 module = "./template.flow"
 categories = ["customers", "orders"]
-require_app = false
+require_app = true
 discoverable = true
 enabled = true

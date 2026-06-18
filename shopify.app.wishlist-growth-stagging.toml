@@ -1,7 +1,7 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
 client_id = "df06c3e843042c9c8cf26aedcdff4cae"
-application_url = "https://seasons-mysterious-matthew-dish.trycloudflare.com"
+application_url = "https://host-money-placed-fantasy.trycloudflare.com"
 embedded = true
 name = "wishlist-growth-stagging"
 
@@ -46,7 +46,7 @@ api_version = "2026-07"
 
 
 [auth]
-redirect_urls = [ "https://seasons-mysterious-matthew-dish.trycloudflare.com/api/auth" ]
+redirect_urls = [ "https://host-money-placed-fantasy.trycloudflare.com/api/auth" ]
 
 [build]
 automatically_update_urls_on_dev = true
