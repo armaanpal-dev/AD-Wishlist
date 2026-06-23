@@ -31,3 +31,20 @@ export const APP_SUBSCRIPTION_CREATE = `#graphql
     }
   }
 `;
+
+export const SET_CUSTOMER_METAFIELDS = `#graphql
+  mutation metafieldsSet($metafields: [MetafieldsSetInput!]!) {
+    metafieldsSet(metafields: $metafields) {
+      metafields {
+        key
+        namespace
+        value
+      }
+      userErrors {
+        field
+        message
+        code
+      }
+    }
+  }
+`;

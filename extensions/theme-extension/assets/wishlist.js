@@ -1,7 +1,7 @@
 (function () {
   const WISHLIST_KEY = "shopify_wishlist";
   const SESSION_KEY = "wishlist_session_id";
-  const APP_URL = "https://voltage-superb-browse-slowly.trycloudflare.com";
+  const APP_URL = "https://casio-brunette-techrepublic-pursuit.trycloudflare.com";
   const SHOP =
     window.wishlist_shop_domain ||
     (window.Shopify && window.Shopify.shop) ||

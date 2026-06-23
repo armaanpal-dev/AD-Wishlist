@@ -241,6 +241,7 @@ export async function action({ request }) {
             // Shopify Flow Integration
             await handleShopifyFlowTracking(shop, customerId, "added-to-wishlist", {
               customer_id: Number(customerId),
+              product_id: typeof productId === "string" ? Number(productId.split("/").pop()) : Number(productId),
               productId: productId.toString(),
               variantId: variantId.toString(),
               productTitle: variantItem?.product_title || "Product",

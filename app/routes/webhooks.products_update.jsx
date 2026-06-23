@@ -3,6 +3,7 @@ import db from "../db.server";
 import { trackKlaviyoEvent } from "../utils/klaviyo.server";
 import { triggerShopifyFlowEvent } from "../utils/flow.server";
 import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
+import { SET_CUSTOMER_METAFIELDS } from "../graphQl/mutations";
 
 export const action = async ({ request }) => {
   const { topic, shop, payload, admin } = await authenticate.webhook(request);
@@ -73,9 +74,55 @@ export const action = async ({ request }) => {
         console.log(checkRe, "Klaviyo event response");
 
         if (settings.shopifyFlowEnabled) {
+          try {
+            const mfResponse = await admin.graphql(SET_CUSTOMER_METAFIELDS, {
+              variables: {
+                metafields: [
+                  {
+                    key: "price_drop_product_title",
+                    namespace: "wishlist_app",
+                    ownerId: `gid://shopify/Customer/${customerId}`,
+                    type: "single_line_text_field",
+                    value: String(product.title)
+                  },
+                  {
+                    key: "price_drop_new_price",
+                    namespace: "wishlist_app",
+                    ownerId: `gid://shopify/Customer/${customerId}`,
+                    type: "single_line_text_field",
+                    value: String(newPrice.toFixed(2))
+                  },
+                  {
+                    key: "price_drop_product_url",
+                    namespace: "wishlist_app",
+                    ownerId: `gid://shopify/Customer/${customerId}`,
+                    type: "single_line_text_field",
+                    value: `https://${shop}/products/${product.handle}?variant=${variant.id}`
+                  },
+                  {
+                    key: "price_drop_image_url",
+                    namespace: "wishlist_app",
+                    ownerId: `gid://shopify/Customer/${customerId}`,
+                    type: "single_line_text_field",
+                    value: String(product.image?.src || product.images?.[0]?.src || "")
+                  }
+                ]
+              }
+            });
+            const mfJson = await mfResponse.json();
+            if (mfJson.data?.metafieldsSet?.userErrors?.length > 0) {
+              console.error("Metafield Set Errors:", JSON.stringify(mfJson.data.metafieldsSet.userErrors));
+            } else {
+              console.log("Successfully set customer metafields for price drop.");
+            }
+          } catch (e) {
+            console.error("Error setting customer metafields:", e);
+          }
+
           await triggerShopifyFlowEvent(admin, "wishlist-price-drop", {
             customer_id: Number(customerId),
             customerEmail,
+            product_id: typeof product.id === "string" ? Number(product.id.split("/").pop()) : Number(product.id),
             productTitle: product.title,
             variantTitle: variant.title,
             oldPrice: lastPrice.toFixed(2),
@@ -97,6 +144,7 @@ export const action = async ({ request }) => {
           await triggerShopifyFlowEvent(admin, "wishlist-out-of-stock", {
             customer_id: Number(customerId),
             customerEmail,
+            product_id: typeof product.id === "string" ? Number(product.id.split("/").pop()) : Number(product.id),
             productTitle: product.title,
             variantTitle: variant.title,
             productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
@@ -117,6 +165,7 @@ export const action = async ({ request }) => {
           await triggerShopifyFlowEvent(admin, "wishlist-low-stock", {
             customer_id: Number(customerId),
             customerEmail,
+            product_id: typeof product.id === "string" ? Number(product.id.split("/").pop()) : Number(product.id),
             productTitle: product.title,
             variantTitle: variant.title,
             inventory: String(newInventory),
@@ -138,6 +187,7 @@ export const action = async ({ request }) => {
           await triggerShopifyFlowEvent(admin, "wishlist-back-in-stock", {
             customer_id: Number(customerId),
             customerEmail,
+            product_id: typeof product.id === "string" ? Number(product.id.split("/").pop()) : Number(product.id),
             productTitle: product.title,
             variantTitle: variant.title,
             inventory: String(newInventory),

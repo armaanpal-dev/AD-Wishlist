@@ -11,6 +11,9 @@ description = "Triggers when a wishlist item is low on stock"
   type = "customer_reference"
 
   [[settings.fields]]
+  type = "product_reference"
+
+  [[settings.fields]]
   type = "single_line_text_field"
   key = "customerEmail"
   description = "Customer Email"

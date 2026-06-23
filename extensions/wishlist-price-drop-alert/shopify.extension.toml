@@ -8,7 +8,7 @@ name = "t:name"
 description = "t:description"
 
 [extensions.template]
-module = "./template.flow"
+module = "./test-md.flow"
 categories = ["customers", "orders"]
 require_app = true
 discoverable = true
