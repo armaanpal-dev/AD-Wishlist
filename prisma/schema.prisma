@@ -93,6 +93,28 @@ model Settings {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
   shopifyFlowEnabled Boolean  @default(false)
+  emailLogoUrl                String   @default("")
+  emailSocialFacebook         String   @default("")
+  emailSocialInstagram        String   @default("")
+  emailSocialTwitter          String   @default("")
+  emailSocialPinterest        String   @default("")
+  emailSocialYoutube          String   @default("")
+
+  headerNav1Label             String   @default("NEW ARRIVALS")
+  headerNav1Url               String   @default("/collections/new-arrivals")
+  headerNav2Label             String   @default("DRESSES")
+  headerNav2Url               String   @default("/collections/dresses")
+  headerNav3Label             String   @default("ACCESSORIES")
+  headerNav3Url               String   @default("/collections/accessories")
+  headerNav4Label             String   @default("SALE")
+  headerNav4Url               String   @default("/collections/sale")
+
+  footerNav1Label             String   @default("Contact Us")
+  footerNav1Url               String   @default("/pages/contact")
+  footerNav2Label             String   @default("Privacy Policy")
+  footerNav2Url               String   @default("/policies/privacy-policy")
+  footerNav3Label             String   @default("Unsubscribe")
+  footerNav3Url               String   @default("#")
 }
 
 model Plan {
@@ -159,4 +181,31 @@ model Customization {
   headerCountOffsetX          Int      @default(0)
   headerCountOffsetY          Int      @default(3)
   hidePriceGuest              Boolean  @default(false)
+}
+
+model WishlistEvent {
+  id         String   @id @default(cuid())
+  shop       String
+  eventType  String   // price_drop, back_in_stock, low_stock, out_of_stock
+  productId  String
+  variantId  String
+  oldPrice   Float?
+  newPrice   Float?
+  inventory  Int?
+  createdAt  DateTime @default(now())
+
+  @@index([shop])
+  @@index([productId])
+}
+
+model NotificationHistory {
+  id         String   @id @default(cuid())
+  eventId    String
+  customerId String
+  channel    String   // shopify_email, klaviyo
+  status     String   // sent, failed, blocked
+  sentAt     DateTime @default(now())
+
+  @@index([eventId])
+  @@index([customerId])
 }

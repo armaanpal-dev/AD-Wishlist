@@ -64,3 +64,23 @@ export const GET_MAIN_THEME = `#graphql
     }
   }
 `;
+
+export const GET_SHOP_BRAND = `#graphql
+  query {
+    shop {
+      brand {
+        logo {
+          image {
+            url
+          }
+        }
+        socialLinks {
+          facebook
+          twitter
+          instagram
+          pinterest
+        }
+      }
+    }
+  }
+`;

@@ -101,6 +101,7 @@ export default function App() {
         {hasPlan && <s-link href="/app/analytics">Analytics</s-link>}
         {hasPlan && <s-link href="/app/settings">Settings</s-link>}
         {hasPlan && <s-link href="/app/customization">Customization</s-link>}
+        {hasPlan && <s-link href="/app/template_customize">Template</s-link>}
       </s-app-nav>
       <Outlet />
     </AppProvider>

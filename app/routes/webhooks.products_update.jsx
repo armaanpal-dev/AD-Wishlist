@@ -2,8 +2,323 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { trackKlaviyoEvent } from "../utils/klaviyo.server";
 import { triggerShopifyFlowEvent } from "../utils/flow.server";
-import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
+import { GET_CUSTOMER_EMAIL, GET_SHOP_BRAND } from "../graphQl/query";
 import { SET_CUSTOMER_METAFIELDS } from "../graphQl/mutations";
+
+// Helper function to handle the entire event flow
+async function handleWishlistEvent({
+  admin, db, shop, customerId, customerEmail, product, variant,
+  eventType, oldPrice, newPrice, newInventory, flowTriggerHandle
+}) {
+  const productIdStr = typeof product.id === "string" ? product.id.split("/").pop() : String(product.id);
+  const variantIdStr = typeof variant.id === "string" ? variant.id.split("/").pop() : String(variant.id);
+
+  // 1. Create WishlistEvent in DB
+  const wishlistEvent = await db.wishlistEvent.create({
+    data: {
+      shop,
+      eventType,
+      productId: productIdStr,
+      variantId: variantIdStr,
+      oldPrice,
+      newPrice,
+      inventory: newInventory
+    }
+  });
+
+  const eventId = wishlistEvent.id;
+
+  // 2. Fetch Settings from Database
+  let appSettings = await db.settings.findUnique({ where: { shop } });
+  if (!appSettings) {
+    appSettings = {
+      emailLogoUrl: "",
+      emailSocialFacebook: "",
+      emailSocialInstagram: "",
+      emailSocialTwitter: "",
+      emailSocialPinterest: "",
+      emailSocialYoutube: "",
+      headerNav1Label: "NEW ARRIVALS",
+      headerNav1Url: "/collections/new-arrivals",
+      headerNav2Label: "DRESSES",
+      headerNav2Url: "/collections/dresses",
+      headerNav3Label: "ACCESSORIES",
+      headerNav3Url: "/collections/accessories",
+      headerNav4Label: "SALE",
+      headerNav4Url: "/collections/sale",
+      footerNav1Label: "Contact Us",
+      footerNav1Url: "/pages/contact",
+      footerNav2Label: "Privacy Policy",
+      footerNav2Url: "/policies/privacy-policy",
+      footerNav3Label: "Unsubscribe",
+      footerNav3Url: "#",
+    };
+  }
+  // 3. Set Unified Customer Metafields
+  let metafieldsStatus = "failed";
+  try {
+    const allMetafields = [
+          {
+            key: "product_reference",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "product_reference",
+            value: `gid://shopify/Product/${productIdStr}`
+          },
+          {
+            namespace: "wishlist",
+            key: "product_title",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: String(product.title)
+          },
+          {
+            namespace: "wishlist",
+            key: "product_url",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "url",
+            value: `https://${shop}/products/${product.handle}?variant=${variantIdStr}`
+          },
+          {
+            namespace: "wishlist",
+            key: "product_image",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "url",
+            value: product.image?.src || "https://cdn.shopify.com/s/assets/no-image-2048-5e88c1b20e087fb7bbe9a3771824e743c244f437e4f8ba93bbf7b11b53f7824c_600x600.gif"
+          },
+          {
+            namespace: "wishlist",
+            key: "shop_logo",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "url",
+            value: appSettings.emailLogoUrl || "https://cdn.shopify.com/s/assets/no-image.gif"
+          },
+          {
+            namespace: "wishlist",
+            key: "social_facebook",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "url",
+            value: appSettings.emailSocialFacebook || "https://hidden.com"
+          },
+          {
+            namespace: "wishlist",
+            key: "social_instagram",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "url",
+            value: appSettings.emailSocialInstagram || "https://hidden.com"
+          },
+          {
+            namespace: "wishlist",
+            key: "social_twitter",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "url",
+            value: appSettings.emailSocialTwitter || "https://hidden.com"
+          },
+          {
+            namespace: "wishlist",
+            key: "social_pinterest",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "url",
+            value: appSettings.emailSocialPinterest || "https://hidden.com"
+          },
+          {
+            namespace: "wishlist",
+            key: "social_youtube",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "url",
+            value: appSettings.emailSocialYoutube || "https://hidden.com"
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav1_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav1Label || "NEW ARRIVALS"
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav1_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav1Url || "/collections/new-arrivals"
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav2_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav2Label || "DRESSES"
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav2_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav2Url || "/collections/dresses"
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav3_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav3Label || "ACCESSORIES"
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav3_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav3Url || "/collections/accessories"
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav4_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav4Label || "SALE"
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav4_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav4Url || "/collections/sale"
+          },
+          {
+            namespace: "wishlist",
+            key: "fnav1_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.footerNav1Label || "Contact Us"
+          },
+          {
+            namespace: "wishlist",
+            key: "fnav1_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.footerNav1Url || "/pages/contact"
+          },
+          {
+            namespace: "wishlist",
+            key: "fnav2_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.footerNav2Label || "Privacy Policy"
+          },
+          {
+            namespace: "wishlist",
+            key: "fnav2_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.footerNav2Url || "/policies/privacy-policy"
+          },
+          {
+            namespace: "wishlist",
+            key: "fnav3_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.footerNav3Label || "Unsubscribe"
+          },
+          {
+            namespace: "wishlist",
+            key: "fnav3_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.footerNav3Url || "#"
+          },
+          {
+            key: "variant_reference",
+            namespace: "wishlist",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "variant_reference",
+            value: `gid://shopify/ProductVariant/${variantIdStr}`
+          },
+          {
+            key: "event_type",
+            namespace: "wishlist",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: eventType
+          },
+          {
+            key: "event_id",
+            namespace: "wishlist",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: eventId
+          },
+          {
+            key: "old_price",
+            namespace: "wishlist",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: String(oldPrice?.toFixed(2) || "0.00")
+          },
+          {
+            key: "new_price",
+            namespace: "wishlist",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: String(newPrice?.toFixed(2) || "0.00")
+          }
+    ];
+
+    // Shopify limits metafieldsSet to 25 items per mutation
+    const chunkSize = 25;
+    let hasError = false;
+
+    for (let i = 0; i < allMetafields.length; i += chunkSize) {
+      const chunk = allMetafields.slice(i, i + chunkSize);
+      const mfResponse = await admin.graphql(SET_CUSTOMER_METAFIELDS, {
+        variables: {
+          metafields: chunk
+        }
+      });
+      const mfJson = await mfResponse.json();
+      if (mfJson.data?.metafieldsSet?.userErrors?.length > 0) {
+        console.error(`Metafield Set Errors (${eventType}) Chunk ${Math.floor(i/chunkSize) + 1}:`, JSON.stringify(mfJson.data.metafieldsSet.userErrors));
+        hasError = true;
+      }
+    }
+
+    if (!hasError) {
+      metafieldsStatus = "success";
+      console.log(`Successfully set V1 architecture customer metafields for ${eventType}.`);
+    }
+  } catch (e) {
+    console.error(`Error setting customer metafields for ${eventType}:`, e);
+  }
+
+  // 3. Trigger Shopify Flow
+  let flowStatus = "failed";
+  if (metafieldsStatus === "success") {
+    const success = await triggerShopifyFlowEvent(admin, flowTriggerHandle, {
+      customer_id: Number(customerId),
+      customerEmail,
+      product_id: Number(productIdStr),
+      productTitle: product.title,
+      variantTitle: variant.title,
+      productUrl: `https://${shop}/products/${product.handle}?variant=${variantIdStr}`,
+      event_id: eventId,
+      event_type: eventType,
+      oldPrice: oldPrice?.toFixed(2) || "0.00",
+      newPrice: newPrice?.toFixed(2) || "0.00",
+      inventory: String(newInventory)
+    });
+    if (success) {
+      flowStatus = "sent";
+    }
+  }
+
+  // 4. Log Notification History
+  await db.notificationHistory.create({
+    data: {
+      eventId,
+      customerId: String(customerId),
+      channel: "shopify_email",
+      status: flowStatus
+    }
+  });
+}
 
 export const action = async ({ request }) => {
   const { topic, shop, payload, admin } = await authenticate.webhook(request);
@@ -26,7 +341,6 @@ export const action = async ({ request }) => {
     const newPrice = parseFloat(variant.price);
     const newInventory = variant.inventory_quantity;
 
-    // Find all wishlist items for this variant
     const wishlistItems = await db.wishlistItem.findMany({
       where: { 
         variantId: variantId,
@@ -44,17 +358,17 @@ export const action = async ({ request }) => {
       const savedPrice = parseFloat(savedData.price) / 100;
       
       const lastPrice = item.lastPrice !== null ? item.lastPrice : savedPrice;
-      const lastInventory = item.lastInventoryCount;
+      const lastInventory = item.lastInventoryCount !== null 
+        ? item.lastInventoryCount 
+        : (variant.old_inventory_quantity !== undefined ? variant.old_inventory_quantity : newInventory);
 
       const customerId = item.wishlist.customerId;
       if (!customerId) continue;
 
-      // Fetch customer email
       let customerEmail = "";
       try {
         const response = await admin.graphql(GET_CUSTOMER_EMAIL, { variables: { id: `gid://shopify/Customer/${customerId}` } });
         const json = await response.json();
-        // console.log(JSON.stringify(json), "Customer email response");  
         customerEmail = json.data?.customer?.email;
       } catch (e) {
         console.error("Error fetching customer email:", e);
@@ -64,70 +378,22 @@ export const action = async ({ request }) => {
 
       // 1. Price Drop Logic
       if (settings.priceDropAlerts && newPrice < lastPrice) {
-      const checkRe  = await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Price Drop", {
+        await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Price Drop", {
           productTitle: product.title,
           variantTitle: variant.title,
           oldPrice: lastPrice.toFixed(2),
           newPrice: newPrice.toFixed(2),
           productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
         });
-        console.log(checkRe, "Klaviyo event response");
 
         if (settings.shopifyFlowEnabled) {
-          try {
-            const mfResponse = await admin.graphql(SET_CUSTOMER_METAFIELDS, {
-              variables: {
-                metafields: [
-                  {
-                    key: "price_drop_product_title",
-                    namespace: "wishlist_app",
-                    ownerId: `gid://shopify/Customer/${customerId}`,
-                    type: "single_line_text_field",
-                    value: String(product.title)
-                  },
-                  {
-                    key: "price_drop_new_price",
-                    namespace: "wishlist_app",
-                    ownerId: `gid://shopify/Customer/${customerId}`,
-                    type: "single_line_text_field",
-                    value: String(newPrice.toFixed(2))
-                  },
-                  {
-                    key: "price_drop_product_url",
-                    namespace: "wishlist_app",
-                    ownerId: `gid://shopify/Customer/${customerId}`,
-                    type: "single_line_text_field",
-                    value: `https://${shop}/products/${product.handle}?variant=${variant.id}`
-                  },
-                  {
-                    key: "price_drop_image_url",
-                    namespace: "wishlist_app",
-                    ownerId: `gid://shopify/Customer/${customerId}`,
-                    type: "single_line_text_field",
-                    value: String(product.image?.src || product.images?.[0]?.src || "")
-                  }
-                ]
-              }
-            });
-            const mfJson = await mfResponse.json();
-            if (mfJson.data?.metafieldsSet?.userErrors?.length > 0) {
-              console.error("Metafield Set Errors:", JSON.stringify(mfJson.data.metafieldsSet.userErrors));
-            } else {
-              console.log("Successfully set customer metafields for price drop.");
-            }
-          } catch (e) {
-            console.error("Error setting customer metafields:", e);
-          }
-
-          await triggerShopifyFlowEvent(admin, "wishlist-price-drop", {
-            customer_id: Number(customerId),
-            customerEmail,
-            product_id: typeof product.id === "string" ? Number(product.id.split("/").pop()) : Number(product.id),
-            productTitle: product.title,
-            variantTitle: variant.title,
-            oldPrice: lastPrice.toFixed(2),
-            newPrice: newPrice.toFixed(2),
-            productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
+          await handleWishlistEvent({
+            admin, db, shop, customerId, customerEmail, product, variant,
+            eventType: "price_drop",
+            oldPrice: lastPrice,
+            newPrice: newPrice,
+            newInventory,
+            flowTriggerHandle: "wishlist-price-drop"
           });
         }
       }
@@ -141,13 +407,13 @@ export const action = async ({ request }) => {
         });
 
         if (settings.shopifyFlowEnabled) {
-          await triggerShopifyFlowEvent(admin, "wishlist-out-of-stock", {
-            customer_id: Number(customerId),
-            customerEmail,
-            product_id: typeof product.id === "string" ? Number(product.id.split("/").pop()) : Number(product.id),
-            productTitle: product.title,
-            variantTitle: variant.title,
-            productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
+          await handleWishlistEvent({
+            admin, db, shop, customerId, customerEmail, product, variant,
+            eventType: "out_of_stock",
+            oldPrice: lastPrice,
+            newPrice: newPrice,
+            newInventory,
+            flowTriggerHandle: "wishlist-out-of-stock"
           });
         }
       }
@@ -162,14 +428,13 @@ export const action = async ({ request }) => {
         });
 
         if (settings.shopifyFlowEnabled) {
-          await triggerShopifyFlowEvent(admin, "wishlist-low-stock", {
-            customer_id: Number(customerId),
-            customerEmail,
-            product_id: typeof product.id === "string" ? Number(product.id.split("/").pop()) : Number(product.id),
-            productTitle: product.title,
-            variantTitle: variant.title,
-            inventory: String(newInventory),
-            productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
+          await handleWishlistEvent({
+            admin, db, shop, customerId, customerEmail, product, variant,
+            eventType: "low_stock",
+            oldPrice: lastPrice,
+            newPrice: newPrice,
+            newInventory,
+            flowTriggerHandle: "wishlist-low-stock"
           });
         }
       }
@@ -184,19 +449,17 @@ export const action = async ({ request }) => {
         });
 
         if (settings.shopifyFlowEnabled) {
-          await triggerShopifyFlowEvent(admin, "wishlist-back-in-stock", {
-            customer_id: Number(customerId),
-            customerEmail,
-            product_id: typeof product.id === "string" ? Number(product.id.split("/").pop()) : Number(product.id),
-            productTitle: product.title,
-            variantTitle: variant.title,
-            inventory: String(newInventory),
-            productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
+          await handleWishlistEvent({
+            admin, db, shop, customerId, customerEmail, product, variant,
+            eventType: "back_in_stock",
+            oldPrice: lastPrice,
+            newPrice: newPrice,
+            newInventory,
+            flowTriggerHandle: "wishlist-back-in-stock"
           });
         }
       }
 
-      // Compute updated variantItem JSON to keep storefront rendering in sync
       const isAvailable = variant.inventory_management === null || 
                           variant.inventory_management === "" ||
                           variant.inventory_policy === "continue" || 
@@ -208,7 +471,6 @@ export const action = async ({ request }) => {
         available: isAvailable
       };
 
-      // Sync the new state to DB to avoid duplicate alerts on the next update
       await db.wishlistItem.update({
         where: { id: item.id },
         data: {

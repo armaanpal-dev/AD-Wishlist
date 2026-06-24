@@ -2,7 +2,7 @@
 
 client_id = "df06c3e843042c9c8cf26aedcdff4cae"
 name = "wishlist-growth-stagging"
-application_url = "https://casio-brunette-techrepublic-pursuit.trycloudflare.com"
+application_url = "https://top-movies-twenty-yourself.trycloudflare.com"
 embedded = true
 
 [webhooks]
@@ -42,7 +42,7 @@ scopes = "write_customers ,read_customers,read_orders,read_themes,write_metaobje
 
 [auth]
 redirect_urls = [
-  "https://casio-brunette-techrepublic-pursuit.trycloudflare.com/api/auth"
+  "https://top-movies-twenty-yourself.trycloudflare.com/api/auth"
 ]
 
 [build]
