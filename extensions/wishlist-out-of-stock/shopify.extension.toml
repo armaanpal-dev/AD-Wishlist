@@ -1,0 +1,34 @@
+[[extensions]]
+name = "Wishlist Out of Stock"
+handle = "wishlist-out-of-stock"
+uid = "9080bd40-8589-95b6-5db9-a26a3f4170f45ee65010"
+type = "flow_trigger"
+description = "Triggers when a wishlist item goes out of stock"
+
+[settings]
+
+  [[settings.fields]]
+  type = "customer_reference"
+
+  [[settings.fields]]
+  type = "product_reference"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "customerEmail"
+  description = "Customer Email"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "productTitle"
+  description = "Product Title"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "variantTitle"
+  description = "Variant Title"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "productUrl"
+  description = "Product URL"

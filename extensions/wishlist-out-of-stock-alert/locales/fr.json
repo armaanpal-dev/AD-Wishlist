@@ -1,0 +1,5 @@
+{
+  "name": "Alerte de rupture de stock de la liste de souhaits",
+  "description": "Envoyez un e-mail lorsqu'un article de la liste de souhaits est en rupture de stock.",
+  "preInstallNote": "Veuillez vous assurer que vous avez configuré les paramètres de messagerie de votre boutique."
+}

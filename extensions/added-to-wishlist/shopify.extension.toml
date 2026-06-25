@@ -1,0 +1,39 @@
+[[extensions]]
+name = "Added to Wishlist"
+handle = "added-to-wishlist"
+uid = "5d0e573c-4a66-2a9e-2e73-823d0c4390871e8e36d9"
+type = "flow_trigger"
+description = "Triggers when a customer adds an item to their wishlist"
+
+[settings]
+
+  [[settings.fields]]
+  type = "customer_reference"
+
+  [[settings.fields]]
+  type = "product_reference"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "customerEmail"
+  description = "Customer Email"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "productTitle"
+  description = "Product Title"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "variantTitle"
+  description = "Variant Title"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "productId"
+  description = "Product ID"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "variantId"
+  description = "Variant ID"

@@ -1,0 +1,5 @@
+{
+  "name": "Wishlist Back In Stock Alert",
+  "description": "Send an email when a wishlisted item comes back in stock.",
+  "preInstallNote": "Please ensure you have configured your store's email settings."
+}

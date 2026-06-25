@@ -1,0 +1,21 @@
+[[extensions]]
+name = "Wishlist Item to Cart"
+handle = "wishlist-item-to-cart"
+uid = "dd97f925-e9e0-1929-e50a-97cbaa7e49f86cba72b5"
+type = "flow_trigger"
+description = "Triggers when a customer moves a wishlist item to cart"
+
+[settings]
+
+  [[settings.fields]]
+  type = "customer_reference"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "customerEmail"
+  description = "Customer Email"
+
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "variantId"
+  description = "Variant ID"

@@ -1,0 +1,20 @@
+{
+  "ratings": {
+    "stars": {
+      "label": "Bewertungen"
+    },
+    "home": {
+      "recommendationText": "Empfohlenes Produkt!"
+    }
+  },
+  "wishlist": {
+    "pdp_btn": "AUF DIE WUNSCHLISTE",
+    "pdp_btn_added": "AUF DER WUNSCHLISTE",
+    "page_title": "Meine Wunschliste",
+    "btn_label": "In den Warenkorb",
+    "added_btn_label": "Im Warenkorb",
+    "empty_message": "Deine Wunschliste ist leer.",
+    "shop_now": "Jetzt einkaufen",
+    "sold_out": "Ausverkauft"
+  }
+}

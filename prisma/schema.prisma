@@ -1,13 +1,7 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
 
-// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
-// enough when changing adapters.
-// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -34,29 +28,25 @@ model Session {
 }
 
 model WishlistPage {
-  id         String  @id @default(cuid())
+  id         String   @id @default(cuid())
   shop       String
   pageName   String
-  pageHandle String  @unique
-  pageId     String  @unique
-  active     Boolean @default(false)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  pageHandle String   @unique
+  pageId     String   @unique
+  active     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 model Wishlist {
-  id   String @id @default(cuid())
-  shop String
-
+  id         String         @id @default(cuid())
+  shop       String
   customerId String?
   sessionId  String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  items     WishlistItem[]
-  analytics Analytics[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  analytics  Analytics[]
+  items      WishlistItem[]
 
   @@index([customerId])
   @@index([sessionId])
@@ -66,14 +56,12 @@ model Analytics {
   id         String    @id @default(cuid())
   shop       String
   wishlistId String?
-  wishlist   Wishlist? @relation(fields: [wishlistId], references: [id], onDelete: SetNull)
-
-  eventType String // "ADD", "REMOVE", "ADD_TO_CART", "PURCHASE"
-  productId String
-  variantId String
-  orderId   String?
-
-  createdAt DateTime @default(now())
+  eventType  String
+  productId  String
+  variantId  String
+  orderId    String?
+  createdAt  DateTime  @default(now())
+  wishlist   Wishlist? @relation(fields: [wishlistId], references: [id])
 
   @@index([shop])
   @@index([productId])
@@ -81,112 +69,143 @@ model Analytics {
 }
 
 model WishlistItem {
-  id String @id @default(cuid())
-
-  wishlistId String
-  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
-
-  productId   String
-  variantId   String
-  variantItem Json
-  status      String
-
+  id                 String   @id @default(cuid())
+  wishlistId         String
+  productId          String
+  variantId          String
+  variantItem        Json
+  status             String
   lastPrice          Float?
   lastInventoryCount Int?
-
-  createdAt DateTime @default(now())
+  createdAt          DateTime @default(now())
+  wishlist           Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
 
   @@index([productId])
 }
 
 model Settings {
-  id                String  @id @default(cuid())
-  shop              String  @unique
-  klaviyoPublicId   String?
-  klaviyoPrivateKey String?
+  id                 String   @id @default(cuid())
+  shop               String   @unique
+  klaviyoPublicId    String?
+  klaviyoPrivateKey  String?
+  priceDropAlerts    Boolean  @default(false)
+  restockAlerts      Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  shopifyFlowEnabled Boolean  @default(false)
+  emailLogoUrl                String   @default("")
+  emailSocialFacebook         String   @default("")
+  emailSocialInstagram        String   @default("")
+  emailSocialTwitter          String   @default("")
+  emailSocialPinterest        String   @default("")
+  emailSocialYoutube          String   @default("")
 
-  priceDropAlerts Boolean @default(false)
-  restockAlerts   Boolean @default(false)
+  headerNav1Label             String   @default("NEW ARRIVALS")
+  headerNav1Url               String   @default("/collections/new-arrivals")
+  headerNav2Label             String   @default("DRESSES")
+  headerNav2Url               String   @default("/collections/dresses")
+  headerNav3Label             String   @default("ACCESSORIES")
+  headerNav3Url               String   @default("/collections/accessories")
+  headerNav4Label             String   @default("SALE")
+  headerNav4Url               String   @default("/collections/sale")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  footerNav1Label             String   @default("Contact Us")
+  footerNav1Url               String   @default("/pages/contact")
+  footerNav2Label             String   @default("Privacy Policy")
+  footerNav2Url               String   @default("/policies/privacy-policy")
+  footerNav3Label             String   @default("Unsubscribe")
+  footerNav3Url               String   @default("#")
 }
 
 model Plan {
   id               String    @id @default(cuid())
   shop             String    @unique
-  planName         String // "Free", "Starter Monthly", "Starter Annual", "Pro Monthly", "Pro Annual"
-  subscriptionId   String? // Shopify subscription GID
-  status           String    @default("ACTIVE") // "ACTIVE", "CANCELLED", "EXPIRED"
-  currentPeriodEnd DateTime? // Billing cycle reset date
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  planName         String
+  subscriptionId   String?
+  status           String    @default("ACTIVE")
+  currentPeriodEnd DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 }
 
 model Customization {
   id                          Int      @id @default(autoincrement())
   shop                        String   @unique
-  // Product Card
   cardIconColor               String   @default("#ff4d4d")
-  cardIconPosition            String   @default("top-right")
-  // Header
   headerIconColor             String   @default("#ffffff")
   headerCountBgColor          String   @default("#ff4d4d")
   headerCountTextColor        String   @default("#ffffff")
-  headerCountOffsetX          Int      @default(0)
-  headerCountOffsetY          Int      @default(3)
-  // PDP Button
   pdpBtnLabel                 String   @default("ADD TO WISHLIST")
   pdpBtnAddedLabel            String   @default("ADDED TO WISHLIST")
   pdpBtnBgColor               String   @default("#000000")
   pdpBtnTextColor             String   @default("#ffffff")
-  pdpBtnIconColor             String   @default("#ffffff")
-  // Wishlist Page
   wishlistPageTitle           String   @default("My Wishlist")
-  wishlistPageTitleAlignment  String   @default("center")
-  wishlistPageFont            String   @default("inherit")
   wishlistPageBtnLabel        String   @default("Add to Cart")
   wishlistPageAddedBtnLabel   String   @default("Added to Cart")
   wishlistPageBtnBgColor      String   @default("#000000")
   wishlistPageAddedBtnBgColor String   @default("#4CAF50")
   wishlistPageBtnTextColor    String   @default("#ffffff")
   wishlistPageRemoveIconColor String   @default("#ff4d4d")
-  // Empty State
-  emptyWishlistText           String   @default("Your wishlist is empty.")
-  emptyWishlistTextColor      String   @default("#555555")
-  shopNowBtnText              String   @default("Shop Now")
-  shopNowBtnUrl               String   @default("/collections/all")
-  shopNowBtnBgColor           String   @default("#000000")
-  shopNowBtnTextColor         String   @default("#ffffff")
-  // Share Button
   shareBtnBgColor             String   @default("#000000")
   shareBtnIconColor           String   @default("#ffffff")
-  shareBtnPosition            String   @default("bottom-right")
-  shareBtnOffsetX             Int      @default(30)
-  shareBtnOffsetY             Int      @default(30)
-  // Grid Layout
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+  productCardGridDesktop      Int      @default(4)
   productCardGridGap          Int      @default(5)
   productCardGridMobile       Int      @default(2)
   productCardGridTablet       Int      @default(3)
-  productCardGridDesktop      Int      @default(4)
-  // Product Card Border
+  wishlistPageFont            String   @default("inherit")
   productCardBorderColor      String   @default("#e8e8e8")
+  productCardBorderRadius     Int      @default(8)
   productCardBorderStyle      String   @default("solid")
   productCardBorderWidth      Int      @default(1)
-  productCardBorderRadius     Int      @default(8)
-  // Store Type
   storeType                   String   @default("retail")
-  // Customer Tags
   allowCustomer               String   @default("")
-  hidePriceGuest              Boolean  @default(false)
-  // Toast Notification
+  wishlistPageTitleAlignment  String   @default("center")
+  emptyWishlistText           String   @default("Your wishlist is empty.")
+  emptyWishlistTextColor      String   @default("#555555")
+  shopNowBtnBgColor           String   @default("#000000")
+  shopNowBtnText              String   @default("Shop Now")
+  shopNowBtnTextColor         String   @default("#ffffff")
+  shopNowBtnUrl               String   @default("/collections/all")
+  shareBtnOffsetX             Int      @default(30)
+  shareBtnOffsetY             Int      @default(30)
+  shareBtnPosition            String   @default("bottom-right")
+  cardIconPosition            String   @default("top-right")
+  pdpBtnIconColor             String   @default("#ffffff")
   showToast                   Boolean  @default(true)
-  toastSavedText              String   @default("Item Saved")
-  toastRemovedText            String   @default("Item Removed")
   toastBgColor                String   @default("#ffffff")
+  toastRemovedText            String   @default("Item Removed")
+  toastSavedText              String   @default("Item Saved")
   toastTextColor              String   @default("#333333")
-  
-  createdAt                   DateTime @default(now())
-  updatedAt                   DateTime @updatedAt
+  headerCountOffsetX          Int      @default(0)
+  headerCountOffsetY          Int      @default(3)
+  hidePriceGuest              Boolean  @default(false)
+}
+
+model WishlistEvent {
+  id         String   @id @default(cuid())
+  shop       String
+  eventType  String   // price_drop, back_in_stock, low_stock, out_of_stock
+  productId  String
+  variantId  String
+  oldPrice   Float?
+  newPrice   Float?
+  inventory  Int?
+  createdAt  DateTime @default(now())
+
+  @@index([shop])
+  @@index([productId])
+}
+
+model NotificationHistory {
+  id         String   @id @default(cuid())
+  eventId    String
+  customerId String
+  channel    String   // shopify_email, klaviyo
+  status     String   // sent, failed, blocked
+  sentAt     DateTime @default(now())
+
+  @@index([eventId])
+  @@index([customerId])
 }

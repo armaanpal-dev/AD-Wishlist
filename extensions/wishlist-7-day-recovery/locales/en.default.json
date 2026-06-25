@@ -1,0 +1,5 @@
+{
+  "name": "Wishlist 7 Day Final Reminder",
+  "description": "Send a final reminder email 7 days after a customer adds a product to their wishlist.",
+  "preInstallNote": "Ensure you have configured Shopify Email or a compatible email app."
+}

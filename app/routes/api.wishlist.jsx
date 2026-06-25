@@ -3,7 +3,7 @@ import { unauthenticated } from "../shopify.server";
 import db from "../db.server";
 import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
 import { trackKlaviyoEvent } from "../utils/klaviyo.server";
-
+import { triggerShopifyFlowEvent } from "../utils/flow.server";
 async function getCorsHeaders(request, shop) {
   const requestOrigin = request.headers.get("Origin");
   const isAllowed = !!shop;
@@ -31,6 +31,25 @@ async function handleKlaviyoTracking(shop, customerId, eventName, properties) {
     }
   } catch (e) {
     console.error("Klaviyo Tracking Error:", e);
+  }
+}
+
+async function handleShopifyFlowTracking(shop, customerId, handle, payload) {
+  if (!customerId) return;
+  try {
+    const settings = await db.settings.findUnique({ where: { shop } });
+    if (settings?.shopifyFlowEnabled) {
+      const { admin } = await unauthenticated.admin(shop);
+      const response = await admin.graphql(GET_CUSTOMER_EMAIL, { variables: { id: `gid://shopify/Customer/${customerId}` } });
+      const json = await response.json();
+      const email = json.data?.customer?.email;
+
+      if (email) {
+        await triggerShopifyFlowEvent(admin, handle, { ...payload, customerEmail: email });
+      }
+    }
+  } catch (e) {
+    console.error("Shopify Flow Tracking Error:", e);
   }
 }
 
@@ -218,6 +237,16 @@ export async function action({ request }) {
               variantId: variantId.toString(),
               title: variantItem?.product_title || "Product"
             });
+
+            // Shopify Flow Integration
+            await handleShopifyFlowTracking(shop, customerId, "added-to-wishlist", {
+              customer_id: Number(customerId),
+              product_id: typeof productId === "string" ? Number(productId.split("/").pop()) : Number(productId),
+              productId: productId.toString(),
+              variantId: variantId.toString(),
+              productTitle: variantItem?.product_title || "Product",
+              variantTitle: variantItem?.variant_title || "Default Title"
+            });
         }
       } else if (status === "remove") {
         await db.wishlistItem.deleteMany({
@@ -253,6 +282,12 @@ export async function action({ request }) {
         await handleKlaviyoTracking(shop, customerId, "Wishlist Item to Cart", {
           variantId: variantId.toString(),
           shop: shop
+        });
+
+        // Shopify Flow Integration
+        await handleShopifyFlowTracking(shop, customerId, "wishlist-item-to-cart", {
+          customer_id: Number(customerId),
+          variantId: variantId.toString()
         });
       } else if (status === "bulk_add") {
         const { items } = body; // Array of items to add

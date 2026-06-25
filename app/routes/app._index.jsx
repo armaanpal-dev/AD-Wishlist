@@ -33,8 +33,10 @@ export const loader = async ({ request }) => {
     // Read plan from DB (source of truth)
     let dbPlan = await db.plan.findUnique({ where: { shop } });
     if (!dbPlan) {
-      dbPlan = await db.plan.create({
-        data: { shop, planName: "Free", status: "ACTIVE" }
+      dbPlan = await db.plan.upsert({
+        where: { shop },
+        update: {},
+        create: { shop, planName: "Free", status: "ACTIVE" }
       });
     }
 
@@ -55,8 +57,10 @@ export const loader = async ({ request }) => {
     console.error("[Billing] Check failed:", e);
     let dbPlan = await db.plan.findUnique({ where: { shop } });
     if (!dbPlan) {
-      dbPlan = await db.plan.create({
-        data: { shop, planName: "Free", status: "ACTIVE" }
+      dbPlan = await db.plan.upsert({
+        where: { shop },
+        update: {},
+        create: { shop, planName: "Free", status: "ACTIVE" }
       });
     }
     let limitStatus = null;

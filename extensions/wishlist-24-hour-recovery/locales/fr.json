@@ -1,0 +1,5 @@
+{
+  "name": "Rappel de 24 heures de la liste de souhaits",
+  "description": "Envoyez un e-mail de rappel 24 heures après qu'un client a ajouté un produit à sa liste de souhaits.",
+  "preInstallNote": "Assurez-vous d'avoir configuré Shopify Email."
+}
