@@ -1,5 +1,0 @@
-{
-  "name": "Added to Wishlist",
-  "description": "Send an email when a customer adds a product to their wishlist.",
-  "preInstallNote": "Ensure you have configured Shopify Email or a compatible email app."
-}

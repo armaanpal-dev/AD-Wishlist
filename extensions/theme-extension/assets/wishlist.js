@@ -1,7 +1,7 @@
 (function () {
   const WISHLIST_KEY = "shopify_wishlist";
   const SESSION_KEY = "wishlist_session_id";
-  const APP_URL = "https://top-movies-twenty-yourself.trycloudflare.com";
+  const APP_URL = "https://signature-quarters-athens-copyrights.trycloudflare.com";
   const SHOP =
     window.wishlist_shop_domain ||
     (window.Shopify && window.Shopify.shop) ||

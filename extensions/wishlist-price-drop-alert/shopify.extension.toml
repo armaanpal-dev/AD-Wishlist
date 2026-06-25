@@ -8,7 +8,7 @@ name = "t:name"
 description = "t:description"
 
 [extensions.template]
-module = "./test-md.flow"
+module = "./Price Drop Alert.flow"
 categories = ["customers", "orders"]
 require_app = true
 discoverable = true

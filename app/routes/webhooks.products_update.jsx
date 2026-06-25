@@ -2,7 +2,7 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { trackKlaviyoEvent } from "../utils/klaviyo.server";
 import { triggerShopifyFlowEvent } from "../utils/flow.server";
-import { GET_CUSTOMER_EMAIL, GET_SHOP_BRAND } from "../graphQl/query";
+import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
 import { SET_CUSTOMER_METAFIELDS } from "../graphQl/mutations";
 
 // Helper function to handle the entire event flow
