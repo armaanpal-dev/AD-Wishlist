@@ -7,7 +7,7 @@ description = "t:description"
 
 [extensions.template]
 
-categories = ["marketing", "retention"]
+categories = ["buyer_experience", "promotion"]
 
 module = "./Send a reminder email 24 hours after an item is added to a wishlist.flow"
 

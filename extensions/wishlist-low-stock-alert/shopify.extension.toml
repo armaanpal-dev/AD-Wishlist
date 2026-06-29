@@ -7,7 +7,7 @@ description = "t:description"
 
 [extensions.template]
 
-categories = ["merchandising", "marketing"]
+categories = ["inventory_and_merch"]
 
 module = "./Notify customers when a product in their wishlist is low on stock.flow"
 

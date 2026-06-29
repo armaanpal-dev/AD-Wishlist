@@ -9,7 +9,7 @@ description = "t:description"
 
 [extensions.template]
 module = "./Notify customers when a product in their wishlist drops in price.flow"
-categories = ["promotions"]
+categories = ["promotion"]
 require_app = false
 discoverable = true
 enabled = true
