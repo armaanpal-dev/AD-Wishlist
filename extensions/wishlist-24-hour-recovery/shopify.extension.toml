@@ -7,15 +7,15 @@ description = "t:description"
 
 [extensions.template]
 
-categories = ["orders", "promotion"]
+categories = ["marketing", "retention"]
 
-module = "./24-Hour Recovery Template.flow"
+module = "./Send a reminder email 24 hours after an item is added to a wishlist.flow"
 
 # When require_app is true your template will only be visible to users who have
 # your app installed. Below are the common selections:
-# Public apps require_app = true
+# Public apps require_app = false
 # Non public apps require_app = true
-require_app = true
+require_app = false
 
 discoverable = true
 

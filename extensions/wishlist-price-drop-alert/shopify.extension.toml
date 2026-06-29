@@ -8,8 +8,8 @@ name = "t:name"
 description = "t:description"
 
 [extensions.template]
-module = "./Price Drop Alert.flow"
-categories = ["customers", "orders"]
-require_app = true
+module = "./Notify customers when a product in their wishlist drops in price.flow"
+categories = ["promotions"]
+require_app = false
 discoverable = true
 enabled = true

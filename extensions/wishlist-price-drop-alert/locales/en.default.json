@@ -1,5 +1,5 @@
 {
-  "name": "Wishlist Price Drop Alert",
+  "name": "Notify customers when a product in their wishlist drops in price",
   "description": "Automatically notify customers when a product in their wishlist drops in price",
   "preInstallNote": "Ensure your app has wishlist tracking enabled before activating this workflow"
 }

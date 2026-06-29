@@ -1,5 +1,5 @@
 {
-  "name": "Wishlist Out of Stock Alert",
+  "name": "Notify customers when a product in their wishlist goes out of stock",
   "description": "Send an email when a wishlisted item goes out of stock.",
   "preInstallNote": "Please ensure you have configured your store's email settings."
 }
