@@ -1,9 +1,9 @@
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import { useLoaderData, useNavigate, useSubmit, Form } from "react-router";
+import { useLoaderData, useNavigate, useSubmit } from "react-router";
 import { useState, useEffect } from "react";
 import styles from "../styles/analytics.css?url";
-import { GET_CUSTOMERS, GET_CUSTOMERS_BY_IDS } from "../graphQl/query";
+import { GET_CUSTOMERS, GET_CUSTOMERS_BY_IDS, SEARCH_CUSTOMERS } from "../graphQl/query";
 import db from "../db.server";
 
 export const links = () => [{ rel: "stylesheet", href: styles }];
@@ -87,24 +87,32 @@ export const loader = async ({ request }) => {
         }
       }
     } else {
-      // Normal Query / Empty: Pass to standard Shopify GET_CUSTOMERS
+      // Normal Query / Empty: Pass to standard Shopify GET_CUSTOMERS or SEARCH_CUSTOMERS
       const variables = {};
-      if (direction === "prev") {
+      
+      if (direction === "prev" && cursor) {
         variables.last = 10;
         variables.before = cursor;
-      } else if (cursor && direction === "next") {
+      } else if (direction === "next" && cursor) {
         variables.first = 10;
         variables.after = cursor;
       } else {
         variables.first = 10; // Default first page
       }
-      
+
+      let response;
       if (search) {
-        variables.query = search; // Search by name, email, etc. in Shopify
+        variables.query = search;
+        response = await admin.graphql(SEARCH_CUSTOMERS, { variables });
+      } else {
+        response = await admin.graphql(GET_CUSTOMERS, { variables });
       }
 
-      const response = await admin.graphql(GET_CUSTOMERS, { variables });
       const json = await response.json();
+      
+      if (json.errors) {
+        console.error("GraphQL Errors:", json.errors);
+      }
       
       if (json.data && json.data.customers) {
         pageInfo = json.data.customers.pageInfo;

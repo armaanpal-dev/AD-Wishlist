@@ -64,8 +64,8 @@ export const GET_MAIN_THEME = `#graphql
 `;
 
 export const GET_CUSTOMERS = `#graphql
-  query getCustomers($first: Int, $last: Int, $after: String, $before: String, $query: String) {
-    customers(first: $first, last: $last, after: $after, before: $before, query: $query) {
+  query getCustomers($first: Int, $last: Int, $after: String, $before: String) {
+    customers(first: $first, last: $last, after: $after, before: $before) {
       edges {
         cursor
         node {
@@ -107,6 +107,35 @@ export const GET_CUSTOMERS_BY_IDS = `#graphql
         }
         createdAt
         updatedAt
+      }
+    }
+  }
+`;
+
+export const SEARCH_CUSTOMERS = `#graphql
+  query searchCustomers($first: Int, $last: Int, $after: String, $before: String, $query: String!) {
+    customers(first: $first, last: $last, after: $after, before: $before, query: $query) {
+      edges {
+        cursor
+        node {
+          id
+          firstName
+          lastName
+          defaultEmailAddress {
+            emailAddress
+          }
+          defaultPhoneNumber {
+            phoneNumber
+          }
+          createdAt
+          updatedAt
+        }
+      }
+      pageInfo {
+        startCursor
+        endCursor
+        hasPreviousPage
+        hasNextPage
       }
     }
   }
