@@ -57,6 +57,7 @@ export const loader = async ({ request }) => {
   let shopifyCustomers = [];
   let pageInfo = { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null };
   const isCountSearch = search && !isNaN(Number(search));
+  let graphqlErrors = null;
 
   try {
     if (isCountSearch) {
@@ -71,6 +72,7 @@ export const loader = async ({ request }) => {
         const idsToFetch = matchingIds.slice(0, 50).map(id => `gid://shopify/Customer/${id}`);
         const response = await admin.graphql(GET_CUSTOMERS_BY_IDS, { variables: { ids: idsToFetch } });
         const json = await response.json();
+        console.log("GraphQL Response for GET_CUSTOMERS_BY_IDS:", json);
         
         if (json.data && json.data.nodes) {
           shopifyCustomers = json.data.nodes.map(node => {
@@ -112,6 +114,7 @@ export const loader = async ({ request }) => {
       
       if (json.errors) {
         console.error("GraphQL Errors:", json.errors);
+        graphqlErrors = json.errors;
       }
       
       if (json.data && json.data.customers) {
@@ -131,6 +134,7 @@ export const loader = async ({ request }) => {
     }
   } catch (e) {
     console.error("Error fetching customers from Shopify API", e);
+    graphqlErrors = [{ message: e.message }];
   }
 
   // 4. Merge DB stats into Shopify customers list
@@ -146,13 +150,20 @@ export const loader = async ({ request }) => {
     return customer;
   });
 
-  return {
+  finalCustomers.sort((a, b) => b.wishlistCount - a.wishlistCount);
+
+  return ({
     totalWishlists,
     purchasedFromWishlist,
     customers: finalCustomers,
     pageInfo,
-    searchQuery: search || ""
-  };
+    searchQuery: search || "",
+    debug: {
+      dbCustomerStats,
+      graphqlErrors,
+      isCountSearch
+    }
+  });
 };
 
 export default function CustomersGrowth() { 
@@ -161,10 +172,11 @@ export default function CustomersGrowth() {
     purchasedFromWishlist,
     customers,
     pageInfo,
-    searchQuery
+    searchQuery,
+    debug
   } = useLoaderData();
 
-  console.log("Loaded Customers Data:", { totalWishlists, purchasedFromWishlist, customers, pageInfo, searchQuery });
+  console.log("Loaded Customers Data:", { totalWishlists, purchasedFromWishlist, customers, pageInfo, searchQuery, debug });
   
   const navigate = useNavigate();
   const submit = useSubmit();
@@ -199,6 +211,25 @@ export default function CustomersGrowth() {
           <p className="dashboard-subtitle">
             Monitor customer wishlists and their purchases from saved items.
           </p>
+          <div style={{
+            marginTop: '16px',
+            padding: '12px 16px',
+            backgroundColor: '#fff8e1',
+            borderLeft: '4px solid #ffc107',
+            borderRadius: '4px',
+            color: '#856404',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '14px'
+          }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span><strong>Notice:</strong> App is pending "Protected Customer Data" approval in the Partner Dashboard. Customer Name and Email will remain hidden until approved.</span>
+          </div>
         </div>
 
         {/* Stats Grid for the two cards requested */}
@@ -282,7 +313,6 @@ export default function CustomersGrowth() {
                   <thead>
                     <tr>
                       <th style={{ textAlign: "left" }}>Customer</th>
-                      <th style={{ textAlign: "left" }}>Email</th>
                       <th style={{ textAlign: "center" }}>Wishlisted Items</th>
                       <th style={{ textAlign: "center" }}>Purchases</th>
                     </tr>
@@ -300,7 +330,6 @@ export default function CustomersGrowth() {
                             </span>
                           </div>
                         </td>
-                        <td className="product-price">{customer.email}</td>
                         <td style={{ textAlign: "center" }}>
                           <span className="count-badge">
                             {customer.wishlistCount}
@@ -324,8 +353,10 @@ export default function CustomersGrowth() {
                     ))}
                     {customers.length === 0 && (
                       <tr>
-                        <td colSpan="4" style={{ textAlign: 'center', padding: '32px 20px', color: '#777' }}>
-                          No customers found matching your search.
+                        <td colSpan="3" style={{ textAlign: 'center', padding: '32px 20px', color: '#777' }}>
+                          {debug?.graphqlErrors 
+                            ? <span style={{color: 'red'}}>Error: {JSON.stringify(debug.graphqlErrors)}</span>
+                            : "No customers found matching your search."}
                         </td>
                       </tr>
                     )}
