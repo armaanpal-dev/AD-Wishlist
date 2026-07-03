@@ -40,14 +40,17 @@ export const loader = async ({ request }) => {
     totalWishlists += wl.items.length;
     purchasedFromWishlist += wl.analytics.length;
 
-    if (!dbCustomerStats[wl.customerId]) {
-      dbCustomerStats[wl.customerId] = {
+    // Ensure we only use the raw numeric ID, as Shopify might return full GIDs in the DB
+    const rawCustomerId = String(wl.customerId).replace("gid://shopify/Customer/", "");
+
+    if (!dbCustomerStats[rawCustomerId]) {
+      dbCustomerStats[rawCustomerId] = {
         wishlistCount: 0,
         purchased: 0
       };
     }
-    dbCustomerStats[wl.customerId].wishlistCount += wl.items.length;
-    dbCustomerStats[wl.customerId].purchased += wl.analytics.length;
+    dbCustomerStats[rawCustomerId].wishlistCount += wl.items.length;
+    dbCustomerStats[rawCustomerId].purchased += wl.analytics.length;
   });
 
   // 3. Fetch customers from Shopify Admin
