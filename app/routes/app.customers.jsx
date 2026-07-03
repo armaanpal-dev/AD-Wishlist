@@ -155,6 +155,8 @@ export default function CustomersGrowth() {
     pageInfo,
     searchQuery
   } = useLoaderData();
+
+  console.log("Loaded Customers Data:", { totalWishlists, purchasedFromWishlist, customers, pageInfo, searchQuery });
   
   const navigate = useNavigate();
   const submit = useSubmit();
