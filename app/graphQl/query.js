@@ -49,8 +49,6 @@ export const GET_ACTIVE_SUBSCRIPTIONS = `#graphql
   }
 `;
 
-
-     
 export const GET_MAIN_THEME = `#graphql
   query {
     themes(first: 10, roles: MAIN) {
@@ -65,21 +63,50 @@ export const GET_MAIN_THEME = `#graphql
   }
 `;
 
-export const GET_SHOP_BRAND = `#graphql
-  query {
-    shop {
-      brand {
-        logo {
-          image {
-            url
+export const GET_CUSTOMERS = `#graphql
+  query getCustomers($first: Int, $last: Int, $after: String, $before: String, $query: String) {
+    customers(first: $first, last: $last, after: $after, before: $before, query: $query) {
+      edges {
+        cursor
+        node {
+          id
+          firstName
+          lastName
+          defaultEmailAddress {
+            emailAddress
           }
+          defaultPhoneNumber {
+            phoneNumber
+          }
+          createdAt
+          updatedAt
         }
-        socialLinks {
-          facebook
-          twitter
-          instagram
-          pinterest
+      }
+      pageInfo {
+        startCursor
+        endCursor
+        hasPreviousPage
+        hasNextPage
+      }
+    }
+  }
+`;
+
+export const GET_CUSTOMERS_BY_IDS = `#graphql
+  query getCustomersByIds($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on Customer {
+        id
+        firstName
+        lastName
+        defaultEmailAddress {
+          emailAddress
         }
+        defaultPhoneNumber {
+          phoneNumber
+        }
+        createdAt
+        updatedAt
       }
     }
   }

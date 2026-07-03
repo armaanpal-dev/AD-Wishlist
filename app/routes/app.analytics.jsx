@@ -1,7 +1,7 @@
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import { useLoaderData } from "react-router";
+import { useLoaderData, Link, useRevalidator } from "react-router";
 import db from "../db.server";
 import { GET_VARIANT_DETAILS } from "../graphQl/query";
 import styles from "../styles/analytics.css?url";
@@ -81,6 +81,7 @@ export const loader = async ({ request }) => {
 export default function Analytics() {
   const { stats, topProducts, recentActivity, limitStatus } = useLoaderData();
   const shopify = useAppBridge();
+  const revalidator = useRevalidator();
 
   console.log(limitStatus,"limitStatuslimitStatus")
 
@@ -130,7 +131,10 @@ export default function Analytics() {
 
   return (
     <s-page heading="Wishlist Analytics">
-      <s-button slot="primary-action" onClick={() => shopify.toast.show("Data is live!")}>
+      <s-button slot="primary-action" onClick={() => {
+        revalidator.revalidate();
+        shopify.toast.show("Data is live!");
+      }}>
         Refresh Data
       </s-button>
 
@@ -257,13 +261,13 @@ export default function Analytics() {
             <div className="sidebar-card quick-links-card">
               <h2 className="panel-title">Quick Links</h2>
               <div className="quick-links-list">
-                <a href="/app/settings" className="quick-link-btn">
+                <Link to="/app/settings" className="quick-link-btn">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <circle cx="12" cy="12" r="3"></circle>
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                   </svg>
                   App Settings
-                </a>
+                </Link>
               </div>
             </div>
           </div>

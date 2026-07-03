@@ -100,6 +100,7 @@ export default function App() {
         {/* Analytics & Settings only visible when user has a plan */}
         {hasPlan && <s-link href="/app/analytics">Analytics</s-link>}
         {hasPlan && <s-link href="/app/settings">Settings</s-link>}
+         {hasPlan && <s-link href="/app/customers">Customers Growth</s-link>}
         {hasPlan && <s-link href="/app/customization">Customization</s-link>}
         {hasPlan && <s-link href="/app/template_customize">Template</s-link>}
       </s-app-nav>
