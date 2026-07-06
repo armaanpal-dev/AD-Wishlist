@@ -357,7 +357,7 @@ export const action = async ({ request }) => {
       const savedData = item.variantItem;
       const savedPrice = parseFloat(savedData.price) / 100;
       
-      const lastPrice = item.lastPrice !== null ? item.lastPrice : savedPrice;
+      const lastPrice = item.lastPrice;
       const lastInventory = item.lastInventoryCount !== null 
         ? item.lastInventoryCount 
         : (variant.old_inventory_quantity !== undefined ? variant.old_inventory_quantity : newInventory);
@@ -377,7 +377,7 @@ export const action = async ({ request }) => {
       if (!customerEmail) continue;
 
       // 1. Price Drop Logic
-      if (settings.priceDropAlerts && newPrice < lastPrice) {
+      if (settings.priceDropAlerts && lastPrice !== null && newPrice < lastPrice) {
         await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Price Drop", {
           productTitle: product.title,
           variantTitle: variant.title,

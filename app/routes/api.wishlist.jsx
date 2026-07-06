@@ -210,6 +210,24 @@ export async function action({ request }) {
         });
 
         if (!existingItem) {
+            let basePrice = null;
+            try {
+              const { admin } = await unauthenticated.admin(shop);
+              const response = await admin.graphql(`
+                query {
+                  productVariant(id: "gid://shopify/ProductVariant/${variantId}") {
+                    price
+                  }
+                }
+              `);
+              const json = await response.json();
+              if (json.data?.productVariant?.price) {
+                basePrice = parseFloat(json.data.productVariant.price);
+              }
+            } catch (e) {
+              console.error("Error fetching base price:", e);
+            }
+
             await db.wishlistItem.create({
                 data: {
                   wishlistId: wishlist.id,
@@ -217,6 +235,7 @@ export async function action({ request }) {
                   variantId: variantId.toString(),
                   variantItem: variantItem,
                   status: status.toString(),
+                  lastPrice: basePrice
                 },
             });
 
@@ -298,6 +317,24 @@ export async function action({ request }) {
             });
 
             if (!existingItem) {
+              let basePrice = null;
+              try {
+                const { admin } = await unauthenticated.admin(shop);
+                const response = await admin.graphql(`
+                  query {
+                    productVariant(id: "gid://shopify/ProductVariant/${item.variantId}") {
+                      price
+                    }
+                  }
+                `);
+                const json = await response.json();
+                if (json.data?.productVariant?.price) {
+                  basePrice = parseFloat(json.data.productVariant.price);
+                }
+              } catch (e) {
+                console.error("Error fetching base price:", e);
+              }
+
               await db.wishlistItem.create({
                 data: {
                   wishlistId: wishlist.id,
@@ -305,6 +342,7 @@ export async function action({ request }) {
                   variantId: item.variantId.toString(),
                   variantItem: item.variantItem,
                   status: "added",
+                  lastPrice: basePrice
                 },
               });
 
