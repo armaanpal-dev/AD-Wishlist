@@ -118,6 +118,7 @@ export const action = async ({ request }) => {
       name: planName,
       returnUrl,
       test: true,
+      trialDays: 7,
       lineItems: [
         { plan: { appRecurringPricingDetails: getPlanDetails(planName) } },
       ],
