@@ -457,7 +457,7 @@
         if (isUpdating || isPlanExceeded) return;
         isUpdating = true;
         injectHeaderIcon();
-        document.querySelectorAll('.card-wrapper, .card, .product-card, .cfp-product-card, .cfp-search-product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper').forEach((card) => {
+        document.querySelectorAll('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper').forEach((card) => {
           if (card.querySelector('.wishlist-btn-container')) return;
           if (card.closest('.shopify-section-main-product') && !card.closest('.related-products, .product-recommendations')) return;
           let link = card.querySelector('a[href*="/products/"]');
@@ -467,7 +467,7 @@
           if (!link) return;
           const handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
           if (handle) {
-            let appendTarget = card.querySelector('.card__inner, .cfp-product-card__image-container, .cfp-search-product-image-wrap, .product-card__image-wrapper, .card__media, .t4s-product-img, .pr_lazy_img, .product-image, .product-item__image-wrapper, .grid-product__image-wrapper, .collection-item__image') || card;
+            let appendTarget = card.querySelector('.card__inner, .product-card__image-wrapper, .card__media, .t4s-product-img, .pr_lazy_img, .product-image, .product-item__image-wrapper, .grid-product__image-wrapper, .collection-item__image') || card;
             if (window.getComputedStyle(appendTarget).position === 'static') appendTarget.style.position = 'relative';
 
             const div = document.createElement('div');
