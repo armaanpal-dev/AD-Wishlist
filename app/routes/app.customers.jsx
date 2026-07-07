@@ -211,25 +211,6 @@ export default function CustomersGrowth() {
           <p className="dashboard-subtitle">
             Monitor customer wishlists and their purchases from saved items.
           </p>
-          <div style={{
-            marginTop: '16px',
-            padding: '12px 16px',
-            backgroundColor: '#fff8e1',
-            borderLeft: '4px solid #ffc107',
-            borderRadius: '4px',
-            color: '#856404',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '14px'
-          }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-              <line x1="12" y1="9" x2="12" y2="13"></line>
-              <line x1="12" y1="17" x2="12.01" y2="17"></line>
-            </svg>
-            <span><strong>Notice:</strong> App is pending "Protected Customer Data" approval in the Partner Dashboard. Customer Name and Email will remain hidden until approved.</span>
-          </div>
         </div>
 
         {/* Stats Grid for the two cards requested */}
@@ -321,12 +302,15 @@ export default function CustomersGrowth() {
                     {customers.map((customer) => (
                       <tr key={customer.id}>
                         <td>
-                          <div className="product-cell">
+                          <div className="product-cell" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             <span
                               className="product-title"
                               style={{ fontWeight: "500" }}
                             >
                               {customer.name}
+                            </span>
+                            <span style={{ fontSize: '13px', color: '#666' }}>
+                              {customer.email}
                             </span>
                           </div>
                         </td>
