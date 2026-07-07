@@ -70,14 +70,6 @@ export const GET_CUSTOMERS = `#graphql
         cursor
         node {
           id
-          firstName
-          lastName
-          defaultEmailAddress {
-            emailAddress
-          }
-          defaultPhoneNumber {
-            phoneNumber
-          }
           createdAt
           updatedAt
         }
@@ -97,14 +89,6 @@ export const GET_CUSTOMERS_BY_IDS = `#graphql
     nodes(ids: $ids) {
       ... on Customer {
         id
-        firstName
-        lastName
-        defaultEmailAddress {
-          emailAddress
-        }
-        defaultPhoneNumber {
-          phoneNumber
-        }
         createdAt
         updatedAt
       }
@@ -119,14 +103,6 @@ export const SEARCH_CUSTOMERS = `#graphql
         cursor
         node {
           id
-          firstName
-          lastName
-          defaultEmailAddress {
-            emailAddress
-          }
-          defaultPhoneNumber {
-            phoneNumber
-          }
           createdAt
           updatedAt
         }
