@@ -31,6 +31,45 @@ export const loader = async ({ request }) => {
     }
   });
 
+  // Fetch real-time variant prices from Shopify to bypass localized saved prices
+  const variantIds = new Set();
+  wishlists.forEach(wl => {
+    wl.items.forEach(item => {
+      if (item.variantId) variantIds.add(`gid://shopify/ProductVariant/${item.variantId}`);
+    });
+  });
+
+  const variantPrices = {};
+  if (variantIds.size > 0) {
+    const idsArray = Array.from(variantIds);
+    for (let i = 0; i < idsArray.length; i += 100) {
+      const chunk = idsArray.slice(i, i + 100);
+      try {
+        const response = await admin.graphql(`
+          query getVariantPrices($ids: [ID!]!) {
+            nodes(ids: $ids) {
+              ... on ProductVariant {
+                id
+                price
+              }
+            }
+          }
+        `, { variables: { ids: chunk } });
+        const json = await response.json();
+        if (json.data?.nodes) {
+          json.data.nodes.forEach(node => {
+            if (node && node.id) {
+              const rawId = node.id.split('/').pop();
+              variantPrices[rawId] = node.price;
+            }
+          });
+        }
+      } catch (err) {
+        console.error("Failed to fetch real variant prices:", err);
+      }
+    }
+  }
+
   // 2. Aggregate data by customerId from DB
   const dbCustomerStats = {};
   let totalWishlists = 0;
@@ -52,7 +91,10 @@ export const loader = async ({ request }) => {
     }
     dbCustomerStats[rawCustomerId].wishlistCount += wl.items.length;
     dbCustomerStats[rawCustomerId].purchased += wl.analytics.length;
-    dbCustomerStats[rawCustomerId].items.push(...wl.items);
+    dbCustomerStats[rawCustomerId].items.push(...wl.items.map(item => ({
+      ...item,
+      realPrice: variantPrices[item.variantId] || null
+    })));
   });
 
   // 3. Fetch customers from Shopify Admin
@@ -485,7 +527,7 @@ export default function CustomersGrowth() {
                           )}
                         </div>
                         <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a1a' }}>
-                           {product?.price ? new Intl.NumberFormat(undefined, { style: 'currency', currency: shopCurrency || 'USD' }).format(Number(product.price) / 100) : ''}
+                           {product?.price || item.realPrice ? new Intl.NumberFormat(undefined, { style: 'currency', currency: shopCurrency || 'USD', currencyDisplay: 'narrowSymbol' }).format(item.realPrice ? Number(item.realPrice) : (Number(product.price) / 100)) : ''}
                         </div>
                       </div>
                     );
