@@ -46,11 +46,13 @@ export const loader = async ({ request }) => {
     if (!dbCustomerStats[rawCustomerId]) {
       dbCustomerStats[rawCustomerId] = {
         wishlistCount: 0,
-        purchased: 0
+        purchased: 0,
+        items: []
       };
     }
     dbCustomerStats[rawCustomerId].wishlistCount += wl.items.length;
     dbCustomerStats[rawCustomerId].purchased += wl.analytics.length;
+    dbCustomerStats[rawCustomerId].items.push(...wl.items);
   });
 
   // 3. Fetch customers from Shopify Admin
@@ -144,7 +146,8 @@ export const loader = async ({ request }) => {
       return {
         ...customer,
         wishlistCount: stats.wishlistCount,
-        purchased: stats.purchased
+        purchased: stats.purchased,
+        items: stats.items
       };
     }
     return customer;
@@ -181,6 +184,13 @@ export default function CustomersGrowth() {
   const navigate = useNavigate();
   const submit = useSubmit();
   const [searchValue, setSearchValue] = useState(searchQuery);
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setSelectedCustomer(null);
+  };
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -300,7 +310,13 @@ export default function CustomersGrowth() {
                   </thead>
                   <tbody>
                     {customers.map((customer) => (
-                      <tr key={customer.id}>
+                      <tr 
+                        key={customer.id} 
+                        onClick={() => { setSelectedCustomer(customer); setIsModalOpen(true); }}
+                        style={{ cursor: 'pointer' }}
+                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f9f9f9'}
+                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                      >
                         <td>
                           <div className="product-cell" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             <span
@@ -404,6 +420,63 @@ export default function CustomersGrowth() {
           </div>
         </div>
       </div>
+      
+      {/* Wishlist Items Modal */}
+      {isModalOpen && selectedCustomer && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, 
+          backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 9999,
+          display: 'flex', alignItems: 'center', justifyContent: 'center'
+        }} onClick={closeModal}>
+          <div style={{
+            backgroundColor: '#fff', borderRadius: '12px', padding: '24px',
+            width: '90%', maxWidth: '600px', maxHeight: '80vh', overflowY: 'auto',
+            boxShadow: '0 10px 25px rgba(0,0,0,0.2)'
+          }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#1a1a1a' }}>{selectedCustomer.name}'s Wishlist</h3>
+                <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#666' }}>{selectedCustomer.wishlistCount} {selectedCustomer.wishlistCount === 1 ? 'item' : 'items'} saved</p>
+              </div>
+              <button onClick={closeModal} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '24px', color: '#888' }}>&times;</button>
+            </div>
+            {selectedCustomer.items && selectedCustomer.items.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {selectedCustomer.items.map((item, idx) => {
+                  let product = item.variantItem;
+                  if (typeof product === 'string') {
+                    try { product = JSON.parse(product); } catch(e) {}
+                  }
+                  return (
+                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', border: '1px solid #eaeaea', borderRadius: '8px' }}>
+                      <div style={{ width: '64px', height: '64px', backgroundColor: '#f9f9f9', borderRadius: '6px', overflow: 'hidden', flexShrink: 0 }}>
+                        {product?.image ? (
+                          <img src={product.image} alt={product.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                          <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ccc', fontSize: '12px' }}>No img</div>
+                        )}
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: '500', fontSize: '15px', color: '#333' }}>{product?.productTitle || product?.title || 'Unknown Product'}</div>
+                        {product?.title && product.title !== product.productTitle && (
+                          <div style={{ fontSize: '13px', color: '#777', marginTop: '2px' }}>{product.title}</div>
+                        )}
+                      </div>
+                      <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a1a' }}>
+                         {product?.price ? `$${product.price}` : ''}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '32px 0', color: '#888' }}>
+                No active wishlist items found.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </s-page>
   );
 }
