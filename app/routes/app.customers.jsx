@@ -61,6 +61,23 @@ export const loader = async ({ request }) => {
   const isCountSearch = search && !isNaN(Number(search));
   let graphqlErrors = null;
 
+  let shopCurrency = 'USD';
+  try {
+    const shopResponse = await admin.graphql(`
+      query {
+        shop {
+          currencyCode
+        }
+      }
+    `);
+    const shopJson = await shopResponse.json();
+    if (shopJson.data?.shop?.currencyCode) {
+      shopCurrency = shopJson.data.shop.currencyCode;
+    }
+  } catch (e) {
+    console.error("Error fetching shop currency", e);
+  }
+
   try {
     if (isCountSearch) {
       // Number Search: check local DB counts, then fetch specific IDs
@@ -161,6 +178,7 @@ export const loader = async ({ request }) => {
     customers: finalCustomers,
     pageInfo,
     searchQuery: search || "",
+    shopCurrency,
     debug: {
       dbCustomerStats,
       graphqlErrors,
@@ -176,6 +194,7 @@ export default function CustomersGrowth() {
     customers,
     pageInfo,
     searchQuery,
+    shopCurrency,
     debug
   } = useLoaderData();
 
@@ -186,10 +205,12 @@ export default function CustomersGrowth() {
   const [searchValue, setSearchValue] = useState(searchQuery);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalPage, setModalPage] = useState(1);
 
   const closeModal = () => {
     setIsModalOpen(false);
     setSelectedCustomer(null);
+    setModalPage(1);
   };
 
   useEffect(() => {
@@ -441,34 +462,55 @@ export default function CustomersGrowth() {
               <button onClick={closeModal} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '24px', color: '#888' }}>&times;</button>
             </div>
             {selectedCustomer.items && selectedCustomer.items.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {selectedCustomer.items.map((item, idx) => {
-                  let product = item.variantItem;
-                  if (typeof product === 'string') {
-                    try { product = JSON.parse(product); } catch(e) {}
-                  }
-                  return (
-                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', border: '1px solid #eaeaea', borderRadius: '8px' }}>
-                      <div style={{ width: '64px', height: '64px', backgroundColor: '#f9f9f9', borderRadius: '6px', overflow: 'hidden', flexShrink: 0 }}>
-                        {product?.product_image || product?.featured_image || product?.image ? (
-                          <img src={product.product_image || product.featured_image || product.image} alt={product.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                          <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ccc', fontSize: '12px' }}>No img</div>
-                        )}
+              <>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {selectedCustomer.items.slice((modalPage - 1) * 5, modalPage * 5).map((item, idx) => {
+                    let product = item.variantItem;
+                    if (typeof product === 'string') {
+                      try { product = JSON.parse(product); } catch(e) {}
+                    }
+                    return (
+                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', border: '1px solid #eaeaea', borderRadius: '8px' }}>
+                        <div style={{ width: '64px', height: '64px', backgroundColor: '#f9f9f9', borderRadius: '6px', overflow: 'hidden', flexShrink: 0 }}>
+                          {product?.product_image || product?.featured_image || product?.image ? (
+                            <img src={product.product_image || product.featured_image || product.image} alt={product.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ccc', fontSize: '12px' }}>No img</div>
+                          )}
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontWeight: '500', fontSize: '15px', color: '#333' }}>{product?.product_title || product?.title || 'Unknown Product'}</div>
+                          {product?.title && product.title !== product.product_title && product.title !== 'Default Title' && (
+                            <div style={{ fontSize: '13px', color: '#777', marginTop: '2px' }}>{product.title}</div>
+                          )}
+                        </div>
+                        <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a1a' }}>
+                           {product?.price ? new Intl.NumberFormat(undefined, { style: 'currency', currency: shopCurrency || 'USD' }).format(Number(product.price) / 100) : ''}
+                        </div>
                       </div>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: '500', fontSize: '15px', color: '#333' }}>{product?.product_title || product?.title || 'Unknown Product'}</div>
-                        {product?.title && product.title !== product.product_title && product.title !== 'Default Title' && (
-                          <div style={{ fontSize: '13px', color: '#777', marginTop: '2px' }}>{product.title}</div>
-                        )}
-                      </div>
-                      <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a1a' }}>
-                         {product?.price ? `$${(Number(product.price) / 100).toFixed(2)}` : ''}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+                {selectedCustomer.items.length > 5 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px', padding: '10px 0 0 0', borderTop: '1px solid #eee' }}>
+                    <button 
+                      onClick={() => setModalPage(p => Math.max(1, p - 1))}
+                      disabled={modalPage === 1}
+                      style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #ddd', background: modalPage === 1 ? '#f5f5f5' : '#fff', cursor: modalPage === 1 ? 'not-allowed' : 'pointer', color: modalPage === 1 ? '#aaa' : '#333' }}
+                    >
+                      Previous
+                    </button>
+                    <span style={{ fontSize: '14px', color: '#555' }}>Page {modalPage} of {Math.ceil(selectedCustomer.items.length / 5)}</span>
+                    <button 
+                      onClick={() => setModalPage(p => Math.min(Math.ceil(selectedCustomer.items.length / 5), p + 1))}
+                      disabled={modalPage === Math.ceil(selectedCustomer.items.length / 5)}
+                      style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #ddd', background: modalPage === Math.ceil(selectedCustomer.items.length / 5) ? '#f5f5f5' : '#fff', cursor: modalPage === Math.ceil(selectedCustomer.items.length / 5) ? 'not-allowed' : 'pointer', color: modalPage === Math.ceil(selectedCustomer.items.length / 5) ? '#aaa' : '#333' }}
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </>
             ) : (
               <div style={{ textAlign: 'center', padding: '32px 0', color: '#888' }}>
                 No active wishlist items found.
