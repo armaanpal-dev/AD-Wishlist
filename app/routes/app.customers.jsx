@@ -450,20 +450,20 @@ export default function CustomersGrowth() {
                   return (
                     <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', border: '1px solid #eaeaea', borderRadius: '8px' }}>
                       <div style={{ width: '64px', height: '64px', backgroundColor: '#f9f9f9', borderRadius: '6px', overflow: 'hidden', flexShrink: 0 }}>
-                        {product?.image ? (
-                          <img src={product.image} alt={product.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        {product?.product_image || product?.featured_image || product?.image ? (
+                          <img src={product.product_image || product.featured_image || product.image} alt={product.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
                           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ccc', fontSize: '12px' }}>No img</div>
                         )}
                       </div>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: '500', fontSize: '15px', color: '#333' }}>{product?.productTitle || product?.title || 'Unknown Product'}</div>
-                        {product?.title && product.title !== product.productTitle && (
+                        <div style={{ fontWeight: '500', fontSize: '15px', color: '#333' }}>{product?.product_title || product?.title || 'Unknown Product'}</div>
+                        {product?.title && product.title !== product.product_title && product.title !== 'Default Title' && (
                           <div style={{ fontSize: '13px', color: '#777', marginTop: '2px' }}>{product.title}</div>
                         )}
                       </div>
                       <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a1a' }}>
-                         {product?.price ? `$${product.price}` : ''}
+                         {product?.price ? `$${(Number(product.price) / 100).toFixed(2)}` : ''}
                       </div>
                     </div>
                   );
