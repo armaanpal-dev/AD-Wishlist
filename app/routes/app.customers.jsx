@@ -382,12 +382,13 @@ export default function CustomersGrowth() {
                       <th style={{ textAlign: "left" }}>Email</th>
                       <th style={{ textAlign: "center" }}>Wishlisted Items</th>
                       <th style={{ textAlign: "center" }}>Purchases</th>
+                      <th style={{ textAlign: "center" }}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {isSearching ? (
                       <tr>
-                        <td colSpan="4" style={{ textAlign: 'center', padding: '64px 20px', color: '#777' }}>
+                        <td colSpan="5" style={{ textAlign: 'center', padding: '64px 20px', color: '#777' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
                             <div style={{
                               width: '32px',
@@ -404,13 +405,7 @@ export default function CustomersGrowth() {
                       </tr>
                     ) : customers.length > 0 ? (
                       customers.map((customer) => (
-                      <tr 
-                        key={customer.id} 
-                        onClick={() => { setSelectedCustomer(customer); setIsModalOpen(true); }}
-                        style={{ cursor: 'pointer' }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f9f9f9'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                      >
+                      <tr key={customer.id}>
                         <td>
                           <span className="product-title" style={{ fontWeight: "500" }}>
                             {customer.name}
@@ -440,10 +435,34 @@ export default function CustomersGrowth() {
                             {customer.purchased}
                           </span>
                         </td>
+                        <td style={{ textAlign: "center" }}>
+                          <button
+                            onClick={() => { setSelectedCustomer(customer); setIsModalOpen(true); }}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              cursor: 'pointer',
+                              color: '#666',
+                              padding: '8px',
+                              borderRadius: '4px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}
+                            title="View Details"
+                            onMouseEnter={(e) => { e.currentTarget.style.color = '#000'; e.currentTarget.style.background = '#f0f0f0'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.color = '#666'; e.currentTarget.style.background = 'transparent'; }}
+                          >
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                              <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                          </button>
+                        </td>
                       </tr>
                     ))) : (
                       <tr>
-                        <td colSpan="4" style={{ textAlign: 'center', padding: '32px 20px', color: '#777' }}>
+                        <td colSpan="5" style={{ textAlign: 'center', padding: '32px 20px', color: '#777' }}>
                           {debug?.graphqlErrors 
                             ? <span style={{color: 'red'}}>Error: {JSON.stringify(debug.graphqlErrors)}</span>
                             : "No customers found matching your search."}
