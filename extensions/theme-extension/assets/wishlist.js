@@ -196,7 +196,7 @@
            
            container.innerHTML = `
               <header class="section-header" style="position: relative; text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
-                  <h1 class="wishlist__title-page" style="margin: 0; padding-right: 50px;">${title}</h1>
+                  <h1 class="wishlist__title-page" style=" padding-right: 50px;">${title}</h1>
                   ${getShareButtonHtml()}
               </header>
               <div class="wishlist__grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px;">
@@ -509,7 +509,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!items || items.length === 0) {
       container.innerHTML = `
             <header class="section-header" style="position: relative; text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
-                <h1 class="wishlist__title-page" style="margin: 0; padding-right: 50px;">${title}</h1>
+                <h1 class="wishlist__title-page" style=" padding-right: 50px;">${title}</h1>
                 ${getShareButtonHtml()}
             </header>
             <div class="wishlist__empty-message" style="color: ${emptyTextColor};">${emptyMsg} <br><br> <a href="${shopNowUrl}" class="button button--primary" style="background-color: ${shopNowBg}; color: ${shopNowText}; border-color: ${shopNowBg};">${shopNow}</a></div>`;
@@ -521,7 +521,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     container.innerHTML = `
             <header class="section-header" style="position: relative; text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
-                <h1 class="wishlist__title-page" style="margin: 0; padding-right: 50px;">${title}</h1>
+                <h1 class="wishlist__title-page" style=" padding-right: 50px;">${title}</h1>
                 ${getShareButtonHtml()}
             </header>
             <div class="wishlist__grid" style="--wishlist-card-border-color: ${customConfig.productCardBorderColor || '#e8e8e8'}; --wishlist-card-border-style: ${customConfig.productCardBorderStyle || 'solid'}; --wishlist-card-border-width: ${customConfig.productCardBorderWidth !== undefined ? customConfig.productCardBorderWidth : 1}px; --wishlist-card-border-radius: ${customConfig.productCardBorderRadius !== undefined ? customConfig.productCardBorderRadius : 8}px;">
