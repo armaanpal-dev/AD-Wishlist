@@ -1,7 +1,7 @@
 (function () {
   const WISHLIST_KEY = "shopify_wishlist";
   const SESSION_KEY = "wishlist_session_id";
-  const APP_URL = "https://wishlistgrowth.webvory.com";
+  const APP_URL = "https://wants-views-situation-plastic.trycloudflare.com";
   const SHOP =
     window.wishlist_shop_domain ||
     (window.Shopify && window.Shopify.shop) ||
@@ -167,18 +167,37 @@
     } catch (err) { console.error("Customization Fetch Error:", err); }
   }
 
+  function getShareButtonHtml() {
+    const iconStyle = customConfig.shareIconStyle || 'nodes';
+    
+    if (iconStyle === 'arrow_up') {
+      const color = customConfig.fixedShareIconColor || '#000000';
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-share"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>`;
+      return `<button id="wishlist-share-btn" aria-label="Share Wishlist" style="position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: transparent; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: opacity 0.2s; padding: 10px;" onmouseover="this.style.opacity=0.6" onmouseout="this.style.opacity=1">${svg}</button>`;
+    } else {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-share-2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
+      return `<button class="wishlist__share-floating-btn" id="wishlist-share-btn" aria-label="Share Wishlist">${svg}</button>`;
+    }
+  }
+
   async function fetchWishlist() {
     // Show skeleton loaders instantly based on localStorage count
     const container = document.getElementById("wishlist-grid-container");
     if (container) {
       try {
+        const localWishlistData = JSON.parse(localStorage.getItem('shopify_wishlist_data'));
         const localWishlist = JSON.parse(localStorage.getItem(WISHLIST_KEY)) || [];
-        if (localWishlist.length > 0) {
+        
+        if (localWishlistData && localWishlistData.length > 0 && localWishlistData.length === localWishlist.length) {
+          // If we have cached full data and it matches the number of saved IDs, render it immediately!
+          renderWishlist(localWishlistData);
+        } else if (localWishlist.length > 0) {
            const title = getTranslation('page_title', customConfig.wishlistPageTitle || 'My Wishlist');
            
            container.innerHTML = `
-              <header class="section-header" style="text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
-                  <h1 class="wishlist__title-page">${title}</h1>
+              <header class="section-header" style="position: relative; text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
+                  <h1 class="wishlist__title-page" style="margin: 0; padding-right: 50px;">${title}</h1>
+                  ${getShareButtonHtml()}
               </header>
               <div class="wishlist__grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px;">
                   ${Array(localWishlist.length).fill(`
@@ -194,6 +213,8 @@
                   `).join("")}
               </div>
            `;
+           const shareBtn = document.getElementById('wishlist-share-btn');
+           if (shareBtn) shareBtn.addEventListener('click', window.handleShare);
         }
       } catch (e) {}
     }
@@ -294,6 +315,7 @@
         }
       }
 
+      localStorage.setItem('shopify_wishlist_data', JSON.stringify(items));
       renderWishlist(items);
 
       // Trigger 3rd party currency converters immediately
@@ -486,16 +508,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!items || items.length === 0) {
       container.innerHTML = `
-            <header class="section-header" style="text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
-                <h1 class="wishlist__title-page">${title}</h1>
+            <header class="section-header" style="position: relative; text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
+                <h1 class="wishlist__title-page" style="margin: 0; padding-right: 50px;">${title}</h1>
+                ${getShareButtonHtml()}
             </header>
             <div class="wishlist__empty-message" style="color: ${emptyTextColor};">${emptyMsg} <br><br> <a href="${shopNowUrl}" class="button button--primary" style="background-color: ${shopNowBg}; color: ${shopNowText}; border-color: ${shopNowBg};">${shopNow}</a></div>`;
+      
+      const shareBtn = document.getElementById('wishlist-share-btn');
+      if (shareBtn) shareBtn.addEventListener('click', window.handleShare);
       return;
     }
 
     container.innerHTML = `
-            <header class="section-header" style="text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
-                <h1 class="wishlist__title-page">${title}</h1>
+            <header class="section-header" style="position: relative; text-align: ${customConfig.wishlistPageTitleAlignment || 'center'}; margin-bottom: 30px;">
+                <h1 class="wishlist__title-page" style="margin: 0; padding-right: 50px;">${title}</h1>
+                ${getShareButtonHtml()}
             </header>
             <div class="wishlist__grid" style="--wishlist-card-border-color: ${customConfig.productCardBorderColor || '#e8e8e8'}; --wishlist-card-border-style: ${customConfig.productCardBorderStyle || 'solid'}; --wishlist-card-border-width: ${customConfig.productCardBorderWidth !== undefined ? customConfig.productCardBorderWidth : 1}px; --wishlist-card-border-radius: ${customConfig.productCardBorderRadius !== undefined ? customConfig.productCardBorderRadius : 8}px;">
                 ${items
@@ -565,6 +592,9 @@ document.addEventListener("DOMContentLoaded", () => {
         .join("")}
             </div>
         `;
+        
+    const shareBtn = document.getElementById('wishlist-share-btn');
+    if (shareBtn) shareBtn.addEventListener('click', window.handleShare);
   }
 
   window.removeFromWishlist = async (variantId) => {
@@ -632,7 +662,10 @@ document.addEventListener("DOMContentLoaded", () => {
         : {
             id: parseInt(variantId),
             quantity: 1,
-            properties: { _eventType: "PURCHASE" }
+            properties: { 
+              _eventType: "PURCHASE",
+              _wishlistId: currentWishlistId || ""
+            }
           };
 
       // Try to find Dawn's drawer/popup to request appropriate sections
@@ -646,6 +679,9 @@ document.addEventListener("DOMContentLoaded", () => {
           formData.append('id', variantId.toString());
           formData.append('quantity', '1');
           formData.append('properties[_eventType]', 'PURCHASE');
+          if (currentWishlistId) {
+            formData.append('properties[_wishlistId]', currentWishlistId);
+          }
       }
 
       cartComponent = document.querySelector('cart-notification') || document.querySelector('cart-drawer');

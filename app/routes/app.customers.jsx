@@ -1,6 +1,6 @@
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import { useLoaderData, useNavigate, useSubmit } from "react-router";
+import { useLoaderData, useNavigate, useSubmit, useNavigation } from "react-router";
 import { useState, useEffect } from "react";
 import styles from "../styles/analytics.css?url";
 import { GET_CUSTOMERS, GET_CUSTOMERS_BY_IDS, SEARCH_CUSTOMERS } from "../graphQl/query";
@@ -86,7 +86,8 @@ export const loader = async ({ request }) => {
       dbCustomerStats[rawCustomerId] = {
         wishlistCount: 0,
         purchased: 0,
-        items: []
+        items: [],
+        purchases: []
       };
     }
     dbCustomerStats[rawCustomerId].wishlistCount += wl.items.length;
@@ -95,6 +96,14 @@ export const loader = async ({ request }) => {
       ...item,
       realPrice: variantPrices[item.variantId] || null
     })));
+    wl.analytics.forEach(analytic => {
+       const matchedItem = wl.items.find(i => i.variantId === analytic.variantId);
+       dbCustomerStats[rawCustomerId].purchases.push({
+          ...analytic,
+          variantItem: matchedItem ? matchedItem.variantItem : null,
+          realPrice: variantPrices[analytic.variantId] || null
+       });
+    });
   });
 
   // 3. Fetch customers from Shopify Admin
@@ -198,7 +207,6 @@ export const loader = async ({ request }) => {
     graphqlErrors = [{ message: e.message }];
   }
 
-  // 4. Merge DB stats into Shopify customers list
   const finalCustomers = shopifyCustomers.map(customer => {
     const stats = dbCustomerStats[customer.id];
     if (stats) {
@@ -206,7 +214,8 @@ export const loader = async ({ request }) => {
         ...customer,
         wishlistCount: stats.wishlistCount,
         purchased: stats.purchased,
-        items: stats.items
+        items: stats.items,
+        purchases: stats.purchases || []
       };
     }
     return customer;
@@ -244,10 +253,13 @@ export default function CustomersGrowth() {
   
   const navigate = useNavigate();
   const submit = useSubmit();
+  const navigation = useNavigation();
+  const isSearching = navigation.state === "loading" || navigation.state === "submitting";
   const [searchValue, setSearchValue] = useState(searchQuery);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalPage, setModalPage] = useState(1);
+  const [activeTab, setActiveTab] = useState('wishlist');
 
   const closeModal = () => {
     setIsModalOpen(false);
@@ -345,7 +357,7 @@ export default function CustomersGrowth() {
             <div className="table-card">
               <div className="card-title-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h2 className="panel-title">Customer Wishlist Details</h2>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <input
                     type="text"
                     name="search"
@@ -367,12 +379,31 @@ export default function CustomersGrowth() {
                   <thead>
                     <tr>
                       <th style={{ textAlign: "left" }}>Customer</th>
+                      <th style={{ textAlign: "left" }}>Email</th>
                       <th style={{ textAlign: "center" }}>Wishlisted Items</th>
                       <th style={{ textAlign: "center" }}>Purchases</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {customers.map((customer) => (
+                    {isSearching ? (
+                      <tr>
+                        <td colSpan="4" style={{ textAlign: 'center', padding: '64px 20px', color: '#777' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                            <div style={{
+                              width: '32px',
+                              height: '32px',
+                              border: '3px solid #f3f3f3',
+                              borderTop: '3px solid #333',
+                              borderRadius: '50%',
+                              animation: 'spin 1s linear infinite'
+                            }} />
+                            <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+                            <span style={{ fontSize: '15px', fontWeight: '500' }}>Loading customers...</span>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : customers.length > 0 ? (
+                      customers.map((customer) => (
                       <tr 
                         key={customer.id} 
                         onClick={() => { setSelectedCustomer(customer); setIsModalOpen(true); }}
@@ -381,17 +412,14 @@ export default function CustomersGrowth() {
                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       >
                         <td>
-                          <div className="product-cell" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            <span
-                              className="product-title"
-                              style={{ fontWeight: "500" }}
-                            >
-                              {customer.name}
-                            </span>
-                            <span style={{ fontSize: '13px', color: '#666' }}>
-                              {customer.email}
-                            </span>
-                          </div>
+                          <span className="product-title" style={{ fontWeight: "500" }}>
+                            {customer.name}
+                          </span>
+                        </td>
+                        <td>
+                          <span style={{ fontSize: '14px', color: '#666' }}>
+                            {customer.email}
+                          </span>
                         </td>
                         <td style={{ textAlign: "center" }}>
                           <span className="count-badge">
@@ -413,10 +441,9 @@ export default function CustomersGrowth() {
                           </span>
                         </td>
                       </tr>
-                    ))}
-                    {customers.length === 0 && (
+                    ))) : (
                       <tr>
-                        <td colSpan="3" style={{ textAlign: 'center', padding: '32px 20px', color: '#777' }}>
+                        <td colSpan="4" style={{ textAlign: 'center', padding: '32px 20px', color: '#777' }}>
                           {debug?.graphqlErrors 
                             ? <span style={{color: 'red'}}>Error: {JSON.stringify(debug.graphqlErrors)}</span>
                             : "No customers found matching your search."}
@@ -496,17 +523,34 @@ export default function CustomersGrowth() {
             width: '90%', maxWidth: '600px', maxHeight: '80vh', overflowY: 'auto',
             boxShadow: '0 10px 25px rgba(0,0,0,0.2)'
           }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#1a1a1a' }}>{selectedCustomer.name}'s Wishlist</h3>
-                <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#666' }}>{selectedCustomer.wishlistCount} {selectedCustomer.wishlistCount === 1 ? 'item' : 'items'} saved</p>
+                <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#1a1a1a' }}>{selectedCustomer.name}'s Details</h3>
+                <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#666' }}>{selectedCustomer.wishlistCount} saved, {selectedCustomer.purchased} purchased</p>
               </div>
               <button onClick={closeModal} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '24px', color: '#888' }}>&times;</button>
             </div>
-            {selectedCustomer.items && selectedCustomer.items.length > 0 ? (
-              <>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {selectedCustomer.items.slice((modalPage - 1) * 5, modalPage * 5).map((item, idx) => {
+
+            <div style={{ display: 'flex', gap: '16px', marginBottom: '20px', borderBottom: '1px solid #eaeaea' }}>
+              <button 
+                onClick={() => { setActiveTab('wishlist'); setModalPage(1); }}
+                style={{ background: 'none', border: 'none', borderBottom: activeTab === 'wishlist' ? '2px solid #1a1a1a' : '2px solid transparent', padding: '8px 4px', cursor: 'pointer', fontWeight: activeTab === 'wishlist' ? '600' : '400', color: activeTab === 'wishlist' ? '#1a1a1a' : '#666' }}
+              >
+                Wishlisted Items ({selectedCustomer.wishlistCount})
+              </button>
+              <button 
+                onClick={() => { setActiveTab('purchases'); setModalPage(1); }}
+                style={{ background: 'none', border: 'none', borderBottom: activeTab === 'purchases' ? '2px solid #1a1a1a' : '2px solid transparent', padding: '8px 4px', cursor: 'pointer', fontWeight: activeTab === 'purchases' ? '600' : '400', color: activeTab === 'purchases' ? '#1a1a1a' : '#666' }}
+              >
+                Purchases ({selectedCustomer.purchased})
+              </button>
+            </div>
+
+            {activeTab === 'wishlist' ? (
+              selectedCustomer.items && selectedCustomer.items.length > 0 ? (
+                <>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {selectedCustomer.items.slice((modalPage - 1) * 5, modalPage * 5).map((item, idx) => {
                     let product = item.variantItem;
                     if (typeof product === 'string') {
                       try { product = JSON.parse(product); } catch(e) {}
@@ -557,7 +601,65 @@ export default function CustomersGrowth() {
               <div style={{ textAlign: 'center', padding: '32px 0', color: '#888' }}>
                 No active wishlist items found.
               </div>
-            )}
+            )
+          ) : (
+            selectedCustomer.purchases && selectedCustomer.purchases.length > 0 ? (
+              <>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {selectedCustomer.purchases.slice((modalPage - 1) * 5, modalPage * 5).map((item, idx) => {
+                    let product = item.variantItem;
+                    if (typeof product === 'string') {
+                      try { product = JSON.parse(product); } catch(e) {}
+                    }
+                    return (
+                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', border: '1px solid #eaeaea', borderRadius: '8px' }}>
+                        <div style={{ width: '64px', height: '64px', backgroundColor: '#f9f9f9', borderRadius: '6px', overflow: 'hidden', flexShrink: 0 }}>
+                          {product?.product_image || product?.featured_image || product?.image ? (
+                            <img src={product.product_image || product.featured_image || product.image} alt={product?.title || 'Product Image'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ccc', fontSize: '12px' }}>No img</div>
+                          )}
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontWeight: '500', fontSize: '15px', color: '#333' }}>{product?.product_title || product?.title || 'Unknown Product'}</div>
+                          {product?.title && product.title !== product.product_title && product.title !== 'Default Title' && (
+                            <div style={{ fontSize: '13px', color: '#777', marginTop: '2px' }}>{product.title}</div>
+                          )}
+                          <div style={{ fontSize: '12px', color: '#2e7d32', marginTop: '4px', display: 'inline-block', background: '#e8f5e9', padding: '2px 6px', borderRadius: '4px', fontWeight: '500' }}>Purchased from Wishlist</div>
+                        </div>
+                        <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a1a' }}>
+                           {product?.price || item.realPrice ? new Intl.NumberFormat(undefined, { style: 'currency', currency: shopCurrency || 'USD', currencyDisplay: 'narrowSymbol' }).format(item.realPrice ? Number(item.realPrice) : (Number(product.price) / 100)) : ''}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {selectedCustomer.purchases.length > 5 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px', padding: '10px 0 0 0', borderTop: '1px solid #eee' }}>
+                    <button 
+                      onClick={() => setModalPage(p => Math.max(1, p - 1))}
+                      disabled={modalPage === 1}
+                      style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #ddd', background: modalPage === 1 ? '#f5f5f5' : '#fff', cursor: modalPage === 1 ? 'not-allowed' : 'pointer', color: modalPage === 1 ? '#aaa' : '#333' }}
+                    >
+                      Previous
+                    </button>
+                    <span style={{ fontSize: '14px', color: '#555' }}>Page {modalPage} of {Math.ceil(selectedCustomer.purchases.length / 5)}</span>
+                    <button 
+                      onClick={() => setModalPage(p => Math.min(Math.ceil(selectedCustomer.purchases.length / 5), p + 1))}
+                      disabled={modalPage === Math.ceil(selectedCustomer.purchases.length / 5)}
+                      style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #ddd', background: modalPage === Math.ceil(selectedCustomer.purchases.length / 5) ? '#f5f5f5' : '#fff', cursor: modalPage === Math.ceil(selectedCustomer.purchases.length / 5) ? 'not-allowed' : 'pointer', color: modalPage === Math.ceil(selectedCustomer.purchases.length / 5) ? '#aaa' : '#333' }}
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '32px 0', color: '#888' }}>
+                No purchases found from wishlist.
+              </div>
+            )
+          )}
           </div>
         </div>
       )}

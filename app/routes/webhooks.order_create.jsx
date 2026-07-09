@@ -18,6 +18,8 @@ export const action = async ({ request }) => {
       if (hasPurchaseEvent) {
         const orderId = String(payload.id);
         const variantId = String(item.variant_id);
+        const wishlistIdProp = properties.find(p => p.name === "_wishlistId");
+        const wishlistId = wishlistIdProp ? wishlistIdProp.value : null;
         
         const existing = await db.analytics.findFirst({
           where: { shop, orderId, variantId, eventType: "PURCHASE" }
@@ -31,9 +33,10 @@ export const action = async ({ request }) => {
               productId: String(item.product_id),
               variantId,
               orderId,
+              ...(wishlistId && { wishlistId })
             }
           });
-          console.log(`[Order Create] Recorded PURCHASE event for order ${orderId}, variant ${variantId}`);
+          console.log(`[Order Create] Recorded PURCHASE event for order ${orderId}, variant ${variantId}, wishlist ${wishlistId || 'N/A'}`);
         }
       }
     }

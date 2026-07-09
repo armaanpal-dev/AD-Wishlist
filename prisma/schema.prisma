@@ -171,6 +171,8 @@ model Customization {
   shareBtnOffsetX             Int      @default(30)
   shareBtnOffsetY             Int      @default(30)
   shareBtnPosition            String   @default("bottom-right")
+  shareIconStyle              String   @default("nodes")
+  fixedShareIconColor         String   @default("#000000")
   cardIconPosition            String   @default("top-right")
   pdpBtnIconColor             String   @default("#ffffff")
   showToast                   Boolean  @default(true)

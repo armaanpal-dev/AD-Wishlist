@@ -119,6 +119,8 @@ export const action = async ({ request }) => {
       shareBtnBgColor: data.shareBtnBgColor,
       shareBtnIconColor: data.shareBtnIconColor,
       shareBtnPosition: data.shareBtnPosition,
+      shareIconStyle: data.shareIconStyle,
+      fixedShareIconColor: data.fixedShareIconColor,
       shareBtnOffsetX: parseInt(data.shareBtnOffsetX, 10) || 30,
       shareBtnOffsetY: parseInt(data.shareBtnOffsetY, 10) || 30,
       productCardGridGap: parseInt(data.productCardGridGap, 10) || 5,
@@ -170,6 +172,8 @@ export const action = async ({ request }) => {
       shareBtnBgColor: data.shareBtnBgColor,
       shareBtnIconColor: data.shareBtnIconColor,
       shareBtnPosition: data.shareBtnPosition || "bottom-right",
+      shareIconStyle: data.shareIconStyle || "nodes",
+      fixedShareIconColor: data.fixedShareIconColor || "#000000",
       shareBtnOffsetX: parseInt(data.shareBtnOffsetX, 10) || 30,
       shareBtnOffsetY: parseInt(data.shareBtnOffsetY, 10) || 30,
       productCardGridGap: parseInt(data.productCardGridGap, 10) || 5,
@@ -273,6 +277,8 @@ export default function Customization() {
       shareBtnBgColor: "#000000",
       shareBtnIconColor: "#ffffff",
       shareBtnPosition: "bottom-right",
+      shareIconStyle: "nodes",
+      fixedShareIconColor: "#000000",
       shareBtnOffsetX: 30,
       shareBtnOffsetY: 30,
       productCardGridGap: 5,
@@ -862,6 +868,27 @@ export default function Customization() {
                     />
                   </div>
 
+                  <div className="grid-2-col" style={{ marginBottom: "16px" }}>
+                    <SelectField
+                      label="Share Icon Style"
+                      name="shareIconStyle"
+                      options={[
+                        { label: 'Connected Nodes (Default)', value: 'nodes' },
+                        { label: 'Arrow Up (iOS Style)', value: 'arrow_up' }
+                      ]}
+                      onChange={handleFieldChange}
+                      value={formState.shareIconStyle}
+                    />
+                    {formState.shareIconStyle === 'arrow_up' && (
+                      <ColorField
+                        label="Fixed Icon Color"
+                        name="fixedShareIconColor"
+                        value={formState.fixedShareIconColor}
+                        onChange={handleFieldChange}
+                      />
+                    )}
+                  </div>
+
                   <div className="grid-3-col">
                     <SelectField
                       label="Float Position"
@@ -1037,6 +1064,15 @@ export default function Customization() {
                       >
                         {totalPreviewWishCount}
                       </span>
+                    </div>
+                    
+                    {/* Mock Share Button */}
+                    <div style={getShareBtnStyle()}>
+                      {formState.shareIconStyle === 'arrow_up' ? (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={formState.fixedShareIconColor || '#000000'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                      ) : (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                      )}
                     </div>
                     
                     {/* Mock Cart Bag */}
