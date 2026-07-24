@@ -79,6 +79,7 @@ jobs:
         key: ${{ secrets.EC2_SSH_KEY }}
 
         script: |
+          set -xeouv
 
           aws ecr get-login-password \
           --region us-east-2 | \
