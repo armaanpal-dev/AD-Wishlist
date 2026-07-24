@@ -87,7 +87,8 @@ jobs:
           --username AWS \
           --password-stdin \
           450367038243.dkr.ecr.us-east-2.amazonaws.com
-
+          
+          cd /home/ubuntu/wishlist-growth-1
 
           docker pull \
           450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
