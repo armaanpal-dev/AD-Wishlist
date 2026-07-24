@@ -1,5 +1,0 @@
-{
-  "name": "Alerte de baisse de prix de la liste de souhaits",
-  "description": "Informer automatiquement les clients lorsqu'un produit de leur liste de souhaits baisse de prix",
-  "preInstallNote": "Assurez-vous que votre application a activé le suivi des listes de souhaits avant d'activer ce flux de travail"
-}
