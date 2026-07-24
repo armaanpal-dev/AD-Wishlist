@@ -1,4 +1,4 @@
-name: Deploy Wishlist Growth   
+name: Deploy Wishlist
 
 on:
   push:
@@ -8,15 +8,14 @@ on:
 
 jobs:
 
-  build-and-deploy:
+  build-push-deploy:
 
     runs-on: ubuntu-latest
 
 
     steps:
 
-    # Checkout code
-    - name: Checkout
+    - name: Checkout code
       uses: actions/checkout@v4
 
 
@@ -26,79 +25,81 @@ jobs:
       with:
         aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
         aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        aws-region: ${{ secrets.AWS_REGION }}
+        aws-region: us-east-2
 
 
     # Login ECR
     - name: Login to ECR
-      uses: aws-actions/amazon-ecr-login@v2
+      run: |
+
+        aws ecr get-login-password \
+        --region us-east-2 | \
+        docker login \
+        --username AWS \
+        --password-stdin \
+        450367038243.dkr.ecr.us-east-2.amazonaws.com
 
 
-    # Build Docker image
-    - name: Build Image
+    # Build image
+    - name: Build Docker Image
       run: |
 
         docker build \
-        -t ${{ secrets.ECR_REPOSITORY }}:latest .
+        -t wishlist .
 
 
     # Tag image
-    - name: Tag Image
+    - name: Tag Docker Image
       run: |
 
         docker tag \
-        ${{ secrets.ECR_REPOSITORY }}:latest \
-        ${{ secrets.ECR_REGISTRY }}/${{ secrets.ECR_REPOSITORY }}:latest
+        wishlist:latest \
+        450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
 
 
     # Push image
-    - name: Push Image
+    - name: Push Image to ECR
       run: |
 
         docker push \
-        ${{ secrets.ECR_REGISTRY }}/${{ secrets.ECR_REPOSITORY }}:latest
+        450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
 
 
 
     # Deploy EC2
-    # - name: Deploy to EC2
-    #   uses: appleboy/ssh-action@v1.0.3
+    - name: Deploy EC2
+      uses: appleboy/ssh-action@v1.0.3
 
-    #   with:
+      with:
 
-    #     host: ${{ secrets.EC2_HOST }}
+        host: ${{ secrets.EC2_HOST }}
 
-    #     username: ${{ secrets.EC2_USER }}
+        username: ${{ secrets.EC2_USER }}
 
-    #     key: ${{ secrets.EC2_SSH_KEY }}
+        key: ${{ secrets.EC2_SSH_KEY }}
 
-    #     script: |
+        script: |
 
-    #       IMAGE="${{ secrets.ECR_REGISTRY }}/${{ secrets.ECR_REPOSITORY }}:latest"
-
-
-    #       aws ecr get-login-password \
-    #       --region ${{ secrets.AWS_REGION }} | \
-    #       docker login \
-    #       --username AWS \
-    #       --password-stdin \
-    #       ${{ secrets.ECR_REGISTRY }}
+          aws ecr get-login-password \
+          --region us-east-2 | \
+          docker login \
+          --username AWS \
+          --password-stdin \
+          450367038243.dkr.ecr.us-east-2.amazonaws.com
 
 
-    #       docker pull $IMAGE
+          docker pull \
+          450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
 
 
-    #       docker stop wishlist-growth || true
+          # docker stop wishlist-growth || true
 
-    #       docker rm wishlist-growth || true
-
-
-    #       docker run -d \
-    #       --name wishlist-growth \
-    #       --restart always \
-    #       -p 3000:3000 \
-    #       --env-file .env \
-    #       $IMAGE
+          # docker rm wishlist-growth || true
 
 
-    #       docker image prune -f
+          # docker run -d \
+          # --name wishlist-growth \
+          # --restart always \
+          # -p 3000:3000 \
+          # --env-file .env \
+          # 450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
