@@ -92,14 +92,14 @@ jobs:
           450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
 
 
-          # docker stop wishlist-growth || true
+          docker stop wishlist-growth || true
 
-          # docker rm wishlist-growth || true
+          docker rm wishlist-growth || true
 
 
-          # docker run -d \
-          # --name wishlist-growth \
-          # --restart always \
-          # -p 3000:3000 \
-          # --env-file .env \
-          # 450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
+          docker run -d \
+          --name wishlist-growth \
+          --restart always \
+          -p 3000:3000 \
+          --env-file .env \
+          450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
