@@ -1,4 +1,4 @@
-name: Deploy Wishlist Growth
+name: Deploy Wishlist Growth    
 
 on:
   push:
