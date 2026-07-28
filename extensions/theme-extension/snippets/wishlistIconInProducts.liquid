@@ -6,7 +6,7 @@
 
   :root {
     --wishlist-card-icon-color: #ff4d4d;
-    --wishlist-header-icon-color: #ffffff;
+    --wishlist-header-icon-color: #000000;
     --wishlist-header-count-bg: #ff4d4d;
     --wishlist-header-count-text: #ffffff;
     --wishlist-pdp-btn-bg: #000000;
@@ -399,7 +399,7 @@
          const wishlistLink = document.createElement('a');
          wishlistLink.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
          wishlistLink.className = 'header__icon header__icon--wishlist';
-         wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; color: inherit; cursor: pointer; text-decoration: none; overflow: visible !important;';
+         wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; color: #000000; cursor: pointer; text-decoration: none; overflow: visible !important;';
          wishlistLink.innerHTML = `<svg style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; overflow: visible;" viewBox="0 0 24 24" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: var(--wishlist-header-count-y, 3px); right: var(--wishlist-header-count-x, 0px); background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 2px solid var(--color-background, #fff); box-sizing: border-box;">0</span>`;
          wishlistLink.addEventListener('click', async (e) => {
             e.preventDefault();
