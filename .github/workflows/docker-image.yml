@@ -1,107 +1,116 @@
-# name: Deploy Wishlist   
+name: Deploy Wishlist
 
-# on:
-#   push:
-#     branches:
-#       - main
+on:
+  push:
+    branches:
+      - main
 
+env:
+  AWS_REGION: us-west-1
+  ECR_REGISTRY: 450367038243.dkr.ecr.us-west-1.amazonaws.com
+  IMAGE_NAME: wishlist
 
-# jobs:
+jobs:
 
-#   build-push-deploy:
+  build-push-deploy:
 
-#     runs-on: ubuntu-latest
+    runs-on: ubuntu-latest
 
+    steps:
 
-#     steps:
-
-#     - name: Checkout code
-#       uses: actions/checkout@v4
-
-
-#     # AWS Login
-#     - name: Configure AWS
-#       uses: aws-actions/configure-aws-credentials@v4
-#       with:
-#         aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-#         aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-#         aws-region: us-east-2
+    - name: Checkout code
+      uses: actions/checkout@v4
 
 
-#     # Login ECR
-#     - name: Login to ECR
-#       run: |
-
-#         aws ecr get-login-password \
-#         --region us-east-2 | \
-#         docker login \
-#         --username AWS \
-#         --password-stdin \
-#         450367038243.dkr.ecr.us-east-2.amazonaws.com
+    # AWS Login
+    - name: Configure AWS Credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
 
 
-#     # Build image
-#     - name: Build Docker Image
-#       run: |
-
-#         docker build \
-#         -t wishlist .
+    # Login ECR
+    - name: Login to ECR
+      uses: aws-actions/amazon-ecr-login@v2
 
 
-#     # Tag image
-#     - name: Tag Docker Image
-#       run: |
-
-#         docker tag \
-#         wishlist:latest \
-#         450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
+    # Build image
+    - name: Build Docker Image
+      run: |
+        docker build \
+          -t $IMAGE_NAME:latest .
 
 
-#     # Push image
-#     - name: Push Image to ECR
-#       run: |
+    # Tag image
+    - name: Tag Docker Image
+      run: |
+        docker tag \
+          $IMAGE_NAME:latest \
+          $ECR_REGISTRY/$IMAGE_NAME:latest
 
-#         docker push \
-#         450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
+
+    # Push image
+    - name: Push Image to ECR
+      run: |
+        docker push \
+          $ECR_REGISTRY/$IMAGE_NAME:latest
 
 
 
-#     # Deploy EC2
-#     - name: Deploy EC2
-#       uses: appleboy/ssh-action@v1.0.3
+    # Deploy EC2
+    - name: Deploy EC2
+      uses: appleboy/ssh-action@v1.2.2
 
-#       with:
+      with:
 
-#         host: ${{ secrets.EC2_HOST }}
+        host: ${{ secrets.EC2_HOST }}
 
-#         username: ${{ secrets.EC2_USER }}
+        username: ${{ secrets.EC2_USER }}
 
-#         key: ${{ secrets.EC2_SSH_KEY }}
+        key: ${{ secrets.EC2_SSH_KEY }}
 
-#         script: |
-#           set -xeouv
+        script: |
 
-#           aws ecr get-login-password \
-#           --region us-east-2 | \
-#           docker login \
-#           --username AWS \
-#           --password-stdin \
-#           450367038243.dkr.ecr.us-east-2.amazonaws.com
-          
-#           cd /home/ubuntu/wishlist/wishlist-growth-1
+          set -xeuo pipefail
 
-#           docker pull \
-#           450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
+          AWS_REGION="us-west-1"
+          ECR_REGISTRY="450367038243.dkr.ecr.us-west-1.amazonaws.com"
+          IMAGE_NAME="wishlist"
 
 
-#           docker stop wishlist-growth || true
+          # Login ECR on EC2
+          aws ecr get-login-password \
+            --region $AWS_REGION | \
+            docker login \
+            --username AWS \
+            --password-stdin \
+            $ECR_REGISTRY
 
-#           docker rm wishlist-growth || true
+
+          cd /home/ubuntu/wishlist/wishlist-growth-1
 
 
-#           docker run -d \
-#           --name wishlist-growth \
-#           --restart always \
-#           -p 3000:3000 \
-#           --env-file .env \
-#           450367038243.dkr.ecr.us-east-2.amazonaws.com/wishlist:latest
+          # Pull latest image
+          docker pull \
+            $ECR_REGISTRY/$IMAGE_NAME:latest
+
+
+          # Remove old container
+          docker stop wishlist-growth || true
+
+          docker rm wishlist-growth || true
+
+
+          # Run new container
+          docker run -d \
+            --name wishlist-growth \
+            --restart always \
+            -p 3000:3000 \
+            --env-file .env \
+            $ECR_REGISTRY/$IMAGE_NAME:latest
+
+
+          # Remove unused images
+          docker image prune -f
