@@ -89,7 +89,7 @@
     color: #121212;
     padding: 10px 16px;
     border-radius: 6px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     transform: translateY(100%);
     opacity: 0;
     transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
@@ -743,5 +743,22 @@
       observer.observe(document.body, { childList: true, subtree: true });
       injectElements();
       window.addEventListener('load', injectElements);
+
+      // Listen for bfcache back/forward navigation, tab focus, and wishlist change events
+      window.addEventListener('pageshow', (e) => {
+        if (e.persisted || (window.performance && window.performance.getEntriesByType("navigation")?.[0]?.type === "back_forward")) {
+          syncWithDB();
+        } else {
+          updateUI();
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          updateUI();
+        }
+      });
+      window.addEventListener('wishlist:changed', updateUI);
+      document.addEventListener('wishlist:changed', updateUI);
+      document.addEventListener('wishlist:updated', updateUI);
     })();
 </script>
