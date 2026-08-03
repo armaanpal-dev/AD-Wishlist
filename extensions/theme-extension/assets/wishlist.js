@@ -684,7 +684,7 @@ document.addEventListener("DOMContentLoaded", () => {
           }
       }
 
-      cartComponent = document.querySelector('cart-notification') || document.querySelector('cart-drawer');
+      cartComponent = document.querySelector('cart-drawer') || document.querySelector('cart-notification') || document.querySelector('#CartDrawer') || document.querySelector('.cart-drawer') || document.querySelector('.drawer--cart');
       if (cartComponent && typeof cartComponent.getSectionsToRender === 'function') {
         try {
           const sections = cartComponent.getSectionsToRender().map(s => s.id);
@@ -736,10 +736,48 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // Fix for Dawn/Horizon empty state: Ensure is-empty is added to the drawer when cart is cleared
             if (parsedState.item_count === 0) {
-                const drawer = document.querySelector('cart-drawer');
+                const drawer = document.querySelector('cart-drawer') || document.querySelector('.cart-drawer');
                 if (drawer) drawer.classList.add('is-empty');
                 const drawerItems = document.querySelector('cart-drawer-items');
                 if (drawerItems) drawerItems.classList.add('is-empty');
+            }
+
+            // Open Cart Drawer when adding item to cart
+            if (!isInCart) {
+                if (typeof cartComponent.open === 'function') {
+                    cartComponent.open(btn);
+                } else {
+                    const drawer = document.querySelector('cart-drawer, #CartDrawer, .drawer--cart, .cart-drawer, #cart-notification');
+                    if (drawer) {
+                        if (typeof drawer.open === 'function') {
+                            drawer.open(btn);
+                        } else {
+                            drawer.classList.add('active', 'animate', 'is-open');
+                            drawer.setAttribute('open', 'true');
+                            document.body.classList.add('overflow-hidden');
+                        }
+                    }
+                }
+
+                // Dispatch common cart events for custom/premium themes
+                try {
+                    document.dispatchEvent(new CustomEvent('cart:open', { bubbles: true, detail: { cart: parsedState } }));
+                    document.dispatchEvent(new CustomEvent('cart-drawer:open', { bubbles: true }));
+                    document.dispatchEvent(new CustomEvent('theme:cart:open', { bubbles: true }));
+                    document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true, detail: { open: true, cart: parsedState } }));
+                    document.dispatchEvent(new CustomEvent('cart:updated', { bubbles: true, detail: { cart: parsedState } }));
+                    document.body.dispatchEvent(new CustomEvent('afterCartLoad.liquidAjaxCart', { detail: { cart: parsedState } }));
+                } catch(e) {}
+
+                // Fallback trigger click if drawer didn't become visible
+                setTimeout(() => {
+                    const isVisible = (el) => el && (el.offsetWidth > 0 || el.offsetHeight > 0 || el.classList.contains('active') || el.classList.contains('is-open') || el.hasAttribute('open'));
+                    const activeDrawer = document.querySelector('cart-drawer, #CartDrawer, .drawer--cart, .cart-drawer, #cart-notification');
+                    if (!activeDrawer || !isVisible(activeDrawer)) {
+                        const cartTrigger = document.querySelector('a[href*="/cart"], button[aria-controls*="cart"], button[aria-controls*="Cart"], .header__icon--cart, .site-header__cart, [data-cart-drawer-toggle]');
+                        if (cartTrigger) cartTrigger.click();
+                    }
+                }, 100);
             }
         } else {
             // Fallback for custom/premium themes:
