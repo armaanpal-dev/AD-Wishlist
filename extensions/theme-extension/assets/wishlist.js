@@ -29,6 +29,14 @@
     shopNowBtnTextColor: "#ffffff"
   };
 
+  // Instant hydration of customConfig from localStorage
+  try {
+    const cachedCfg = localStorage.getItem('wishlist_custom_config');
+    if (cachedCfg) {
+      customConfig = Object.assign({}, customConfig, JSON.parse(cachedCfg));
+    }
+  } catch(e) {}
+
   function getTranslation(key, customVal) {
     if (window.wishlist_is_primary_locale) {
       return customVal;
@@ -141,6 +149,7 @@
       const data = await res.json();
       if (data.id) {
         customConfig = data;
+        try { localStorage.setItem('wishlist_custom_config', JSON.stringify(data)); } catch(e) {}
         const root = document.documentElement;
         root.style.setProperty('--wishlist-page-btn-bg', data.wishlistPageBtnBgColor);
         root.style.setProperty('--wishlist-page-btn-text', data.wishlistPageBtnTextColor);
@@ -188,8 +197,15 @@
         const localWishlistData = JSON.parse(localStorage.getItem('shopify_wishlist_data'));
         const localWishlist = JSON.parse(localStorage.getItem(WISHLIST_KEY)) || [];
         
-        if (localWishlistData && localWishlistData.length > 0 && localWishlistData.length === localWishlist.length) {
-          // If we have cached full data and it matches the number of saved IDs, render it immediately!
+        // Strict cache validation: Ensure cached items possess full variant details
+        const isValidCache = localWishlistData && 
+          Array.isArray(localWishlistData) && 
+          localWishlistData.length > 0 && 
+          localWishlistData.length === localWishlist.length && 
+          localWishlistData.every(item => item && item.variantItem && item.variantItem.product_title && item.variantItem.product_handle);
+
+        if (isValidCache) {
+          // If we have complete cached data, render it immediately!
           renderWishlist(localWishlistData);
         } else if (localWishlist.length > 0) {
            const title = getTranslation('page_title', customConfig.wishlistPageTitle || 'My Wishlist');
@@ -217,7 +233,7 @@
            if (shareBtn) shareBtn.addEventListener('click', window.handleShare);
         }
       } catch (e) {}
-    }
+     }
 
     const sid = getSessionId();
     let cartData = { items: [] };
