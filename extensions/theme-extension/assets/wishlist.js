@@ -76,6 +76,25 @@
     return customVal;
   }
 
+  function updateHeaderCartCount(count) {
+    const itemCount = parseInt(count);
+    if (isNaN(itemCount)) return;
+
+    // Update all text elements displaying cart count
+    document.querySelectorAll('.cart-count, [data-cart-count], .cart-count-bubble span:not(.visually-hidden), .header__cart-count, .site-header__cart-count').forEach(el => {
+      el.textContent = itemCount;
+    });
+
+    // Update or toggle visibility of count bubbles
+    document.querySelectorAll('.cart-count-bubble, .cart-count-badge').forEach(bubble => {
+      if (itemCount === 0) {
+        bubble.style.display = 'none';
+      } else {
+        bubble.style.display = '';
+      }
+    });
+  }
+
   // Intercept Cart AJAX requests to keep wishlist buttons in sync with theme cart drawer
   let isSyncing = false;
   async function syncCartState() {
@@ -87,6 +106,10 @@
           const cartData = await cartRes.json();
           currentCartIds = cartData.items.map((item) => item.variant_id.toString());
           
+          if (cartData.item_count !== undefined) {
+              updateHeaderCartCount(cartData.item_count);
+          }
+
           document.querySelectorAll('.wishlist__item').forEach(itemEl => {
               const variantId = itemEl.getAttribute('data-variant-id');
               const btn = itemEl.querySelector('.wishlist__add-to-cart');
@@ -758,11 +781,12 @@ document.addEventListener("DOMContentLoaded", () => {
             
             const target = document.getElementById(`shopify-section-${sectionId}`) ||
                            document.querySelector(`[data-section-id="${sectionId}"]`) ||
-                           (sectionId !== 'header' && document.getElementById(sectionId));
+                           (sectionId !== 'header' && document.getElementById(sectionId)) ||
+                           document.querySelector(`.${sectionId}`);
 
             if (target) {
               const doc = new DOMParser().parseFromString(html, 'text/html');
-              const matchInDoc = doc.getElementById(target.id) || doc.querySelector(`#${sectionId}`);
+              const matchInDoc = doc.getElementById(target.id) || doc.querySelector(`#${sectionId}`) || doc.body.firstElementChild;
               if (matchInDoc) {
                 target.innerHTML = matchInDoc.innerHTML;
               } else if (doc.body.innerHTML) {
@@ -774,9 +798,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // 2. Update Cart Count Badges safely
         if (parsedState.item_count !== undefined) {
-          document.querySelectorAll('.cart-count, [data-cart-count], .cart-count-bubble, .header__cart-count').forEach(el => {
-            el.textContent = parsedState.item_count;
-          });
+          updateHeaderCartCount(parsedState.item_count);
         }
 
         // 3. Trigger native cartComponent render if available
