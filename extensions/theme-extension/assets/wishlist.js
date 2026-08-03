@@ -388,9 +388,18 @@
                   const variant = productData.variants?.find(v => v.id.toString() === item.variantId.toString());
                   if (variant) {
                     item.price = variant.price; // Base variant price in cents
+                    if (variant.compare_at_price) item.compare_at_price = variant.compare_at_price;
                     item.available = variant.available;
                   } else if (productData.price && !item.price) {
                     item.price = productData.price;
+                    if (productData.compare_at_price) item.compare_at_price = productData.compare_at_price;
+                  }
+
+                  // Check if product has tag 'Sale' (case-insensitive)
+                  if (Array.isArray(productData.tags)) {
+                    item.hasSaleTag = productData.tags.some(t => t && t.toString().trim().toLowerCase() === 'sale');
+                  } else if (typeof productData.tags === 'string') {
+                    item.hasSaleTag = productData.tags.split(',').some(t => t && t.toString().trim().toLowerCase() === 'sale');
                   }
                 } catch(e) { console.warn("Failed to parse .js JSON for", handle, e); }
               }
@@ -647,7 +656,18 @@ document.addEventListener("DOMContentLoaded", () => {
           
           const compareAtPrice = item.compare_at_price !== undefined ? item.compare_at_price : data.compare_at_price;
           const price = item.price !== undefined ? item.price : data.price;
-          const isOnSale = compareAtPrice && parseFloat(compareAtPrice) > parseFloat(price);
+          const isDiscounted = compareAtPrice && parseFloat(compareAtPrice) > parseFloat(price);
+
+          let hasSaleTag = item.hasSaleTag;
+          if (hasSaleTag === undefined) {
+            const rawTags = data.tags || item.tags;
+            if (Array.isArray(rawTags)) {
+              hasSaleTag = rawTags.some(t => t && t.toString().trim().toLowerCase() === 'sale');
+            } else if (typeof rawTags === 'string') {
+              hasSaleTag = rawTags.split(',').some(t => t && t.toString().trim().toLowerCase() === 'sale');
+            }
+          }
+          const showSaleBadge = !!hasSaleTag;
 
           const btnAdded = getTranslation('added_btn_label', customConfig.wishlistPageAddedBtnLabel);
           const btnLabel = getTranslation('btn_label', customConfig.wishlistPageBtnLabel);
@@ -691,14 +711,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                             </button>
                             <div class="wishlist__image-wrapper">
-                                ${isOnSale ? '<span class="wishlist__sale-badge">ON SALE</span>' : ''}
+                                ${showSaleBadge ? '<span class="wishlist__sale-badge">ON SALE</span>' : ''}
                                 <img src="${imgSrc}" class="wishlist__image" alt="${data.product_title}" loading="lazy">
                             </div>
                             <div class="wishlist__content">
                                 <a href="/products/${data.product_handle}" class="wishlist__title">${data.product_title}</a>
                                 <p class="wishlist__variant-title">${data.title !== "Default Title" ? data.title : ""}</p>
                                 <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">
-                                    ${(customConfig.storeType === 'wholesale' && customConfig.hidePriceGuest && !CUSTOMER_ID) ? '' : (item.price_html_override ? item.price_html_override : `<div class="wishlist__price"><span class="wishlist__price--current">${formatPrice(price)}</span>${isOnSale ? `<s class="wishlist__price--compare" style="margin-left: 8px; color: #888; text-decoration: line-through; font-size: 0.9em;">${formatPrice(compareAtPrice)}</s>` : ''}</div>`)}
+                                    ${(customConfig.storeType === 'wholesale' && customConfig.hidePriceGuest && !CUSTOMER_ID) ? '' : (item.price_html_override ? item.price_html_override : `<div class="wishlist__price"><span class="wishlist__price--current">${formatPrice(price)}</span>${isDiscounted ? `<s class="wishlist__price--compare" style="margin-left: 8px; color: #888; text-decoration: line-through; font-size: 0.9em;">${formatPrice(compareAtPrice)}</s>` : ''}</div>`)}
                                 </div>
                                 ${buttonHtml}
                             </div>
