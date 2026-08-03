@@ -867,58 +867,69 @@ document.addEventListener("DOMContentLoaded", () => {
           });
         }
 
-        // 2. Update Cart Count Badges safely
+        // 2. Always update local cart IDs and Header Cart Count Badges
+        if (parsedState.items) {
+          currentCartIds = parsedState.items.map(item => item.variant_id.toString());
+        }
         if (parsedState.item_count !== undefined) {
           updateHeaderCartCount(parsedState.item_count);
         }
 
-        // 3. Trigger native cartComponent render if available
+        // 3. Handle empty state toggling for Web Components & theme drawers
+        const drawers = document.querySelectorAll('cart-drawer, #cart-drawer, #CartDrawer, .drawer--cart, .cart-drawer, #cart-notification, cart-notification');
+        drawers.forEach(drawer => {
+          if (parsedState.item_count === 0) {
+            drawer.classList.add('is-empty');
+          } else {
+            drawer.classList.remove('is-empty');
+          }
+        });
+
+        // 4. Trigger native cartComponent render if available
         if (cartComponent && typeof cartComponent.renderContents === 'function') {
-            if (!isInCart && cartComponent.classList.contains('is-empty')) {
-                cartComponent.classList.remove('is-empty');
-            }
             try {
                 cartComponent.renderContents(parsedState);
             } catch(e) { console.error("renderContents Error:", e); }
-
-            if (parsedState.item_count === 0) {
-                const drawer = document.querySelector('cart-drawer') || document.querySelector('.cart-drawer');
-                if (drawer) drawer.classList.add('is-empty');
-                const drawerItems = document.querySelector('cart-drawer-items');
-                if (drawerItems) drawerItems.classList.add('is-empty');
-            }
         }
 
-        // 4. Open Cart Drawer natively when adding item to cart (No page reloads, No body scroll locking)
+        // 5. ALWAYS dispatch cart events so theme drawers & badges update on both ADD and REMOVE
+        try {
+            document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true, detail: { cart: parsedState } }));
+            document.dispatchEvent(new CustomEvent('cart:updated', { bubbles: true, detail: { cart: parsedState } }));
+            document.dispatchEvent(new CustomEvent('cart:change', { bubbles: true, detail: { cart: parsedState } }));
+            document.body.dispatchEvent(new CustomEvent('afterCartLoad.liquidAjaxCart', { detail: { cart: parsedState } }));
+        } catch(e) {}
+
+        // Schedule background syncCartState to guarantee 100% accurate button & count states
+        setTimeout(syncCartState, 200);
+        setTimeout(syncCartState, 800);
+
+        // 6. Open Cart Drawer ONLY when adding item to cart
         if (!isInCart) {
-            // A. Try native .open() method on cartComponent or drawer
             let openedNatively = false;
             if (cartComponent && typeof cartComponent.open === 'function') {
                 try { cartComponent.open(btn); openedNatively = true; } catch(e) {}
             }
             
-            const drawer = document.querySelector('cart-drawer, #cart-drawer, #CartDrawer, .drawer--cart, .cart-drawer, #cart-notification, cart-notification');
-            if (drawer) {
-                drawer.classList.remove('is-empty');
-                if (!openedNatively && typeof drawer.open === 'function') {
-                    try { drawer.open(btn); openedNatively = true; } catch(e) {}
+            if (drawers.length > 0 && !openedNatively) {
+                drawers.forEach(drawer => {
+                    if (typeof drawer.open === 'function') {
+                        try { drawer.open(btn); openedNatively = true; } catch(e) {}
+                    }
+                });
+            }
+
+            if (!openedNatively) {
+                const cartTrigger = document.querySelector('a[href*="/cart"], button[aria-controls*="cart"], button[aria-controls*="Cart"], .header__icon--cart, .site-header__cart, [data-cart-drawer-toggle], .cart-link, .js-drawer-open-right');
+                if (cartTrigger) {
+                    try { cartTrigger.click(); } catch(e) {}
                 }
             }
 
-            // B. Trigger theme's native cart icon click to open drawer safely (without polluting body styles)
-            const cartTrigger = document.querySelector('a[href*="/cart"], button[aria-controls*="cart"], button[aria-controls*="Cart"], .header__icon--cart, .site-header__cart, [data-cart-drawer-toggle], .cart-link, .js-drawer-open-right');
-            if (cartTrigger) {
-                try { cartTrigger.click(); } catch(e) {}
-            }
-
-            // C. Dispatch common cart events for theme JS listeners
             try {
                 document.dispatchEvent(new CustomEvent('cart:open', { bubbles: true, detail: { cart: parsedState, open: true } }));
                 document.dispatchEvent(new CustomEvent('cart-drawer:open', { bubbles: true }));
                 document.dispatchEvent(new CustomEvent('theme:cart:open', { bubbles: true }));
-                document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true, detail: { open: true, cart: parsedState } }));
-                document.dispatchEvent(new CustomEvent('cart:updated', { bubbles: true, detail: { cart: parsedState } }));
-                document.body.dispatchEvent(new CustomEvent('afterCartLoad.liquidAjaxCart', { detail: { cart: parsedState } }));
             } catch(e) {}
         }
       } else {
