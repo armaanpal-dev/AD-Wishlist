@@ -29,11 +29,38 @@
     shopNowBtnTextColor: "#ffffff"
   };
 
+  function applyCustomizationProperties(data) {
+    if (!data) return;
+    const root = document.documentElement;
+    if (data.wishlistPageBtnBgColor) root.style.setProperty('--wishlist-page-btn-bg', data.wishlistPageBtnBgColor);
+    if (data.wishlistPageBtnTextColor) root.style.setProperty('--wishlist-page-btn-text', data.wishlistPageBtnTextColor);
+    if (data.wishlistPageAddedBtnBgColor) root.style.setProperty('--wishlist-page-added-bg', data.wishlistPageAddedBtnBgColor);
+    if (data.wishlistPageRemoveIconColor) root.style.setProperty('--wishlist-page-remove-color', data.wishlistPageRemoveIconColor);
+    if (data.shareBtnBgColor) root.style.setProperty('--wishlist-share-bg', data.shareBtnBgColor);
+    if (data.shareBtnIconColor) root.style.setProperty('--wishlist-share-icon', data.shareBtnIconColor);
+    
+    const pos = data.shareBtnPosition || 'bottom-right';
+    const offsetX = (data.shareBtnOffsetX !== undefined ? data.shareBtnOffsetX : 30) + 'px';
+    const offsetY = (data.shareBtnOffsetY !== undefined ? data.shareBtnOffsetY : 30) + 'px';
+    
+    if (pos.includes('top')) { root.style.setProperty('--wishlist-share-top', offsetY); root.style.setProperty('--wishlist-share-bottom', 'auto'); }
+    else { root.style.setProperty('--wishlist-share-bottom', offsetY); root.style.setProperty('--wishlist-share-top', 'auto'); }
+    
+    if (pos.includes('left')) { root.style.setProperty('--wishlist-share-left', offsetX); root.style.setProperty('--wishlist-share-right', 'auto'); }
+    else { root.style.setProperty('--wishlist-share-right', offsetX); root.style.setProperty('--wishlist-share-left', 'auto'); }
+    root.style.setProperty('--wishlist-page-font', data.wishlistPageFont || 'inherit');
+    root.style.setProperty('--grid-mobile', data.productCardGridMobile || 2);
+    root.style.setProperty('--grid-tablet', data.productCardGridTablet || 3);
+    root.style.setProperty('--grid-desktop', data.productCardGridDesktop || 4);
+    root.style.setProperty('--grid-gap', (data.productCardGridGap || 5) + 'px');
+  }
+
   // Instant hydration of customConfig from localStorage
   try {
     const cachedCfg = localStorage.getItem('wishlist_custom_config');
     if (cachedCfg) {
       customConfig = Object.assign({}, customConfig, JSON.parse(cachedCfg));
+      applyCustomizationProperties(customConfig);
     }
   } catch(e) {}
 
@@ -150,28 +177,7 @@
       if (data.id) {
         customConfig = data;
         try { localStorage.setItem('wishlist_custom_config', JSON.stringify(data)); } catch(e) {}
-        const root = document.documentElement;
-        root.style.setProperty('--wishlist-page-btn-bg', data.wishlistPageBtnBgColor);
-        root.style.setProperty('--wishlist-page-btn-text', data.wishlistPageBtnTextColor);
-        root.style.setProperty('--wishlist-page-added-bg', data.wishlistPageAddedBtnBgColor);
-        root.style.setProperty('--wishlist-page-remove-color', data.wishlistPageRemoveIconColor);
-        root.style.setProperty('--wishlist-share-bg', data.shareBtnBgColor);
-        root.style.setProperty('--wishlist-share-icon', data.shareBtnIconColor);
-        
-        const pos = data.shareBtnPosition || 'bottom-right';
-        const offsetX = (data.shareBtnOffsetX !== undefined ? data.shareBtnOffsetX : 30) + 'px';
-        const offsetY = (data.shareBtnOffsetY !== undefined ? data.shareBtnOffsetY : 30) + 'px';
-        
-        if (pos.includes('top')) { root.style.setProperty('--wishlist-share-top', offsetY); root.style.setProperty('--wishlist-share-bottom', 'auto'); }
-        else { root.style.setProperty('--wishlist-share-bottom', offsetY); root.style.setProperty('--wishlist-share-top', 'auto'); }
-        
-        if (pos.includes('left')) { root.style.setProperty('--wishlist-share-left', offsetX); root.style.setProperty('--wishlist-share-right', 'auto'); }
-        else { root.style.setProperty('--wishlist-share-right', offsetX); root.style.setProperty('--wishlist-share-left', 'auto'); }
-        root.style.setProperty('--wishlist-page-font', data.wishlistPageFont || 'inherit');
-        root.style.setProperty('--grid-mobile', data.productCardGridMobile || 2);
-        root.style.setProperty('--grid-tablet', data.productCardGridTablet || 3);
-        root.style.setProperty('--grid-desktop', data.productCardGridDesktop || 4);
-        root.style.setProperty('--grid-gap', (data.productCardGridGap || 5) + 'px');
+        applyCustomizationProperties(data);
       }
     } catch (err) { console.error("Customization Fetch Error:", err); }
   }
@@ -215,7 +221,7 @@
                   <h1 class="wishlist__title-page" style=" padding-right: 50px;">${title}</h1>
                   ${getShareButtonHtml()}
               </header>
-              <div class="wishlist__grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px;">
+              <div class="wishlist__grid" style="--wishlist-card-border-color: ${customConfig.productCardBorderColor || '#e8e8e8'}; --wishlist-card-border-style: ${customConfig.productCardBorderStyle || 'solid'}; --wishlist-card-border-width: ${customConfig.productCardBorderWidth !== undefined ? customConfig.productCardBorderWidth : 1}px; --wishlist-card-border-radius: ${customConfig.productCardBorderRadius !== undefined ? customConfig.productCardBorderRadius : 8}px;">
                   ${Array(localWishlist.length).fill(`
                   <div class="skel-card">
                       <div class="skel-img">&nbsp;</div>
