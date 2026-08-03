@@ -80,17 +80,66 @@
     const itemCount = parseInt(count);
     if (isNaN(itemCount)) return;
 
-    // Update all text elements displaying cart count
-    document.querySelectorAll('.cart-count, [data-cart-count], .cart-count-bubble span:not(.visually-hidden), .header__cart-count, .site-header__cart-count').forEach(el => {
+    // Expand selectors to catch all standard, custom, and Web Component theme cart badge elements
+    const countSelectors = [
+      '.cart-count',
+      '[data-cart-count]',
+      '.cart-count-bubble span:not(.visually-hidden)',
+      '.cart-count-bubble',
+      '.header__cart-count',
+      '.site-header__cart-count',
+      '.cart-link__bubble',
+      '.cart-bubble',
+      '.cart-badge',
+      '.cart-icon-bubble span:not(.visually-hidden)',
+      'a[href*="/cart"] span',
+      'a[href*="/cart"] [class*="count"]',
+      'a[href*="/cart"] [class*="bubble"]',
+      'a[href*="/cart"] [class*="badge"]',
+      'button[aria-controls*="cart"] span',
+      'button[aria-controls*="Cart"] span',
+      '.header__icon--cart span',
+      '.site-header__cart span'
+    ];
+
+    document.querySelectorAll(countSelectors.join(', ')).forEach(el => {
+      if (el.classList.contains('visually-hidden') || el.classList.contains('sr-only')) {
+        el.textContent = `${itemCount} item${itemCount === 1 ? '' : 's'}`;
+        return;
+      }
       el.textContent = itemCount;
     });
 
-    // Update or toggle visibility of count bubbles
-    document.querySelectorAll('.cart-count-bubble, .cart-count-badge').forEach(bubble => {
+    // Update or toggle visibility of count bubbles and parent badge wrappers
+    const bubbleSelectors = [
+      '.cart-count-bubble',
+      '.cart-count-badge',
+      '.cart-bubble',
+      '.cart-badge',
+      '.cart-link__bubble',
+      '[data-cart-count-bubble]'
+    ];
+    document.querySelectorAll(bubbleSelectors.join(', ')).forEach(bubble => {
       if (itemCount === 0) {
         bubble.style.display = 'none';
+        bubble.classList.add('is-empty', 'hidden', 'hide');
       } else {
         bubble.style.display = '';
+        bubble.classList.remove('is-empty', 'hidden', 'hide');
+      }
+    });
+
+    // Toggle parent badge containers inside cart icons if present
+    document.querySelectorAll('a[href*="/cart"], button[aria-controls*="cart"], button[aria-controls*="Cart"], .header__icon--cart').forEach(parent => {
+      const badge = parent.querySelector('.cart-count-bubble, .cart-bubble, .cart-badge, [class*="bubble"], [class*="badge"], [class*="count"]');
+      if (badge) {
+        if (itemCount === 0) {
+          badge.style.display = 'none';
+          badge.classList.add('is-empty', 'hidden', 'hide');
+        } else {
+          badge.style.display = '';
+          badge.classList.remove('is-empty', 'hidden', 'hide');
+        }
       }
     });
   }
@@ -127,7 +176,7 @@
       setTimeout(() => isSyncing = false, 500);
   }
 
-  // Fallback: Mutation Observer for Cart Drawer DOM changes
+  // Fallback: Mutation Observer & Global Click Listener for Cart Drawer actions
   function observeCartDOM() {
       const drawer = document.querySelector('cart-drawer, #CartDrawer, .drawer, .cart-drawer, #cart-notification');
       if (drawer && !window.wishlistCartObserved) {
@@ -135,15 +184,32 @@
           const observer = new MutationObserver((mutations) => {
               let shouldSync = false;
               for (const m of mutations) {
-                  if (m.type === 'childList' && m.removedNodes.length > 0) shouldSync = true;
+                  if ((m.type === 'childList' && (m.removedNodes.length > 0 || m.addedNodes.length > 0)) || m.type === 'attributes') {
+                      shouldSync = true;
+                  }
               }
-              if (shouldSync) setTimeout(syncCartState, 600);
+              if (shouldSync) setTimeout(syncCartState, 400);
           });
-          observer.observe(drawer, { childList: true, subtree: true });
+          observer.observe(drawer, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open'] });
       }
   }
   document.addEventListener('DOMContentLoaded', observeCartDOM);
   setTimeout(observeCartDOM, 2000); // Check again after 2s in case it was injected late
+
+  // Global click listener for drawer links (e.g. <a href="/cart/change?id=...&quantity=0">Remove</a>)
+  document.addEventListener('click', function(e) {
+      const target = e.target.closest('a, button, [role="button"], .line-item__remove-link');
+      if (!target) return;
+      
+      const href = target.getAttribute('href') || '';
+      const action = target.getAttribute('formaction') || '';
+      const isCartAction = href.includes('/cart') || action.includes('/cart') || target.closest('cart-drawer, .cart-drawer, #CartDrawer, #cart-drawer');
+      
+      if (isCartAction) {
+          setTimeout(syncCartState, 500);
+          setTimeout(syncCartState, 1500);
+      }
+  });
 
   // Intercept Fetch
   if (!window.wishlistFetchIntercepted) {
@@ -578,6 +644,10 @@ document.addEventListener("DOMContentLoaded", () => {
             item.variantId.toString(),
           );
           const isAvailable = item.available !== undefined ? item.available : data.available !== false;
+          
+          const compareAtPrice = item.compare_at_price !== undefined ? item.compare_at_price : data.compare_at_price;
+          const price = item.price !== undefined ? item.price : data.price;
+          const isOnSale = compareAtPrice && parseFloat(compareAtPrice) > parseFloat(price);
 
           const btnAdded = getTranslation('added_btn_label', customConfig.wishlistPageAddedBtnLabel);
           const btnLabel = getTranslation('btn_label', customConfig.wishlistPageBtnLabel);
@@ -621,13 +691,14 @@ document.addEventListener("DOMContentLoaded", () => {
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                             </button>
                             <div class="wishlist__image-wrapper">
+                                ${isOnSale ? '<span class="wishlist__sale-badge">ON SALE</span>' : ''}
                                 <img src="${imgSrc}" class="wishlist__image" alt="${data.product_title}" loading="lazy">
                             </div>
                             <div class="wishlist__content">
                                 <a href="/products/${data.product_handle}" class="wishlist__title">${data.product_title}</a>
                                 <p class="wishlist__variant-title">${data.title !== "Default Title" ? data.title : ""}</p>
                                 <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">
-                                    ${(customConfig.storeType === 'wholesale' && customConfig.hidePriceGuest && !CUSTOMER_ID) ? '' : (item.price_html_override ? item.price_html_override : `<div class="wishlist__price">${formatPrice(item.price || data.price)}</div>`)}
+                                    ${(customConfig.storeType === 'wholesale' && customConfig.hidePriceGuest && !CUSTOMER_ID) ? '' : (item.price_html_override ? item.price_html_override : `<div class="wishlist__price"><span class="wishlist__price--current">${formatPrice(price)}</span>${isOnSale ? `<s class="wishlist__price--compare" style="margin-left: 8px; color: #888; text-decoration: line-through; font-size: 0.9em;">${formatPrice(compareAtPrice)}</s>` : ''}</div>`)}
                                 </div>
                                 ${buttonHtml}
                             </div>

@@ -53,6 +53,23 @@
   object-fit: cover;
 }
 
+.wishlist__sale-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: #e62e04;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-radius: 2px;
+  z-index: 2;
+  pointer-events: none;
+  line-height: 1;
+}
+
 .wishlist__remove-btn {
   position: absolute;
   top: 4px;
