@@ -352,27 +352,61 @@
         } catch (err) { console.error("Wishlist Sync Error:", err); }
       };
 
+      const getCurrentlySelectedVariantId = (handle, el) => {
+        if (!handle) return null;
+
+        const isModal = el && el.closest('dialog, .modal, quick-add-modal, [role="dialog"], .fancybox-inner, .mfp-content, .t4s-mfp-content, .drawer');
+
+        // 1. If inside a form or modal container, check variant input/select first
+        const form = (el && el.closest('form, product-form, .product-single, .shopify-section-main-product, dialog, .modal, quick-add-modal, [role="dialog"], .fancybox-inner, .mfp-content, .t4s-mfp-content, .drawer')) || document.querySelector('form[action*="/cart/add"], product-form');
+        if (form) {
+          const checkedRadio = form.querySelector('input[name="id"]:checked, input[type="radio"][name*="option"]:checked');
+          if (checkedRadio && checkedRadio.value) return checkedRadio.value.toString();
+
+          const idInput = form.querySelector('select[name="id"], input[name="id"]:not([type="radio"]):not([name*="[id]"]), input[name="id"][type="hidden"], select.single-option-selector');
+          if (idInput && idInput.value) return idInput.value.toString();
+        }
+
+        // 2. Check URL ?variant= query parameter if on main product page (not inside modal)
+        if (!isModal) {
+          const urlParams = new URLSearchParams(window.location.search);
+          const urlVariant = urlParams.get('variant');
+          if (urlVariant && window.location.pathname.includes('/products/')) {
+            return urlVariant.toString();
+          }
+        }
+
+        // 3. Fallback to pageDataMap
+        const variantData = window.pageDataMap[handle];
+        return variantData ? variantData.id.toString() : null;
+      };
+
       const updateUI = () => {
         const wishlist = getWishlist();
         const wishlistHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || [];
 
         document.querySelectorAll('.wishlist-btn-container, .wishlist-product-page-btn, .header__icon--wishlist').forEach((el) => {
-          // Cards use productHandle, but we sync by variantId. 
-          // Let's resolve the variantId from the handle if needed.
           const handle = el.getAttribute('data-product-id');
-          const variantData = window.pageDataMap[handle];
-          const variantId = variantData ? variantData.id.toString() : handle;
+          const isPdpBtn = el.classList.contains('wishlist-product-page-btn');
+          
+          let currentVariantId = null;
+          if (isPdpBtn) {
+            currentVariantId = getCurrentlySelectedVariantId(handle, el);
+          } else {
+            const variantData = window.pageDataMap[handle];
+            currentVariantId = variantData ? variantData.id.toString() : handle;
+          }
           
           let isActive = false;
-          if (el.classList.contains('wishlist-product-page-btn')) {
-            isActive = wishlist.includes(variantId);
+          if (isPdpBtn && currentVariantId) {
+            // For PDP button, strictly check if the CURRENTLY SELECTED variant ID is in wishlist!
+            isActive = wishlist.includes(currentVariantId.toString());
           } else {
-            isActive = wishlist.includes(variantId) || wishlistHandles.includes(handle);
+            isActive = (currentVariantId && wishlist.includes(currentVariantId.toString())) || wishlistHandles.includes(handle);
           }
+
           if (handle) {
             el.classList.toggle('is-active', isActive);
-            // Color logic is handled by CSS classes (.is-active) now
-            // Update Text
             const text = el.querySelector('.wishlist-text');
             if (text) {
               const pdpBtnAdded = getTranslation('pdp_btn_added', customConfig.pdpBtnAddedLabel);
@@ -795,5 +829,30 @@
       window.addEventListener('wishlist:changed', updateUI);
       document.addEventListener('wishlist:changed', updateUI);
       document.addEventListener('wishlist:updated', updateUI);
+
+      // Listen for size/variant swatch changes on PDP
+      document.addEventListener('change', (e) => {
+        if (e.target && e.target.closest('form, product-form, .product-single, .shopify-section-main-product, variant-selects, variant-radios')) {
+          setTimeout(updateUI, 30);
+          setTimeout(updateUI, 150);
+        }
+      });
+
+      // Intercept URL changes (pushState / replaceState when swatches change URL ?variant=)
+      if (!window.wishlistHistoryIntercepted) {
+        window.wishlistHistoryIntercepted = true;
+        const origPush = history.pushState;
+        const origReplace = history.replaceState;
+        history.pushState = function() {
+          origPush.apply(this, arguments);
+          setTimeout(updateUI, 30);
+          setTimeout(updateUI, 150);
+        };
+        history.replaceState = function() {
+          origReplace.apply(this, arguments);
+          setTimeout(updateUI, 30);
+          setTimeout(updateUI, 150);
+        };
+      }
     })();
 </script>
