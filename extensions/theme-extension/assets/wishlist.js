@@ -8,7 +8,45 @@
     "";
   const CUSTOMER_ID = window.wishlist_customer_id || null;
 
-  const getSessionId = () => localStorage.getItem(SESSION_KEY);
+  const LAST_CUSTOMER_KEY = "wishlist_last_customer_id";
+
+  const getSessionId = () => {
+    let sid = localStorage.getItem(SESSION_KEY);
+    if (!sid) {
+      sid = "guest_" + Math.random().toString(36).substr(2, 9) + Date.now();
+      localStorage.setItem(SESSION_KEY, sid);
+    }
+    return sid;
+  };
+
+  const checkCustomerSession = () => {
+    const lastCustomerId = localStorage.getItem(LAST_CUSTOMER_KEY);
+    const currentCustId = CUSTOMER_ID ? CUSTOMER_ID.toString() : "";
+
+    // Case A: Customer Logged Out
+    if (lastCustomerId && !currentCustId) {
+      console.log("[Wishlist] Customer Logout Detected! Clearing session & storage.");
+      localStorage.removeItem(WISHLIST_KEY);
+      localStorage.removeItem(WISHLIST_KEY + "_handles");
+      localStorage.removeItem("shopify_wishlist_data");
+      localStorage.removeItem(LAST_CUSTOMER_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      return getSessionId();
+    }
+    // Case B: Customer Switched
+    else if (currentCustId && lastCustomerId && lastCustomerId !== currentCustId) {
+      console.log("[Wishlist] Customer Switch Detected! Clearing previous cached items.");
+      localStorage.removeItem(WISHLIST_KEY);
+      localStorage.removeItem(WISHLIST_KEY + "_handles");
+      localStorage.removeItem("shopify_wishlist_data");
+      localStorage.setItem(LAST_CUSTOMER_KEY, currentCustId);
+    }
+    // Case C: Customer Logged In
+    else if (currentCustId) {
+      localStorage.setItem(LAST_CUSTOMER_KEY, currentCustId);
+    }
+    return getSessionId();
+  };
 
   let currentCartIds = [];
   let currentWishlistId = null;
@@ -447,7 +485,7 @@
       } catch (e) {}
     }
 
-    const sid = getSessionId();
+    const sid = checkCustomerSession();
     let cartData = { items: [] };
     let data = { items: [] };
 

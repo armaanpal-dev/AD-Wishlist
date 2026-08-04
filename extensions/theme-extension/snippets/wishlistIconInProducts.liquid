@@ -172,7 +172,9 @@
       const WISHLIST_PAGE_HANDLE = 'wishlist';
       const APP_URL = 'https://wishlistgrowth.webvory.com';
 
-      // --- Session Management ---
+      // --- Session Management & Logout Detection ---
+      const LAST_CUSTOMER_KEY = 'wishlist_last_customer_id';
+
       const getSessionId = () => {
         let sid = localStorage.getItem(SESSION_KEY);
         if (!sid) {
@@ -180,6 +182,38 @@
           localStorage.setItem(SESSION_KEY, sid);
         }
         return sid;
+      };
+
+      const checkCustomerSession = () => {
+        const lastCustomerId = localStorage.getItem(LAST_CUSTOMER_KEY);
+        const currentCustId = customerId ? customerId.toString() : '';
+
+        // Case A: Customer Logged Out (was logged in, now customerId is empty)
+        if (lastCustomerId && !currentCustId) {
+          console.log('[Wishlist] Customer logout detected! Clearing session and cached data.');
+          localStorage.removeItem(WISHLIST_KEY);
+          localStorage.removeItem(WISHLIST_KEY + '_handles');
+          localStorage.removeItem('shopify_wishlist_data');
+          localStorage.removeItem(LAST_CUSTOMER_KEY);
+          localStorage.removeItem(SESSION_KEY); // Generate fresh session for new guest
+          const newGuestSid = getSessionId();
+          updateUI();
+          return newGuestSid;
+        } 
+        // Case B: Logged in customer changed (different account)
+        else if (currentCustId && lastCustomerId && lastCustomerId !== currentCustId) {
+          console.log('[Wishlist] Customer switch detected! Clearing cached data.');
+          localStorage.removeItem(WISHLIST_KEY);
+          localStorage.removeItem(WISHLIST_KEY + '_handles');
+          localStorage.removeItem('shopify_wishlist_data');
+          localStorage.setItem(LAST_CUSTOMER_KEY, currentCustId);
+          updateUI();
+        }
+        // Case C: Customer logged in
+        else if (currentCustId) {
+          localStorage.setItem(LAST_CUSTOMER_KEY, currentCustId);
+        }
+        return getSessionId();
       };
 
       // --- Customization Data ---
@@ -229,17 +263,18 @@
           if (data.id) {
             customConfig = data;
             const root = document.documentElement;
-            root.style.setProperty('--wishlist-card-icon-color', data.cardIconColor);
-            root.style.setProperty('--wishlist-header-icon-color', data.headerIconColor);
-            root.style.setProperty('--wishlist-header-count-bg', data.headerCountBgColor);
-            root.style.setProperty('--wishlist-header-count-text', data.headerCountTextColor);
-            root.style.setProperty('--wishlist-pdp-btn-bg', data.pdpBtnBgColor);
-            root.style.setProperty('--wishlist-pdp-btn-text', data.pdpBtnTextColor);
+            if (data.cardIconColor) root.style.setProperty('--wishlist-card-icon-color', data.cardIconColor);
+            if (data.headerIconColor) root.style.setProperty('--wishlist-header-icon-color', data.headerIconColor);
+            if (data.headerCountBgColor) root.style.setProperty('--wishlist-header-count-bg', data.headerCountBgColor);
+            if (data.headerCountTextColor) root.style.setProperty('--wishlist-header-count-text', data.headerCountTextColor);
+            if (data.pdpBtnBgColor) root.style.setProperty('--wishlist-pdp-btn-bg', data.pdpBtnBgColor);
+            if (data.pdpBtnTextColor) root.style.setProperty('--wishlist-pdp-btn-text', data.pdpBtnTextColor);
             if (data.pdpBtnIconColor) root.style.setProperty('--wishlist-pdp-btn-icon', data.pdpBtnIconColor);
             if (data.headerCountOffsetX !== undefined) root.style.setProperty('--wishlist-header-count-x', data.headerCountOffsetX + 'px');
             if (data.headerCountOffsetY !== undefined) root.style.setProperty('--wishlist-header-count-y', data.headerCountOffsetY + 'px');
-            
-            localStorage.setItem('wishlist_custom_config', JSON.stringify(data));
+            try {
+              localStorage.setItem('wishlist_custom_config', JSON.stringify(data));
+            } catch(e) {}
             
             // Re-apply position styles if they change
             document.querySelectorAll('.wishlist-btn-container').forEach(el => {
@@ -303,7 +338,7 @@
         const exceeded = await checkPlanStatus();
         if (exceeded) return;
 
-        const sid = getSessionId();
+        const sid = checkCustomerSession();
         try {
           const res = await fetch(`${APP_URL}/api/wishlist?shop=${getMyshopifyDomain}&customerId=${customerId || ''}&sessionId=${sid}`);
           const data = await res.json();

@@ -125,18 +125,23 @@ export async function loader({ request }) {
   // Sync/Merge Logic for current user
   let wishlist = await syncWishlists(shop, customerId, sessionId);
 
-  // If no sync happened (e.g. no customerId), just find whatever we have
+  // If no sync happened (e.g. guest request), find by customerId or sessionId
   if (!wishlist) {
-    wishlist = await db.wishlist.findFirst({
-      where: {
-        shop,
-        OR: [
-          { customerId: customerId || "null" },
-          { sessionId: sessionId || "null" },
-        ],
-      },
-      include: { items: true },
-    });
+    if (customerId) {
+      wishlist = await db.wishlist.findFirst({
+        where: { shop, customerId },
+        include: { items: true },
+      });
+    } else if (sessionId) {
+      wishlist = await db.wishlist.findFirst({
+        where: {
+          shop,
+          sessionId,
+          OR: [{ customerId: null }, { customerId: "" }],
+        },
+        include: { items: true },
+      });
+    }
   }
 
   return data({ 
@@ -154,16 +159,20 @@ async function syncWishlists(shop, customerId, sessionId) {
   });
 
   const guestWishlist = sessionId ? await db.wishlist.findFirst({
-    where: { shop, sessionId },
+    where: { 
+      shop, 
+      sessionId,
+      OR: [{ customerId: null }, { customerId: "" }]
+    },
     include: { items: true },
   }) : null;
 
   if (guestWishlist) {
     if (!customerWishlist) {
-      // Convert guest wishlist to customer wishlist
+      // Convert guest wishlist to customer wishlist and decouple sessionId
       return await db.wishlist.update({
         where: { id: guestWishlist.id },
-        data: { customerId },
+        data: { customerId, sessionId: null },
         include: { items: true },
       });
     } else if (customerWishlist.id !== guestWishlist.id) {
