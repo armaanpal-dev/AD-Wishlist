@@ -211,3 +211,6 @@ model NotificationHistory {
   @@index([eventId])
   @@index([customerId])
 }
+
+
+

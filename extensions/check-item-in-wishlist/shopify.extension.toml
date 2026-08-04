@@ -1,6 +1,7 @@
 [[extensions]]
 name = "Check Item In Wishlist"
 handle = "check-item-in-wishlist"
+uid = "52cd8744-c30c-521c-5187-c2628927d52fd1ce88ae"
 type = "flow_action"
 description = "Checks if a product item is currently present in the customer's wishlist"
 runtime_url = "/api/flow/check-wishlist"
