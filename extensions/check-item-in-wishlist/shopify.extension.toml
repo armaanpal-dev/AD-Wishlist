@@ -1,0 +1,27 @@
+[[extensions]]
+name = "Check Item In Wishlist"
+handle = "check-item-in-wishlist"
+type = "flow_action"
+description = "Checks if a product item is currently present in the customer's wishlist"
+runtime_url = "/api/flow/check-wishlist"
+
+[[settings.fields]]
+key = "customerId"
+name = "Customer ID"
+description = "Customer ID"
+type = "single_line_text_field"
+required = true
+
+[[settings.fields]]
+key = "variantId"
+name = "Variant ID"
+description = "Variant ID"
+type = "single_line_text_field"
+required = false
+
+[[settings.fields]]
+key = "productId"
+name = "Product ID"
+description = "Product ID"
+type = "single_line_text_field"
+required = false
