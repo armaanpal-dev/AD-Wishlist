@@ -654,72 +654,29 @@
         let currentVariantId = null;
         let productData = null;
 
-        // 1. Check if clicked on a Collection Card with Swatches (URL has variant=)
-        const card = btn.closest('.card-wrapper, .card__inner, .product-card, .grid-view-item, .product-item, .grid-product');
-        if (card) {
-            const link = card.querySelector('a[href*="/products/"][href*="variant="]');
-            if (link) {
-                const v = new URLSearchParams(link.href.split('?')[1]).get('variant');
-                if (v) currentVariantId = v;
-            }
+        // 1. If PDP or Quick View Modal button (.wishlist-product-page-btn), use getCurrentlySelectedVariantId!
+        if (btn.classList.contains('wishlist-product-page-btn')) {
+            currentVariantId = getCurrentlySelectedVariantId(handle, btn);
         }
-        
-        // 2. Check if clicked on Product Page
-        if (!currentVariantId && window.location.pathname.includes('/products/')) {
-            const pageHandle = window.location.pathname.split('/products/')[1]?.split('?')[0];
-            // Only use dynamic selection if this button belongs to the main product on the page
-            if (handle === pageHandle) {
-                // Fetch product data upfront to intelligently check availability
-                try {
-                    const response = await fetch(`/products/${handle}.js`);
-                    productData = await response.json();
-                } catch (err) {}
 
-                const urlParams = new URLSearchParams(window.location.search);
-                currentVariantId = urlParams.get('variant');
-                
-                const isInputActive = (el) => {
-                    if (el.type !== 'hidden' && el.offsetParent !== null) return true;
-                    let parent = el.parentElement;
-                    while (parent && parent.tagName !== 'BODY' && parent !== document) {
-                        const style = window.getComputedStyle(parent);
-                        if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
-                        parent = parent.parentElement;
-                    }
-                    return true;
-                };
-
-                if (!currentVariantId) {
-                    const form = btn.closest('form, product-form') || document;
-                    const bulkInputs = form.querySelectorAll('input[name*="[id]"], [data-variant-id]');
-                    const visibleInputs = Array.from(bulkInputs).filter(isInputActive);
-                    
-                    if (visibleInputs.length > 0) {
-                        const visibleIds = visibleInputs.map(el => el.value || el.getAttribute('data-variant-id'));
-                        
-                        if (productData && productData.variants) {
-                            // Find first available variant among the visible ones
-                            for (const vid of visibleIds) {
-                                const v = productData.variants.find(v => v.id.toString() === vid.toString());
-                                if (v && v.available) {
-                                    currentVariantId = vid;
-                                    break;
-                                }
-                            }
-                        }
-                        
-                        // Fallback to the first one if all are sold out
-                        if (!currentVariantId) {
-                            currentVariantId = visibleIds[0];
-                        }
-                    }
-                    
-                    if (!currentVariantId) {
-                        const idInput = form.querySelector('input[name="id"], select[name="id"], input[name="variant_id"]');
-                        if (idInput) currentVariantId = idInput.value;
-                    }
+        // 2. Check if clicked on a Collection Card with Swatches (outside modal)
+        if (!currentVariantId) {
+            const card = btn.closest('.card-wrapper, .card__inner, .product-card, .grid-view-item, .product-item, .grid-product');
+            const isModalContainer = btn.closest('dialog, .modal, quick-add-modal, [role="dialog"], .fancybox-inner, .mfp-content, .t4s-mfp-content, .drawer');
+            if (card && !isModalContainer) {
+                const link = card.querySelector('a[href*="/products/"][href*="variant="]');
+                if (link) {
+                    const v = new URLSearchParams(link.href.split('?')[1]).get('variant');
+                    if (v) currentVariantId = v;
                 }
             }
+        }
+
+        // 3. Fallback for form input if still unresolved
+        if (!currentVariantId) {
+            const form = btn.closest('form, product-form') || document;
+            const idInput = form.querySelector('select[name="id"], input[name="id"]:not([type="radio"]):not([name*="[id]"]), input[name="id"][type="hidden"]');
+            if (idInput && idInput.value) currentVariantId = idInput.value;
         }
 
         // --- Fetch Missing Data & Update Variant ---
