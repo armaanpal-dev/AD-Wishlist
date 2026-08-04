@@ -6,11 +6,14 @@ description = "Checks if a product item is currently present in the customer's w
 runtime_url = "/api/flow/check-wishlist"
 
 [[settings.fields]]
+type = "customer_reference"
+
+[[settings.fields]]
 key = "customerId"
 name = "Customer ID"
 description = "Customer ID"
 type = "single_line_text_field"
-required = true
+required = false
 
 [[settings.fields]]
 key = "variantId"

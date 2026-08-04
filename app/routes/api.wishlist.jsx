@@ -53,6 +53,46 @@ async function handleShopifyFlowTracking(shop, customerId, handle, payload) {
   }
 }
 
+async function syncCustomerWishlistMetafield(shop, customerId) {
+  if (!customerId) return;
+  try {
+    const { admin } = await unauthenticated.admin(shop);
+    const wishlist = await db.wishlist.findFirst({
+      where: { shop, customerId: String(customerId) },
+      include: { items: true },
+    });
+
+    const variantIds = (wishlist?.items || []).map((i) => String(i.variantId)).join(",");
+
+    const METAFIELD_SET_MUTATION = `
+      mutation metafieldsSet($metafields: [MetafieldsSetInput!]!) {
+        metafieldsSet(metafields: $metafields) {
+          userErrors {
+            field
+            message
+          }
+        }
+      }
+    `;
+
+    await admin.graphql(METAFIELD_SET_MUTATION, {
+      variables: {
+        metafields: [
+          {
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            namespace: "wishlist",
+            key: "variant_ids",
+            type: "single_line_text_field",
+            value: variantIds,
+          },
+        ],
+      },
+    });
+  } catch (e) {
+    console.error("Error syncing customer wishlist metafield:", e);
+  }
+}
+
 export async function loader({ request }) {
   const url = new URL(request.url);
   const shop = url.searchParams.get("shop");
@@ -359,6 +399,8 @@ export async function action({ request }) {
           }
         }
       }
+
+      await syncCustomerWishlistMetafield(shop, customerId);
 
       const updatedWishlist = await db.wishlist.findUnique({
         where: { id: wishlist.id },
