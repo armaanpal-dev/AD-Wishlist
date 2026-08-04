@@ -167,7 +167,7 @@ async function syncWishlists(shop, customerId, sessionId) {
     include: { items: true },
   }) : null;
 
-  if (guestWishlist) {
+  if (guestWishlist && guestWishlist.items && guestWishlist.items.length > 0) {
     if (!customerWishlist) {
       // Convert guest wishlist to customer wishlist and decouple sessionId
       return await db.wishlist.update({
