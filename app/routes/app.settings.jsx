@@ -29,13 +29,17 @@ export const loader = async ({ request }) => {
     limitStatus = await checkPlanLimit(shop);
   }
 
+  const activePlanName = limitStatus?.planName || plan?.planName || "Free";
+  const isFreePlan = activePlanName === "Free";
+
   return {
     ...(settings || { shop }),
-    currentPlan: plan?.planName || "Free",
-    isFreePlan: !plan || plan.planName === "Free",
+    currentPlan: activePlanName,
+    isFreePlan,
     limitStatus,
   };
 };
+
 
 export const action = async ({ request }) => {
   const { session } = await authenticate.admin(request);

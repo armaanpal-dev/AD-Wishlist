@@ -1,11 +1,35 @@
 import db from "../db.server";
 import { PLAN_LIMITS } from "../billingPlanText/planLimits";
 
+// List of stores that get auto full access without requiring billing subscription
+const FULL_ACCESS_STORES = [
+  "thedressoutletuk.myshopify.com",
+  "thedressoutlet.myshopify.com",
+];
+
 /**
  * Calculates the current wishlist usage for a shop based on its plan.
  * @param {string} shop - The shop domain
  */
 export async function checkPlanLimit(shop) {
+  // Check if shop is in full access override list
+  const isFullAccessStore = FULL_ACCESS_STORES.some(
+    (domain) => domain.toLowerCase() === shop?.toLowerCase()
+  );
+
+  if (isFullAccessStore) {
+    return {
+      planName: "VIP Unlimited",
+      limit: 9999999,
+      used: 0,
+      remaining: 9999999,
+      isExceeded: false,
+      type: "monthly",
+      resetDate: null,
+      isVip: true,
+    };
+  }
+
   // 1. Get shop's current plan from DB
   const plan = await db.plan.findUnique({ where: { shop } });
   
@@ -60,3 +84,4 @@ export async function checkPlanLimit(shop) {
     resetDate: plan?.currentPeriodEnd || null,
   };
 }
+
