@@ -19,7 +19,7 @@ export async function checkPlanLimit(shop) {
 
   if (isFullAccessStore) {
     return {
-      planName: "VIP Unlimited",
+      planName: "Pro Monthly",
       limit: 9999999,
       used: 0,
       remaining: 9999999,

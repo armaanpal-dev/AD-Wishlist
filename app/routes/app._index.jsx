@@ -48,8 +48,8 @@ export const loader = async ({ request }) => {
     }
 
     return {
-      currentPlan: dbPlan?.planName || "Free",
-      hasPlan: !!dbPlan,
+      currentPlan: limitStatus?.isVip ? limitStatus.planName : (dbPlan?.planName || "Free"),
+      hasPlan: true,
       shop,
       limitStatus,
     };
@@ -191,6 +191,20 @@ export default function Pricing() {
 
   return (
     <s-page heading="Pricing Plans">
+      {/* ── VIP Store Access Banner ── */}
+      {limitStatus?.isVip && (
+        <s-section>
+          <s-banner
+            heading="🌟 VIP Partner Store — Unlimited Full Access Active"
+            tone="success"
+          >
+            <s-text>
+              This store has been granted complimentary <b>VIP Full Access</b>. All premium features, advanced engagement tools, and unlimited wishlist actions are unlocked with no billing required.
+            </s-text>
+          </s-banner>
+        </s-section>
+      )}
+
       {/* ── Plan Limit Warnings ── */}
       {limitStatus?.isExceeded && (
         <s-section>
