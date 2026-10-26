@@ -3,6 +3,13 @@
 Shopify wishlist app with guest/customer merging, sharing, storefront customization,
 customer account display, analytics, paid plans, Klaviyo events, and Shopify Flow alerts.
 
+For the plain-language project guide, exact files to change for admin/storefront/backend/database
+work, feature flows, tests, deployments, work history, and unresolved issues, see
+[`WORK_LOG.md`](WORK_LOG.md). Future branch pushes are recorded by
+`.github/workflows/update-work-log.yml` once that workflow and its script are pushed.
+Keep the guide's explanatory sections updated alongside feature changes; automatic push
+history does not replace those explanations.
+
 ## Running and checking this project
 
 Configure `DATABASE_URL` for PostgreSQL, `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`,
