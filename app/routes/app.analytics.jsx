@@ -1,3 +1,4 @@
+import { checkPlanLimit } from "../utils/planLimit.server";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
@@ -45,7 +46,7 @@ export const loader = async ({ request }) => {
       const gid = item.variantId.startsWith('gid://') ? item.variantId : `gid://shopify/ProductVariant/${item.variantId}`;
       const response = await admin.graphql(GET_VARIANT_DETAILS, { variables: { id: gid } });
       const { data: { productVariant: variant } } = await response.json();
-      
+
       if (!variant) throw new Error("Variant not found");
 
       return {
@@ -62,7 +63,6 @@ export const loader = async ({ request }) => {
   }));
 
   // 5. Check Limit Status
-  const { checkPlanLimit } = await import("../utils/planLimit.server");
   const limitStatus = await checkPlanLimit(shop);
 
   return {
@@ -70,7 +70,7 @@ export const loader = async ({ request }) => {
       totalWishlists,
       totalItems,
       guestSessions,
-      conversion: totalAdds > 0 ? Math.round((totalPurchases / totalAdds) * 100) : 0 
+      conversion: totalAdds > 0 ? Math.round((totalPurchases / totalAdds) * 100) : 0
     },
     topProducts: enrichedVariants,
     recentActivity,
@@ -86,8 +86,8 @@ export default function Analytics() {
   console.log(limitStatus,"limitStatuslimitStatus")
 
   const statCards = [
-    { 
-      label: "Total Wishlists", 
+    {
+      label: "Total Wishlists",
       value: stats.totalWishlists,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -95,8 +95,8 @@ export default function Analytics() {
         </svg>
       )
     },
-    { 
-      label: "Lifetime Actions", 
+    {
+      label: "Lifetime Actions",
       value: `${limitStatus.used} / ${limitStatus.type === 'lifetime' ? limitStatus.limit : 'Monthly'}`,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -104,8 +104,8 @@ export default function Analytics() {
         </svg>
       )
     },
-    { 
-      label: "Guest Sessions", 
+    {
+      label: "Guest Sessions",
       value: stats.guestSessions,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -116,8 +116,8 @@ export default function Analytics() {
         </svg>
       )
     },
-    { 
-      label: "Conversions", 
+    {
+      label: "Conversions",
       value: `${stats.conversion}%`,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -147,16 +147,16 @@ export default function Analytics() {
           >
             {limitStatus.planName === "Free" ? (
               <s-text>
-                You've reached the lifetime limit of <b>5</b> wishlist actions for the Free plan. 
+                You&#39;ve reached the lifetime limit of <b>{limitStatus.limit}</b> wishlist actions for the Free plan.
                 Wishlist additions on your store are currently paused.
               </s-text>
             ) : (
               <s-text>
-                You've reached your monthly limit of <b>{limitStatus.limit}</b> wishlist actions on the <b>{limitStatus.planName}</b> plan.
+                You&#39;ve reached your monthly limit of <b>{limitStatus.limit}</b> wishlist actions on the <b>{limitStatus.planName}</b> plan.
                 Wishlist additions are paused until your cycle resets on <b>{new Date(limitStatus.resetDate).toLocaleDateString()}</b>.
               </s-text>
             )}
-            
+
             <s-button
               slot="secondary-actions"
               variant="secondary"

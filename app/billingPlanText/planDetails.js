@@ -11,7 +11,8 @@ export function getPlanDetails(planName) {
     [PRO_MONTHLY]:     { price: { amount: 39.00, currencyCode: "USD" }, interval: "EVERY_30_DAYS" },
     [PRO_ANNUAL]:      { price: { amount: 390.00, currencyCode: "USD" }, interval: "ANNUAL" },
   };
-  return plans[planName] || { price: { amount: 15.00, currencyCode: "USD" }, interval: "EVERY_30_DAYS" };
+  if (!Object.hasOwn(plans, planName)) throw new Error("Unknown subscription plan");
+  return plans[planName];
 }
 
 /**

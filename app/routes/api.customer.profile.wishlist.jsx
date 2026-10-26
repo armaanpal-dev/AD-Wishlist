@@ -5,8 +5,10 @@ import { checkPlanLimit } from "../utils/planLimit.server";
 export async function loader({ request }) {
   const { sessionToken, cors } = await authenticate.public.customerAccount(request);
 
-  const shop = sessionToken?.dest;
+  const shop = new URL(sessionToken.dest.startsWith("https://") ? sessionToken.dest : `https://${sessionToken.dest}`).hostname;
   const customerId = sessionToken?.sub?.split('/').pop() || null;
+
+  if (!customerId) return cors(new Response("Customer authentication required", { status: 401, headers: { "Cache-Control": "private, no-store" } }));
 
   try {
     // 1. Basic verification
@@ -17,7 +19,7 @@ export async function loader({ request }) {
     if (!validateSession) {
       return cors(new Response(JSON.stringify({ error: "Shop session not found" }), {
         status: 404,
-        headers: { "Content-Type": "application/json" }
+        headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" }
       }));
     }
 
@@ -39,14 +41,14 @@ export async function loader({ request }) {
 
     return cors(new Response(JSON.stringify(responseData), {
       status: 200,
-      headers: { "Content-Type": "application/json" }
+      headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" }
     }));
 
   } catch (error) {
     console.error("Customer Wishlist API Error:", error);
     return cors(new Response(JSON.stringify({ error: "Internal Server Error" }), {
       status: 500,
-      headers: { "Content-Type": "application/json" }
+      headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" }
     }));
   }
 }
@@ -55,6 +57,6 @@ export async function action({ request }) {
   const { cors } = await authenticate.public.customerAccount(request);
   return cors(new Response(JSON.stringify({ message: "Method not allowed" }), {
     status: 405,
-    headers: { "Content-Type": "application/json" }
+    headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" }
   }));
 }

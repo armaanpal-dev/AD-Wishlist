@@ -1,13 +1,15 @@
 import { authenticate } from "../shopify.server";
-
-
-export const action = async ({ request }) => {
-  const { topic, shop, payload } = await authenticate.webhook(request);
-
-  console.log("DATA REQUEST:", payload);
-
-  // You must return customer data if you store any
-  // For now, just acknowledge
-
+import db from "../db.server";
+import { exportCustomer } from "../utils/privacy.server";
+export async function action({ request }) {
+  const { shop, payload } = await authenticate.webhook(request);
+  const customerId = String(payload.customer.id);
+  const requestId = String(payload.data_request.id);
+  const exported = JSON.parse(JSON.stringify(await exportCustomer(shop, customerId)));
+  await db.dataRequest.upsert({
+    where: { shop_requestId: { shop, requestId } },
+    update: { data: exported },
+    create: { shop, requestId, customerId, data: exported },
+  });
   return new Response(null, { status: 200 });
-};
+}

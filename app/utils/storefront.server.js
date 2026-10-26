@@ -1,0 +1,13 @@
+import { authenticate } from "../shopify.server";
+
+// Shopify signs both the shop and logged-in customer. Never trust body IDs.
+export async function authenticateStorefront(request) {
+  const context = await authenticate.public.appProxy(request);
+  if (!context.session || !context.admin) throw new Response("Shop not installed", { status: 401 });
+  const params = new URL(request.url).searchParams;
+  const customerId = params.get("logged_in_customer_id") || null;
+  if (customerId && !/^\d+$/.test(customerId)) throw new Response("Invalid customer", { status: 400 });
+  return { ...context, shop: context.session.shop, customerId };
+}
+
+export const privateHeaders = { "Cache-Control": "private, no-store" };

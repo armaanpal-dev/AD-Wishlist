@@ -17,7 +17,7 @@ export default function PrivacyPolicy() {
         <section style={styles.section}>
           <h2 style={styles.heading}>Introduction</h2>
           <p style={styles.paragraph}>
-            Wishlist Growth ("we", "our", "us") respects your privacy and is committed to protecting the information collected through our Shopify application.
+            Wishlist Growth (&quot;we&quot;, &quot;our&quot;, &quot;us&quot;) respects your privacy and is committed to protecting the information collected through our Shopify application.
           </p>
           <p style={styles.paragraph}>
             This Privacy Policy explains what information we collect, how we use it, and your rights regarding that information.

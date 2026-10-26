@@ -1,5 +1,6 @@
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { withWishlistLock } from "../utils/wishlist-store.server";
 
 export const action = async ({ request }) => {
   const { shop, session, topic, payload } = await authenticate.webhook(request);
@@ -19,14 +20,17 @@ export const action = async ({ request }) => {
         const orderId = String(payload.id);
         const variantId = String(item.variant_id);
         const wishlistIdProp = properties.find(p => p.name === "_wishlistId");
-        const wishlistId = wishlistIdProp ? wishlistIdProp.value : null;
+        const claimedWishlistId = wishlistIdProp ? wishlistIdProp.value : null;
+        const wishlist = claimedWishlistId ? await db.wishlist.findFirst({ where: { shop, id: claimedWishlistId } }) : null;
+        const wishlistId = wishlist?.id || null;
         
-        const existing = await db.analytics.findFirst({
+        await withWishlistLock(shop, async tx => {
+        const existing = await tx.analytics.findFirst({
           where: { shop, orderId, variantId, eventType: "PURCHASE" }
         });
 
         if (!existing) {
-          await db.analytics.create({
+          await tx.analytics.create({
             data: {
               shop,
               eventType: "PURCHASE",
@@ -38,6 +42,7 @@ export const action = async ({ request }) => {
           });
           console.log(`[Order Create] Recorded PURCHASE event for order ${orderId}, variant ${variantId}, wishlist ${wishlistId || 'N/A'}`);
         }
+        });
       }
     }
   }

@@ -1,5 +1,7 @@
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { hasIntegrationAccess } from "../utils/planLimit.server";
+import { stockTransitions } from "../utils/wishlist-rules";
 import { trackKlaviyoEvent } from "../utils/klaviyo.server";
 import { triggerShopifyFlowEvent } from "../utils/flow.server";
 import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
@@ -274,6 +276,10 @@ async function handleWishlistEvent({
         }
       });
       const mfJson = await mfResponse.json();
+      if (mfJson.errors?.length || !mfJson.data?.metafieldsSet) {
+        console.error(`Metafield update failed (${eventType})`);
+        hasError = true;
+      }
       if (mfJson.data?.metafieldsSet?.userErrors?.length > 0) {
         console.error(`Metafield Set Errors (${eventType}) Chunk ${Math.floor(i/chunkSize) + 1}:`, JSON.stringify(mfJson.data.metafieldsSet.userErrors));
         hasError = true;
@@ -327,14 +333,12 @@ export const action = async ({ request }) => {
     return new Response();
   }
 
-  console.log(payload, "Received PRODUCTS_UPDATE webhook");
 
   const product = payload;
-  const settings = await db.settings.findUnique({ where: { shop } });
+  const settings = await db.settings.findUnique({ where: { shop } }) || {};
+  const integrationAccess = await hasIntegrationAccess(shop);
 
-  if (!settings || (!settings.priceDropAlerts && !settings.restockAlerts)) {
-    return new Response();
-  }
+  if (!integrationAccess) { settings.priceDropAlerts = false; settings.restockAlerts = false; }
 
   for (const variant of product.variants) {
     const variantId = variant.id.toString();
@@ -354,16 +358,23 @@ export const action = async ({ request }) => {
     if (wishlistItems.length === 0) continue;
 
     for (const item of wishlistItems) {
-      const savedData = item.variantItem;
-      const savedPrice = parseFloat(savedData.price) / 100;
       
       const lastPrice = item.lastPrice;
       const lastInventory = item.lastInventoryCount !== null 
         ? item.lastInventoryCount 
         : (variant.old_inventory_quantity !== undefined ? variant.old_inventory_quantity : newInventory);
 
+      const transitions = stockTransitions(lastInventory, newInventory);
+      const persistVariant = () => db.wishlistItem.update({ where: { id: item.id }, data: {
+        lastPrice: newPrice, lastInventoryCount: newInventory,
+        variantItem: { ...(item.variantItem || {}), price: Math.round(newPrice * 100),
+          available: !variant.inventory_management || variant.inventory_policy === "continue" || newInventory > 0 },
+      } });
       const customerId = item.wishlist.customerId;
-      if (!customerId) continue;
+      if (!customerId || !admin || (!settings.priceDropAlerts && !settings.restockAlerts)) {
+        await persistVariant();
+        continue;
+      }
 
       let customerEmail = "";
       try {
@@ -374,7 +385,7 @@ export const action = async ({ request }) => {
         console.error("Error fetching customer email:", e);
       }
 
-      if (!customerEmail) continue;
+      if (!customerEmail) { await persistVariant(); continue; }
 
       // 1. Price Drop Logic
       if (settings.priceDropAlerts && lastPrice !== null && newPrice < lastPrice) {
@@ -399,7 +410,7 @@ export const action = async ({ request }) => {
       }
 
       // 2. Out of Stock Logic
-      if (settings.restockAlerts && newInventory <= 0 && (lastInventory === null || lastInventory > 0)) {
+      if (settings.restockAlerts && !!variant.inventory_management && transitions.includes("out_of_stock")) {
         await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Out of Stock", {
           productTitle: product.title,
           variantTitle: variant.title,
@@ -419,7 +430,7 @@ export const action = async ({ request }) => {
       }
 
       // 3. Low Stock Logic
-      if (settings.restockAlerts && newInventory > 0 && newInventory <= 5 && (lastInventory === null || lastInventory > 5)) {
+      if (settings.restockAlerts && !!variant.inventory_management && transitions.includes("low_stock")) {
         await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Low Stock", {
           productTitle: product.title,
           variantTitle: variant.title,
@@ -440,7 +451,7 @@ export const action = async ({ request }) => {
       }
 
       // 4. Back in Stock Logic
-      if (settings.restockAlerts && newInventory > 5 && (lastInventory === null || lastInventory <= 5)) {
+      if (settings.restockAlerts && !!variant.inventory_management && transitions.includes("back_in_stock")) {
         await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Back in Stock", {
           productTitle: product.title,
           variantTitle: variant.title,
@@ -460,25 +471,7 @@ export const action = async ({ request }) => {
         }
       }
 
-      const isAvailable = variant.inventory_management === null || 
-                          variant.inventory_management === "" ||
-                          variant.inventory_policy === "continue" || 
-                          variant.inventory_quantity > 0;
-
-      const updatedVariantItem = {
-        ...(item.variantItem || {}),
-        price: Math.round(newPrice * 100),
-        available: isAvailable
-      };
-
-      await db.wishlistItem.update({
-        where: { id: item.id },
-        data: {
-          lastPrice: newPrice,
-          lastInventoryCount: newInventory,
-          variantItem: updatedVariantItem
-        }
-      });
+      await persistVariant();
     }
   }
 

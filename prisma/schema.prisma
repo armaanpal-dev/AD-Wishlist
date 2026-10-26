@@ -31,11 +31,13 @@ model WishlistPage {
   id         String   @id @default(cuid())
   shop       String
   pageName   String
-  pageHandle String   @unique
+  pageHandle String
   pageId     String   @unique
   active     Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  @@unique([shop, pageHandle])
 }
 
 model Wishlist {
@@ -48,8 +50,8 @@ model Wishlist {
   analytics  Analytics[]
   items      WishlistItem[]
 
-  @@index([customerId])
-  @@index([sessionId])
+  @@unique([shop, customerId])
+  @@unique([shop, sessionId])
 }
 
 model Analytics {
@@ -61,7 +63,7 @@ model Analytics {
   variantId  String
   orderId    String?
   createdAt  DateTime  @default(now())
-  wishlist   Wishlist? @relation(fields: [wishlistId], references: [id])
+  wishlist   Wishlist? @relation(fields: [wishlistId], references: [id], onDelete: SetNull)
 
   @@index([shop])
   @@index([productId])
@@ -81,6 +83,8 @@ model WishlistItem {
   wishlist           Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
 
   @@index([productId])
+  @@index([variantId])
+  @@unique([wishlistId, variantId])
 }
 
 model Settings {
@@ -210,6 +214,18 @@ model NotificationHistory {
 
   @@index([eventId])
   @@index([customerId])
+}
+
+model DataRequest {
+  id         String   @id @default(cuid())
+  requestId  String
+  shop       String
+  customerId String
+  data       Json
+  createdAt  DateTime @default(now())
+
+  @@unique([shop, requestId])
+  @@index([shop, customerId])
 }
 
 

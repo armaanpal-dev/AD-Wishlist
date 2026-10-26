@@ -2,6 +2,8 @@
   "name": "wishlist-growth-new",
   "private": true,
   "scripts": {
+    "test": "node --experimental-vm-modules --test tests/*.test.mjs",
+    "test:coverage": "node --experimental-vm-modules --experimental-test-coverage --test-coverage-exclude=tests/** --test tests/*.test.mjs",
     "build": "react-router build",
     "dev": "shopify app dev",
     "config:link": "shopify app config link",
@@ -17,7 +19,7 @@
     "prisma": "prisma",
     "graphql-codegen": "graphql-codegen",
     "vite": "vite",
-    "typecheck": "react-router typegen && tsc --noEmit"
+    "typecheck": "react-router typegen && tsc --noEmit && tsc --noEmit -p extensions/customer-account-ui"
   },
   "type": "module",
   "engines": {
@@ -34,6 +36,7 @@
     "@shopify/shopify-app-session-storage-prisma": "^9.0.0",
     "isbot": "^5.1.31",
     "prisma": "^6.16.3",
+    "prop-types": "^15.8.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router": "^7.12.0",

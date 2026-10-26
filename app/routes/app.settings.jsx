@@ -10,6 +10,7 @@ import db from "../db.server";
 import { useEffect, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import styles from "../styles/settings.css?url";
+import { requireIntegrationAccess, checkPlanLimit } from "../utils/planLimit.server";
 
 export const links = () => [{ rel: "stylesheet", href: styles }];
 
@@ -25,7 +26,6 @@ export const loader = async ({ request }) => {
   // Calculate Limit Status
   let limitStatus = null;
   if (plan) {
-    const { checkPlanLimit } = await import("../utils/planLimit.server");
     limitStatus = await checkPlanLimit(shop);
   }
 
@@ -43,6 +43,7 @@ export const loader = async ({ request }) => {
 
 export const action = async ({ request }) => {
   const { session } = await authenticate.admin(request);
+  await requireIntegrationAccess(session.shop);
   const formData = await request.formData();
   const data = Object.fromEntries(formData);
 
@@ -69,7 +70,7 @@ export const action = async ({ request }) => {
 };
 
 export default function Settings() {
-  const { isFreePlan, currentPlan, limitStatus, ...settings } = useLoaderData();
+  const { isFreePlan, limitStatus, ...settings } = useLoaderData();
   const actionData = useActionData();
   const navigation = useNavigation();
   const shopify = useAppBridge();
@@ -242,12 +243,12 @@ export default function Settings() {
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
                   
-                  <div className="luxury-checkbox-row" onClick={() => document.getElementById("priceDropAlerts").click()}>
+                  <div className="luxury-checkbox-row">
                     <div className="checkbox-label-meta">
                       <span className="checkbox-main-title">Enable Price Drop Notifications</span>
                       <span className="checkbox-sub-title">Automatically log price drops to trigger discount campaigns</span>
                     </div>
-                    <label className="settings-toggle-switch" onClick={(e) => e.stopPropagation()}>
+                    <label className="settings-toggle-switch" aria-label="priceDropAlerts">
                       <input
                         type="checkbox"
                         id="priceDropAlerts"
@@ -259,12 +260,12 @@ export default function Settings() {
                     </label>
                   </div>
 
-                  <div className="luxury-checkbox-row" onClick={() => document.getElementById("restockAlerts").click()}>
+                  <div className="luxury-checkbox-row">
                     <div className="checkbox-label-meta">
                       <span className="checkbox-main-title">Enable Back-in-Stock Notifications</span>
                       <span className="checkbox-sub-title">Notify customer profiles when high-demand inventory restocks</span>
                     </div>
-                    <label className="settings-toggle-switch" onClick={(e) => e.stopPropagation()}>
+                    <label className="settings-toggle-switch" aria-label="restockAlerts">
                       <input
                         type="checkbox"
                         id="restockAlerts"
@@ -284,12 +285,12 @@ export default function Settings() {
                 <p className="config-group-desc">Emit events to Shopify Flow to create custom automation workflows.</p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
-                  <div className="luxury-checkbox-row" onClick={() => document.getElementById("shopifyFlowEnabled").click()}>
+                  <div className="luxury-checkbox-row">
                     <div className="checkbox-label-meta">
                       <span className="checkbox-main-title">Enable Shopify Flow Triggers</span>
                       <span className="checkbox-sub-title">Emit events like Added to Wishlist and Price Drops to Shopify Flow</span>
                     </div>
-                    <label className="settings-toggle-switch" onClick={(e) => e.stopPropagation()}>
+                    <label className="settings-toggle-switch" aria-label="shopifyFlowEnabled">
                       <input
                         type="checkbox"
                         id="shopifyFlowEnabled"

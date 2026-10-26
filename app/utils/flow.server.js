@@ -34,6 +34,8 @@ export async function triggerShopifyFlowEvent(admin, handle, payload) {
 
     const json = await response.json();
 
+    if (!json.data?.flowTriggerReceive) return false;
+
     if (json.data?.flowTriggerReceive?.userErrors?.length > 0) {
       console.error("Shopify Flow API User Errors:", json.data.flowTriggerReceive.userErrors);
       return false;

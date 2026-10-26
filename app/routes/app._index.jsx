@@ -1,3 +1,5 @@
+import { checkPlanLimit } from "../utils/planLimit.server";
+import { isTestBilling } from "../utils/billing.server";
 import { useLoaderData, useFetcher } from "react-router";
 import { authenticate } from "../shopify.server";
 import { planData } from "../billingPlanText/text";
@@ -25,11 +27,14 @@ export const loader = async ({ request }) => {
     if (currentPlan) {
       await db.plan.upsert({
         where: { shop },
-        update: { planName: currentPlan, status: "ACTIVE" },
-        create: { shop, planName: currentPlan, status: "ACTIVE" },
+        update: { planName: currentPlan, status: "ACTIVE", subscriptionId: activeSubscription.id, currentPeriodEnd: activeSubscription.currentPeriodEnd ? new Date(activeSubscription.currentPeriodEnd) : null },
+        create: { shop, planName: currentPlan, status: "ACTIVE", subscriptionId: activeSubscription.id, currentPeriodEnd: activeSubscription.currentPeriodEnd ? new Date(activeSubscription.currentPeriodEnd) : null },
       });
     }
 
+  if (!activeSubscription) {
+    await db.plan.updateMany({ where: { shop, planName: { notIn: ["Free", "Custom Free"] } }, data: { planName: "Free", status: "ACTIVE", subscriptionId: null, currentPeriodEnd: null } });
+  }
     // Read plan from DB (source of truth)
     let dbPlan = await db.plan.findUnique({ where: { shop } });
     if (!dbPlan) {
@@ -43,7 +48,6 @@ export const loader = async ({ request }) => {
     // Calculate Limit Status
     let limitStatus = null;
     if (dbPlan) {
-      const { checkPlanLimit } = await import("../utils/planLimit.server");
       limitStatus = await checkPlanLimit(shop);
     }
 
@@ -65,7 +69,6 @@ export const loader = async ({ request }) => {
     }
     let limitStatus = null;
     if (dbPlan) {
-      const { checkPlanLimit } = await import("../utils/planLimit.server");
       limitStatus = await checkPlanLimit(shop);
     }
     return { currentPlan: dbPlan?.planName || "Free", hasPlan: !!dbPlan, shop, limitStatus };
@@ -89,17 +92,18 @@ export const action = async ({ request }) => {
         console.log("[Billing] Downgrading: Cancelling active paid subscription:", activeSubscription.id);
         await billing.cancel({
           subscriptionId: activeSubscription.id,
-          isTest: true,
+          isTest: isTestBilling(),
           prorate: true,
         });
       }
     } catch (e) {
       console.error("[Billing] Failed to cancel paid subscription during downgrade:", e);
+      return { error: "Unable to cancel your subscription. Your plan has not changed." };
     }
 
     await db.plan.upsert({
       where: { shop },
-      update: { planName: "Free", status: "ACTIVE" },
+      update: { planName: "Free", status: "ACTIVE", subscriptionId: null, currentPeriodEnd: null },
       create: { shop, planName: "Free", status: "ACTIVE" },
     });
     console.log("[Billing] Free plan selected/downgraded for:", shop);
@@ -117,7 +121,7 @@ export const action = async ({ request }) => {
     variables: {
       name: planName,
       returnUrl,
-      test: true,
+      test: isTestBilling(),
       trialDays: 7,
       lineItems: [
         { plan: { appRecurringPricingDetails: getPlanDetails(planName) } },
@@ -143,7 +147,7 @@ export default function Pricing() {
   const { currentPlan, hasPlan, limitStatus } = useLoaderData();
   const upgradeFetcher = useFetcher();
   const cancelFetcher = useFetcher();
-  
+
   // Pre-select Annual tab if current active plan is an Annual plan
   const isAnnualPlanActive = planData.some(plan => plan.annualName && plan.annualName === currentPlan);
   const [isAnnual, setIsAnnual] = useState(isAnnualPlanActive);
@@ -214,7 +218,7 @@ export default function Pricing() {
           >
             {limitStatus.planName === "Free" ? (
               <s-text>
-                You've reached the lifetime limit of <b>5</b> actions. Upgrade now to reactivate the wishlist on your storefront.
+                You&#39;ve reached the lifetime limit of <b>{limitStatus.limit}</b> actions. Upgrade now to reactivate the wishlist on your storefront.
               </s-text>
             ) : (
               <s-text>

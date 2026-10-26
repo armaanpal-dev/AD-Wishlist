@@ -7,6 +7,7 @@ import {
 } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { requireIntegrationAccess } from "../utils/planLimit.server";
 import { useState, useCallback, useEffect } from "react";
 import styles from "../styles/settings.css?url";
 
@@ -34,6 +35,7 @@ export async function loader({ request }) {
 export async function action({ request }) {
   const { session } = await authenticate.admin(request);
   const shop = session.shop;
+  await requireIntegrationAccess(shop);
 
   const formData = await request.formData();
 
@@ -205,7 +207,7 @@ export default function TemplateCustomize() {
               <p className="config-group-desc">
                 Select an automated flow topic from the dropdown below to view
                 its ready-made HTML code. Click{" "}
-                <strong>"Copy HTML Code"</strong> and paste it directly into
+                <strong>&quot;Copy HTML Code&quot;</strong> and paste it directly into
                 your Shopify Email editor.
               </p>
 

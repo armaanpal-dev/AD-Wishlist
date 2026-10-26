@@ -170,7 +170,7 @@
       const WISHLIST_KEY = 'shopify_wishlist';
       const SESSION_KEY = 'wishlist_session_id';
       const WISHLIST_PAGE_HANDLE = 'wishlist';
-      const APP_URL = 'https://wishlistgrowth.webvory.com';
+      const APP_URL = '/apps/wishlist';
 
       // --- Session Management & Logout Detection ---
       const LAST_CUSTOMER_KEY = 'wishlist_last_customer_id';
@@ -178,7 +178,7 @@
       const getSessionId = () => {
         let sid = localStorage.getItem(SESSION_KEY);
         if (!sid) {
-          sid = 'guest_' + Math.random().toString(36).substr(2, 9) + Date.now();
+          sid = 'guest_' + crypto.randomUUID();
           localStorage.setItem(SESSION_KEY, sid);
         }
         return sid;
@@ -258,7 +258,7 @@
 
       const fetchCustomization = async () => {
         try {
-          const res = await fetch(`${APP_URL}/api/customization?shop=${getMyshopifyDomain}`);
+          const res = await fetch(`${APP_URL}/customization`);
           const data = await res.json();
           if (data.id) {
             customConfig = data;
@@ -315,7 +315,7 @@
       let isPlanExceeded = false;
       const checkPlanStatus = async () => {
         try {
-          const res = await fetch(`${APP_URL}/api/plan-status?shop=${getMyshopifyDomain}`);
+          const res = await fetch(`${APP_URL}/plan-status`);
           const status = await res.json();
           if (status.isExceeded) {
             isPlanExceeded = true;
@@ -340,7 +340,7 @@
 
         const sid = checkCustomerSession();
         try {
-          const res = await fetch(`${APP_URL}/api/wishlist?shop=${getMyshopifyDomain}&customerId=${customerId || ''}&sessionId=${sid}`);
+          const res = await fetch(`${APP_URL}/wishlist?customerId=${customerId || ''}&sessionId=${sid}`);
           const data = await res.json();
           if (data.items) {
             const dbIds = data.items.map(item => item.variantId.toString());
@@ -441,11 +441,17 @@
         if (imageSrc) {
             if (imageSrc.startsWith('//')) imageSrc = 'https:' + imageSrc;
             if (!imageSrc.includes('no-image')) {
-                imgHtml = `<img src="${imageSrc}" alt="Product" />`;
+                const image = document.createElement("img");
+                image.src = imageSrc;
+                image.alt = "Product";
+                imgHtml = image.outerHTML;
             }
         }
         
-        toast.innerHTML = `${imgHtml}<span>${message}</span>`;
+        toast.innerHTML = imgHtml;
+        const toastText = document.createElement("span");
+        toastText.textContent = message;
+        toast.appendChild(toastText);
         container.appendChild(toast);
 
         // Animate in
@@ -473,7 +479,8 @@
          wishlistLink.addEventListener('click', async (e) => {
             e.preventDefault();
             try {
-              await fetch(`${APP_URL}/api/handle/wishlist/page?shop=${getMyshopifyDomain}&handle=${WISHLIST_PAGE_HANDLE}`);
+              const result = await fetch(`${APP_URL}/handle/wishlist/page?handle=${WISHLIST_PAGE_HANDLE}`, { method: "POST" });
+              if (!result.ok) throw new Error("Unable to prepare wishlist page");
               window.location.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
             } catch (e) { window.location.href = `/pages/${WISHLIST_PAGE_HANDLE}`; }
          });
@@ -739,7 +746,7 @@
 
         // Sync to Database
         try {
-          const response = await fetch(`${APP_URL}/api/wishlist?shop=${getMyshopifyDomain}`, {
+          const response = await fetch(`${APP_URL}/wishlist`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -753,6 +760,7 @@
           });
 
           const data = await response.json();
+          if (!response.ok || data.error) throw new Error(data.error || "Unable to save wishlist");
           if (data.items) {
             const dbIds = data.items.map(item => item.variantId.toString());
             const dbHandles = data.items.map(item => item.variantItem?.product_handle).filter(Boolean);
@@ -760,7 +768,15 @@
             localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(dbHandles));
             updateUI();
           }
-        } catch (err) { console.error("Database Sync Failed:", err); }
+        } catch (err) {
+          // Roll back the optimistic state when authentication, quota, or networking fails.
+          const restored = isRemoving ? [...new Set([...getWishlist(), variantId])] : getWishlist().filter(id => id !== variantId);
+          localStorage.setItem(WISHLIST_KEY, JSON.stringify(restored));
+          const handles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles') || '[]');
+          localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(isRemoving ? [...new Set([...handles, handle])] : handles.filter(value => value !== handle)));
+          updateUI();
+          showWishlistToast(null, err.message || "Unable to save wishlist. Please try again.", true);
+        }
       });
 
       fetchCustomization();

@@ -1,11 +1,7 @@
 import { authenticate } from "../shopify.server";
-
-
-export const action = async ({ request }) => {
-  const { payload } = await authenticate.webhook(request);
-
-  console.log("SHOP REDACT:", payload);
-
-
+import { redactShop } from "../utils/privacy.server";
+export async function action({ request }) {
+  const { shop } = await authenticate.webhook(request);
+  await redactShop(shop);
   return new Response(null, { status: 200 });
-};
+}

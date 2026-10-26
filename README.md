@@ -1,4 +1,48 @@
-# Shopify App Template - React Router
+# Wishlist Growth
+
+Shopify wishlist app with guest/customer merging, sharing, storefront customization,
+customer account display, analytics, paid plans, Klaviyo events, and Shopify Flow alerts.
+
+## Running and checking this project
+
+Configure `DATABASE_URL` for PostgreSQL, `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`,
+`SHOPIFY_APP_URL`, and `SCOPES` for the selected Shopify app configuration. Then run:
+
+```shell
+npm install
+npm run setup
+npm run dev
+```
+
+Checks: `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build`.
+The regression tests mock Shopify and database access; they do not replace an installed-store test.
+Run `npm run test:coverage` to measure the exercised server modules. The report excludes test
+helpers and covers loaded modules, not every application file. Tests include quota boundaries,
+malformed input, transaction rollback, guest conversion, tenant isolation, webhook replay,
+subscription cancellation, privacy exports/deletions, and notification service failures.
+
+## Deploying the review fixes
+
+Deploy the backend, database migration, Shopify configuration, and theme extension together.
+
+1. Back up the PostgreSQL database and run `npm run setup` in the deployment environment.
+   Migration `20261026000000_wishlist_integrity` consolidates duplicate wishlist owners/items
+   while preserving analytics, and adds shop-scoped uniqueness and customer export storage.
+2. Deploy the server build and run `shopify app deploy` for the intended configuration.
+   The app proxy maps `/apps/wishlist/*` to `/api/*`; the `write_app_proxy` scope and
+   subscription update webhook must be applied. Approve updated scopes if Shopify requests them.
+   Existing installations must use the configured `/apps/wishlist` proxy path.
+3. Billing uses live subscriptions by default. Set `SHOPIFY_BILLING_TEST=true` only for test billing.
+4. Verify guest saves, login merging, sharing, cart purchases, cancellation, stock alerts,
+   and Klaviyo/Flow delivery on an installed store before releasing to customers.
+
+Customer/shop redaction webhooks delete stored records transactionally. Data request webhooks
+prepare customer exports under **Customer data requests** in the app admin; the merchant
+must download and deliver the export through their verified support process.
+
+The following sections retain upstream Shopify template setup references.
+
+## Shopify App Template - React Router
 
 This is a template for building a [Shopify app](https://shopify.dev/docs/apps/getting-started) using [React Router](https://reactrouter.com/). It was forked from the [Shopify Remix app template](https://github.com/Shopify/shopify-app-template-remix) and converted to React Router.
 
@@ -79,7 +123,7 @@ For more information on the Shopify Dev MCP please read [the documentation](http
 
 ### Application Storage
 
-This template uses [Prisma](https://www.prisma.io/) to store session data, by default using an [SQLite](https://www.sqlite.org/index.html) database.
+This app uses [Prisma](https://www.prisma.io/) with PostgreSQL to store sessions and wishlist data.
 The database is defined as a Prisma schema in `prisma/schema.prisma`.
 
 This use of SQLite works in production if your app runs as a single instance.

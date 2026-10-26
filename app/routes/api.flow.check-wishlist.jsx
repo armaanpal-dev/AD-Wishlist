@@ -1,101 +1,23 @@
 import { data } from "react-router";
+import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { normalizeId } from "../utils/wishlist-rules";
 
-/**
- * Shopify Flow Action Endpoint: Check Item In Wishlist
- * 
- * Invoked by Shopify Flow when the "Check Item In Wishlist" action step executes.
- * Verifies if the specified product variant/product is currently in the customer's wishlist.
- */
 export async function action({ request }) {
-  if (request.method !== "POST") {
-    return data({ error: "Method not allowed" }, { status: 405 });
-  }
-
+  const { session, payload } = await authenticate.flow(request);
   try {
-    const payload = await request.json();
-    console.log("Shopify Flow Check Wishlist Action payload received:", JSON.stringify(payload));
-
-    const properties = payload.properties || payload || {};
-    let { customerId, variantId, productId } = properties;
-
-    if (!customerId) {
-      return data(
-        {
-          success: false,
-          is_in_wishlist: false,
-          isInWishlist: false,
-          reason: "Missing customerId",
-        },
-        { status: 200 }
-      );
-    }
-
-    // Standardize IDs by stripping GID prefixes if present (e.g. gid://shopify/Customer/12345 -> 12345)
-    const cleanCustomerId = String(customerId).split("/").pop();
-    const cleanVariantId = variantId ? String(variantId).split("/").pop() : null;
-    const cleanProductId = productId ? String(productId).split("/").pop() : null;
-
-    // Search for wishlist item in DB
-    const whereConditions = [];
-
-    if (cleanVariantId) {
-      whereConditions.push({ variantId: cleanVariantId });
-    }
-    if (cleanProductId) {
-      whereConditions.push({ productId: cleanProductId });
-    }
-
-    let wishlistItem = null;
-
-    if (whereConditions.length > 0) {
-      wishlistItem = await db.wishlistItem.findFirst({
-        where: {
-          wishlist: {
-            customerId: cleanCustomerId,
-          },
-          OR: whereConditions,
-        },
-      });
-    } else {
-      // If neither variantId nor productId provided, check if customer has ANY active wishlist items
-      wishlistItem = await db.wishlistItem.findFirst({
-        where: {
-          wishlist: {
-            customerId: cleanCustomerId,
-          },
-        },
-      });
-    }
-
-    const isInWishlist = !!wishlistItem;
-
-    console.log(
-      `Check Wishlist Result -> Customer: ${cleanCustomerId}, Variant: ${cleanVariantId}, Product: ${cleanProductId}, isInWishlist: ${isInWishlist}`
-    );
-
-    return data(
-      {
-        success: true,
-        is_in_wishlist: isInWishlist,
-        isInWishlist: isInWishlist,
-      },
-      { status: 200 }
-    );
+    const { customerId, variantId, productId } = payload.properties || {};
+    if (!customerId) return data({ success: false, is_in_wishlist: false, isInWishlist: false, reason: "Missing customerId" });
+    const item = await db.wishlistItem.findFirst({ where: {
+      wishlist: { shop: session.shop, customerId: normalizeId(customerId) },
+      ...(variantId ? { variantId: normalizeId(variantId) } : productId ? { productId: normalizeId(productId) } : {}),
+    } });
+    return data({ success: true, is_in_wishlist: !!item, isInWishlist: !!item });
   } catch (error) {
-    console.error("Error in /api/flow/check-wishlist endpoint:", error);
-    return data(
-      {
-        success: false,
-        is_in_wishlist: false,
-        isInWishlist: false,
-        error: error.message,
-      },
-      { status: 200 }
-    );
+    console.error("Wishlist Flow check failed", error);
+    return data({ error: "Unable to check wishlist" }, { status: 500 });
   }
 }
-
-export async function loader() {
-  return data({ message: "Shopify Flow Check Wishlist endpoint is operational." });
+export function loader() {
+  return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
 }

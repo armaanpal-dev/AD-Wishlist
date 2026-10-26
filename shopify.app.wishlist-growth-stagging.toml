@@ -9,6 +9,10 @@ name = "wishlist-growth-stagging"
 api_version = "2026-07"
 
   [[webhooks.subscriptions]]
+  uri = "/webhooks/app/subscriptions_update"
+  topics = [ "app_subscriptions/update" ]
+
+  [[webhooks.subscriptions]]
   uri = "/webhooks/app/scopes_update"
   topics = [ "app/scopes_update" ]
 
@@ -38,7 +42,7 @@ api_version = "2026-07"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_customers,read_orders,read_themes,write_customers,write_metaobject_definitions,write_metaobjects,write_online_store_pages,write_orders,write_products"
+scopes = "write_app_proxy,read_customers,read_orders,read_themes,write_customers,write_metaobject_definitions,write_metaobjects,write_online_store_pages,write_orders,write_products"
 
 [auth]
 redirect_urls = [
@@ -47,3 +51,8 @@ redirect_urls = [
 
 [build]
 automatically_update_urls_on_dev = true
+
+[app_proxy]
+url = "/api"
+subpath = "wishlist"
+prefix = "apps"

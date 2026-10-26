@@ -532,19 +532,21 @@ export default function CustomersGrowth() {
       
       {/* Wishlist Items Modal */}
       {isModalOpen && selectedCustomer && (
-        <div style={{
+        <dialog ref={node => { if (node && !node.open) node.showModal(); }} onCancel={closeModal} aria-label="Customer details" style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, 
+          width: '100vw', height: '100vh', maxWidth: 'none', maxHeight: 'none', margin: 0, border: 0,
           backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 9999,
           display: 'flex', alignItems: 'center', justifyContent: 'center'
-        }} onClick={closeModal}>
+        }}>
+          <button type="button" aria-label="Close customer details" onClick={closeModal} style={{ position: "absolute", inset: 0, border: 0, background: "transparent" }} />
           <div style={{
-            backgroundColor: '#fff', borderRadius: '12px', padding: '24px',
+            position: 'relative', backgroundColor: '#fff', borderRadius: '12px', padding: '24px',
             width: '90%', maxWidth: '600px', maxHeight: '80vh', overflowY: 'auto',
             boxShadow: '0 10px 25px rgba(0,0,0,0.2)'
-          }} onClick={e => e.stopPropagation()}>
+          }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#1a1a1a' }}>{selectedCustomer.name}'s Details</h3>
+                <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#1a1a1a' }}>{selectedCustomer.name}&#39;s Details</h3>
                 <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#666' }}>{selectedCustomer.wishlistCount} saved, {selectedCustomer.purchased} purchased</p>
               </div>
               <button onClick={closeModal} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '24px', color: '#888' }}>&times;</button>
@@ -572,7 +574,7 @@ export default function CustomersGrowth() {
                     {selectedCustomer.items.slice((modalPage - 1) * 5, modalPage * 5).map((item, idx) => {
                     let product = item.variantItem;
                     if (typeof product === 'string') {
-                      try { product = JSON.parse(product); } catch(e) {}
+                      try { product = JSON.parse(product); } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
                     }
                     return (
                       <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', border: '1px solid #eaeaea', borderRadius: '8px' }}>
@@ -628,7 +630,7 @@ export default function CustomersGrowth() {
                   {selectedCustomer.purchases.slice((modalPage - 1) * 5, modalPage * 5).map((item, idx) => {
                     let product = item.variantItem;
                     if (typeof product === 'string') {
-                      try { product = JSON.parse(product); } catch(e) {}
+                      try { product = JSON.parse(product); } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
                     }
                     return (
                       <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', border: '1px solid #eaeaea', borderRadius: '8px' }}>
@@ -680,7 +682,7 @@ export default function CustomersGrowth() {
             )
           )}
           </div>
-        </div>
+        </dialog>
       )}
     </s-page>
   );

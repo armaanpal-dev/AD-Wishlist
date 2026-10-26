@@ -1,3 +1,4 @@
+import { checkPlanLimit } from "../utils/planLimit.server";
 import { Outlet, useLoaderData, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
@@ -16,11 +17,13 @@ export const loader = async ({ request }) => {
 
   // ── Step 1: Check live subscriptions from Shopify via GraphQL ─────────────
   let activeShopifyPlan = null;
+  let subscriptionCheckSucceeded = false;
   try {
     const response = await admin.graphql(GET_ACTIVE_SUBSCRIPTIONS);
     
     if (response.ok) {
       const { data } = await response.json();
+      if (data?.currentAppInstallation) subscriptionCheckSucceeded = true;
       const activeSubscriptions = data?.currentAppInstallation?.activeSubscriptions || [];
 
       if (activeSubscriptions.length > 0) {
@@ -55,6 +58,9 @@ export const loader = async ({ request }) => {
   }
 
   // ── Step 3: Read DB plan (source of truth — includes Free plan selections) ─
+  if (subscriptionCheckSucceeded && !activeShopifyPlan) {
+    await db.plan.updateMany({ where: { shop, planName: { notIn: ["Free", "Custom Free"] } }, data: { planName: "Free", status: "ACTIVE", subscriptionId: null, currentPeriodEnd: null } });
+  }
   let dbPlan = await db.plan.findUnique({ where: { shop } });
   if (!dbPlan) {
     dbPlan = await db.plan.create({
@@ -70,7 +76,6 @@ export const loader = async ({ request }) => {
   // ── Step 4: Calculate Limit Status ───────────────────────────────────────
   let limitStatus = null;
   if (hasPlan) {
-    const { checkPlanLimit } = await import("../utils/planLimit.server");
     limitStatus = await checkPlanLimit(shop);
   }
 
@@ -96,6 +101,7 @@ export default function App() {
       <s-app-nav>
         {/* Pricing always visible */}
         <s-link href="/app">Pricing</s-link>
+        <s-link href="/app/data-requests">Customer data requests</s-link>
 
         {/* Analytics & Settings only visible when user has a plan */}
         {hasPlan && <s-link href="/app/analytics">Analytics</s-link>}

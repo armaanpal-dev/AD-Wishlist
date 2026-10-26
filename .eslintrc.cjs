@@ -25,6 +25,7 @@ module.exports = {
   extends: ["eslint:recommended"],
 
   overrides: [
+    { files: ["tests/**/*.mjs", "scripts/**/*.mjs"], env: { node: true } },
     // React
     {
       files: ["**/*.{js,jsx,ts,tsx}"],

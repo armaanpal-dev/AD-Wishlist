@@ -101,7 +101,8 @@ function Extension() {
                     <s-button 
                       variant="secondary" 
                       disabled={!isAvailable}
-                      onClick={isAvailable ? () => window.open(`https://${data.shop}/cart/${item.variantId}:1`, '_blank') : undefined}
+                      href={isAvailable ? `https://${data.shop}/cart/${item.variantId}:1` : undefined}
+                      target="_blank"
                     >
                      {isAvailable ? 'Add to cart' : 'Sold out'}
                     </s-button>

@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import { useActionData, useLoaderData, Form, useNavigation } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -83,7 +84,7 @@ export const action = async ({ request }) => {
   const shopParam = new URL(request.url).searchParams.get("shop");
 
   if (shopParam && shopParam !== shop) {
-    return data({ error: "Unauthorized shop" }, { status: 401 });
+    throw new Response("Unauthorized shop", { status: 401 });
   }
 
   const updatedCustomization = await db.customization.upsert({
@@ -408,7 +409,7 @@ export default function Customization() {
             </div>
             <div className="step-bullets">
               <span>1. Click the button above to open the editor.</span>
-              <span>2. Find <strong>"Wishlist Auto-Inject"</strong> and toggle it <strong>ON</strong>.</span>
+              <span>2. Find <strong>&quot;Wishlist Auto-Inject&quot;</strong> and toggle it <strong>ON</strong>.</span>
               <span>3. Click <strong>Save</strong> (top right).</span>
             </div>
           </div>
@@ -428,14 +429,14 @@ export default function Customization() {
             </div>
             <div className="step-bullets">
               <span>1. Click the button to go to the Wishlist page preview.</span>
-              <span>2. In the <strong>"Template"</strong> section, click <strong>"Add block"</strong>.</span>
-              <span>3. Select the <strong>"Wishlist Page"</strong> app block from the list.</span>
+              <span>2. In the <strong>&quot;Template&quot;</strong> section, click <strong>&quot;Add block&quot;</strong>.</span>
+              <span>3. Select the <strong>&quot;Wishlist Page&quot;</strong> app block from the list.</span>
               <span>4. Click <strong>Save</strong> (top right).</span>
             </div>
           </div>
         </div>
         <div className="setup-alternative-note">
-          <strong>Manual Setup (Alternative):</strong> Go to <strong>Online Store &gt; Themes</strong>, click <strong>Customize</strong> on your live theme. Then navigate to the <strong>App Embeds</strong> icon on the left sidebar to find and enable "Wishlist Auto-Inject".
+          <strong>Manual Setup (Alternative):</strong> Go to <strong>Online Store &gt; Themes</strong>, click <strong>Customize</strong> on your live theme. Then navigate to the <strong>App Embeds</strong> icon on the left sidebar to find and enable &quot;Wishlist Auto-Inject&quot;.
         </div>
       </div>
 
@@ -1300,7 +1301,7 @@ export default function Customization() {
               
               {/* Floating share button simulation */}
               {previewMode === 'wishlist' && (
-                <div style={getShareBtnStyle()} onClick={() => triggerToast("Copied Wishlist Share Link!")}>
+                <button type="button" aria-label="Preview sharing wishlist" style={getShareBtnStyle()} onClick={() => triggerToast("Copied Wishlist Share Link!")}>
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="feather feather-share-2">
                     <circle cx="18" cy="5" r="3"></circle>
                     <circle cx="6" cy="12" r="3"></circle>
@@ -1308,7 +1309,7 @@ export default function Customization() {
                     <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
                     <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
                   </svg>
-                </div>
+                </button>
               )}
             </div>
             
@@ -1340,7 +1341,7 @@ export default function Customization() {
       <s-modal id="reset-modal">
         <span slot="heading">Reset Customizer Style?</span>
         <s-box padding="base">
-          <s-text>Revert all colors, label text, and offset metrics back to their original defaults. You must click 'Publish Customization' to make these modifications permanent on your storefront.</s-text>
+          <s-text>Revert all colors, label text, and offset metrics back to their original defaults. You must click &#39;Publish Customization&#39; to make these modifications permanent on your storefront.</s-text>
         </s-box>
         <s-button slot="primary-action" onClick={confirmReset} variant="primary">Reset to Defaults</s-button>
         <s-button slot="secondary-action" onClick={() => shopify.modal.hide("reset-modal")}>Cancel</s-button>
@@ -1380,6 +1381,7 @@ const ColorField = ({ label, name, value, onChange }) => (
       <input
         type="text"
         className="premium-hex-input"
+        aria-label={`${label} hex value`}
         value={value}
         onChange={(e) => onChange(name, e.target.value)}
         maxLength={7}
@@ -1423,8 +1425,8 @@ const SelectField = ({ label, name, value, options, onChange }) => (
 
 const SegmentedControlField = ({ label, name, value, options, onChange }) => (
   <div className="premium-field-wrapper">
-    <label className="premium-label">{label}</label>
-    <div className="segmented-control">
+    <span className="premium-label" id={`${name}-label`}>{label}</span>
+    <div className="segmented-control" role="group" aria-labelledby={`${name}-label`}>
       {options.map((opt) => (
         <button
           key={opt.value}
@@ -1462,7 +1464,7 @@ const SliderField = ({ label, name, min, max, value, onChange }) => (
 const SwitchField = ({ label, description, name, checked, onChange }) => (
   <div className="premium-field-wrapper">
     <div className="switch-row-container">
-      <label className="ios-toggle-switch">
+      <label className="ios-toggle-switch" aria-label={label}>
         <input
           type="checkbox"
           name={name}
@@ -1516,6 +1518,7 @@ const TagsField = ({ label, name, value, onChange }) => {
       <div className="tags-input-container">
         <input 
           type="text" 
+          id={name}
           className="premium-text-input tags-input" 
           value={inputValue} 
           onChange={(e) => setInputValue(e.target.value)} 
@@ -2799,3 +2802,13 @@ const PremiumStyles = () => (
     }
   `}} />
 );
+const fieldProps = { label: PropTypes.string.isRequired, name: PropTypes.string.isRequired, value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), onChange: PropTypes.func.isRequired };
+PremiumIcon.propTypes = { name: PropTypes.string, size: PropTypes.number, style: PropTypes.object };
+ColorField.propTypes = fieldProps;
+TextField.propTypes = { ...fieldProps, type: PropTypes.string };
+const optionProps = PropTypes.arrayOf(PropTypes.shape({ label: PropTypes.string.isRequired, value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired })).isRequired;
+SelectField.propTypes = { ...fieldProps, options: optionProps };
+SegmentedControlField.propTypes = { ...fieldProps, options: optionProps };
+SliderField.propTypes = { ...fieldProps, min: PropTypes.number, max: PropTypes.number };
+SwitchField.propTypes = { label: PropTypes.string.isRequired, description: PropTypes.string, name: PropTypes.string.isRequired, checked: PropTypes.bool, onChange: PropTypes.func.isRequired };
+TagsField.propTypes = fieldProps;

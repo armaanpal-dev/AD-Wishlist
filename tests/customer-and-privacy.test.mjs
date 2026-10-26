@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import test from "node:test";
+import { load, root } from "./helpers/modules.mjs";
+
+const dbPath = path.join(root, "app/db.server.js");
+const shopifyPath = path.join(root, "app/shopify.server.js");
+for (const mode of ["success", "empty", "missing customer", "uninstalled", "database failure"]) {
+  test(`customer account wishlist ${mode}`, async () => {
+    const calls = [];
+    const api = await load("app/routes/api.customer.profile.wishlist.jsx", {
+      [shopifyPath]: { authenticate: { public: { customerAccount: async () => ({ sessionToken: { dest: "https://a.myshopify.com", sub: mode === "missing customer" ? null : "gid://shopify/Customer/42" }, cors: response => { response.headers.set("X-Test-Cors", "applied"); return response; } }) } } },
+      [dbPath]: { default: { session: { findFirst: async input => { calls.push(input); return mode === "uninstalled" ? null : {}; } }, wishlist: { findFirst: async input => { calls.push(input); if (mode === "database failure") throw new Error("secret database URL"); return mode === "empty" ? null : { items: [{ variantId: "22" }] }; } } } },
+      [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit: async () => ({ isExceeded: false }) },
+    });
+    const response = await api.loader({ request: new Request("https://app.test?customerId=999&shop=b.myshopify.com") });
+    assert.equal(response.headers.get("X-Test-Cors"), "applied");
+    assert.equal(response.status, mode === "missing customer" ? 401 : mode === "uninstalled" ? 404 : mode === "database failure" ? 500 : 200);
+    if (mode === "success" || mode === "empty") {
+      assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+      const json = await response.json();
+      assert.equal(json.customerId, "42");
+      assert.equal(json.items.length, mode === "empty" ? 0 : 1);
+      assert.equal(calls[1].where.shop, "a.myshopify.com");
+      assert.equal(calls[1].where.customerId, "42");
+    }
+    if (mode === "database failure") assert.equal((await response.json()).error, "Internal Server Error");
+  });
+}
+test("customer export gathers only the requested shop and customer", async () => {
+  const calls = [];
+  const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: {
+    wishlist: { findMany: async input => { calls.push(input); return [{ id: "w1", items: [], analytics: [] }]; } },
+    wishlistEvent: { findMany: async input => { calls.push(input); return [{ id: "event-a" }]; } },
+    notificationHistory: { findMany: async input => { calls.push(input); return [{ status: "sent" }]; } },
+  } } });
+  const result = await api.exportCustomer("a.myshopify.com", "42");
+  assert.equal(result.customerId, "42");
+  assert.equal(calls[0].where.shop, "a.myshopify.com");
+  assert.equal(calls[0].where.customerId.in[1], "gid://shopify/Customer/42");
+  assert.equal(calls[2].where.eventId.in[0], "event-a");
+  assert.equal(result.notifications.length, 1);
+});
+test("privacy deletion failure propagates and stops subsequent deletions", async () => {
+  const tx = { analytics: { deleteMany: async () => { throw new Error("database down"); } } };
+  const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: { $transaction: operation => operation(tx) } } });
+  await assert.rejects(api.redactCustomer("a.myshopify.com", "42"), /database down/);
+});
+test("data request webhook stores a JSON-safe export using a shop-scoped idempotency key", async () => {
+  let input;
+  const api = await load("app/routes/webhooks.customers.data_request.jsx", {
+    [shopifyPath]: { authenticate: { webhook: async () => ({ shop: "a.myshopify.com", payload: { customer: { id: 42 }, data_request: { id: 7 } } }) } },
+    [dbPath]: { default: { dataRequest: { upsert: async data => { input = data; } } } },
+    [path.join(root, "app/utils/privacy.server.js")]: { exportCustomer: async (shop, customerId) => ({ shop, customerId, createdAt: new Date("2026-10-26T00:00:00Z") }) },
+  });
+  assert.equal((await api.action({ request: new Request("https://app.test", { method: "POST" }) })).status, 200);
+  assert.equal(input.where.shop_requestId.shop, "a.myshopify.com");
+  assert.equal(input.where.shop_requestId.requestId, "7");
+  assert.equal(input.create.customerId, "42");
+  assert.equal(input.create.data.createdAt, "2026-10-26T00:00:00.000Z");
+});
+for (const file of ["webhooks.customers.redact.jsx", "webhooks.shop.redact.jsx", "webhooks.app.uninstalled.jsx"]) {
+  test(`${file} rejects failed authentication before deleting data`, async () => {
+    const api = await load(`app/routes/${file}`, {
+      [shopifyPath]: { authenticate: { webhook: async () => { throw new Response("Invalid signature", { status: 401 }); } } },
+      [path.join(root, "app/utils/privacy.server.js")]: { redactCustomer: () => assert.fail("Unauthorized deletion"), redactShop: () => assert.fail("Unauthorized deletion") },
+    });
+    await assert.rejects(api.action({ request: new Request("https://app.test", { method: "POST" }) }), error => error.status === 401);
+  });
+}

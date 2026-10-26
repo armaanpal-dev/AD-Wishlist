@@ -1,7 +1,7 @@
 (function () {
   const WISHLIST_KEY = "shopify_wishlist";
   const SESSION_KEY = "wishlist_session_id";
-  const APP_URL = "https://wishlistgrowth.webvory.com";
+  const APP_URL = "/apps/wishlist";
   const SHOP =
     window.wishlist_shop_domain ||
     (window.Shopify && window.Shopify.shop) ||
@@ -13,7 +13,7 @@
   const getSessionId = () => {
     let sid = localStorage.getItem(SESSION_KEY);
     if (!sid) {
-      sid = "guest_" + Math.random().toString(36).substr(2, 9) + Date.now();
+      sid = "guest_" + crypto.randomUUID();
       localStorage.setItem(SESSION_KEY, sid);
     }
     return sid;
@@ -133,7 +133,7 @@
       customConfig = Object.assign({}, customConfig, JSON.parse(cachedCfg));
       applyCustomizationProperties(customConfig);
     }
-  } catch (e) {}
+  } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
 
   function getTranslation(key, customVal) {
     if (window.wishlist_is_primary_locale) {
@@ -354,7 +354,7 @@
   if (!window.wishlistXHRIntercepted) {
     window.wishlistXHRIntercepted = true;
     const originalXHR = window.XMLHttpRequest;
-    function newXHR() {
+    const newXHR = function () {
       const xhr = new originalXHR();
       xhr.addEventListener("load", function () {
         if (
@@ -373,7 +373,7 @@
         return originalOpen.apply(this, arguments);
       };
       return xhr;
-    }
+    };
     window.XMLHttpRequest = newXHR;
   }
   function hasAllowedTag() {
@@ -394,13 +394,13 @@
 
   async function fetchCustomization() {
     try {
-      const res = await fetch(`${APP_URL}/api/customization?shop=${SHOP}`);
+      const res = await fetch(`${APP_URL}/customization`);
       const data = await res.json();
       if (data.id) {
         customConfig = data;
         try {
           localStorage.setItem("wishlist_custom_config", JSON.stringify(data));
-        } catch (e) {}
+        } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
         applyCustomizationProperties(data);
       }
     } catch (err) {
@@ -458,7 +458,7 @@
 
           container.innerHTML = `
               <header class="section-header" style="position: relative; text-align: ${customConfig.wishlistPageTitleAlignment || "center"}; margin-bottom: 30px;">
-                  <h1 class="wishlist__title-page" style=" padding-right: 50px;">${title}</h1>
+                  <h1 class="wishlist__title-page" style=" padding-right: 50px;">${escapeHtml(title)}</h1>
                   ${getShareButtonHtml()}
               </header>
               <div class="wishlist__grid" style="--wishlist-card-border-color: ${customConfig.productCardBorderColor || "#e8e8e8"}; --wishlist-card-border-style: ${customConfig.productCardBorderStyle || "solid"}; --wishlist-card-border-width: ${customConfig.productCardBorderWidth !== undefined ? customConfig.productCardBorderWidth : 1}px; --wishlist-card-border-radius: ${customConfig.productCardBorderRadius !== undefined ? customConfig.productCardBorderRadius : 8}px;">
@@ -482,7 +482,7 @@
           const shareBtn = document.getElementById("wishlist-share-btn");
           if (shareBtn) shareBtn.addEventListener("click", window.handleShare);
         }
-      } catch (e) {}
+      } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
     }
 
     const sid = checkCustomerSession();
@@ -491,12 +491,12 @@
 
     try {
       // 1. Fetch Customization, Cart, and Wishlist concurrently!
-      const [cartRes, res, _] = await Promise.all([
+      const [cartRes, res] = await Promise.all([
         fetch("/cart.js")
           .then((r) => r.json())
           .catch(() => ({ items: [] })),
         fetch(
-          `${APP_URL}/api/wishlist?shop=${SHOP}&customerId=${CUSTOMER_ID || ""}&sessionId=${sid || ""}`,
+          `${APP_URL}/wishlist?customerId=${CUSTOMER_ID || ""}&sessionId=${sid || ""}`,
         )
           .then((r) => r.json())
           .catch(() => ({ items: [] })),
@@ -660,13 +660,13 @@
       try {
         // 1. Fetch items of the shared wishlist
         const res = await fetch(
-          `${APP_URL}/api/wishlist?shop=${SHOP}&sharedId=${sharedId}`,
+          `${APP_URL}/wishlist?sharedId=${sharedId}`,
         );
         const data = await res.json();
 
         if (data.items && data.items.length > 0) {
           // 2. Bulk add them to the current user's wishlist
-          await fetch(`${APP_URL}/api/wishlist?shop=${SHOP}`, {
+          const imported = await fetch(`${APP_URL}/wishlist`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -676,6 +676,8 @@
               items: data.items,
             }),
           });
+
+          if (!imported.ok) throw new Error("Unable to import wishlist. Check your plan limit and try again.");
 
           // 3. Clean up URL
           const newUrl = new URL(window.location.href);
@@ -687,6 +689,7 @@
         }
       } catch (err) {
         console.error("Shared Wishlist Import Error:", err);
+        alert(err.message);
       }
     }
   }
@@ -755,7 +758,6 @@
       observer.observe(document.body, { childList: true, subtree: true });
     }
 
-    const container = document.getElementById("wishlist-page-container");
     const shareBtn = document.getElementById("wishlist-share-btn");
     if (shareBtn) {
       shareBtn.addEventListener("click", window.handleShare);
@@ -785,21 +787,21 @@
   // Helper to trigger 3rd party currency apps on our dynamic content
   function triggerCurrencyApps() {
     if (
-      typeof Currency !== "undefined" &&
-      Currency.convertAll &&
+      typeof window.Currency !== "undefined" &&
+      window.Currency.convertAll &&
       window.shopCurrency
     ) {
       try {
-        let targetCurrency = Currency.currentCurrency;
+        let targetCurrency = window.Currency.currentCurrency;
         const picker = document.querySelector("[name=currencies]");
         if (picker) targetCurrency = picker.value;
-        Currency.convertAll(window.shopCurrency, targetCurrency);
-      } catch (e) {}
+        window.Currency.convertAll(window.shopCurrency, targetCurrency);
+      } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
     }
-    if (typeof doubly !== "undefined" && doubly.init) {
+    if (typeof window.doubly !== "undefined" && window.doubly.init) {
       try {
-        doubly.init();
-      } catch (e) {}
+        window.doubly.init();
+      } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
     }
     document.dispatchEvent(new CustomEvent("currency:update"));
     document.dispatchEvent(new CustomEvent("doubly:reload"));
@@ -835,7 +837,16 @@
     return `https://${shop}/cdn/shop/${cleanUrl}`;
   }
 
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  }
+
+  function encodeHandle(value) {
+    return encodeURIComponent(String(value || "")).replaceAll("'", "%27");
+  }
+
   function renderWishlist(items) {
+    items = (items || []).filter(item => /^\d+$/.test(String(item.variantId)));
     const container = document.getElementById("wishlist-grid-container");
     if (!container) {
       console.error(
@@ -853,7 +864,7 @@
       "shop_now",
       customConfig.shopNowBtnText || "Shop Now",
     );
-    const shopNowUrl = customConfig.shopNowBtnUrl || "/collections/all";
+    const shopNowUrl = /^(\/(?!\/)|https?:\/\/)/i.test(customConfig.shopNowBtnUrl || "") ? customConfig.shopNowBtnUrl : "/collections/all";
     const emptyTextColor = customConfig.emptyWishlistTextColor || "#555555";
     const shopNowBg = customConfig.shopNowBtnBgColor || "#000000";
     const shopNowText = customConfig.shopNowBtnTextColor || "#ffffff";
@@ -861,10 +872,10 @@
     if (!items || items.length === 0) {
       container.innerHTML = `
             <header class="section-header" style="position: relative; text-align: ${customConfig.wishlistPageTitleAlignment || "center"}; margin-bottom: 30px;">
-                <h1 class="wishlist__title-page" style=" padding-right: 50px;">${title}</h1>
+                <h1 class="wishlist__title-page" style=" padding-right: 50px;">${escapeHtml(title)}</h1>
                 ${getShareButtonHtml()}
             </header>
-            <div class="wishlist__empty-message" style="color: ${emptyTextColor};">${emptyMsg} <br><br> <a href="${shopNowUrl}" class="button button--primary" style="background-color: ${shopNowBg}; color: ${shopNowText}; border-color: ${shopNowBg};">${shopNow}</a></div>`;
+            <div class="wishlist__empty-message" style="color: ${emptyTextColor};">${escapeHtml(emptyMsg)} <br><br> <a href="${escapeHtml(shopNowUrl)}" class="button button--primary" style="background-color: ${shopNowBg}; color: ${shopNowText}; border-color: ${shopNowBg};">${escapeHtml(shopNow)}</a></div>`;
 
       const shareBtn = document.getElementById("wishlist-share-btn");
       if (shareBtn) shareBtn.addEventListener("click", window.handleShare);
@@ -873,7 +884,7 @@
 
     container.innerHTML = `
             <header class="section-header" style="position: relative; text-align: ${customConfig.wishlistPageTitleAlignment || "center"}; margin-bottom: 30px;">
-                <h1 class="wishlist__title-page" style=" padding-right: 50px;">${title}</h1>
+                <h1 class="wishlist__title-page" style=" padding-right: 50px;">${escapeHtml(title)}</h1>
                 ${getShareButtonHtml()}
             </header>
             <div class="wishlist__grid" style="--wishlist-card-border-color: ${customConfig.productCardBorderColor || "#e8e8e8"}; --wishlist-card-border-style: ${customConfig.productCardBorderStyle || "solid"}; --wishlist-card-border-width: ${customConfig.productCardBorderWidth !== undefined ? customConfig.productCardBorderWidth : 1}px; --wishlist-card-border-radius: ${customConfig.productCardBorderRadius !== undefined ? customConfig.productCardBorderRadius : 8}px;">
@@ -931,7 +942,7 @@
                     if (!isAvailable) {
                       buttonHtml = `
               <button class="wishlist__add-to-cart sold-out" disabled>
-                ${soldOut}
+                ${escapeHtml(soldOut)}
               </button>
             `;
                     } else if (
@@ -953,7 +964,7 @@
                       buttonHtml = `
               <button class="wishlist__add-to-cart" 
                   style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
-                  onclick="window.location.href='/products/${data.product_handle}'">
+                  onclick="window.location.href='/products/${encodeHandle(data.product_handle)}'">
                   Quick View
               </button>
             `;
@@ -968,17 +979,17 @@
                     }
 
                     return `
-                        <div class="wishlist__item" data-variant-id="${item.variantId}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a')) window.location.href='/products/${data.product_handle}'">
+                        <div class="wishlist__item" data-variant-id="${item.variantId}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a')) window.location.href='/products/${encodeHandle(data.product_handle)}'">
                             <button class="wishlist__remove-btn" onclick="removeFromWishlist('${item.variantId}')" style="color: ${customConfig.wishlistPageRemoveIconColor}">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                             </button>
                             <div class="wishlist__image-wrapper">
                                 ${showSaleBadge ? '<span class="wishlist__sale-badge">ON SALE</span>' : ""}
-                                <img src="${imgSrc}" class="wishlist__image" alt="${data.product_title}" loading="lazy">
+                                <img src="${escapeHtml(imgSrc)}" class="wishlist__image" alt="${escapeHtml(data.product_title)}" loading="lazy">
                             </div>
                             <div class="wishlist__content">
-                                <a href="/products/${data.product_handle}" class="wishlist__title">${data.product_title}</a>
-                                <p class="wishlist__variant-title">${data.title !== "Default Title" ? data.title : ""}</p>
+                                <a href="/products/${encodeHandle(data.product_handle)}" class="wishlist__title">${escapeHtml(data.product_title)}</a>
+                                <p class="wishlist__variant-title">${escapeHtml(data.title !== "Default Title" ? data.title : "")}</p>
                                 <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">
                                     ${customConfig.storeType === "wholesale" && customConfig.hidePriceGuest && !CUSTOMER_ID ? "" : item.price_html_override ? item.price_html_override : `<div class="wishlist__price"><span class="wishlist__price--current">${formatPrice(price)}</span>${isDiscounted ? `<s class="wishlist__price--compare" style="margin-left: 8px; color: #888; text-decoration: line-through; font-size: 0.9em;">${formatPrice(compareAtPrice)}</s>` : ""}</div>`}
                                 </div>
@@ -1009,9 +1020,9 @@
         if (match && match.variantItem) {
           removedHandle = match.variantItem.product_handle;
         }
-      } catch(e) {}
+      } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
 
-      const res = await fetch(`${APP_URL}/api/wishlist?shop=${SHOP}`, {
+      const res = await fetch(`${APP_URL}/wishlist`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1023,6 +1034,7 @@
       });
 
       const responseData = await res.json().catch(() => ({}));
+      if (!res.ok || responseData.error) throw new Error(responseData.error || "Unable to remove item");
 
       // Update local storage and UI
       let wishlist = JSON.parse(localStorage.getItem(WISHLIST_KEY)) || [];
@@ -1086,9 +1098,9 @@
 
           container.innerHTML = `
             <header class="section-header" style="text-align: ${customConfig.wishlistPageTitleAlignment || "center"}; margin-bottom: 30px;">
-                <h1 class="wishlist__title-page">${title}</h1>
+                <h1 class="wishlist__title-page">${escapeHtml(title)}</h1>
             </header>
-            <div class="wishlist__empty-message" style="color: ${emptyTextColor};">${emptyMsg} <br><br> <a href="${shopNowUrl}" class="button button--primary" style="background-color: ${shopNowBg}; color: ${shopNowText}; border-color: ${shopNowBg};">${shopNow}</a></div>`;
+            <div class="wishlist__empty-message" style="color: ${emptyTextColor};">${escapeHtml(emptyMsg)} <br><br> <a href="${escapeHtml(shopNowUrl)}" class="button button--primary" style="background-color: ${shopNowBg}; color: ${shopNowText}; border-color: ${shopNowBg};">${escapeHtml(shopNow)}</a></div>`;
         }
       }
     } catch (err) {
@@ -1103,16 +1115,6 @@
 
     try {
       const url = isInCart ? "/cart/change.js" : "/cart/add.js";
-      let bodyData = isInCart
-        ? { id: variantId.toString(), quantity: 0 }
-        : {
-            id: parseInt(variantId),
-            quantity: 1,
-            properties: {
-              _eventType: "PURCHASE",
-              _wishlistId: currentWishlistId || "",
-            },
-          };
 
       // Try to find Dawn's drawer/popup to request appropriate sections
       let cartComponent = null;
@@ -1146,7 +1148,7 @@
           sectionsToFetch = cartComponent
             .getSectionsToRender()
             .map((s) => s.id);
-        } catch (e) {}
+        } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
       }
       if (!sectionsToFetch || sectionsToFetch.length === 0) {
         sectionsToFetch = [
@@ -1182,7 +1184,7 @@
         if (!isInCart) {
           btn.style.background = customConfig.wishlistPageAddedBtnBgColor;
           // Log to Analytics silently
-          fetch(`${APP_URL}/api/wishlist?shop=${SHOP}`, {
+          fetch(`${APP_URL}/wishlist`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1286,7 +1288,7 @@
               detail: { cart: parsedState },
             }),
           );
-        } catch (e) {}
+        } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
 
         // Schedule background syncCartState to guarantee 100% accurate button & count states
         setTimeout(syncCartState, 200);
@@ -1299,7 +1301,7 @@
             try {
               cartComponent.open(btn);
               openedNatively = true;
-            } catch (e) {}
+            } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
           }
 
           if (drawers.length > 0 && !openedNatively) {
@@ -1308,7 +1310,7 @@
                 try {
                   drawer.open(btn);
                   openedNatively = true;
-                } catch (e) {}
+                } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
               }
             });
           }
@@ -1320,7 +1322,7 @@
             if (cartTrigger) {
               try {
                 cartTrigger.click();
-              } catch (e) {}
+              } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
             }
           }
 
@@ -1337,14 +1339,14 @@
             document.dispatchEvent(
               new CustomEvent("theme:cart:open", { bubbles: true }),
             );
-          } catch (e) {}
+          } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
         }
       } else {
         let errDesc = "Cart Update Failed";
         try {
           const errData = await response.json();
           if (errData.description) errDesc = errData.description;
-        } catch (e) {}
+        } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
         throw new Error(errDesc);
       }
     } catch (err) {

@@ -1,6 +1,15 @@
 import db from "../db.server";
 import { PLAN_LIMITS } from "../billingPlanText/planLimits";
 
+export async function hasIntegrationAccess(shop) {
+  const status = await checkPlanLimit(shop);
+  return status.planName !== "Free" && !status.isExceeded;
+}
+
+export async function requireIntegrationAccess(shop) {
+  if (!(await hasIntegrationAccess(shop))) throw new Response("An active paid plan with remaining usage is required", { status: 403 });
+}
+
 // List of stores that get auto full access without requiring billing subscription
 const FULL_ACCESS_STORES = [
   "thedressoutletuk.myshopify.com",
@@ -11,7 +20,7 @@ const FULL_ACCESS_STORES = [
  * Calculates the current wishlist usage for a shop based on its plan.
  * @param {string} shop - The shop domain
  */
-export async function checkPlanLimit(shop) {
+export async function checkPlanLimit(shop, client = db) {
   // Check if shop is in full access override list
   const isFullAccessStore = FULL_ACCESS_STORES.some(
     (domain) => domain.toLowerCase() === shop?.toLowerCase()
@@ -31,9 +40,9 @@ export async function checkPlanLimit(shop) {
   }
 
   // 1. Get shop's current plan from DB
-  const plan = await db.plan.findUnique({ where: { shop } });
+  const plan = await client.plan.findUnique({ where: { shop } });
   
-  const planName = plan?.planName || "Free";
+  const planName = plan?.status === "ACTIVE" && Object.hasOwn(PLAN_LIMITS, plan.planName) ? plan.planName : "Free";
   const limitConfig = PLAN_LIMITS[planName] || PLAN_LIMITS["Free"];
   
   let usageCount = 0;
@@ -41,7 +50,7 @@ export async function checkPlanLimit(shop) {
 
   if (limitConfig.type === "lifetime") {
     // Free Plan: Count all ADD events ever
-    usageCount = await db.analytics.count({
+    usageCount = await client.analytics.count({
       where: { 
         shop, 
         eventType: "ADD" 
@@ -50,20 +59,20 @@ export async function checkPlanLimit(shop) {
   } else {
     // Paid Plans: Count ADD events in current billing cycle
     // If we don't have a currentPeriodEnd, fallback to start of current month
-    if (plan?.currentPeriodEnd) {
+    if (plan?.currentPeriodEnd && !planName.includes("Annual")) {
       // Shopify's currentPeriodEnd is the NEXT billing date.
-      // We want to count from 1 month BEFORE that.
+      // Monthly subscriptions use Shopify's 30-day interval.
       const resetDate = new Date(plan.currentPeriodEnd);
-      resetDate.setMonth(resetDate.getMonth() - 1);
+      resetDate.setUTCDate(resetDate.getUTCDate() - 30);
       lastResetDate = resetDate;
     } else {
       const fallbackDate = new Date();
-      fallbackDate.setDate(1);
-      fallbackDate.setHours(0, 0, 0, 0);
+      fallbackDate.setUTCDate(1);
+      fallbackDate.setUTCHours(0, 0, 0, 0);
       lastResetDate = fallbackDate;
     }
 
-    usageCount = await db.analytics.count({
+    usageCount = await client.analytics.count({
       where: {
         shop,
         eventType: "ADD",

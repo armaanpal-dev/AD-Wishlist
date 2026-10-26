@@ -4,29 +4,22 @@ import db from "../db.server";
 import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
 import { trackKlaviyoEvent } from "../utils/klaviyo.server";
 import { triggerShopifyFlowEvent } from "../utils/flow.server";
-async function getCorsHeaders(request, shop) {
-  const requestOrigin = request.headers.get("Origin");
-  const isAllowed = !!shop;
-
-  return {
-    "Access-Control-Allow-Origin": isAllowed ? requestOrigin : "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-  };
-}
-
+import { authenticateStorefront, privateHeaders } from "../utils/storefront.server";
+import { checkPlanLimit, hasIntegrationAccess } from "../utils/planLimit.server";
+import { validateWishlistInput } from "../utils/wishlist-rules";
+import { findOrMergeWishlist, withWishlistLock } from "../utils/wishlist-store.server";
 async function handleKlaviyoTracking(shop, customerId, eventName, properties) {
-  if (!customerId) return;
+  if (!customerId || !(await hasIntegrationAccess(shop))) return;
   try {
     const settings = await db.settings.findUnique({ where: { shop } });
-    if (settings?.klaviyoPublicId) {
+    if (settings?.klaviyoPrivateKey) {
       const { admin } = await unauthenticated.admin(shop);
       const response = await admin.graphql(GET_CUSTOMER_EMAIL, { variables: { id: `gid://shopify/Customer/${customerId}` } });
       const json = await response.json();
       const email = json.data?.customer?.email;
 
       if (email) {
-        await trackKlaviyoEvent(settings.klaviyoPublicId, email, eventName, properties);
+        await trackKlaviyoEvent(settings.klaviyoPrivateKey, email, eventName, properties);
       }
     }
   } catch (e) {
@@ -35,7 +28,7 @@ async function handleKlaviyoTracking(shop, customerId, eventName, properties) {
 }
 
 async function handleShopifyFlowTracking(shop, customerId, handle, payload) {
-  if (!customerId) return;
+  if (!customerId || !(await hasIntegrationAccess(shop))) return;
   try {
     const settings = await db.settings.findUnique({ where: { shop } });
     if (settings?.shopifyFlowEnabled) {
@@ -50,6 +43,107 @@ async function handleShopifyFlowTracking(shop, customerId, handle, payload) {
     }
   } catch (e) {
     console.error("Shopify Flow Tracking Error:", e);
+  }
+}
+
+export async function loader({ request }) {
+  const { shop, customerId } = await authenticateStorefront(request);
+  const params = new URL(request.url).searchParams;
+  const sharedId = params.get("sharedId");
+  if (sharedId) {
+    const wishlist = await db.wishlist.findFirst({ where: { shop, id: sharedId }, include: { items: true } });
+    return data({ items: wishlist?.items || [], wishlistId: wishlist?.id || null }, { headers: privateHeaders });
+  }
+  const sessionId = params.get("sessionId");
+  if (!sessionId || !/^[\w-]{20,128}$/.test(sessionId)) throw new Response("Invalid session", { status: 400 });
+  const wishlist = await withWishlistLock(shop, tx => findOrMergeWishlist(tx, shop, customerId, sessionId));
+  if (customerId) await syncCustomerWishlistMetafield(shop, customerId);
+  return data({ items: wishlist?.items || [], wishlistId: wishlist?.id || null }, { headers: privateHeaders });
+}
+
+async function fetchVariants(admin, inputs) {
+  if (!inputs.length) return [];
+  const response = await admin.graphql(`query WishlistVariants($ids: [ID!]!) {
+    nodes(ids: $ids) { ... on ProductVariant {
+      id title price inventoryQuantity inventoryPolicy inventoryItem { tracked }
+      image { url }
+      product { id title handle tags featuredImage { url } }
+    } }
+  }`, { variables: { ids: inputs.map(item => `gid://shopify/ProductVariant/${item.variantId}`) } });
+  const json = await response.json();
+  if (json.errors || !json.data?.nodes) throw new Error("Unable to load product variants");
+  return inputs.map((input, i) => {
+    const variant = json.data.nodes[i];
+    if (!variant || variant.product.id.split("/").pop() !== input.productId) throw new Error("Product variant not found");
+    return {
+      ...input, lastPrice: Number(variant.price), lastInventoryCount: variant.inventoryQuantity,
+      variantItem: {
+        product_title: variant.product.title, product_handle: variant.product.handle,
+        product_image: variant.image?.url || variant.product.featuredImage?.url || "",
+        variant_title: variant.title, title: variant.title, tags: variant.product.tags,
+        price: Math.round(Number(variant.price) * 100),
+        available: !variant.inventoryItem.tracked || variant.inventoryPolicy === "CONTINUE" || variant.inventoryQuantity > 0,
+      },
+    };
+  });
+}
+
+export async function action({ request }) {
+  const { shop, customerId, admin } = await authenticateStorefront(request);
+  if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) return new Response("JSON required", { status: 415 });
+  let body, inputs;
+  try {
+    body = await request.json();
+    inputs = validateWishlistInput(body);
+  } catch (error) {
+    return data({ error: error.message }, { status: 400, headers: privateHeaders });
+  }
+  try {
+    const adding = body.status === "added" || body.status === "bulk_add";
+    const variants = adding ? await fetchVariants(admin, inputs) : [];
+    const result = await withWishlistLock(shop, async tx => {
+      const wishlist = await findOrMergeWishlist(tx, shop, customerId, body.sessionId, adding);
+      const added = [];
+      if (!wishlist) return { wishlist: { id: null, items: [] }, added };
+      if (adding) {
+        const existing = new Set(wishlist.items.map(item => item.variantId));
+        const pending = variants.filter(item => !existing.has(item.variantId));
+        const limit = await checkPlanLimit(shop, tx);
+        if (pending.length > limit.remaining) throw new Response("Wishlist plan limit reached", { status: 403 });
+        for (const item of pending) {
+          await tx.wishlistItem.create({ data: { ...item, wishlistId: wishlist.id, status: "added" } });
+          await tx.analytics.create({ data: { shop, wishlistId: wishlist.id, eventType: "ADD", productId: item.productId, variantId: item.variantId } });
+          added.push(item);
+        }
+      } else {
+        const item = wishlist.items.find(item => item.variantId === inputs[0].variantId);
+        if (item) {
+          if (body.status === "remove") await tx.wishlistItem.delete({ where: { id: item.id } });
+          await tx.analytics.create({ data: { shop, wishlistId: wishlist.id, eventType: body.status === "remove" ? "REMOVE" : "ADD_TO_CART", productId: item.productId, variantId: item.variantId } });
+        }
+      }
+      const updated = await tx.wishlist.findUnique({ where: { id: wishlist.id }, include: { items: true } });
+      return { wishlist: updated, added };
+    });
+    await syncCustomerWishlistMetafield(shop, customerId);
+    for (const item of result.added) {
+      await handleKlaviyoTracking(shop, customerId, "Added to Wishlist", { productId: item.productId, variantId: item.variantId, title: item.variantItem.product_title });
+      await handleShopifyFlowTracking(shop, customerId, "added-to-wishlist", {
+        customer_id: Number(customerId), product_id: Number(item.productId),
+        productId: item.productId, variantId: item.variantId,
+        productTitle: item.variantItem.product_title, variantTitle: item.variantItem.variant_title,
+      });
+    }
+    if (body.status === "cart_add" && result.wishlist.items.some(item => item.variantId === inputs[0].variantId)) {
+      await handleKlaviyoTracking(shop, customerId, "Wishlist Item to Cart", { variantId: inputs[0].variantId, shop });
+      await handleShopifyFlowTracking(shop, customerId, "wishlist-item-to-cart", { customer_id: Number(customerId), variantId: inputs[0].variantId });
+    }
+    return data({ success: true, status: body.status, items: result.wishlist.items, wishlistId: result.wishlist.id }, { headers: privateHeaders });
+  } catch (error) {
+    if (error instanceof Response) return data({ error: await error.text() }, { status: error.status, headers: privateHeaders });
+    console.error("Wishlist action failed", error);
+    return data({ error: "Unable to update wishlist" }, { status: 500, headers: privateHeaders });
   }
 }
 
@@ -91,342 +185,4 @@ async function syncCustomerWishlistMetafield(shop, customerId) {
   } catch (e) {
     console.error("Error syncing customer wishlist metafield:", e);
   }
-}
-
-export async function loader({ request }) {
-  const url = new URL(request.url);
-  const shop = url.searchParams.get("shop");
-  const customerId = url.searchParams.get("customerId");
-  const sessionId = url.searchParams.get("sessionId");
-  const sharedId = url.searchParams.get("sharedId");
-
-  if (!shop) return data({ error: "Missing shop" }, { status: 400 });
-
-  const headers = await getCorsHeaders(request, shop);
-  
-  // 2. Verify Session
-  const validateSession = await db.session.findFirst({
-    where: { shop }
-  });
-
-  if (!validateSession) {
-    return data({ error: "Shop session not found", shop }, { status: 404, headers });
-  }
-
-  // If sharedId is provided, fetch items for that specific wishlist
-  if (sharedId) {
-    const sharedWishlist = await db.wishlist.findUnique({
-      where: { id: sharedId },
-      include: { items: true },
-    });
-    return data({ items: sharedWishlist?.items || [], wishlistId: sharedWishlist?.id }, { headers });
-  }
-
-  // Sync/Merge Logic for current user
-  let wishlist = await syncWishlists(shop, customerId, sessionId);
-
-  // If no sync happened (e.g. guest request), find by customerId or sessionId
-  if (!wishlist) {
-    if (customerId) {
-      wishlist = await db.wishlist.findFirst({
-        where: { shop, customerId },
-        include: { items: true },
-      });
-    } else if (sessionId) {
-      wishlist = await db.wishlist.findFirst({
-        where: {
-          shop,
-          sessionId,
-          OR: [{ customerId: null }, { customerId: "" }],
-        },
-        include: { items: true },
-      });
-    }
-  }
-
-  return data({ 
-    items: wishlist?.items || [], 
-    wishlistId: wishlist?.id || null 
-  }, { headers });
-}
-
-async function syncWishlists(shop, customerId, sessionId) {
-  if (!customerId) return null;
-
-  const customerWishlist = await db.wishlist.findFirst({
-    where: { shop, customerId },
-    include: { items: true },
-  });
-
-  const guestWishlist = sessionId ? await db.wishlist.findFirst({
-    where: { 
-      shop, 
-      sessionId,
-      OR: [{ customerId: null }, { customerId: "" }]
-    },
-    include: { items: true },
-  }) : null;
-
-  if (guestWishlist && guestWishlist.items && guestWishlist.items.length > 0) {
-    if (!customerWishlist) {
-      // Convert guest wishlist to customer wishlist and decouple sessionId
-      return await db.wishlist.update({
-        where: { id: guestWishlist.id },
-        data: { customerId, sessionId: null },
-        include: { items: true },
-      });
-    } else if (customerWishlist.id !== guestWishlist.id) {
-      // Merge items from guest to customer
-      for (const item of guestWishlist.items) {
-        const alreadyInCustomer = customerWishlist.items.some(i => i.variantId === item.variantId);
-        if (!alreadyInCustomer) {
-          await db.wishlistItem.update({
-            where: { id: item.id },
-            data: { wishlistId: customerWishlist.id }
-          });
-        }
-      }
-      await db.wishlist.delete({ where: { id: guestWishlist.id } });
-      return await db.wishlist.findUnique({
-        where: { id: customerWishlist.id },
-        include: { items: true }
-      });
-    }
-    return guestWishlist;
-  }
-  return customerWishlist;
-}
-
-export async function action({ request }) {
-  const method = request.method.toUpperCase();
-  const url = new URL(request.url);
-  const shop = url.searchParams.get("shop");
-  const headers = await getCorsHeaders(request, shop);
-
-  // 2. Verify Session
-  const validateSession = await db.session.findFirst({
-    where: { shop }
-  });
-
-  if (!validateSession) {
-    return data({ error: "Shop session not found", shop }, { status: 404, headers });
-  }
-
-  if (method === "OPTIONS") {
-    return new Response(null, { status: 204, headers });
-  }
-
-  if (method === "POST") {
-    try {
-      const body = await request.json();
-      const { customerId, sessionId, productId, variantId, variantItem, status } = body;
-
-      if (!shop) throw new Error("Missing shop");
-
-      // 1. Try to sync (merges guest into customer if logged in)
-      let wishlist = await syncWishlists(shop, customerId, sessionId);
-
-      // 2. If not synced (guest user), try to find an existing wishlist
-      if (!wishlist) {
-        wishlist = await db.wishlist.findFirst({
-          where: {
-            shop,
-            OR: [
-              ...(customerId ? [{ customerId }] : []),
-              ...(sessionId ? [{ sessionId }] : []),
-            ],
-          },
-          include: { items: true },
-        });
-      }
-
-      // 3. If still not found, create a new one
-      if (!wishlist) {
-        wishlist = await db.wishlist.create({
-          data: { 
-            shop, 
-            customerId: customerId || null, 
-            sessionId: sessionId || null 
-          },
-          include: { items: true },
-        });
-      }
-
-      if (status === "added") {
-        // Prevent duplicate items during direct addition
-        const existingItem = await db.wishlistItem.findFirst({
-            where: { wishlistId: wishlist.id, variantId: variantId.toString() }
-        });
-
-        if (!existingItem) {
-            let basePrice = null;
-            try {
-              const { admin } = await unauthenticated.admin(shop);
-              const response = await admin.graphql(`
-                query {
-                  productVariant(id: "gid://shopify/ProductVariant/${variantId}") {
-                    price
-                  }
-                }
-              `);
-              const json = await response.json();
-              if (json.data?.productVariant?.price) {
-                basePrice = parseFloat(json.data.productVariant.price);
-              }
-            } catch (e) {
-              console.error("Error fetching base price:", e);
-            }
-
-            await db.wishlistItem.create({
-                data: {
-                  wishlistId: wishlist.id,
-                  productId: productId.toString(),
-                  variantId: variantId.toString(),
-                  variantItem: variantItem,
-                  status: status.toString(),
-                  lastPrice: basePrice
-                },
-            });
-
-            // Log Analytics Event
-            await db.analytics.create({
-              data: {
-                shop,
-                wishlistId: wishlist.id,
-                eventType: "ADD",
-                productId: productId.toString(),
-                variantId: variantId.toString(),
-              }
-            });
-
-            // Klaviyo Integration: Track Wishlist Add
-            await handleKlaviyoTracking(shop, customerId, "Added to Wishlist", {
-              productId: productId.toString(),
-              variantId: variantId.toString(),
-              title: variantItem?.product_title || "Product"
-            });
-
-            // Shopify Flow Integration
-            await handleShopifyFlowTracking(shop, customerId, "added-to-wishlist", {
-              customer_id: Number(customerId),
-              product_id: typeof productId === "string" ? Number(productId.split("/").pop()) : Number(productId),
-              productId: productId.toString(),
-              variantId: variantId.toString(),
-              productTitle: variantItem?.product_title || "Product",
-              variantTitle: variantItem?.variant_title || "Default Title"
-            });
-        }
-      } else if (status === "remove") {
-        await db.wishlistItem.deleteMany({
-          where: {
-            wishlistId: wishlist.id,
-            variantId: variantId.toString(),
-          },
-        });
-
-        // Log Analytics Event
-        await db.analytics.create({
-          data: {
-            shop,
-            wishlistId: wishlist.id,
-            eventType: "REMOVE",
-            productId: productId ? productId.toString() : "",
-            variantId: variantId ? variantId.toString() : "",
-          }
-        });
-      } else if (status === "cart_add") {
-        // Log Analytics Event for Add to Cart from Wishlist
-        await db.analytics.create({
-          data: {
-            shop,
-            wishlistId: wishlist.id,
-            eventType: "ADD_TO_CART",
-            productId: productId?.toString() || "",
-            variantId: variantId.toString(),
-          }
-        });
-
-        // Klaviyo Integration: Track Wishlist to Cart
-        await handleKlaviyoTracking(shop, customerId, "Wishlist Item to Cart", {
-          variantId: variantId.toString(),
-          shop: shop
-        });
-
-        // Shopify Flow Integration
-        await handleShopifyFlowTracking(shop, customerId, "wishlist-item-to-cart", {
-          customer_id: Number(customerId),
-          variantId: variantId.toString()
-        });
-      } else if (status === "bulk_add") {
-        const { items } = body; // Array of items to add
-        if (Array.isArray(items)) {
-          for (const item of items) {
-            const existingItem = await db.wishlistItem.findFirst({
-              where: { wishlistId: wishlist.id, variantId: item.variantId.toString() }
-            });
-
-            if (!existingItem) {
-              let basePrice = null;
-              try {
-                const { admin } = await unauthenticated.admin(shop);
-                const response = await admin.graphql(`
-                  query {
-                    productVariant(id: "gid://shopify/ProductVariant/${item.variantId}") {
-                      price
-                    }
-                  }
-                `);
-                const json = await response.json();
-                if (json.data?.productVariant?.price) {
-                  basePrice = parseFloat(json.data.productVariant.price);
-                }
-              } catch (e) {
-                console.error("Error fetching base price:", e);
-              }
-
-              await db.wishlistItem.create({
-                data: {
-                  wishlistId: wishlist.id,
-                  productId: item.productId.toString(),
-                  variantId: item.variantId.toString(),
-                  variantItem: item.variantItem,
-                  status: "added",
-                  lastPrice: basePrice
-                },
-              });
-
-              await db.analytics.create({
-                data: {
-                  shop,
-                  wishlistId: wishlist.id,
-                  eventType: "ADD",
-                  productId: item.productId.toString(),
-                  variantId: item.variantId.toString(),
-                }
-              });
-            }
-          }
-        }
-      }
-
-      await syncCustomerWishlistMetafield(shop, customerId);
-
-      const updatedWishlist = await db.wishlist.findUnique({
-        where: { id: wishlist.id },
-        include: { items: true },
-      });
-
-      return data({ 
-        success: true, 
-        status, 
-        items: updatedWishlist?.items || [], 
-        wishlistId: updatedWishlist?.id 
-      }, { headers });
-    } catch (error) {
-      console.error("Wishlist Action Error:", error);
-      return data({ error: error.message }, { status: 400, headers });
-    }
-  }
-
-  return new Response("Method Not Allowed", { status: 405, headers });
 }
