@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:22-alpine
 RUN apk add --no-cache openssl
 
 EXPOSE 3000
@@ -19,7 +19,7 @@ RUN npm run build
 RUN npx prisma generate
 
 # 3. Clean up node_modules and re-install ONLY production dependencies to keep the image slim
-RUN rm -rf node_modules && npm ci --omit=dev && npm cache clean --force
+RUN npm prune --omit=dev && npm cache clean --force
 
 # 4. Re-run prisma generate inside the pruned node_modules
 RUN npx prisma generate

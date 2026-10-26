@@ -513,7 +513,6 @@
         window.wishlist_currency_iso = cartData.currency;
       }
 
-      console.log("Full Wishlist JSON:", data);
       currentWishlistId = data.wishlistId;
 
       let items = data.items || [];
@@ -985,7 +984,7 @@
                             </button>
                             <div class="wishlist__image-wrapper">
                                 ${showSaleBadge ? '<span class="wishlist__sale-badge">ON SALE</span>' : ""}
-                                <img src="${escapeHtml(imgSrc)}" class="wishlist__image" alt="${escapeHtml(data.product_title)}" loading="lazy">
+                                <img src="${escapeHtml(imgSrc)}" class="wishlist__image" alt="${escapeHtml(data.product_title)}" width="600" height="900" loading="lazy">
                             </div>
                             <div class="wishlist__content">
                                 <a href="/products/${encodeHandle(data.product_handle)}" class="wishlist__title">${escapeHtml(data.product_title)}</a>

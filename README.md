@@ -8,6 +8,10 @@ customer account display, analytics, paid plans, Klaviyo events, and Shopify Flo
 Configure `DATABASE_URL` for PostgreSQL, `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`,
 `SHOPIFY_APP_URL`, and `SCOPES` for the selected Shopify app configuration. Then run:
 
+Use Node 22.15+ within the Node 22 release line, or Node 24+. The production Docker image
+and deployment checks use Node 22. The previous Node 20 image failed production dependency
+installation; a successful local build alone does not confirm a successful deployment.
+
 ```shell
 npm install
 npm run setup
@@ -20,6 +24,7 @@ Run `npm run test:coverage` to measure the exercised server modules. The report 
 helpers and covers loaded modules, not every application file. Tests include quota boundaries,
 malformed input, transaction rollback, guest conversion, tenant isolation, webhook replay,
 subscription cancellation, privacy exports/deletions, and notification service failures.
+Rendered admin component tests also cover modal headings, accessible labels, and color editor IDs.
 
 ## Deploying the review fixes
 

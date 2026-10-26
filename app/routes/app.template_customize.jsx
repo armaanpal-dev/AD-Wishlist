@@ -299,6 +299,8 @@ export default function TemplateCustomize() {
                 {/* HTML Code Box View */}
                 <div style={{ position: "relative" }}>
                   <textarea
+                    id="email-template-html"
+                    aria-label="Selected email template HTML"
                     readOnly
                     rows={12}
                     value={activeTemplate.html}

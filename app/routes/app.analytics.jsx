@@ -83,7 +83,6 @@ export default function Analytics() {
   const shopify = useAppBridge();
   const revalidator = useRevalidator();
 
-  console.log(limitStatus,"limitStatuslimitStatus")
 
   const statCards = [
     {

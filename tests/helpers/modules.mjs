@@ -3,7 +3,7 @@ import path from "node:path";
 import vm from "node:vm";
 
 export const root = path.resolve(import.meta.dirname, "../..");
-export async function load(relative, mocks = {}, globals = {}) {
+export async function load(relative, mocks = {}, globals = {}, { transform = source => source } = {}) {
   const context = vm.createContext({ console: { log() {}, warn() {}, error() {} }, Request, Response, URL, Set, ...globals });
   const cache = new Map();
   async function moduleFor(filename) {
@@ -16,7 +16,7 @@ export async function load(relative, mocks = {}, globals = {}) {
       cache.set(filename, mod);
       return mod;
     }
-    const mod = new vm.SourceTextModule(await readFile(filename, "utf8"), { context, identifier: filename });
+    const mod = new vm.SourceTextModule(transform(await readFile(filename, "utf8"), filename), { context, identifier: filename });
     cache.set(filename, mod);
     await mod.link(async (specifier, parent) => {
       if (mocks[specifier]) return moduleFor(specifier);

@@ -142,7 +142,6 @@ export const loader = async ({ request }) => {
         const idsToFetch = matchingIds.slice(0, 50).map(id => `gid://shopify/Customer/${id}`);
         const response = await admin.graphql(GET_CUSTOMERS_BY_IDS, { variables: { ids: idsToFetch } });
         const json = await response.json();
-        console.log("GraphQL Response for GET_CUSTOMERS_BY_IDS:", json);
         
         if (json.data && json.data.nodes) {
           shopifyCustomers = json.data.nodes.map(node => {
@@ -249,7 +248,6 @@ export default function CustomersGrowth() {
     debug
   } = useLoaderData();
 
-  console.log("Loaded Customers Data:", { totalWishlists, purchasedFromWishlist, customers, pageInfo, searchQuery, debug });
   
   const navigate = useNavigate();
   const submit = useSubmit();

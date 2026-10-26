@@ -2,7 +2,7 @@ import PropTypes from "prop-types";
 import { useActionData, useLoaderData, Form, useNavigation } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { GET_MAIN_THEME } from "../graphQl/query";
 
@@ -204,6 +204,7 @@ export default function Customization() {
   const actionData = useActionData();
   const navigation = useNavigation();
   const shopify = useAppBridge();
+  const resetModalRef = useRef(null);
 
   const isSaving = navigation.state === "submitting";
 
@@ -244,7 +245,7 @@ export default function Customization() {
   }, [activeTab]);
 
   const handleReset = () => {
-    shopify.modal.show("reset-modal");
+    resetModalRef.current?.showOverlay();
   };
 
   const confirmReset = () => {
@@ -298,7 +299,7 @@ export default function Customization() {
       toastBgColor: "#ffffff",
       toastTextColor: "#333333",
     });
-    shopify.modal.hide("reset-modal");
+    resetModalRef.current?.hideOverlay();
     shopify.toast.show("Defaults applied. Click save to persist.");
   };
 
@@ -799,6 +800,7 @@ export default function Customization() {
                     <label className="checkbox-subtext-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', cursor: 'pointer' }}>
                       <input 
                         type="checkbox" 
+                        id="preview-empty-wishlist"
                         checked={showEmptyWishlist} 
                         onChange={(e) => setShowEmptyWishlist(e.target.checked)} 
                       />
@@ -1338,13 +1340,12 @@ export default function Customization() {
       </div>
 
       {/* Reset Modal Overlay */}
-      <s-modal id="reset-modal">
-        <span slot="heading">Reset Customizer Style?</span>
+      <s-modal ref={resetModalRef} id="reset-modal" heading="Reset Customizer Style?" accessibilityLabel="Reset customization styles to defaults">
         <s-box padding="base">
           <s-text>Revert all colors, label text, and offset metrics back to their original defaults. You must click &#39;Publish Customization&#39; to make these modifications permanent on your storefront.</s-text>
         </s-box>
         <s-button slot="primary-action" onClick={confirmReset} variant="primary">Reset to Defaults</s-button>
-        <s-button slot="secondary-action" onClick={() => shopify.modal.hide("reset-modal")}>Cancel</s-button>
+        <s-button slot="secondary-actions" onClick={() => resetModalRef.current?.hideOverlay()}>Cancel</s-button>
       </s-modal>
     </s-page>
   );
@@ -1381,6 +1382,7 @@ const ColorField = ({ label, name, value, onChange }) => (
       <input
         type="text"
         className="premium-hex-input"
+        id={`${name}-hex`}
         aria-label={`${label} hex value`}
         value={value}
         onChange={(e) => onChange(name, e.target.value)}
@@ -1467,7 +1469,9 @@ const SwitchField = ({ label, description, name, checked, onChange }) => (
       <label className="ios-toggle-switch" aria-label={label}>
         <input
           type="checkbox"
+          id={name}
           name={name}
+          aria-label={label}
           checked={checked}
           onChange={(e) => onChange(name, e.target.checked)}
         />

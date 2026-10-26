@@ -248,10 +248,11 @@ export default function Settings() {
                       <span className="checkbox-main-title">Enable Price Drop Notifications</span>
                       <span className="checkbox-sub-title">Automatically log price drops to trigger discount campaigns</span>
                     </div>
-                    <label className="settings-toggle-switch" aria-label="priceDropAlerts">
+                    <label className="settings-toggle-switch" aria-label="Enable price drop notifications">
                       <input
                         type="checkbox"
                         id="priceDropAlerts"
+                        aria-label="Enable price drop notifications"
                         name="priceDropAlerts"
                         value="true"
                         defaultChecked={settings.priceDropAlerts}
@@ -265,10 +266,11 @@ export default function Settings() {
                       <span className="checkbox-main-title">Enable Back-in-Stock Notifications</span>
                       <span className="checkbox-sub-title">Notify customer profiles when high-demand inventory restocks</span>
                     </div>
-                    <label className="settings-toggle-switch" aria-label="restockAlerts">
+                    <label className="settings-toggle-switch" aria-label="Enable back-in-stock notifications">
                       <input
                         type="checkbox"
                         id="restockAlerts"
+                        aria-label="Enable back-in-stock notifications"
                         name="restockAlerts"
                         value="true"
                         defaultChecked={settings.restockAlerts}
@@ -290,10 +292,11 @@ export default function Settings() {
                       <span className="checkbox-main-title">Enable Shopify Flow Triggers</span>
                       <span className="checkbox-sub-title">Emit events like Added to Wishlist and Price Drops to Shopify Flow</span>
                     </div>
-                    <label className="settings-toggle-switch" aria-label="shopifyFlowEnabled">
+                    <label className="settings-toggle-switch" aria-label="Enable Shopify Flow triggers">
                       <input
                         type="checkbox"
                         id="shopifyFlowEnabled"
+                        aria-label="Enable Shopify Flow triggers"
                         name="shopifyFlowEnabled"
                         value="true"
                         defaultChecked={settings.shopifyFlowEnabled}

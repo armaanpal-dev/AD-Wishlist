@@ -19,7 +19,8 @@ module.exports = {
     commonjs: true,
     es6: true,
   },
-  ignorePatterns: ["!**/.server", "!**/.client"],
+  // Shopify CLI regenerates this declaration, including its TypeScript directive.
+  ignorePatterns: ["!**/.server", "!**/.client", "extensions/customer-account-ui/shopify.d.ts"],
 
   // Base config
   extends: ["eslint:recommended"],

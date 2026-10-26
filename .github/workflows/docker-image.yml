@@ -21,6 +21,24 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
+    - name: Use the production Node runtime
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: npm
+
+    - name: Install locked dependencies
+      run: npm ci
+
+    - name: Generate database client
+      run: npx prisma generate
+
+    - name: Validate before deployment
+      run: |
+        npm run lint
+        npm run typecheck
+        npm test
+
 
     # AWS Login
     - name: Configure AWS Credentials
@@ -110,6 +128,20 @@ jobs:
             -p 3000:3000 \
             --env-file .env \
             $ECR_REGISTRY/$IMAGE_NAME:latest
+
+          # A started container may still fail migrations or crash before serving HTTP.
+          healthy=false
+          for attempt in $(seq 1 30); do
+            if docker exec wishlist-growth node -e "fetch('http://127.0.0.1:3000/auth/login', {signal: AbortSignal.timeout(5000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"; then
+              healthy=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$healthy" != true ]; then
+            docker logs --tail 60 wishlist-growth
+            exit 1
+          fi
 
 
           # Remove unused images
