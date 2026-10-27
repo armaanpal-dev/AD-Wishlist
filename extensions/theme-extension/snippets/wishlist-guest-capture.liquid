@@ -1,0 +1,14 @@
+{% unless customer %}
+  <div id="wg-guest-capture-form" hidden>
+    {% form 'customer', id: 'wg-newsletter-form', return_to: 'back' %}
+      {% if form.posted_successfully? %}<p role="status">Your subscription was submitted. Check your email for any confirmation requested by this store.</p>{% endif %}
+      {% if form.errors %}<div role="alert">{{ form.errors | default_errors }}</div>{% endif %}
+      <input type="hidden" name="contact[tags]" value="newsletter,wishlist" />
+      <label for="wg-newsletter-email">Email address</label>
+      <input id="wg-newsletter-email" type="email" name="contact[email]" autocomplete="email" required />
+      <p><label><input type="checkbox" name="wg-marketing-consent" required /> I agree to receive marketing emails from {{ shop.name | escape }}. I can unsubscribe at any time.</label></p>
+      <button type="submit">Subscribe to email updates</button>
+      <p>To keep your wishlist across devices, sign in separately below.</p>
+    {% endform %}
+  </div>
+{% endunless %}

@@ -93,7 +93,7 @@ test("customer redaction deletes personal records only within the shop", async (
   const calls = [];
   const tx = {
     wishlistEvent: { findMany: async input => { calls.push(["events", input]); return [{ id: "event-a" }]; } },
-    analytics: { deleteMany: async input => calls.push(["analytics", input]) },
+    analytics: { findMany: async () => [], deleteMany: async input => calls.push(["analytics", input]) },
     notificationHistory: { deleteMany: async input => calls.push(["notifications", input]) },
     dataRequest: { deleteMany: async input => calls.push(["requests", input]) },
     wishlist: { deleteMany: async input => calls.push(["wishlists", input]) },
@@ -110,7 +110,7 @@ test("customer redaction deletes personal records only within the shop", async (
 test("shop redaction removes analytics before wishlists and sessions last", async () => {
   const calls = [];
   const tx = { wishlistEvent: { findMany: async () => [{ id: "event-a" }], deleteMany: async input => calls.push(["events", input]) } };
-  for (const name of ["notificationHistory", "analytics", "wishlist", "dataRequest", "plan", "wishlistPage", "settings", "customization", "session"]) tx[name] = { deleteMany: async input => calls.push([name, input]) };
+  for (const name of ["notificationHistory", "orderReconciliation", "teamMember", "dataPolicy", "auditEntry", "reportSchedule", "giftOrder", "campaign", "analytics", "wishlist", "dataRequest", "plan", "wishlistPage", "settings", "customization", "session"]) tx[name] = { deleteMany: async input => calls.push([name, input]) };
   const api = await load("app/utils/privacy.server.js", { [path.join(root, "app/db.server.js")]: { default: { $transaction: operation => operation(tx) } } });
   await api.redactShop("a.myshopify.com");
   assert.ok(calls.findIndex(([name]) => name === "analytics") < calls.findIndex(([name]) => name === "wishlist"));

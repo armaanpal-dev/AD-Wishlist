@@ -49,6 +49,9 @@ model Wishlist {
   updatedAt  DateTime       @updatedAt
   analytics  Analytics[]
   items      WishlistItem[]
+  lists      SavedList[]
+  emailPreference EmailPreference?
+  campaignTouches CampaignTouch[]
 
   @@unique([shop, customerId])
   @@unique([shop, sessionId])
@@ -62,12 +65,48 @@ model Analytics {
   productId  String
   variantId  String
   orderId    String?
+  quantity   Int?
+  currency   String?
+  revenue    Decimal?  @db.Decimal(20, 6)
+  netRevenue Decimal?  @db.Decimal(20, 6)
+  refundedRevenue Decimal? @db.Decimal(20, 6)
+  financialStatus String?
+  campaignId String?
+  campaign Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   createdAt  DateTime  @default(now())
   wishlist   Wishlist? @relation(fields: [wishlistId], references: [id], onDelete: SetNull)
 
   @@index([shop])
   @@index([productId])
   @@index([orderId])
+  @@index([shop, campaignId])
+}
+
+model Campaign {
+  id String @id @default(cuid())
+  shop String
+  name String
+  provider String
+  linkToken String @unique
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  touches CampaignTouch[]
+  analytics Analytics[]
+  @@index([shop, createdAt])
+}
+
+model CampaignTouch {
+  id String @id @default(cuid())
+  campaignId String
+  wishlistId String
+  token String @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  wishlist Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  @@index([campaignId, wishlistId, expiresAt])
 }
 
 model WishlistItem {
@@ -81,6 +120,8 @@ model WishlistItem {
   lastInventoryCount Int?
   createdAt          DateTime @default(now())
   wishlist           Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  listEntries        SavedListEntry[]
+  recoveryJobs       RecoveryJob[]
 
   @@index([productId])
   @@index([variantId])
@@ -97,6 +138,11 @@ model Settings {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
   shopifyFlowEnabled Boolean  @default(false)
+  recoveryEnabled    Boolean  @default(false)
+  recoveryProvider   String   @default("shopify")
+  brevoApiKey        String?
+  emailSender        String   @default("")
+  emailSenderName    String   @default("Wishlist Growth")
   emailLogoUrl                String   @default("")
   emailSocialFacebook         String   @default("")
   emailSocialInstagram        String   @default("")
@@ -187,6 +233,64 @@ model Customization {
   headerCountOffsetX          Int      @default(0)
   headerCountOffsetY          Int      @default(3)
   hidePriceGuest              Boolean  @default(false)
+  customCss                   String   @default("")
+  floatingLauncher            Boolean  @default(false)
+  wishlistDrawer              Boolean  @default(false)
+  stickyMobile                Boolean  @default(false)
+  recommendationsEnabled      Boolean  @default(false)
+  guestCaptureEnabled         Boolean  @default(false)
+}
+
+model SavedList {
+  id          String   @id @default(cuid())
+  wishlistId  String
+  name        String
+  kind        String   @default("favorites")
+  visibility  String   @default("private")
+  shareToken  String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  wishlist    Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  entries     SavedListEntry[]
+
+  @@index([wishlistId])
+}
+
+model SavedListEntry {
+  id          String @id @default(cuid())
+  listId      String
+  itemId      String
+  desired     Int @default(1)
+  list        SavedList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  item        WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  giftPurchases GiftPurchase[]
+
+  @@unique([listId, itemId])
+  @@index([itemId])
+}
+
+model RecoveryJob {
+  id          String @id @default(cuid())
+  shop        String
+  itemId      String
+  hours       Int
+  dueAt       DateTime
+  status      String @default("pending")
+  attempts    Int @default(0)
+  lockedUntil DateTime?
+  createdAt   DateTime @default(now())
+  item        WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, hours])
+  @@index([shop, status, dueAt])
+}
+
+model EmailPreference {
+  id               String @id @default(cuid())
+  wishlistId       String @unique
+  unsubscribeToken String @unique
+  subscribed       Boolean @default(true)
+  wishlist         Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
 }
 
 model WishlistEvent {
@@ -226,6 +330,89 @@ model DataRequest {
 
   @@unique([shop, requestId])
   @@index([shop, customerId])
+}
+
+model OrderReconciliation {
+  id           String @id @default(cuid())
+  shop         String
+  orderId      String
+  sourceDate   DateTime
+  fingerprint  String
+  conflicted   Boolean @default(false)
+
+  @@unique([shop, orderId])
+}
+
+model TeamMember {
+  id        String @id @default(cuid())
+  shop      String
+  staffId   String
+  role      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  verifiedUntil DateTime?
+  @@unique([shop, staffId])
+  @@index([shop, role])
+}
+
+model AuditEntry {
+  id        String @id @default(cuid())
+  shop      String
+  actor     String
+  action    String
+  target    String
+  details   Json
+  createdAt DateTime @default(now())
+  @@index([shop, createdAt])
+}
+
+model DataPolicy {
+  id                String @id @default(cuid())
+  shop              String @unique
+  enabled           Boolean @default(false)
+  activityDays      Int @default(365)
+  guestDays         Int @default(365)
+  auditDays         Int @default(365)
+  updatedAt         DateTime @updatedAt
+}
+
+model ReportSchedule {
+  id            String @id @default(cuid())
+  shop          String
+  report        String
+  format        String @default("csv")
+  days          Int @default(30)
+  intervalDays  Int @default(7)
+  enabled       Boolean @default(false)
+  nextRunAt     DateTime
+  lockedUntil   DateTime?
+  attempts      Int @default(0)
+  lastRunAt     DateTime?
+  lastStatus    String @default("not_run")
+  createdAt     DateTime @default(now())
+  @@index([shop, enabled, nextRunAt])
+}
+
+model GiftOrder {
+  id          String @id @default(cuid())
+  shop        String
+  orderId     String
+  sourceDate  DateTime
+  fingerprint String
+  conflicted  Boolean @default(false)
+  purchases   GiftPurchase[]
+  @@unique([shop, orderId])
+}
+
+model GiftPurchase {
+  id        String @id @default(cuid())
+  orderRef  String
+  entryId   String
+  quantity  Int?
+  order     GiftOrder @relation(fields: [orderRef], references: [id], onDelete: Cascade)
+  entry     SavedListEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  @@unique([orderRef, entryId])
+  @@index([entryId])
 }
 
 

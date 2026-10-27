@@ -6,6 +6,7 @@ import { useLoaderData, Link, useRevalidator } from "react-router";
 import db from "../db.server";
 import { GET_VARIANT_DETAILS } from "../graphQl/query";
 import styles from "../styles/analytics.css?url";
+import { revenueSummary } from "../utils/revenue.server";
 
 export const links = () => [
   { rel: "stylesheet", href: styles },
@@ -64,6 +65,7 @@ export const loader = async ({ request }) => {
 
   // 5. Check Limit Status
   const limitStatus = await checkPlanLimit(shop);
+  const revenue = await revenueSummary(db, shop);
 
   return {
     stats: {
@@ -74,12 +76,13 @@ export const loader = async ({ request }) => {
     },
     topProducts: enrichedVariants,
     recentActivity,
+    revenue,
     limitStatus
   };
 };
 
 export default function Analytics() {
-  const { stats, topProducts, recentActivity, limitStatus } = useLoaderData();
+  const { stats, topProducts, recentActivity, limitStatus, revenue } = useLoaderData();
   const shopify = useAppBridge();
   const revalidator = useRevalidator();
 
@@ -168,6 +171,23 @@ export default function Analytics() {
       )}
 
       <div className="analytics-dashboard">
+        <section className="table-card" aria-label="Wishlist attributed order value">
+          <h2>Wishlist attributed order value</h2>
+          {revenue.totals.length ? revenue.totals.map(total => (
+            <p key={total.currency}><strong>{total.currency} {total.amount}</strong></p>
+          )) : <p>No priced wishlist purchases recorded yet.</p>}
+          <p>Value of marked wishlist items when an order is created, after allocated discounts.
+            Excludes shipping and added taxes; tax-inclusive prices retain included tax.
+            Includes unpaid orders and does not subtract later refunds or cancellations.
+            Each currency is shown separately.</p>
+          {revenue.unpricedPurchases > 0 && <p>{revenue.unpricedPurchases} purchase events have no recorded amount and are excluded.</p>}
+          <h3>Paid item value after recorded refunds</h3>
+          {(revenue.reconciled || []).map(total => <p key={total.currency}><strong>{total.currency} {total.amount}</strong></p>)}
+          {!revenue.reconciled?.length && <p>No reconciled paid item values yet.</p>}
+          <p>Uses the latest observed Shopify payment and refund state. Excludes cancelled and unpaid orders.
+            Partial payments, ambiguous edits, and conflicting updates are excluded. This is item attribution, not a cash settlement report.</p>
+          {revenue.unreconciledPurchases > 0 && <p>{revenue.unreconciledPurchases} purchase events need reconciliation and are excluded from paid totals.</p>}
+        </section>
         {/* Header Section */}
         <div className="dashboard-header">
           <h1 className="dashboard-title">Performance Insights</h1>

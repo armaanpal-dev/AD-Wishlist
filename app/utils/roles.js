@@ -1,0 +1,23 @@
+export const TEAM_ROLES = ["owner", "admin", "marketing", "analyst", "support"];
+const permissions = {
+  marketing: ["reports.read", "marketing.manage"],
+  analyst: ["reports.read", "audit.read"],
+  support: ["customers.read"],
+};
+export function canRole(role, permission) {
+  if (role === "owner" || role === "admin") return true;
+  if (role === "legacy") return permission !== "team.manage";
+  return Object.hasOwn(permissions, role) && permissions[role].includes(permission);
+}
+export function permissionForPath(path, method = "GET") {
+  if (path === "/app" || path === "/app/") return method === "GET" ? "pricing.read" : "billing.manage";
+  if (/^\/app\/campaigns(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
+  if (/^\/app\/(analytics|reports|collection-reports|insights|organization|segments)(\/|$)/.test(path)) return "reports.read";
+  if (/^\/app\/(customers|data-requests)(\/|$)/.test(path)) return "customers.read";
+  if (/^\/app\/(settings|customization|experience|recovery|template_customize|report-schedules)(\/|$)/.test(path)) return "marketing.manage";
+  if (/^\/app\/team(\/|$)/.test(path)) return "team.manage";
+  if (/^\/app\/security(\/|$)/.test(path)) return "security.manage";
+  if (/^\/app\/audit(\/|$)/.test(path)) return "audit.read";
+  if (/^\/app\/cancel(\/|$)/.test(path)) return "billing.manage";
+  return "app.manage";
+}

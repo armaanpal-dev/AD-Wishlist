@@ -1,0 +1,35 @@
+[[extensions]]
+name = "Wishlist reminder ready"
+handle = "wishlist-reminder-ready"
+type = "flow_trigger"
+description = "A consented, unpurchased wishlist item is ready for a recovery marketing email."
+
+[settings]
+  [[settings.fields]]
+  type = "customer_reference"
+  [[settings.fields]]
+  type = "product_reference"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "variantId"
+  description = "Saved variant ID"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "productTitle"
+  description = "Saved product title"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "variantTitle"
+  description = "Saved variant title"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "productUrl"
+  description = "Link to the saved product and variant"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "recoveryHours"
+  description = "Recovery stage: 1, 24, 72, or 168 hours"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "jobId"
+  description = "Stable reminder job identifier for workflow deduplication"

@@ -1,0 +1,30 @@
+[[extensions]]
+name = "Wishlist report ready"
+handle = "wishlist-report-ready"
+type = "flow_trigger"
+description = "A scheduled report link is ready for an internal staff notification."
+[settings]
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "reportType"
+  description = "Products, customers, inventory, or options"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "format"
+  description = "CSV or XLSX"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "periodDays"
+  description = "Reporting window in days"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "asOf"
+  description = "End of the activity reporting window"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "reportUrl"
+  description = "Authenticated report download link; no customer export is embedded"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "jobId"
+  description = "Stable scheduled slot identifier"

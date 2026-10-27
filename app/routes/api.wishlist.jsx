@@ -8,9 +8,11 @@ import { authenticateStorefront, privateHeaders } from "../utils/storefront.serv
 import { checkPlanLimit, hasIntegrationAccess } from "../utils/planLimit.server";
 import { validateWishlistInput } from "../utils/wishlist-rules";
 import { findOrMergeWishlist, withWishlistLock } from "../utils/wishlist-store.server";
+import { recoverySchedule } from "../utils/recovery-schedule";
 async function handleKlaviyoTracking(shop, customerId, eventName, properties) {
-  if (!customerId || !(await hasIntegrationAccess(shop))) return;
+  if (!customerId) return;
   try {
+    if (!(await hasIntegrationAccess(shop))) return;
     const settings = await db.settings.findUnique({ where: { shop } });
     if (settings?.klaviyoPrivateKey) {
       const { admin } = await unauthenticated.admin(shop);
@@ -28,8 +30,9 @@ async function handleKlaviyoTracking(shop, customerId, eventName, properties) {
 }
 
 async function handleShopifyFlowTracking(shop, customerId, handle, payload) {
-  if (!customerId || !(await hasIntegrationAccess(shop))) return;
+  if (!customerId) return;
   try {
+    if (!(await hasIntegrationAccess(shop))) return;
     const settings = await db.settings.findUnique({ where: { shop } });
     if (settings?.shopifyFlowEnabled) {
       const { admin } = await unauthenticated.admin(shop);
@@ -67,6 +70,7 @@ async function fetchVariants(admin, inputs) {
     nodes(ids: $ids) { ... on ProductVariant {
       id title price inventoryQuantity inventoryPolicy inventoryItem { tracked }
       image { url }
+      selectedOptions { name value }
       product { id title handle tags featuredImage { url } }
     } }
   }`, { variables: { ids: inputs.map(item => `gid://shopify/ProductVariant/${item.variantId}`) } });
@@ -81,6 +85,7 @@ async function fetchVariants(admin, inputs) {
         product_title: variant.product.title, product_handle: variant.product.handle,
         product_image: variant.image?.url || variant.product.featuredImage?.url || "",
         variant_title: variant.title, title: variant.title, tags: variant.product.tags,
+        options: variant.selectedOptions || [],
         price: Math.round(Number(variant.price) * 100),
         available: !variant.inventoryItem.tracked || variant.inventoryPolicy === "CONTINUE" || variant.inventoryQuantity > 0,
       },
@@ -105,28 +110,38 @@ export async function action({ request }) {
     const result = await withWishlistLock(shop, async tx => {
       const wishlist = await findOrMergeWishlist(tx, shop, customerId, body.sessionId, adding);
       const added = [];
-      if (!wishlist) return { wishlist: { id: null, items: [] }, added };
+      const removed = [];
+      if (!wishlist) return { wishlist: { id: null, items: [] }, added, removed };
       if (adding) {
         const existing = new Set(wishlist.items.map(item => item.variantId));
         const pending = variants.filter(item => !existing.has(item.variantId));
         const limit = await checkPlanLimit(shop, tx);
+        const recovery = customerId && pending.length ? await tx.settings.findUnique({ where: { shop } }) : null;
         if (pending.length > limit.remaining) throw new Response("Wishlist plan limit reached", { status: 403 });
         for (const item of pending) {
-          await tx.wishlistItem.create({ data: { ...item, wishlistId: wishlist.id, status: "added" } });
+          const saved = await tx.wishlistItem.create({ data: { ...item, wishlistId: wishlist.id, status: "added" } });
+          if (recovery?.recoveryEnabled) await tx.recoveryJob.createMany({ data: recoverySchedule(shop, saved.id), skipDuplicates: true });
           await tx.analytics.create({ data: { shop, wishlistId: wishlist.id, eventType: "ADD", productId: item.productId, variantId: item.variantId } });
           added.push(item);
         }
       } else {
         const item = wishlist.items.find(item => item.variantId === inputs[0].variantId);
         if (item) {
-          if (body.status === "remove") await tx.wishlistItem.delete({ where: { id: item.id } });
+          if (body.status === "remove") {
+            await tx.wishlistItem.delete({ where: { id: item.id } });
+            removed.push(item);
+          }
           await tx.analytics.create({ data: { shop, wishlistId: wishlist.id, eventType: body.status === "remove" ? "REMOVE" : "ADD_TO_CART", productId: item.productId, variantId: item.variantId } });
         }
       }
+      await tx.wishlist.update({ where: { id: wishlist.id }, data: { updatedAt: new Date() } });
       const updated = await tx.wishlist.findUnique({ where: { id: wishlist.id }, include: { items: true } });
-      return { wishlist: updated, added };
+      return { wishlist: updated, added, removed };
     });
     await syncCustomerWishlistMetafield(shop, customerId);
+    for (const item of result.removed) {
+      await handleKlaviyoTracking(shop, customerId, "Removed from Wishlist", { productId: item.productId, variantId: item.variantId, title: item.variantItem?.product_title || "" });
+    }
     for (const item of result.added) {
       await handleKlaviyoTracking(shop, customerId, "Added to Wishlist", { productId: item.productId, variantId: item.variantId, title: item.variantItem.product_title });
       await handleShopifyFlowTracking(shop, customerId, "added-to-wishlist", {

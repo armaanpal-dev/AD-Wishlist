@@ -1,4 +1,8 @@
 {{ 'wishlist.css' | asset_url | stylesheet_tag }}
+{{ 'experience.css' | asset_url | stylesheet_tag }}
+<script>window.wishlist_experience_customer = { id: {{ customer.id | json }}, tags: {{ customer.tags | json }} || [] };</script>
+<script src="{{ 'experience.js' | asset_url }}" defer="defer"></script>
+<script src="{{ 'campaign.js' | asset_url }}" defer="defer"></script>
 
 <div class="wishlist-page-wrapper ">
   <div id="wishlist-grid-container">

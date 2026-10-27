@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { canRole, permissionForPath } from "../app/utils/roles.js";
+import { load, root } from "./helpers/modules.mjs";
+import path from "node:path";
+
+async function accessModule() { return load("app/utils/access.server.js", { [path.join(root, "app/db.server.js")]: { default: {} } }); }
+const context = { session: { shop: "a.myshopify.com", isOnline: false, userId: "999" }, sessionToken: { sub: "42" } };
+
+test("role matrix grants explicit privileges and rejects inherited object names", () => {
+  assert.equal(canRole("support", "customers.read"), true); assert.equal(canRole("support", "marketing.manage"), false);
+  assert.equal(canRole("analyst", "reports.read"), true); assert.equal(canRole("analyst", "team.manage"), false);
+  assert.equal(canRole("marketing", "marketing.manage"), true); assert.equal(canRole("marketing", "billing.manage"), false);
+  for (const role of ["constructor", "toString", "__proto__", "unassigned"]) assert.equal(canRole(role, "reports.read"), false);
+  assert.equal(permissionForPath("/app", "POST"), "billing.manage"); assert.equal(permissionForPath("/app/new-route"), "app.manage");
+  assert.equal(permissionForPath("/app/campaigns", "GET"), "reports.read"); assert.equal(permissionForPath("/app/campaigns", "POST"), "marketing.manage"); assert.equal(permissionForPath("/app/collection-reports"), "reports.read");
+});
+test("offline installer IDs never impersonate the current Shopify staff member", async () => {
+  const api = await accessModule();
+  assert.equal(api.staffIdentity(context), "42");
+  assert.equal(api.staffIdentity({ session: context.session }), null);
+  assert.equal(api.staffIdentity({ session: { isOnline: true, onlineAccessInfo: { associated_user: { id: 7 } } } }), "7");
+});
+for (const path of ["/app/settings", "/APP/SETTINGS", "/%61pp/settings", "/app/%73ettings", "/app//settings"]) test(`role checks cannot be bypassed through path spelling: ${path}`, async () => {
+  const api = await accessModule(); const audits = [];
+  const db = { teamMember: { count: async () => 1, findUnique: async query => { assert.equal(query.where.shop_staffId.shop, "a.myshopify.com"); return { role: "analyst" }; } }, auditEntry: { create: async query => audits.push(query.data) } };
+  await assert.rejects(api.authorizeAdminContext(context, new Request(`https://app.test${path}`), db, {}), error => error.status === 403);
+  assert.equal(audits[0].action, "access_denied"); assert.equal(audits[0].actor, "42");
+});
+test("owner bootstrap is operator-bound and no first visitor is promoted", async () => {
+  const api = await accessModule(); let seeded = false;
+  const db = { teamMember: { count: async () => 0, upsert: async query => { assert.equal(query.create.staffId, "42"); seeded = true; }, findUnique: async () => ({ role: "owner" }) }, auditEntry: { create: async () => {} } };
+  const request = new Request("https://app.test/app/team");
+  const legacy = await api.authorizeAdminContext(context, request, db, {}); assert.equal(legacy.access.role, "legacy"); assert.equal(seeded, false);
+  const owner = await api.authorizeAdminContext(context, request, db, { APP_TEAM_OWNER_SHOP: "a.myshopify.com", APP_TEAM_OWNER_STAFF_ID: "42" });
+  assert.equal(seeded, true); assert.equal(owner.access.role, "owner");
+});
+test("audit attempts omit query strings, request bodies and secret credentials", async () => {
+  const api = await accessModule(); let row;
+  const db = { teamMember: { count: async () => 1, findUnique: async () => ({ role: "admin" }) }, auditEntry: { create: async input => { row = input.data; } } };
+  await api.authorizeAdminContext(context, new Request("https://app.test/app/settings?private=test-query-secret", { method: "POST", body: "apiKey=test-body-secret" }), db, {});
+  assert.equal(row.action, "admin_request_attempt"); assert.ok(!JSON.stringify(row).includes("test-query-secret")); assert.ok(!JSON.stringify(row).includes("test-body-secret"));
+});
+test("retention protects quota/purchase events and scopes all deletions to reviewed records and shop", async () => {
+  const calls = [];
+  const capture = name => async query => { calls.push([name, query]); return { count: 1 }; };
+  const tx = { analytics: { findMany: async query => { assert.deepEqual(Array.from(query.where.eventType.in), ["VIEW", "REMOVE", "ADD_TO_CART"]); return [{ id: "old-event" }]; }, deleteMany: capture("activity") }, wishlist: { findMany: async query => { assert.equal(query.where.customerId, null); assert.ok(query.where.items.none.createdAt.gte); return [{ id: "old-guest" }]; }, deleteMany: capture("guest") }, auditEntry: { findMany: async () => [{ id: "old-audit" }], deleteMany: capture("audit"), create: async () => {} } };
+  const db = { dataPolicy: { findUnique: async () => ({ enabled: true, activityDays: 90, guestDays: 365, auditDays: 90 }) }, $transaction: fn => fn(tx) };
+  const api = await load("app/utils/retention.server.js", { [path.join(root, "app/db.server.js")]: { default: db } });
+  const result = await api.applyRetention("a.myshopify.com", db, new Date("2026-10-27"));
+  assert.equal(result.activity, 1); for (const [, query] of calls) { assert.equal(query.where.shop, "a.myshopify.com"); assert.equal(query.where.id.in.length, 1); }
+  assert.equal(calls[0][1].where.eventType.in.includes("ADD"), false); assert.equal(calls[0][1].where.eventType.in.includes("PURCHASE"), false);
+});
+test("disabled retention is inert and invalid periods are rejected", async () => {
+  const api = await load("app/utils/retention.server.js", { [path.join(root, "app/db.server.js")]: { default: {} } });
+  assert.equal((await api.applyRetention("a.myshopify.com", { dataPolicy: { findUnique: async () => null } })).disabled, true);
+  for (const days of ["0", "-1", "731", "30.5", "bad"]) assert.throws(() => api.validatePolicy(new URLSearchParams({ activityDays: days, guestDays: "365", auditDays: "365" })), error => error.status === 400);
+});

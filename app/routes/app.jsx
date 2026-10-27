@@ -6,9 +6,10 @@ import { authenticate } from "../shopify.server";
 import { redirect } from "react-router";
 import db from "../db.server";
 import { GET_ACTIVE_SUBSCRIPTIONS } from "../graphQl/query";
+import { canRole } from "../utils/roles";
 
 export const loader = async ({ request }) => {
-  const { admin, session } = await authenticate.admin(request);
+  const { admin, session, access } = await authenticate.admin(request);
   const shop = session.shop;
   const url = new URL(request.url);
 
@@ -87,6 +88,7 @@ export const loader = async ({ request }) => {
   return {
     // eslint-disable-next-line no-undef
     apiKey: process.env.SHOPIFY_API_KEY || "",
+    access,
     hasPlan,
     currentPlan: dbPlan?.planName || null,
     limitStatus,
@@ -94,22 +96,36 @@ export const loader = async ({ request }) => {
 };
 
 export default function App() {
-  const { apiKey, hasPlan } = useLoaderData();
+  const { apiKey, hasPlan, access } = useLoaderData();
+  const allowed = permission => canRole(access?.role || "legacy", permission);
 
   return (
     <AppProvider embedded apiKey={apiKey}>
       <s-app-nav>
         {/* Pricing always visible */}
         <s-link href="/app">Pricing</s-link>
-        <s-link href="/app/data-requests">Customer data requests</s-link>
+        {allowed("customers.read") && <s-link href="/app/data-requests">Customer data requests</s-link>}
 
         {/* Analytics & Settings only visible when user has a plan */}
-        {hasPlan && <s-link href="/app/analytics">Analytics</s-link>}
-        {hasPlan && <s-link href="/app/settings">Settings</s-link>}
-         {hasPlan && <s-link href="/app/customers">Customers Growth</s-link>}
-        {hasPlan && <s-link href="/app/customization">Customization</s-link>}
-        {hasPlan && <s-link href="/app/template_customize">Template</s-link>}
+        {hasPlan && allowed("reports.read") && <s-link href="/app/analytics">Analytics</s-link>}
+        {hasPlan && allowed("reports.read") && <s-link href="/app/reports">Reports</s-link>}
+        {hasPlan && allowed("reports.read") && <s-link href="/app/collection-reports">Collection reports</s-link>}
+        {hasPlan && allowed("reports.read") && <s-link href="/app/campaigns">Campaign attribution</s-link>}
+        {hasPlan && allowed("reports.read") && <s-link href="/app/insights">Intent insights</s-link>}
+        {hasPlan && allowed("reports.read") && <s-link href="/app/segments">Audience segments</s-link>}
+        {hasPlan && allowed("reports.read") && <s-link href="/app/organization">Multi-store workspace</s-link>}
+        {hasPlan && allowed("marketing.manage") && <s-link href="/app/experience">Storefront experience</s-link>}
+        {hasPlan && allowed("marketing.manage") && <s-link href="/app/recovery">Recovery</s-link>}
+        {hasPlan && allowed("marketing.manage") && <s-link href="/app/report-schedules">Scheduled reports</s-link>}
+        {hasPlan && allowed("marketing.manage") && <s-link href="/app/settings">Settings</s-link>}
+        {hasPlan && allowed("customers.read") && <s-link href="/app/customers">Customers Growth</s-link>}
+        {hasPlan && allowed("marketing.manage") && <s-link href="/app/customization">Customization</s-link>}
+        {hasPlan && allowed("marketing.manage") && <s-link href="/app/template_customize">Template</s-link>}
+        {(access?.configured ? allowed("team.manage") : true) && <s-link href="/app/team">Team</s-link>}
+        {allowed("security.manage") && <s-link href="/app/security">Data retention</s-link>}
+        {allowed("audit.read") && <s-link href="/app/audit">Audit history</s-link>}
       </s-app-nav>
+      {access?.configured && access.role === "unassigned" && <s-banner tone="info">Ask the app owner to assign a role to Shopify staff ID {access.staffId || "unavailable"}.</s-banner>}
       <Outlet />
     </AppProvider>
   );

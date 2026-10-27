@@ -24,4 +24,4 @@ RUN npm prune --omit=dev && npm cache clean --force
 # 4. Re-run prisma generate inside the pruned node_modules
 RUN npx prisma generate
 
-CMD ["npm", "run", "docker-start"]
+CMD ["node", "scripts/start-services.mjs", "--migrate"]

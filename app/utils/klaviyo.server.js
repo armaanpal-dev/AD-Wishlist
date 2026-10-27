@@ -7,7 +7,7 @@
  * @param {string} eventName - Name of the event (e.g., 'Wishlist Price Drop')
  * @param {object} properties - Additional event properties
  */
-export async function trackKlaviyoEvent(privateKey, email, eventName, properties) {
+export async function trackKlaviyoEvent(privateKey, email, eventName, properties, uniqueId) {
   if (!privateKey || !email) {
     console.warn("Klaviyo: Missing Private Key or Email. Skipping event.");
     return false;
@@ -17,6 +17,7 @@ export async function trackKlaviyoEvent(privateKey, email, eventName, properties
     data: {
       type: "event",
       attributes: {
+        ...(uniqueId ? { unique_id: uniqueId } : {}),
         properties: {
           ...properties,
           source: 'Shopify Wishlist App'

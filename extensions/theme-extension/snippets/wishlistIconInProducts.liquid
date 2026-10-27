@@ -759,6 +759,7 @@
 
           const data = await response.json();
           if (!response.ok || data.error) throw new Error(data.error || "Unable to save wishlist");
+          if (!isRemoving) document.dispatchEvent(new CustomEvent('wishlist:saved'));
           if (data.items) {
             const dbIds = data.items.map(item => item.variantId.toString());
             const dbHandles = data.items.map(item => item.variantItem?.product_handle).filter(Boolean);

@@ -42,9 +42,21 @@ test("customer export gathers only the requested shop and customer", async () =>
   assert.equal(result.notifications.length, 1);
 });
 test("privacy deletion failure propagates and stops subsequent deletions", async () => {
-  const tx = { analytics: { deleteMany: async () => { throw new Error("database down"); } } };
+  const tx = { analytics: { findMany: async () => [], deleteMany: async () => { throw new Error("database down"); } } };
   const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: { $transaction: operation => operation(tx) } } });
   await assert.rejects(api.redactCustomer("a.myshopify.com", "42"), /database down/);
+});
+
+test("customer redaction removes orphan order guards and retains guards used by other events", async () => {
+  let removal;
+  const tx = {
+    analytics: { findMany: async ({ where }) => where.wishlist ? [{ orderId: "123" }, { orderId: "456" }] : [{ orderId: "456" }], deleteMany: async () => {} },
+    orderReconciliation: { deleteMany: async query => { removal = query; } },
+    wishlistEvent: { findMany: async () => [] }, notificationHistory: { deleteMany: async () => {} }, dataRequest: { deleteMany: async () => {} }, wishlist: { deleteMany: async () => {} },
+  };
+  const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: { $transaction: operation => operation(tx) } } });
+  await api.redactCustomer("a.myshopify.com", "42");
+  assert.equal(removal.where.shop, "a.myshopify.com"); assert.deepEqual(Array.from(removal.where.orderId.in), ["123"]);
 });
 test("data request webhook stores a JSON-safe export using a shop-scoped idempotency key", async () => {
   let input;

@@ -1,0 +1,33 @@
+import { PrismaClient } from "@prisma/client";
+import { setTimeout as delay } from "node:timers/promises";
+const db = new PrismaClient();
+const base = process.env.INTERNAL_APP_URL;
+const secret = process.env.RECOVERY_CRON_SECRET;
+if (!base || !secret || secret.length < 32) throw new Error("Internal scheduler configuration is missing.");
+let stopped = false, offset = 0;
+const shutdown = new AbortController();
+for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => { stopped = true; shutdown.abort(); });
+while (!stopped) {
+  try {
+    const ready = await fetch(new URL("/auth/login", base), { signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(5000)]), redirect: "error" });
+    await ready.body?.cancel();
+    if (ready.ok) {
+      const [recovery, reports, retention] = await Promise.all([
+        db.settings.findMany({ where: { recoveryEnabled: true }, select: { shop: true } }),
+        db.reportSchedule.findMany({ where: { enabled: true }, distinct: ["shop"], select: { shop: true } }),
+        db.dataPolicy.findMany({ where: { enabled: true }, select: { shop: true } }),
+      ]);
+      const tasks = [...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" }))];
+      const batch = Array.from({ length: Math.min(20, tasks.length) }, (_, i) => tasks[(offset + i) % tasks.length]);
+      offset = tasks.length ? (offset + batch.length) % tasks.length : 0;
+      for (const task of batch) {
+        if (stopped) break;
+        const response = await fetch(new URL("/internal/jobs", base), { method: "POST", headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, body: JSON.stringify(task), signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(120000)]), redirect: "error" });
+        await response.arrayBuffer();
+        if (!response.ok) console.warn(`Scheduled ${task.task} job returned HTTP ${response.status}.`);
+      }
+    }
+  } catch { if (!stopped) console.warn("Scheduled job cycle failed; it will retry."); }
+  if (!stopped) await delay(30000, undefined, { signal: shutdown.signal }).catch(() => {});
+}
+await db.$disconnect();
