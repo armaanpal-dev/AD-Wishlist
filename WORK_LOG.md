@@ -747,6 +747,88 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:749516e7e2040ec0b26100eabf19f0ffbd4c8297 -->
+### Push 749516e: recorded 2026-10-27T09:35:42.259Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/749516e7e2040ec0b26100eabf19f0ffbd4c8297).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/2a4510f28c40059b573a79370db663b6e4f748b0...749516e7e2040ec0b26100eabf19f0ffbd4c8297).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [749516e](https://github.com/https-webvory-com/wishlist-growth-1/commit/749516e7e2040ec0b26100eabf19f0ffbd4c8297) New Additional Features Added
+- [cfbe6ff](https://github.com/https-webvory-com/wishlist-growth-1/commit/cfbe6ff0c83e9c3b42975be0a8fb5636086d2961) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [.github/workflows/docker-image.yml](<.github/workflows/docker-image.yml>).
+- Changed: [Dockerfile](<Dockerfile>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/routes/api.activity.jsx](<app/routes/api.activity.jsx>).
+- Added: [app/routes/api.campaign.jsx](<app/routes/api.campaign.jsx>).
+- Added: [app/routes/api.lists.jsx](<app/routes/api.lists.jsx>).
+- Added: [app/routes/api.recommendations.jsx](<app/routes/api.recommendations.jsx>).
+- Added: [app/routes/api.unsubscribe.jsx](<app/routes/api.unsubscribe.jsx>).
+- Changed: [app/routes/api.wishlist.jsx](<app/routes/api.wishlist.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Added: [app/routes/app.audit.jsx](<app/routes/app.audit.jsx>).
+- Added: [app/routes/app.campaigns.jsx](<app/routes/app.campaigns.jsx>).
+- Added: [app/routes/app.collection-reports.jsx](<app/routes/app.collection-reports.jsx>).
+- Added: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Added: [app/routes/app.insights.jsx](<app/routes/app.insights.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Added: [app/routes/app.organization.jsx](<app/routes/app.organization.jsx>).
+- Added: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Added: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Added: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Added: [app/routes/app.security.jsx](<app/routes/app.security.jsx>).
+- Added: [app/routes/app.segments.jsx](<app/routes/app.segments.jsx>).
+- Added: [app/routes/app.team.jsx](<app/routes/app.team.jsx>).
+- Added: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Added: [app/routes/internal.recovery.jsx](<app/routes/internal.recovery.jsx>).
+- Changed: [app/routes/webhooks.customers.data\_request.jsx](<app/routes/webhooks.customers.data_request.jsx>).
+- Changed: [app/routes/webhooks.customers.redact.jsx](<app/routes/webhooks.customers.redact.jsx>).
+- Changed: [app/routes/webhooks.order\_create.jsx](<app/routes/webhooks.order_create.jsx>).
+- Added: [app/routes/webhooks.orders\_updated.jsx](<app/routes/webhooks.orders_updated.jsx>).
+- Changed: [app/shopify.server.js](<app/shopify.server.js>).
+- Added: [app/utils/access.server.js](<app/utils/access.server.js>).
+- Added: [app/utils/brevo-config.server.js](<app/utils/brevo-config.server.js>).
+- Added: [app/utils/campaigns.js](<app/utils/campaigns.js>).
+- Added: [app/utils/campaigns.server.js](<app/utils/campaigns.server.js>).
+- Added: [app/utils/collection-reports.server.js](<app/utils/collection-reports.server.js>).
+- Added: [app/utils/email.server.js](<app/utils/email.server.js>).
+- Added: [app/utils/gifts.server.js](<app/utils/gifts.server.js>).
+- Added: [app/utils/intent-model.js](<app/utils/intent-model.js>).
+- Added: [app/utils/job-auth.server.js](<app/utils/job-auth.server.js>).
+- Changed: [app/utils/klaviyo.server.js](<app/utils/klaviyo.server.js>).
+- Added: [app/utils/order-reconciliation.server.js](<app/utils/order-reconciliation.server.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Added: [app/utils/recommendations.js](<app/utils/recommendations.js>).
+- Added: [app/utils/recovery-schedule.js](<app/utils/recovery-schedule.js>).
+- Added: [app/utils/recovery.server.js](<app/utils/recovery.server.js>).
+- Added: [app/utils/report-schedules.server.js](<app/utils/report-schedules.server.js>).
+- Added: [app/utils/reports.js](<app/utils/reports.js>).
+- Added: [app/utils/retention.server.js](<app/utils/retention.server.js>).
+- Added: [app/utils/revenue.server.js](<app/utils/revenue.server.js>).
+- Added: [app/utils/roles.js](<app/utils/roles.js>).
+- Added: [app/utils/saved-lists.server.js](<app/utils/saved-lists.server.js>).
+- Added: [app/utils/segments.js](<app/utils/segments.js>).
+- Added: [app/utils/spreadsheet.server.js](<app/utils/spreadsheet.server.js>).
+- Changed: [app/utils/wishlist-store.server.js](<app/utils/wishlist-store.server.js>).
+- Added: [app/utils/workspace.server.js](<app/utils/workspace.server.js>).
+- Added: [extensions/theme-extension/assets/campaign.js](<extensions/theme-extension/assets/campaign.js>).
+- Added: [extensions/theme-extension/assets/experience.css](<extensions/theme-extension/assets/experience.css>).
+- Added: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_in\_products.liquid](<extensions/theme-extension/blocks/wishlist_in_products.liquid>).
+- 58 additional changed files; use the comparison link.
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:2a4510f28c40059b573a79370db663b6e4f748b0 -->
 ### Push 2a4510f: recorded 2026-10-26T11:09:07.579Z
 
