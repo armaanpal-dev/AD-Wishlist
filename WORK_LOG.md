@@ -749,6 +749,29 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:1aa3b46bd9854aca47728a5ac99325fc742d18ef -->
+### Push 1aa3b46: recorded 2026-10-30T11:45:28.520Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/1aa3b46bd9854aca47728a5ac99325fc742d18ef).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/360ffde7497169b24978cbb832e4a39e3763f3e7...1aa3b46bd9854aca47728a5ac99325fc742d18ef).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [1aa3b46](https://github.com/https-webvory-com/wishlist-growth-1/commit/1aa3b46bd9854aca47728a5ac99325fc742d18ef) Repair reused collection heart markup
+- [08aaab8](https://github.com/https-webvory-com/wishlist-growth-1/commit/08aaab8fa5fa920f0d87bed90aa161cca0d4f9ce) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:360ffde7497169b24978cbb832e4a39e3763f3e7 -->
 ### Push 360ffde: recorded 2026-10-30T11:43:21.516Z
 
