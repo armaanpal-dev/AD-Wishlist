@@ -1980,16 +1980,20 @@ change, reset and integration behavior. This is a bounded audit of the installed
 Before/finding: the Annual pricing tab displayed the correct $150/$390 annual charge
 amounts but labelled them `/ month`; the Shopify billing mutation already uses
 `ANNUAL`. Collection-card heart buttons and the header heart link had no accessible
-name. Resetting customization omitted `hidePriceGuest` from its default state.
+name. In the installed collection filter theme, the card heart was also nested inside
+the product link. Resetting customization omitted `hidePriceGuest` from its default state.
 After the local patch, Annual paid cards say `/ year`, card hearts expose their
-add/remove state and keyboard focus, the header heart has a name, and reset explicitly
+add/remove state and keyboard focus, card overlays sit outside product links when an
+image is wrapped by one, the header heart has a name, and reset explicitly
 sets guest price hiding to false. Shopify's theme accessibility guidance requires
 controls to have accessible names and visible keyboard focus.
 
 - **Admin frontend:** pricing label and customization reset state change; no charge
   amounts, billing mutations or other admin screens change.
 - **Storefront:** collection hearts and the header wishlist link gain accessible names;
-  card heart state and keyboard focus are exposed. Wishlist persistence logic is unchanged.
+  card heart state and keyboard focus are exposed; on themes that wrap product images
+  in links, the overlay is inserted as a sibling of that link. Wishlist persistence
+  logic is unchanged.
 - **Customer-account extension:** no code change; no authenticated customer session was
   available for an installed extension test.
 - **Backend:** no behavior change; signed proxy and settings save paths were exercised.
@@ -2017,6 +2021,11 @@ rejected. Browser console showed no storefront errors during those interactions;
 Shopify Admin showed a ShopifyQL warning and a failed development-tunnel WebSocket.
 No billing cancellation, real message, privacy export/deletion, customer-account login,
 or arbitrary third-party integration was executed.
+
+After the first extension release, the installed collection card exposed a named heart
+but DOM inspection showed its button still nested in the collection filter product link.
+The sibling-overlay correction above was made after that observation and requires a
+second extension release and installed-store verification before claiming it live.
 
 Local checks **after this patch**: Prisma client regenerated for the isolated checkout;
 full test suite exited successfully with 351 passed and zero failed; ESLint with `--no-cache`, typecheck,
