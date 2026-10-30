@@ -2088,3 +2088,30 @@ the following `cmd /c` run exited zero with the same summary. No post-patch live
 here. Remaining limits: signed-in customer-account UI, message delivery, billing
 approval, merchant-customized proxy paths and arbitrary theme/app combinations require
 separate controlled environments and cannot be certified by this one-store audit.
+
+### Release and installed-store follow-up observed on 2026-10-30
+
+- The first focused fix was pushed as `9fb9320`; [backend deployment
+  41049624415](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41049624415)
+  completed successfully. Shopify app version
+  `wishlist-original-audit-20261030-9fb9320` was released. The live preview then
+  revealed the nested card button described above.
+- The sibling-overlay update was pushed as `360ffde`; [backend deployment
+  41050099512](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41050099512)
+  completed successfully and Shopify released version
+  `wishlist-original-audit-20261030-360ffde`. A fresh preview still contained
+  reused nested card markup, prompting the `updateUI` repair.
+- The repair was pushed as `1aa3b46`; [backend deployment
+  41050351017](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41050351017)
+  completed successfully. Shopify CLI listed
+  `wishlist-original-audit-20261030-1aa3b46`
+  (`gid://shopify/Version/1188211949569`) as active. Shopify theme check emitted
+  an `OrphanedSnippet` warning for existing `wishlist-guest-capture.liquid`; it did
+  not block publication, and that dormant roadmap snippet was not changed.
+- After the final release, the installed collection filter preview showed 25 named
+  card hearts; DOM inspection found zero nested in product links. Clicking a card
+  heart changed its label/state to Remove/pressed, and the header badge rose to 1.
+  After removal and reopening the preview, all hearts read Add and the badge was 0.
+  The authenticated admin Annual tab showed Starter `$150 / year` and Pro
+  `$390 / year`; Monthly was restored afterward. These are verified-live checks on
+  this store, not blanket certification of all integrations or customer sessions.
