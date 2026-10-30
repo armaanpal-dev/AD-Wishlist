@@ -749,6 +749,43 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:9cd90a25002979e23ec95d8f1157b5d2bff6c38d -->
+### Push 9cd90a2: recorded 2026-10-30T11:04:37.182Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/9cd90a25002979e23ec95d8f1157b5d2bff6c38d).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/749516e7e2040ec0b26100eabf19f0ffbd4c8297...9cd90a25002979e23ec95d8f1157b5d2bff6c38d).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [9cd90a2](https://github.com/https-webvory-com/wishlist-growth-1/commit/9cd90a25002979e23ec95d8f1157b5d2bff6c38d) Hide roadmap features for original wishlist launch
+- [75b46f4](https://github.com/https-webvory-com/wishlist-growth-1/commit/75b46f47b19055097e28de23b677d3c444b708c1) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.wishlist.jsx](<app/routes/api.wishlist.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/utils/access.server.js](<app/utils/access.server.js>).
+- Added: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Changed: [app/utils/storefront.server.js](<app/utils/storefront.server.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_in\_products.liquid](<extensions/theme-extension/blocks/wishlist_in_products.liquid>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_page.liquid](<extensions/theme-extension/blocks/wishlist_page.liquid>).
+- Changed: [scripts/start-services.mjs](<scripts/start-services.mjs>).
+- Changed: [tests/access-and-retention.test.mjs](<tests/access-and-retention.test.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/recovery.test.mjs](<tests/recovery.test.mjs>).
+- Changed: [tests/report-schedules.test.mjs](<tests/report-schedules.test.mjs>).
+- Changed: [tests/wishlist-failures.test.mjs](<tests/wishlist-failures.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:749516e7e2040ec0b26100eabf19f0ffbd4c8297 -->
 ### Push 749516e: recorded 2026-10-27T09:35:42.259Z
 
