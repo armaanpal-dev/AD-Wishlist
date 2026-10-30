@@ -1,98 +1,32 @@
-import { checkPlanLimit } from "../utils/planLimit.server";
 import { Outlet, useLoaderData, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { authenticate } from "../shopify.server";
-import { redirect } from "react-router";
 import db from "../db.server";
-import { GET_ACTIVE_SUBSCRIPTIONS } from "../graphQl/query";
 import { canRole } from "../utils/roles";
 import { roadmapFeaturesEnabled } from "../utils/launch-mode";
 
 export const loader = async ({ request }) => {
-  const { admin, session, access } = await authenticate.admin(request);
+  const { session, access } = await authenticate.admin(request);
   const shop = session.shop;
-  const url = new URL(request.url);
 
-  // Pricing/home page is always accessible — it's how user selects a plan
-  const isPricingPage = url.pathname === "/app" || url.pathname === "/app/";
-
-  // ── Step 1: Check live subscriptions from Shopify via GraphQL ─────────────
-  let activeShopifyPlan = null;
-  let subscriptionCheckSucceeded = false;
-  try {
-    const response = await admin.graphql(GET_ACTIVE_SUBSCRIPTIONS);
-    
-    if (response.ok) {
-      const { data } = await response.json();
-      if (data?.currentAppInstallation) subscriptionCheckSucceeded = true;
-      const activeSubscriptions = data?.currentAppInstallation?.activeSubscriptions || [];
-
-      if (activeSubscriptions.length > 0) {
-        activeShopifyPlan = activeSubscriptions[0]; // use the first active subscription
-      }
-    } else {
-      console.warn("[Layout] Subscription check returned non-OK response. Skipping sync.");
-    }
-  } catch (e) {
-    if (e instanceof Response) throw e;
-    console.error("[Layout] GraphQL subscription check failed:", e);
-  }
-
-  // ── Step 2: If Shopify shows an active paid plan, sync it to DB ───────────
-  if (activeShopifyPlan) {
-    await db.plan.upsert({
-      where: { shop },
-      update: {
-        planName: activeShopifyPlan.name,
-        status: "ACTIVE",
-        subscriptionId: activeShopifyPlan.id,
-        currentPeriodEnd: activeShopifyPlan.currentPeriodEnd ? new Date(activeShopifyPlan.currentPeriodEnd) : null,
-      },
-      create: {
-        shop,
-        planName: activeShopifyPlan.name,
-        status: "ACTIVE",
-        subscriptionId: activeShopifyPlan.id,
-        currentPeriodEnd: activeShopifyPlan.currentPeriodEnd ? new Date(activeShopifyPlan.currentPeriodEnd) : null,
-      },
-    });
-  }
-
-  // ── Step 3: Read DB plan (source of truth — includes Free plan selections) ─
-  if (subscriptionCheckSucceeded && !activeShopifyPlan) {
-    await db.plan.updateMany({ where: { shop, planName: { notIn: ["Free", "Custom Free"] } }, data: { planName: "Free", status: "ACTIVE", subscriptionId: null, currentPeriodEnd: null } });
-  }
+  // Subscription webhooks synchronize changes; the pricing route checks Shopify live.
+  // Other admin pages can render from the stored plan without an API round trip.
   let dbPlan = await db.plan.findUnique({ where: { shop } });
   if (!dbPlan) {
-    dbPlan = await db.plan.create({
-      data: {
-        shop,
-        planName: "Free",
-        status: "ACTIVE",
-      }
+    dbPlan = await db.plan.upsert({
+      where: { shop },
+      update: {},
+      create: { shop, planName: "Free", status: "ACTIVE" },
     });
-  }
-  const hasPlan = !!dbPlan;
-
-  // ── Step 4: Calculate Limit Status ───────────────────────────────────────
-  let limitStatus = null;
-  if (hasPlan) {
-    limitStatus = await checkPlanLimit(shop);
-  }
-
-  // ── Step 5: Guard non-pricing routes ─────────────────────────────────────
-  if (!isPricingPage && !hasPlan) {
-    throw redirect("/app");
   }
 
   return {
     // eslint-disable-next-line no-undef
     apiKey: process.env.SHOPIFY_API_KEY || "",
     access,
-    hasPlan,
-    currentPlan: dbPlan?.planName || null,
-    limitStatus,
+    hasPlan: !!dbPlan,
+    currentPlan: dbPlan.planName,
   };
 };
 

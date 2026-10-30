@@ -77,6 +77,7 @@ separate delivery paths; see the deployment section before publishing.
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
 | Admin navigation/sidebar links | `app/routes/app.jsx` | Its `s-app-nav` section defines the app links; Shopify renders the surrounding sidebar | Backend release; visit every link |
+| Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` | Parent reads stored plan; pricing checks Shopify live; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states and measure admin LCP |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are hidden; original admin and signed storefront routes stay available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
 | Pricing page layout, tabs, buttons, banners | `app/routes/app._index.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
@@ -251,7 +252,9 @@ integration settings. The current implementation uses 30-day monthly billing win
 or the current UTC month for annual-plan monthly quotas.
 
 Shopify collects subscription approval and charges; the local `Plan` table is synchronized
-from subscription checks/webhooks. Cancellation must succeed at Shopify before local
+by subscription webhooks and a live check on the pricing page. Other admin pages read
+the stored plan without waiting for a billing API request on every load.
+Cancellation must succeed at Shopify before local
 paid access is removed. `SHOPIFY_BILLING_TEST=true` explicitly enables test billing;
 otherwise billing is live.
 
@@ -2137,3 +2140,46 @@ separate controlled environments and cannot be certified by this one-store audit
   The authenticated admin Annual tab showed Starter `$150 / year` and Pro
   `$390 / year`; Monthly was restored afterward. These are verified-live checks on
   this store, not blanket certification of all integrations or customer sessions.
+
+## 2026-10-30: reduce the admin loader critical path
+
+Problem: Shopify's Dev Dashboard showed a seven-day admin LCP of 2,652 ms,
+above its 2,500 ms good threshold. The parent admin loader called Shopify
+GraphQL to check billing, synchronized the plan, and counted quota usage
+before every admin page rendered. The pricing route independently checks
+live billing and quota, while the configured subscription webhook also
+synchronizes plan changes. These duplicate parent operations were a plausible
+contributor; the dashboard did not identify a single slow route.
+
+- **Admin frontend:** `app/routes/app.jsx` now reads the stored plan for
+  navigation, without a Shopify billing request or quota count in the parent.
+  The pricing route still checks live billing and shows quota. Other routes
+  still calculate any quota data they display. LCP improvement requires
+  measurement after release; it is not inferred from passing tests.
+- **Storefront and customer-account extension:** no files or behavior changed;
+  no extension release is needed for this backend/admin change.
+- **Backend:** subscription updates remain handled by
+  `app/routes/webhooks.app.subscriptions_update.jsx`. If that webhook is late
+  or missed, ordinary admin pages can briefly show the last stored plan until
+  the pricing page rechecks Shopify. Storefront/API quota enforcement remains.
+- **Database:** no schema or migration change. Ordinary admin loads perform
+  fewer plan/quota reads; no stored data was modified locally.
+- **External services:** no Shopify app configuration, webhook subscription,
+  payment setting, or other provider was changed.
+
+Exact affected files: `app/routes/app.jsx` and `WORK_LOG.md` (ownership table,
+billing guide, this dated entry). The current EC2 workflow still stops its old
+container before starting the new one, which can briefly return HTTP 502
+during deployment; this code change does not fix that infrastructure gap.
+The Oct 30 event that received two 502 responses succeeded on Shopify delivery
+attempt 3 after that deployment, as observed in the Dev Dashboard.
+
+Checks in the isolated checkout from remote `main`: locked dependency
+installation, Prisma client generation, full ESLint, TypeScript typecheck,
+production React Router build, and all 351 tests passed; `git diff --check`
+passed. The first test run had one migration-chain failure because the client
+had not yet been generated from this checkout's schema. After generating it,
+the full rerun passed with zero failures. No migration or extension deployment
+is required. This entry records local preparation only; the push, backend
+deployment, installed-store checks, and post-release LCP are recorded only
+after they are observed.
