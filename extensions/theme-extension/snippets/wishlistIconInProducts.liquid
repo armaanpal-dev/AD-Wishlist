@@ -388,6 +388,16 @@
         const wishlistHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || [];
 
         document.querySelectorAll('.wishlist-btn-container, .wishlist-product-page-btn, .header__icon--wishlist').forEach((el) => {
+          // Collection apps may reuse card HTML that already contains a heart.
+          // Repair those copies as well as newly injected hearts.
+          if (el.classList.contains('wishlist-btn-container')) {
+            const productLink = el.closest('a');
+            if (productLink?.parentElement) {
+              const overlayParent = productLink.parentElement;
+              if (window.getComputedStyle(overlayParent).position === 'static') overlayParent.style.position = 'relative';
+              overlayParent.appendChild(el);
+            }
+          }
           const handle = el.getAttribute('data-product-id');
           const isPdpBtn = el.classList.contains('wishlist-product-page-btn');
           

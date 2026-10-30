@@ -2049,6 +2049,11 @@ After the first extension release, the installed collection card exposed a named
 but DOM inspection showed its button still nested in the collection filter product link.
 The sibling-overlay correction above was made after that observation and requires a
 second extension release and installed-store verification before claiming it live.
+After that second release, the fresh preview still contained an older overlay nested in
+the link, even though the new snippet source was present. The collection app can reuse
+card markup, so `updateUI` now also moves an existing nested overlay to the product
+link's parent before updating its state. That repair needs its own extension release and
+installed-store check; the second release alone did not verify this behavior.
 
 Local checks **after this patch**: Prisma client regenerated for the isolated checkout;
 full test suite exited successfully with 351 passed and zero failed; ESLint with `--no-cache`, typecheck,
