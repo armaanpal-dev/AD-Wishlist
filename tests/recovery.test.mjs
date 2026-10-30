@@ -45,16 +45,17 @@ for (const mode of ["sent", "purchased", "removed", "guest", "unsubscribed", "mi
   });
 }
 
-test("enabled customer saves enqueue reminders once and failures rollback saved data", async () => {
+test("original wishlist saves do not enqueue hidden recovery reminders", async () => {
   for (const failure of [false, true]) {
     const f = fixture(); const queued = [];
     f.db.settings.findUnique = async () => ({ recoveryEnabled: true });
     f.tx.recoveryJob = { createMany: async ({ data }) => { if (failure) throw new Error("Queue unavailable"); queued.push(...data); } };
     const api = await load("app/routes/api.wishlist.jsx", f.mocks);
     const response = await api.action({ request: f.request({}) });
-    assert.equal(response.data.success, failure ? undefined : true);
-    if (failure) { assert.equal(response.status, 500); assert.equal(f.state.items.length, 0); }
-    else { await api.action({ request: f.request({}) }); assert.equal(queued.length, 4); assert.equal(queued[0].itemId, f.state.items[0].id); }
+    assert.equal(response.data.success, true);
+    await api.action({ request: f.request({}) });
+    assert.equal(queued.length, 0);
+    assert.equal(f.state.items.length, 1);
   }
 });
 

@@ -33,34 +33,33 @@ test("email template code has an accessible name and field id", async () => {
   assert.match(html, /<textarea[^>]*id="email-template-html"[^>]*aria-label="Selected email template HTML"/);
 });
 
-test("analytics shows separate currency totals and warns about excluded historical purchases", async () => {
+test("baseline analytics hides roadmap revenue totals", async () => {
   const html = await renderRoute("app.analytics", {
     stats: { totalWishlists: 1, guestSessions: 0, conversion: 50 },
     topProducts: [], recentActivity: [], limitStatus: { used: 2, type: "lifetime", limit: 500 },
     revenue: { totals: [{ currency: "USD", amount: "12.34" }, { currency: "EUR", amount: "5" }], unpricedPurchases: 3 },
   });
-  assert.match(html, /USD 12.34/);
-  assert.match(html, /EUR 5/);
-  assert.match(html, /3 purchase events have no recorded amount/);
-  assert.match(html, /does not subtract later refunds or cancellations/);
+  assert.match(html, /Performance Insights/);
+  assert.match(html, /Total Wishlists/);
+  assert.doesNotMatch(html, /Wishlist attributed order value|USD 12.34|EUR 5/);
 });
 
-test("analytics empty revenue state does not invent historical revenue", async () => {
+test("baseline analytics has no roadmap revenue empty state", async () => {
   const html = await renderRoute("app.analytics", {
     stats: { totalWishlists: 0, guestSessions: 0, conversion: 0 },
     topProducts: [], recentActivity: [], limitStatus: { used: 0, type: "lifetime", limit: 500 },
     revenue: { totals: [], unpricedPurchases: 0 },
   });
-  assert.match(html, /No priced wishlist purchases recorded yet/);
+  assert.doesNotMatch(html, /No priced wishlist purchases recorded yet/);
   assert.doesNotMatch(html, /purchase events have no recorded amount/);
 });
 
-test("analytics differentiates captured and reconciled paid totals", async () => {
+test("baseline analytics hides roadmap reconciliation totals", async () => {
   const html = await renderRoute("app.analytics", {
     stats: { totalWishlists: 1, guestSessions: 0, conversion: 50 }, topProducts: [], recentActivity: [], limitStatus: { used: 2, type: "lifetime", limit: 500 },
     revenue: { totals: [{ currency: "USD", amount: "18" }], unpricedPurchases: 0, reconciled: [{ currency: "USD", amount: "9" }], unreconciledPurchases: 2 },
   });
-  assert.match(html, /USD 18/); assert.match(html, /USD 9/); assert.match(html, /Paid item value after recorded refunds/); assert.match(html, /2 purchase events need reconciliation/); assert.match(html, /not a cash settlement report/);
+  assert.match(html, /Performance Insights/); assert.doesNotMatch(html, /USD 18|USD 9|Paid item value after recorded refunds|purchase events need reconciliation/);
 });
 
 test("new admin screens reuse the existing design classes and named controls", async () => {

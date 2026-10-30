@@ -7,6 +7,7 @@ import db from "../db.server";
 import { GET_VARIANT_DETAILS } from "../graphQl/query";
 import styles from "../styles/analytics.css?url";
 import { revenueSummary } from "../utils/revenue.server";
+import { roadmapFeaturesEnabled } from "../utils/launch-mode";
 
 export const links = () => [
   { rel: "stylesheet", href: styles },
@@ -65,7 +66,7 @@ export const loader = async ({ request }) => {
 
   // 5. Check Limit Status
   const limitStatus = await checkPlanLimit(shop);
-  const revenue = await revenueSummary(db, shop);
+  const revenue = roadmapFeaturesEnabled ? await revenueSummary(db, shop) : null;
 
   return {
     stats: {
@@ -171,7 +172,7 @@ export default function Analytics() {
       )}
 
       <div className="analytics-dashboard">
-        <section className="table-card" aria-label="Wishlist attributed order value">
+        {roadmapFeaturesEnabled && <section className="table-card" aria-label="Wishlist attributed order value">
           <h2>Wishlist attributed order value</h2>
           {revenue.totals.length ? revenue.totals.map(total => (
             <p key={total.currency}><strong>{total.currency} {total.amount}</strong></p>
@@ -187,7 +188,7 @@ export default function Analytics() {
           <p>Uses the latest observed Shopify payment and refund state. Excludes cancelled and unpaid orders.
             Partial payments, ambiguous edits, and conflicting updates are excluded. This is item attribution, not a cash settlement report.</p>
           {revenue.unreconciledPurchases > 0 && <p>{revenue.unreconciledPurchases} purchase events need reconciliation and are excluded from paid totals.</p>}
-        </section>
+        </section>}
         {/* Header Section */}
         <div className="dashboard-header">
           <h1 className="dashboard-title">Performance Insights</h1>

@@ -9,6 +9,7 @@ import { checkPlanLimit, hasIntegrationAccess } from "../utils/planLimit.server"
 import { validateWishlistInput } from "../utils/wishlist-rules";
 import { findOrMergeWishlist, withWishlistLock } from "../utils/wishlist-store.server";
 import { recoverySchedule } from "../utils/recovery-schedule";
+import { roadmapFeaturesEnabled } from "../utils/launch-mode";
 async function handleKlaviyoTracking(shop, customerId, eventName, properties) {
   if (!customerId) return;
   try {
@@ -116,7 +117,7 @@ export async function action({ request }) {
         const existing = new Set(wishlist.items.map(item => item.variantId));
         const pending = variants.filter(item => !existing.has(item.variantId));
         const limit = await checkPlanLimit(shop, tx);
-        const recovery = customerId && pending.length ? await tx.settings.findUnique({ where: { shop } }) : null;
+        const recovery = roadmapFeaturesEnabled && customerId && pending.length ? await tx.settings.findUnique({ where: { shop } }) : null;
         if (pending.length > limit.remaining) throw new Response("Wishlist plan limit reached", { status: 403 });
         for (const item of pending) {
           const saved = await tx.wishlistItem.create({ data: { ...item, wishlistId: wishlist.id, status: "added" } });

@@ -7,6 +7,7 @@ import { redirect } from "react-router";
 import db from "../db.server";
 import { GET_ACTIVE_SUBSCRIPTIONS } from "../graphQl/query";
 import { canRole } from "../utils/roles";
+import { roadmapFeaturesEnabled } from "../utils/launch-mode";
 
 export const loader = async ({ request }) => {
   const { admin, session, access } = await authenticate.admin(request);
@@ -108,22 +109,22 @@ export default function App() {
 
         {/* Analytics & Settings only visible when user has a plan */}
         {hasPlan && allowed("reports.read") && <s-link href="/app/analytics">Analytics</s-link>}
-        {hasPlan && allowed("reports.read") && <s-link href="/app/reports">Reports</s-link>}
-        {hasPlan && allowed("reports.read") && <s-link href="/app/collection-reports">Collection reports</s-link>}
-        {hasPlan && allowed("reports.read") && <s-link href="/app/campaigns">Campaign attribution</s-link>}
-        {hasPlan && allowed("reports.read") && <s-link href="/app/insights">Intent insights</s-link>}
-        {hasPlan && allowed("reports.read") && <s-link href="/app/segments">Audience segments</s-link>}
-        {hasPlan && allowed("reports.read") && <s-link href="/app/organization">Multi-store workspace</s-link>}
-        {hasPlan && allowed("marketing.manage") && <s-link href="/app/experience">Storefront experience</s-link>}
-        {hasPlan && allowed("marketing.manage") && <s-link href="/app/recovery">Recovery</s-link>}
-        {hasPlan && allowed("marketing.manage") && <s-link href="/app/report-schedules">Scheduled reports</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/reports">Reports</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/collection-reports">Collection reports</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/campaigns">Campaign attribution</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/insights">Intent insights</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/segments">Audience segments</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/organization">Multi-store workspace</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("marketing.manage") && <s-link href="/app/experience">Storefront experience</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("marketing.manage") && <s-link href="/app/recovery">Recovery</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("marketing.manage") && <s-link href="/app/report-schedules">Scheduled reports</s-link>}
         {hasPlan && allowed("marketing.manage") && <s-link href="/app/settings">Settings</s-link>}
         {hasPlan && allowed("customers.read") && <s-link href="/app/customers">Customers Growth</s-link>}
         {hasPlan && allowed("marketing.manage") && <s-link href="/app/customization">Customization</s-link>}
         {hasPlan && allowed("marketing.manage") && <s-link href="/app/template_customize">Template</s-link>}
-        {(access?.configured ? allowed("team.manage") : true) && <s-link href="/app/team">Team</s-link>}
-        {allowed("security.manage") && <s-link href="/app/security">Data retention</s-link>}
-        {allowed("audit.read") && <s-link href="/app/audit">Audit history</s-link>}
+        {roadmapFeaturesEnabled && (access?.configured ? allowed("team.manage") : true) && <s-link href="/app/team">Team</s-link>}
+        {roadmapFeaturesEnabled && allowed("security.manage") && <s-link href="/app/security">Data retention</s-link>}
+        {roadmapFeaturesEnabled && allowed("audit.read") && <s-link href="/app/audit">Audit history</s-link>}
       </s-app-nav>
       {access?.configured && access.role === "unassigned" && <s-banner tone="info">Ask the app owner to assign a role to Shopify staff ID {access.staffId || "unavailable"}.</s-banner>}
       <Outlet />

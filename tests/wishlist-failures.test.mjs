@@ -18,6 +18,17 @@ test("signed shop and guest identity override untrusted query IDs", async () => 
   assert.equal(result.shop, "a.myshopify.com");
   assert.equal(result.customerId, null);
 });
+test("roadmap proxy endpoints are hidden while original proxy endpoints remain signed", async () => {
+  let authenticated = 0;
+  const api = await load("app/utils/storefront.server.js", { [path.join(root, "app/shopify.server.js")]: { authenticate: { public: { appProxy: async () => { authenticated++; return { session: { shop: "a.myshopify.com" }, admin: {} }; } } } } });
+  await assert.rejects(api.authenticateStorefront(new Request("https://app.test/api/campaign")), error => error.status === 404);
+  assert.equal(authenticated, 0);
+  for (const route of ["wishlist", "customization", "plan-status", "handle/wishlist/page"]) {
+    const context = await api.authenticateStorefront(new Request(`https://app.test/api/${route}`));
+    assert.equal(context.shop, "a.myshopify.com");
+  }
+  assert.equal(authenticated, 4);
+});
 for (const [method, contentType, body, status] of [["PUT", "application/json", "{}", 405], ["POST", "text/plain", "{}", 415], ["POST", "application/json", "{", 400], ["POST", "application/json", '{"status":"unknown"}', 400]]) {
   test(`wishlist rejects ${method}/${contentType}/${body}`, async () => {
     const f = fixture();

@@ -1,7 +1,15 @@
 import { authenticate } from "../shopify.server";
+import { roadmapFeaturesEnabled } from "./launch-mode.js";
+
+const originalProxyPaths = new Set([
+  "/api/wishlist", "/api/customization", "/api/plan-status",
+  "/api/handle/wishlist/page",
+]);
 
 // Shopify signs both the shop and logged-in customer. Never trust body IDs.
 export async function authenticateStorefront(request) {
+  const path = new URL(request.url).pathname.replace(/\/+$/, "").toLowerCase();
+  if (!roadmapFeaturesEnabled && path !== "" && !originalProxyPaths.has(path)) throw new Response("Not found", { status: 404 });
   const context = await authenticate.public.appProxy(request);
   if (!context.session || !context.admin) throw new Response("Shop not installed", { status: 401 });
   const params = new URL(request.url).searchParams;

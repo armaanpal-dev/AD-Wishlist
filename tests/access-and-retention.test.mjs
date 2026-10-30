@@ -21,6 +21,17 @@ test("offline installer IDs never impersonate the current Shopify staff member",
   assert.equal(api.staffIdentity({ session: context.session }), null);
   assert.equal(api.staffIdentity({ session: { isOnline: true, onlineAccessInfo: { associated_user: { id: 7 } } } }), "7");
 });
+test("roadmap admin pages reject direct requests while original pages stay available", async () => {
+  const api = await accessModule();
+  const db = { teamMember: { count: async () => 0 }, auditEntry: { create: async () => {} } };
+  for (const path of ["/app/reports", "/app/recovery", "/app/campaigns", "/app/team"]) {
+    await assert.rejects(api.authorizeAdminContext(context, new Request(`https://app.test${path}`), db, {}), error => error.status === 404);
+  }
+  for (const path of ["/app", "/app/analytics", "/app/customers", "/app/settings", "/app/customization", "/app/template_customize", "/app/data-requests", "/app/cancel"]) {
+    const allowed = await api.authorizeAdminContext(context, new Request(`https://app.test${path}`), db, {});
+    assert.equal(allowed.access.role, "legacy");
+  }
+});
 for (const path of ["/app/settings", "/APP/SETTINGS", "/%61pp/settings", "/app/%73ettings", "/app//settings"]) test(`role checks cannot be bypassed through path spelling: ${path}`, async () => {
   const api = await accessModule(); const audits = [];
   const db = { teamMember: { count: async () => 1, findUnique: async query => { assert.equal(query.where.shop_staffId.shop, "a.myshopify.com"); return { role: "analyst" }; } }, auditEntry: { create: async query => audits.push(query.data) } };
@@ -30,7 +41,7 @@ for (const path of ["/app/settings", "/APP/SETTINGS", "/%61pp/settings", "/app/%
 test("owner bootstrap is operator-bound and no first visitor is promoted", async () => {
   const api = await accessModule(); let seeded = false;
   const db = { teamMember: { count: async () => 0, upsert: async query => { assert.equal(query.create.staffId, "42"); seeded = true; }, findUnique: async () => ({ role: "owner" }) }, auditEntry: { create: async () => {} } };
-  const request = new Request("https://app.test/app/team");
+  const request = new Request("https://app.test/app/settings");
   const legacy = await api.authorizeAdminContext(context, request, db, {}); assert.equal(legacy.access.role, "legacy"); assert.equal(seeded, false);
   const owner = await api.authorizeAdminContext(context, request, db, { APP_TEAM_OWNER_SHOP: "a.myshopify.com", APP_TEAM_OWNER_STAFF_ID: "42" });
   assert.equal(seeded, true); assert.equal(owner.access.role, "owner");

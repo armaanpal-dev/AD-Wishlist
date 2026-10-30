@@ -1128,8 +1128,6 @@
         formData.append("properties[_eventType]", "PURCHASE");
         if (currentWishlistId) {
           formData.append("properties[_wishlistId]", currentWishlistId);
-          const campaignToken = await window.wishlistCampaignToken?.(currentWishlistId);
-          if (campaignToken) formData.append("properties[_wgCampaignTouch]", campaignToken);
         }
       }
 

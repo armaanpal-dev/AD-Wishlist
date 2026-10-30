@@ -77,6 +77,7 @@ separate delivery paths; see the deployment section before publishing.
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
 | Admin navigation/sidebar links | `app/routes/app.jsx` | Its `s-app-nav` section defines the app links; Shopify renders the surrounding sidebar | Backend release; visit every link |
+| Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are hidden; original admin and signed storefront routes stay available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
 | Pricing page layout, tabs, buttons, banners | `app/routes/app._index.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
@@ -350,6 +351,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/campaigns.server.js`, `campaigns.js`, `app/routes/app.campaigns.jsx`, `api.campaign.jsx` | Source-label configuration, registered campaign links, seven-day consent-gated owner proofs and assisted-purchase reports |
 | `extensions/theme-extension/assets/campaign.js` | Browser Shopify analytics+marketing permission checks, bounded-wait proof retrieval and consent withdrawal revocation; never sets consent |
 | `app/utils/access.server.js`, `roles.js`, `app/routes/app.team.jsx` | Verified-current-staff role enforcement and protected owner/admin management |
+| `app/utils/launch-mode.js` | Original-app route allowlist and current roadmap visibility setting |
 | `app/utils/retention.server.js`, `app/routes/app.security.jsx`, `app.audit.jsx` | Bounded opt-in data cleanup, policy management and paginated administrative audit history |
 | `app/utils/workspace.server.js`, `app/routes/app.organization.jsx` | Read-only cross-store summaries with short-lived per-store verified proof |
 | `app/utils/recommendations.js`, `app/routes/api.recommendations.jsx` | Signed-shop aggregate saved-together/similarity suggestions with a minimum three-peer threshold |
@@ -358,7 +360,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/gifts.server.js` | Paid registry quantity reconciliation, refund uncertainty and timestamp/replay guards |
 | `app/utils/report-schedules.server.js`, `app/routes/app.report-schedules.jsx` | Protected staff report links, validated schedules and leased Flow dispatch |
 | `app/utils/job-auth.server.js`, `app/routes/internal.jobs.jsx` | Byte-safe private worker authentication and installed-shop task dispatch |
-| `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | Shared private runtime key, web/worker lifecycle, readiness, bounded periodic task discovery and graceful shutdown |
+| `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | Web lifecycle and optional roadmap worker; current launch mode starts only the web service |
 | `extensions/wishlist-report-ready/shopify.extension.toml` | Flow trigger for authenticated scheduled report links; merchant publishes fixed staff-recipient workflow |
 | `extensions/theme-extension/snippets/wishlist-guest-capture.liquid` | Native Shopify newsletter consent form, separate from verified wishlist ownership |
 | `app/routes/webhooks.orders_updated.jsx` | Signed orders/updated, orders/paid, and orders/cancelled handler with the existing shop transaction lock |
@@ -431,8 +433,8 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `app/styles/analytics.css` | Analytics and customer admin screen styles |
 | `app/styles/settings.css` | Integration and email-template admin screen styles |
 | `extensions/theme-extension/shopify.extension.toml` | Registers the theme app extension |
-| `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the injection snippet |
-| `extensions/theme-extension/blocks/wishlist_page.liquid` | Dedicated wishlist page block, assets, Shopify context |
+| `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet; roadmap assets are omitted |
+| `extensions/theme-extension/blocks/wishlist_page.liquid` | Dedicated original wishlist page block and Shopify context; roadmap assets are omitted |
 | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | Product/header hearts, card/PDP injection, selected variants, cache/session sync, toasts, click handling |
 | `extensions/theme-extension/assets/wishlist.js` | Dedicated wishlist page rendering, live product enrichment, share/import, Remove, cart/drawer interaction |
 | `extensions/theme-extension/assets/wishlist.css` | Dedicated wishlist page/card presentation |
@@ -1854,3 +1856,55 @@ remain open; these additions do not complete ad integrations or the whole docume
 References reviewed: [Shopify Product.collections and read_products](https://shopify.dev/docs/api/admin-graphql/2026-07/objects/Product),
 [private cart line properties](https://shopify.dev/docs/api/ajax/reference/cart), and
 [Customer Privacy API purpose checks/events](https://shopify.dev/docs/api/customer-privacy).
+
+## 2026-10-30: original-app visibility release
+
+Request: push only the change that hides newer roadmap features while keeping the app's
+pre-roadmap experience. This change was prepared in an isolated checkout of `origin/main`
+so unrelated local roadmap files and migrations cannot enter the push.
+
+Before: the admin navigation exposed newer reports, campaigns, audiences, team and
+recovery pages; the theme loaded experience and campaign scripts; saves could enqueue
+recovery reminders; the scheduler started with the web server. After:
+
+- **Admin frontend:** only the original Pricing, Analytics, Customers Growth, Settings,
+  Customization, Template and customer-data-request pages appear. Direct requests to
+  newer admin pages return 404. Analytics retains its engagement cards, popular
+  products and recent activity; the new monetary panel is hidden. Original billing
+  cancellation remains available.
+- **Storefront:** the app embed loads the original heart snippet and the wishlist page
+  loads its original CSS/JS. New experience and campaign scripts do not load. Wishlist
+  cart actions do not attach campaign proof. The four original signed proxy endpoints
+  remain available; newer signed proxy paths return 404.
+- **Customer-account extension:** unchanged.
+- **Backend:** original wishlist identity, quota and product validation remain. New
+  saves do not enqueue roadmap recovery; startup does not launch the roadmap scheduler.
+  Existing original stock/price alerts, billing, privacy and Klaviyo/Flow code remain.
+  Some newer webhook reconciliation and private direct endpoint code remains in the
+  repository; this is a visibility release, not a database rollback.
+- **Database:** no schema change or migration; existing records are retained.
+- **External services:** no provider account or merchant workflow is changed by this
+  commit. Shopify theme-extension publication is separate from the backend deployment.
+
+Exact affected files: new `app/utils/launch-mode.js`; changed
+`app/routes/app.jsx`, `app/routes/app.analytics.jsx`, `app/routes/api.wishlist.jsx`,
+`app/utils/access.server.js`, `app/utils/storefront.server.js`,
+`scripts/start-services.mjs`, `extensions/theme-extension/assets/wishlist.js`,
+`extensions/theme-extension/blocks/wishlist_in_products.liquid`,
+`extensions/theme-extension/blocks/wishlist_page.liquid`,
+`tests/access-and-retention.test.mjs`, `tests/admin-markup.test.mjs`,
+`tests/recovery.test.mjs`, `tests/report-schedules.test.mjs`,
+`tests/wishlist-failures.test.mjs`, and `WORK_LOG.md`.
+
+Checks in the isolated checkout: Prisma client generation passed; full `npm.cmd test`
+passed **351/351**; typecheck, production build, ESLint without its cache, and
+`git diff --check` passed. The first test run used a Prisma client generated from the
+other checkout's newer local schema, so its migration test failed; regenerating from
+this checkout's committed schema and rerunning resolved it. The standard lint script
+could not write its cache through the temporary `node_modules` junction, so the same
+ESLint rules were run successfully with `--no-cache`. These are local checks only and
+cannot establish that every original feature works on every installed store.
+
+Push/deployment: pending at the time of this entry. Do not infer a backend deployment,
+theme extension release or installed-store verification from this local test result.
+No customer data or merchant setting was changed while preparing this patch.
