@@ -749,6 +749,29 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:360ffde7497169b24978cbb832e4a39e3763f3e7 -->
+### Push 360ffde: recorded 2026-10-30T11:43:21.516Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/360ffde7497169b24978cbb832e4a39e3763f3e7).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/9fb9320d72a4eb26856fe734e5920e5352357b12...360ffde7497169b24978cbb832e4a39e3763f3e7).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [360ffde](https://github.com/https-webvory-com/wishlist-growth-1/commit/360ffde7497169b24978cbb832e4a39e3763f3e7) Keep wishlist card button outside product links
+- [f2455cd](https://github.com/https-webvory-com/wishlist-growth-1/commit/f2455cd7a0166880957b465562da7fb7f75a6d1d) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:9fb9320d72a4eb26856fe734e5920e5352357b12 -->
 ### Push 9fb9320: recorded 2026-10-30T11:39:25.670Z
 
