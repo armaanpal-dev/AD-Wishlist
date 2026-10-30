@@ -293,6 +293,7 @@ export default function Customization() {
       productCardBorderRadius: 8,
       storeType: "retail",
       allowCustomer: "",
+      hidePriceGuest: false,
       showToast: true,
       toastSavedText: "Item Saved",
       toastRemovedText: "Item Removed",

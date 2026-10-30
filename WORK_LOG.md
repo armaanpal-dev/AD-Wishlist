@@ -1945,3 +1945,61 @@ cannot establish that every original feature works on every installed store.
 Push/deployment: pending at the time of this entry. Do not infer a backend deployment,
 theme extension release or installed-store verification from this local test result.
 No customer data or merchant setting was changed while preparing this patch.
+
+## 2026-10-30: installed-store original-feature audit and focused fixes
+
+Request: test the live original app deeply as a shopper and merchant, including save,
+change, reset and integration behavior. This is a bounded audit of the installed
+`collection-filter-pro` store, not proof that every theme or external app works.
+
+Before/finding: the Annual pricing tab displayed the correct $150/$390 annual charge
+amounts but labelled them `/ month`; the Shopify billing mutation already uses
+`ANNUAL`. Collection-card heart buttons and the header heart link had no accessible
+name. Resetting customization omitted `hidePriceGuest` from its default state.
+After the local patch, Annual paid cards say `/ year`, card hearts expose their
+add/remove state and keyboard focus, the header heart has a name, and reset explicitly
+sets guest price hiding to false. Shopify's theme accessibility guidance requires
+controls to have accessible names and visible keyboard focus.
+
+- **Admin frontend:** pricing label and customization reset state change; no charge
+  amounts, billing mutations or other admin screens change.
+- **Storefront:** collection hearts and the header wishlist link gain accessible names;
+  card heart state and keyboard focus are exposed. Wishlist persistence logic is unchanged.
+- **Customer-account extension:** no code change; no authenticated customer session was
+  available for an installed extension test.
+- **Backend:** no behavior change; signed proxy and settings save paths were exercised.
+- **Database:** no schema change, migration or data deletion.
+- **External services:** no Klaviyo credential, Shopify Flow workflow, paid subscription
+  or other app was changed. App compatibility was checked only with the store's
+  installed collection filter assets, not with every possible integration.
+
+Exact application files: `app/routes/app._index.jsx`,
+`app/routes/app.customization.jsx`,
+`extensions/theme-extension/snippets/wishlistIconInProducts.liquid`; this guide.
+The ownership table and file map above already identify those files and release paths.
+
+Installed-store checks **before this patch**: Pricing, Analytics, Customers Growth,
+Settings, Customization, Template and customer-data-request pages loaded; direct
+roadmap admin page returned 404. Monthly/Annual tab switching showed the label defect.
+Customization heart color was changed, saved, survived reload, and was restored to its
+original value. Reset confirmation applied local defaults with an explicit separate
+Save notice. Settings Save returned success with the displayed values unchanged.
+In the password-protected theme editor preview, collection-card and product-page hearts
+added and removed the same test item; the count, toast and empty wishlist reflected
+the changes, and signed wishlist requests returned 200. The store also loaded its
+collection filter app assets. Unsigned wishlist/customization/plan requests were
+rejected. Browser console showed no storefront errors during those interactions;
+Shopify Admin showed a ShopifyQL warning and a failed development-tunnel WebSocket.
+No billing cancellation, real message, privacy export/deletion, customer-account login,
+or arbitrary third-party integration was executed.
+
+Local checks **after this patch**: Prisma client regenerated for the isolated checkout;
+full test suite exited successfully with 351 passed and zero failed; ESLint with `--no-cache`, typecheck,
+production build and `git diff --check` passed. Initial migration-chain test failure
+was caused by a Prisma client generated from the root checkout's newer, uncommitted
+schema; regenerating from this checkout resolved it. One PowerShell stream-redirection
+run reported a nonzero shell status for npm's warning despite Node's 351/351 summary;
+the following `cmd /c` run exited zero with the same summary. No post-patch live result is claimed
+here. Remaining limits: signed-in customer-account UI, message delivery, billing
+approval, merchant-customized proxy paths and arbitrary theme/app combinations require
+separate controlled environments and cannot be certified by this one-store audit.

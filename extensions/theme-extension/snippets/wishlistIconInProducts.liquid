@@ -21,6 +21,10 @@
   .wishlist-toggle-btn:hover {
     transform: scale(1.1);
   }
+  .wishlist-toggle-btn:focus-visible {
+    outline: 2px solid currentColor !important;
+    outline-offset: 3px;
+  }
 
   /* Product Page Button Style */
   .wishlist-product-page-btn {
@@ -405,6 +409,11 @@
 
           if (handle) {
             el.classList.toggle('is-active', isActive);
+            const cardButton = el.querySelector('.wishlist-toggle-btn');
+            if (cardButton) {
+              cardButton.setAttribute('aria-label', isActive ? 'Remove from wishlist' : 'Add to wishlist');
+              cardButton.setAttribute('aria-pressed', String(isActive));
+            }
             const text = el.querySelector('.wishlist-text');
             if (text) {
               const pdpBtnAdded = getTranslation('pdp_btn_added', customConfig.pdpBtnAddedLabel);
@@ -472,6 +481,7 @@
          const wishlistLink = document.createElement('a');
          wishlistLink.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
          wishlistLink.className = 'header__icon header__icon--wishlist';
+         wishlistLink.setAttribute('aria-label', 'View wishlist');
          wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; color: #000000; cursor: pointer; text-decoration: none; overflow: visible !important;';
          wishlistLink.innerHTML = `<svg style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; overflow: visible;" viewBox="0 0 24 24" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: var(--wishlist-header-count-y, 3px); right: var(--wishlist-header-count-x, 0px); background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 2px solid var(--color-background, #fff); box-sizing: border-box;">0</span>`;
          wishlistLink.addEventListener('click', async (e) => {
@@ -565,7 +575,7 @@
             if (pos === 'bottom-right') positionStyles = `bottom: ${bottomOffset}px; right: ${rightOffset}px;`;
             if (pos === 'bottom-left') positionStyles = `bottom: ${bottomOffset}px; left: ${leftOffset}px;`;
             div.style.cssText = `position: absolute; z-index: 100; ${positionStyles}`;
-            div.innerHTML = `<button type="button" class="wishlist-toggle-btn" style="background: transparent; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; outline: none; box-shadow: none;"><svg class="wishlist-icon-svg" style="overflow: visible;" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg></button>`;
+            div.innerHTML = `<button type="button" class="wishlist-toggle-btn" aria-label="Add to wishlist" aria-pressed="false" style="background: transparent; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: none;"><svg class="wishlist-icon-svg" style="overflow: visible;" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg></button>`;
             appendTarget.appendChild(div);
           }
         });
