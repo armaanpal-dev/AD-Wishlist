@@ -749,6 +749,31 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:9fb9320d72a4eb26856fe734e5920e5352357b12 -->
+### Push 9fb9320: recorded 2026-10-30T11:39:25.670Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/9fb9320d72a4eb26856fe734e5920e5352357b12).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/9cd90a25002979e23ec95d8f1157b5d2bff6c38d...9fb9320d72a4eb26856fe734e5920e5352357b12).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [9fb9320](https://github.com/https-webvory-com/wishlist-growth-1/commit/9fb9320d72a4eb26856fe734e5920e5352357b12) Fix annual price label and wishlist heart accessibility
+- [0e4a23e](https://github.com/https-webvory-com/wishlist-growth-1/commit/0e4a23e578f20c6d1c76091025b70d87a44e599a) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.\_index.jsx](<app/routes/app._index.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:9cd90a25002979e23ec95d8f1157b5d2bff6c38d -->
 ### Push 9cd90a2: recorded 2026-10-30T11:04:37.182Z
 
