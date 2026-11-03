@@ -754,6 +754,30 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:4b373d86dedc2fcdebf2a5a144ba17cdd2c930ae -->
+### Push 4b373d8: recorded 2026-11-03T11:29:47.425Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/4b373d86dedc2fcdebf2a5a144ba17cdd2c930ae).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/0f5fe7d3fe57e93492b668e86297ca6a4442196d...4b373d86dedc2fcdebf2a5a144ba17cdd2c930ae).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [4b373d8](https://github.com/https-webvory-com/wishlist-growth-1/commit/4b373d86dedc2fcdebf2a5a144ba17cdd2c930ae) Skip unconfigured Klaviyo calls in product webhooks
+- [c95676b](https://github.com/https-webvory-com/wishlist-growth-1/commit/c95676b7458f8bad18723dbe34a577458954a9e4) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Changed: [tests/product-webhooks.test.mjs](<tests/product-webhooks.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:0f5fe7d3fe57e93492b668e86297ca6a4442196d -->
 ### Push 0f5fe7d: recorded 2026-10-30T12:56:07.603Z
 
