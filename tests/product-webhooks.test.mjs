@@ -3,10 +3,10 @@ import path from "node:path";
 import test from "node:test";
 import { load, root } from "./helpers/modules.mjs";
 
-async function productFixture({ previousInventory = 10, inventory = 10, previousPrice = 20, price = 20, customerId = "42", enabled = true, flow = false, tracked = true, email = "a@example.test", metafields = "success", flowSuccess = true, topic = "PRODUCTS_UPDATE", empty = false, settingsMode = "default" } = {}) {
+async function productFixture({ previousInventory = 10, inventory = 10, previousPrice = 20, price = 20, customerId = "42", enabled = true, flow = false, klaviyoKey = "pk_test", tracked = true, email = "a@example.test", metafields = "success", flowSuccess = true, topic = "PRODUCTS_UPDATE", empty = false, settingsMode = "default" } = {}) {
   const calls = { klaviyo: [], flow: [], history: [], updates: [], chunks: [], queries: [] };
   const item = { id: "item-1", variantId: "22", lastPrice: previousPrice, lastInventoryCount: previousInventory, variantItem: { product_title: "Dress", price: 2000 }, wishlist: { customerId } };
-  const settings = { priceDropAlerts: true, restockAlerts: true, shopifyFlowEnabled: flow, klaviyoPrivateKey: "pk_test" };
+  const settings = { priceDropAlerts: true, restockAlerts: true, shopifyFlowEnabled: flow, klaviyoPrivateKey: klaviyoKey };
   let settingsReads = 0;
   const admin = { graphql: async (query, options) => {
     if (query.includes("getCustomer")) {
@@ -72,6 +72,21 @@ test("product webhook replay does not repeat a delivered price drop", async () =
   await f.run();
   await f.run();
   assert.equal(f.calls.klaviyo.length, 1);
+});
+test("product webhook skips unconfigured Klaviyo and still saves the new baseline", async () => {
+  const f = await productFixture({ price: 15, klaviyoKey: null });
+  await f.run();
+  assert.equal(f.calls.klaviyo.length, 0);
+  assert.equal(f.calls.flow.length, 0);
+  assert.equal(f.calls.chunks.length, 0);
+  assert.equal(f.item.lastPrice, 15);
+});
+test("product webhook keeps Flow delivery when Klaviyo is unconfigured", async () => {
+  const f = await productFixture({ price: 15, flow: true, klaviyoKey: null });
+  await f.run();
+  assert.equal(f.calls.klaviyo.length, 0);
+  assert.equal(f.calls.flow.length, 1);
+  assert.equal(f.calls.history[0].status, "sent");
 });
 test("unrelated product webhook topic does no work", async () => {
   const f = await productFixture({ topic: "PRODUCTS_CREATE" });

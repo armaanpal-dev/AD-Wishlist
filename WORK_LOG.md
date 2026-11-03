@@ -147,7 +147,7 @@ separate delivery paths; see the deployment section before publishing.
 | Create/find the Wishlist page | `api.handle.wishlist.page.jsx` | `CREATE_PAGE` and `GET_WISHLIST_PAGE` in GraphQL files; `WishlistPage` table | Backend release; existing page, missing page, two stores |
 | Read wishlist in customer accounts | `api.customer.profile.wishlist.jsx` | Customer account extension session token | Backend release; signed-in, empty list, and missing token |
 | Check wishlist membership in Flow | `api.flow.check-wishlist.jsx` | `extensions/check-item-in-wishlist/shopify.extension.toml` | Backend/extension release; exact variant, product-only, other shop |
-| Detect price changes, out/low/back-in-stock | `webhooks.products_update.jsx`, `wishlist-rules.js` | `WishlistItem` price/inventory baseline, Settings, integration helpers | Backend release; known stock transitions and repeated deliveries |
+| Detect price changes, out/low/back-in-stock | `webhooks.products_update.jsx`, `wishlist-rules.js` | `WishlistItem` price/inventory baseline, Settings, configured Klaviyo key or Flow, integration helpers | Backend release; known stock transitions, missing provider configuration, and repeated deliveries |
 | Klaviyo request format or delivery | `app/utils/klaviyo.server.js` | Wishlist/product-event call sites and saved Settings | Backend release; test credentials and event arrival |
 | Shopify Flow event format or delivery | `app/utils/flow.server.js` | Trigger definitions in `extensions/` and event call sites | Backend + extension releases if fields change; test an installed workflow |
 | Purchase attribution | `webhooks.order_create.jsx` | Cart properties added in `wishlist.js`, `Analytics` records | Backend/extension release as applicable; test purchase and duplicate webhook |
@@ -264,6 +264,8 @@ Shopify sends `products/update` -> `webhooks.products_update.jsx`. The handler c
 the current variant against saved price/inventory baselines, updates saved state, and
 may emit eligible Klaviyo/Flow events. Out-of-stock, low-stock, and back-in-stock mean
 different transitions; see `stockTransitions` and its tests.
+Klaviyo calls require a saved private key. Without a key or enabled Flow,
+the handler still updates the saved baseline without looking up customer email.
 
 Definitions in `extensions/added-to-wishlist`, `wishlist-item-to-cart`, and the stock/price
 trigger folders tell Shopify what events/fields exist. Flow-template folders provide
@@ -2206,3 +2208,43 @@ the full rerun passed with zero failures. No migration or extension deployment
 is required. This entry records local preparation only; the push, backend
 deployment, installed-store checks, and post-release LCP are recorded only
 after they are observed.
+
+## 2026-11-03: avoid unconfigured Klaviyo webhook warnings
+
+Problem: the Nov 3 read-only Wishlist Growth container audit found two
+`Klaviyo: Missing Private Key or Email` warnings. The product-update handler
+called Klaviyo when a stock/price alert was enabled even if the merchant had
+not saved a Klaviyo private key. It also fetched the customer email when both
+Klaviyo and Flow were unavailable.
+
+After: `app/routes/webhooks.products_update.jsx` calls Klaviyo only when a
+private key is configured. When neither provider is available, it updates the
+variant price/inventory baseline without a customer lookup. Flow events still
+run when Flow is enabled, even without a Klaviyo key. Exact changed files:
+`app/routes/webhooks.products_update.jsx`, `tests/product-webhooks.test.mjs`,
+and `WORK_LOG.md` (ownership table, behavior guide, this entry).
+
+- **Admin frontend:** no visible change; the existing alert and provider settings remain.
+- **Storefront:** no theme or signed proxy code changed.
+- **Customer-account extension:** no change; no extension deployment needed.
+- **Backend:** skips the unconfigured Klaviyo call and unnecessary email lookup;
+  configured Klaviyo and Flow event handling remain tested.
+- **Database:** no migration; saved product baselines continue to update.
+- **External services:** no Shopify, Klaviyo, or Flow configuration change.
+
+Checks actually run: `node --experimental-vm-modules --test
+tests/product-webhooks.test.mjs` passed all 29 tests, including new missing-key
+and Flow cases. Targeted ESLint, production React Router build, and
+`git diff --check` passed. The first test
+invocation without the repository's required VM flag failed in the test
+loader, before executing behavior, then passed with the flag. This is a local
+fix; push, backend deployment, and installed-store verification are not yet
+observed. It does not resolve the signed 401s from a store with no saved app
+session or guarantee Shopify will never have a transient connection timeout.
+
+Read-only [Nginx audit](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41626913921)
+found no Nginx error entries on Nov 2 at the three Shopify first-attempt
+timeouts. All 64 error entries since Nov 2 were on Nov 3 and belonged to
+`aisearchfilter.webvory.com`, a different app. The Nov 2 access log showed
+successful `/webhooks/products_update` responses near each window, but it
+cannot identify why Shopify's first connection attempts did not reach the app.
