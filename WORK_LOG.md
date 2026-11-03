@@ -2261,9 +2261,15 @@ tests/product-webhooks.test.mjs` passed all 29 tests, including new missing-key
 and Flow cases. Targeted ESLint, production React Router build, and
 `git diff --check` passed. The first test
 invocation without the repository's required VM flag failed in the test
-loader, before executing behavior, then passed with the flag. This is a local
-fix; push, backend deployment, and installed-store verification are not yet
-observed. It does not resolve the signed 401s from a store with no saved app
+loader, before executing behavior, then passed with the flag. Commit
+`4b373d8` was pushed to `main` on Nov 3. The backend [deployment run
+41627951181](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41627951181)
+completed successfully for that commit. A live unauthenticated
+`GET /auth/login` returned HTTP 200 afterward. An installed-store price/stock
+event was not triggered, so live Klaviyo/Flow delivery is unverified. A
+`HEAD /auth/login` request returned HTTP 500 both during and after deployment;
+the normal GET works, but the HEAD response remains an unresolved route issue.
+This fix does not resolve the signed 401s from a store with no saved app
 session or guarantee Shopify will never have a transient connection timeout.
 
 Read-only [Nginx audit](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41626913921)
