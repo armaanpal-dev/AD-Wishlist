@@ -879,6 +879,41 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:e8a3dea54e1d8e8d158c798f9e618941399e1ff8 -->
+### Push e8a3dea: recorded 2026-11-30T13:38:49.671Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/e8a3dea54e1d8e8d158c798f9e618941399e1ff8).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/513f168df1324a045e7e0007b21389261ac3667c...e8a3dea54e1d8e8d158c798f9e618941399e1ff8).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [e8a3dea](https://github.com/https-webvory-com/wishlist-growth-1/commit/e8a3dea54e1d8e8d158c798f9e618941399e1ff8) Add Meta creative budgets and safe paused campaign publication
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/routes/app.ad-campaigns.jsx](<app/routes/app.ad-campaigns.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Added: [app/utils/ad-campaigns.server.js](<app/utils/ad-campaigns.server.js>).
+- Added: [app/utils/meta-campaign-api.server.js](<app/utils/meta-campaign-api.server.js>).
+- Added: [app/utils/meta-campaigns.js](<app/utils/meta-campaigns.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Added: [integrations/advertising/CAMPAIGNS.md](<integrations/advertising/CAMPAIGNS.md>).
+- Added: [prisma/migrations/20261130060000\_meta\_campaign\_drafts/migration.sql](<prisma/migrations/20261130060000_meta_campaign_drafts/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Added: [tests/helpers/meta-campaign-fixture.mjs](<tests/helpers/meta-campaign-fixture.mjs>).
+- Added: [tests/meta-campaigns.test.mjs](<tests/meta-campaigns.test.mjs>).
+- Added: [tests/preview-meta-campaigns.mjs](<tests/preview-meta-campaigns.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:513f168df1324a045e7e0007b21389261ac3667c -->
 ### Push 513f168: recorded 2026-11-30T13:16:43.484Z
 
