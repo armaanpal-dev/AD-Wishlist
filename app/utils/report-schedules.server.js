@@ -6,7 +6,7 @@ import { triggerShopifyFlowEvent } from "./flow.server";
 
 export function validateReportSchedule(form, now = new Date()) {
   const report = String(form.get("report") || ""), format = String(form.get("format") || ""), days = Number(form.get("days")), intervalDays = Number(form.get("intervalDays"));
-  if (!["products", "customers", "inventory", "options", "collections", "campaigns"].includes(report) || !["csv", "xlsx"].includes(format) || ![7, 30, 90, 365].includes(days) || ![1, 7, 30].includes(intervalDays)) throw new Response("Invalid report configuration.", { status: 400 });
+  if (!["products", "customers", "inventory", "options", "collections", "campaigns", "cohorts"].includes(report) || !["csv", "xlsx"].includes(format) || ![7, 30, 90, 365].includes(days) || ![1, 7, 30].includes(intervalDays)) throw new Response("Invalid report configuration.", { status: 400 });
   const raw = String(form.get("nextRunAt") || "");
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)) throw new Response("Choose a first run time in UTC.", { status: 400 });
   const nextRunAt = new Date(raw + ":00Z");

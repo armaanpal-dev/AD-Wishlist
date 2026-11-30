@@ -46,11 +46,11 @@ test("job authentication rejects byte-length mismatches without throwing", () =>
   assert.equal(validJobAuthorization("Bearer short", "short"), false);
 });
 
-for (const report of ["collections", "campaigns"]) test(`scheduled ${report} links target the protected report route`, async () => {
+for (const report of ["collections", "campaigns", "cohorts"]) test(`scheduled ${report} links target the protected report route`, async () => {
   const f = await setup("accepted", report);
   await f.api.runReportSchedules("a.myshopify.com", new Date("2026-10-27T12:30:00Z"));
   const url = new URL(f.calls[0].payload.reportUrl);
-  assert.equal(url.pathname, report === "collections" ? "/app/collection-reports" : "/app/campaigns"); assert.equal(url.searchParams.get("download"), report);
+  assert.equal(url.pathname, report === "collections" ? "/app/collection-reports" : report === "campaigns" ? "/app/campaigns" : "/app/reports"); assert.equal(url.searchParams.get("download"), report);
   assert.equal(f.api.validateReportSchedule(new URLSearchParams({ report, format: "csv", days: "30", intervalDays: "7", nextRunAt: "2026-10-28T12:00" }), new Date("2026-10-27T12:00:00Z")).report, report);
 });
 test("service bootstrap shares a private runtime key and supports an explicit scheduler opt-out", () => {

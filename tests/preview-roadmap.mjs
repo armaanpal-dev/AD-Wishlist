@@ -5,6 +5,7 @@ import path from "node:path";
 import { renderAdmin } from "./helpers/render-admin.mjs";
 import { root } from "./helpers/modules.mjs";
 import { summarizeReports } from "../app/utils/reports.js";
+import { summarizeCohorts } from "../app/utils/cohorts.js";
 import { summarizeCustomerValue } from "../app/utils/customer-value.server.js";
 const fixtureItems = [1, 2].map(i => ({ id: `item${i}`, wishlistId: "fixture-owner", productId: String(i), variantId: String(i + 10), variantItem: { product_title: i === 1 ? 'Silk Dress <script>alert("x")</script>' : "Evening Dress", product_handle: `dress-${i}`, variant_title: i === 1 ? "Red / Small" : "Blue / Medium", price: i * 2500, available: true } }));
 let lists = [];
@@ -13,7 +14,12 @@ const adminBase = '<style>body{margin:0;background:#f1f1f1;font-family:Arial,san
 const pages = {};
 for (const [route, data] of [
   ["app.analytics", { stats: { totalWishlists: 5, guestSessions: 1, conversion: 25 }, topProducts: [], recentActivity: [], limitStatus: { used: 4, type: "lifetime", limit: 500 }, revenue: { totals: [{ currency: "USD", amount: "18.000000" }], unpricedPurchases: 0, reconciled: [{ currency: "USD", amount: "9.000000" }], unreconciledPurchases: 1 } }],
-  ["app.reports", { ...summarizeReports([], [{ variantId: "11", productId: "1", title: "Silk Dress", count: 8, inventory: 0 }], 30), days: 30 }],
+  ["app.reports", { ...summarizeReports([], [{ variantId: "11", productId: "1", title: "Silk Dress", count: 8, inventory: 0 }], 30), days: 30, cohorts: summarizeCohorts([
+    { wishlistId: "fixture-one", variantId: "11", eventType: "ADD", createdAt: "2026-11-01T12:00:00Z" },
+    { wishlistId: "fixture-one", variantId: "11", eventType: "ADD_TO_CART", createdAt: "2026-11-02T12:00:00Z" },
+    { wishlistId: "fixture-one", variantId: "11", eventType: "PURCHASE", netRevenue: "25", createdAt: "2026-11-03T12:00:00Z" },
+    { wishlistId: "fixture-two", variantId: "12", eventType: "ADD", createdAt: "2026-11-29T12:00:00Z" },
+  ], { from: "2026-11-01T00:00:00Z", to: "2026-11-30T12:00:00Z" }) }],
   ["app.experience", { floatingLauncher: true, wishlistDrawer: true, stickyMobile: true }],
   ["app.team", { configured: true, members: [{ id: "m1", staffId: "123", role: "owner" }], access: { role: "owner" } }],
   ["app.security", { policy: { enabled: false } }],

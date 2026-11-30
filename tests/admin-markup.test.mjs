@@ -3,9 +3,24 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { summarizeReports } from "../app/utils/reports.js";
+import { summarizeCohorts } from "../app/utils/cohorts.js";
 import { summarizeCustomerValue } from "../app/utils/customer-value.server.js";
 import { root } from "./helpers/modules.mjs";
 import { renderAdmin as renderRoute } from "./helpers/render-admin.mjs";
+
+test("cohort reports explain pending observations, retention and incomplete source data", async () => {
+  const report = { ...summarizeReports([], [], 30), days: 30, asOf: "2026-11-30T12:00:00.000Z", cohorts: summarizeCohorts([], { from: "2026-11-01", to: "2026-11-30" }) };
+  const html = await renderRoute("app.reports", report);
+  assert.match(html, /Unique wishlist-owner cohorts/);
+  assert.match(html, /Observed save to cart: Not yet available/);
+  assert.doesNotMatch(html, /Not yet available%|NaN|Infinity/);
+  assert.match(html, /Wishlist activity retention/);
+  assert.match(html, /download=cohorts&amp;format=xlsx/);
+  assert.match(html, /asOf=2026-11-30T12%3A00%3A00.000Z/);
+  const unavailable = await renderRoute("app.reports", { ...report, cohorts: { available: false, reason: "Incomplete source withheld" } });
+  assert.match(unavailable, /Incomplete source withheld/);
+  assert.doesNotMatch(unavailable, /Export cohort|Owners purchased/);
+});
 
 test("customizer renders an accessible reset modal and identified color editors", async () => {
   const schema = await readFile(path.join(root, "prisma/schema.prisma"), "utf8");

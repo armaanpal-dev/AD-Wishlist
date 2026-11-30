@@ -82,6 +82,7 @@ model Analytics {
   @@index([productId])
   @@index([orderId])
   @@index([shop, campaignId])
+  @@index([shop, createdAt, id])
 }
 
 model Campaign {

@@ -84,6 +84,7 @@ separate delivery paths; see the deployment section before publishing.
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
 | Analytics page layout, cards and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
+| Unique wishlist-owner conversion cohorts and activity retention | `app/utils/cohorts.js`, `app/utils/reports.js`, `app/routes/app.reports.jsx` | Same-variant ordered 14-day funnel, complete UTC day retention, bounded source events; CSV/Excel and Flow schedule links | Apply cohort_event_window index migration before backend release; test duplicate, pending, refunded, unknown and oversized windows |
 | Product/customer intent/inventory reports and CSV/Excel downloads | `app/routes/app.reports.jsx`, `app/utils/reports.js`, `app/utils/spreadsheet.server.js` | Existing analytics stylesheet; reports use event counts and separate currency totals | Backend release; controlled events, export safety, reporting windows, empty states |
 | Current collection revenue/conversion reports | `app/routes/app.collection-reports.jsx`, `app/utils/collection-reports.server.js` | Authenticated Shopify product collection membership, exact report amounts, bounded pagination and incomplete export blocking | Backend release; Shopify read_products, overlapping/deleted products, current-vs-historical membership, mobile table scrolling |
 | Historical customer value and repeat purchasing | `app/routes/app.customer-value.jsx`, `app/utils/customer-value.server.js` | Live Shopify amountSpent/numberOfOrders, shop-scoped wishlist owners and recorded paid values | Backend release, no migration; read_customers, exact currency arithmetic, unavailable values, protected keyset pagination, page-only exports |
@@ -406,6 +407,8 @@ the uninstall handler deletes the store's saved app records.
 | `extensions/theme-extension/snippets/wishlist-guest-capture.liquid` | Native Shopify newsletter consent form, separate from verified wishlist ownership |
 | `app/routes/webhooks.orders_updated.jsx` | Signed orders/updated, orders/paid, and orders/cancelled handler with the existing shop transaction lock |
 | `extensions/wishlist-reminder-ready/shopify.extension.toml` | Shopify Flow trigger for each due, consented recovery stage; merchant workflows select/publish the actual marketing emails |
+| `app/utils/cohorts.js`, `tests/cohorts.test.mjs` | Owner conversion/retention aggregation, export definitions and boundary/identity/financial tests |
+| `prisma/migrations/20261130010000_cohort_event_window/migration.sql` | Shop/date/id index for bounded chronological Analytics scans; no data rewrite |
 | `app/utils/reports.js` | Shared report window/row/CSV routines and server-invoked shop-scoped report aggregation |
 | `app/utils/spreadsheet.server.js` | OOXML Excel export with exact values stored as non-executable text |
 | `app/utils/saved-lists.server.js` | Validates named-list actions, enforces ownership/limits, and rotates sharing tokens |
@@ -3768,3 +3771,55 @@ email/advertising verification; neither was confirmed connected. They do not
 replace provider credentials/consent configuration in the app. Implementation
 continues with reporting and operational readiness rather than treating the
 external release blockers as completion of the overall roadmap.
+
+
+## 2026-11-30: owner cohorts, conversion drop-off and activity retention
+
+Problem: existing report funnels divide raw event totals. Repeated actions and
+purchases from earlier saves do not form a unique-owner conversion cohort. Added
+a separate owner cohort report without changing or relabelling historical totals.
+
+- Admin frontend: Reports shows unique wishlist owners, observed conversion and
+  drop-off, pending 14-day windows, fully observed conversion, and day 1/7/30
+  wishlist activity retention. Empty denominators show unavailable rather than
+  zero. Anonymous unlinked views are excluded. Reports explicitly describe
+  first observed saves in the chosen period, rather than first-ever customers or
+  unique people across identities. Paid purchase requires an ordered save/cart
+  of the same variant; refunded/zero/unknown paid amounts cannot inflate counts.
+- Backend: shop-scoped chronological source scan reads at most 20,001 events.
+  Periods exceeding 20,000 withhold the cohort display/export with an explanation
+  and HTTP 409 for downloads; other reports remain available. Retention counts
+  recorded wishlist activity on an exact complete UTC target day, not all store
+  visits. CSV/Excel include daily cohorts, maturity, cutoff, definitions and
+  retention. Shopify Flow report schedules accept cohorts using authenticated
+  report links; schedule acceptance is not proof of email delivery.
+- Database: additive Analytics(shop, createdAt, id) index, new migration
+  `20261130010000_cohort_event_window`; existing rows are not rewritten. Apply
+  through normal migration deployment. Production index creation can briefly
+  block writes and should be scheduled for an appropriate maintenance window.
+- Storefront and customer-account extension: no behavior changed. External
+  services: no credentials, subscriptions, campaigns, emails or charges changed.
+  Roadmap feature gate remains disabled; this is implemented local reporting,
+  not a claim that the new report is installed or deployed.
+
+Exact affected files: `app/utils/cohorts.js`, `app/utils/reports.js`,
+`app/routes/app.reports.jsx`, `app/utils/report-schedules.server.js`,
+`app/routes/app.report-schedules.jsx`, `prisma/schema.prisma`,
+`prisma/migrations/20261130010000_cohort_event_window/migration.sql`,
+`tests/cohorts.test.mjs`, `tests/reports.test.mjs`,
+`tests/report-schedules.test.mjs`, `tests/admin-markup.test.mjs`,
+`tests/preview-roadmap.mjs`, and `WORK_LOG.md`.
+
+Checks: targeted report/cohort/schedule/admin-render checks passed. The final
+full suite passed 520 tests, including the PostgreSQL migration chain.
+Lint, typecheck and production build passed after fixing the missing-value UI
+formatting. Initial full run caught the unused formatter and associated rendered
+empty-state assertion; corrected those before the successful full run. The synthetic browser report showed 2 saved owners, 1 carted and purchased,
+50% observed conversion and 100% mature conversion. At 390px the page had no
+horizontal overflow, tables retained their own scrolling and both export links
+were reachable. The actual route tests checked authenticated CSV/XLSX downloads,
+cutoff preservation, spoofed shop rejection, unavailable exports and denied access.
+These checks are local; no deployment or installed-store verification is claimed.
+Limitations: source cap, recorded wishlist identity/activity, current reconciled
+financial state and existing disabled rollout gate; no ad ROI, causal recovery
+revenue or sales forecast is inferred from these figures.

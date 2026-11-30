@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import path from "node:path";
+import ts from "typescript";
+import { load, root } from "./helpers/modules.mjs";
 import { csv, loadReports, reportRows, reportWindow, summarizeReports } from "../app/utils/reports.js";
 
 test("report period boundaries are deterministic and invalid windows are rejected", () => {
@@ -81,11 +84,46 @@ test("CSV escapes quotes, embedded newlines, unicode and formula injection", () 
 test("report queries isolate every source by shop and apply event dates", async () => {
   const calls = [];
   const capture = result => async query => { calls.push(query); return result; };
-  const db = { analytics: { groupBy: capture([]) }, wishlistItem: { groupBy: capture([]), findMany: capture([]) } };
+  const db = { analytics: { groupBy: capture([]), findMany: capture([]) }, wishlistItem: { groupBy: capture([]), findMany: capture([]) } };
   const window = reportWindow(new URLSearchParams());
   await loadReports(db, "a.myshopify.com", window);
   assert.equal(calls[0].where.shop, "a.myshopify.com");
   assert.equal(calls[0].where.createdAt.gte, window.from);
   assert.equal(calls[1].where.wishlist.shop, "a.myshopify.com");
   assert.equal(calls[2].where.wishlist.shop, "a.myshopify.com");
+  assert.equal(calls[3].where.shop, "a.myshopify.com");
+  assert.equal(calls[3].where.createdAt.lte, window.to);
+  assert.equal(calls[3].take, 20001);
+});
+
+test("oversized cohort scans cannot export misleading partial counts", async () => {
+  const db = { analytics: { groupBy: async () => [], findMany: async () => Array.from({ length: 20001 }, () => ({})) }, wishlistItem: { groupBy: async () => [], findMany: async () => [] } };
+  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  assert.equal(report.cohorts.available, false);
+  assert.throws(() => reportRows(report, "cohorts"), error => error.status === 409);
+  assert.equal(reportRows(report, "products").length, 1);
+});
+
+test("cohort download route authenticates, fixes the cutoff and protects CSV and Excel exports", async () => {
+  let oversized = false, denied = false, authenticated = 0;
+  class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : ["2026-11-30T13:00:00Z"])); } }
+  const queries = [];
+  const db = { analytics: { groupBy: async () => [], findMany: async query => {
+    queries.push(query); return oversized ? Array.from({ length: 20001 }, () => ({})) : [{ wishlistId: "fixture-owner", variantId: "11", eventType: "ADD", createdAt: "2026-11-02T12:00:00Z" }];
+  } }, wishlistItem: { groupBy: async () => [], findMany: async () => [] } };
+  const api = await load("app/routes/app.reports.jsx", {
+    "react-router": { useLoaderData() {}, Form() {} }, "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment: Symbol.for("react.fragment") },
+    "../styles/analytics.css?url": { default: "analytics.css" },
+    [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => { authenticated++; if (denied) throw new Response("Denied", { status: 403 }); return { session: { shop: "a.myshopify.com" } }; } } },
+    [path.join(root, "app/db.server.js")]: { default: db },
+  }, { Buffer, Date: FixedDate }, { transform: (source, filename) => filename.endsWith(".jsx") ? ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext } }).outputText : source });
+  const run = format => api.loader({ request: new Request(`https://app.test/app/reports?download=cohorts&format=${format}&days=30&asOf=2026-11-30T12:00:00Z&shop=spoof.myshopify.com`) });
+  const response = await run("csv");
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  const body = await response.text(); assert.match(body, /Wishlist activity retention/); assert.match(body, /2026-11-30T12:00:00.000Z/); assert.doesNotMatch(body, /fixture-owner/);
+  const excel = await run("xlsx"); assert.match(excel.headers.get("Content-Type"), /spreadsheetml/); assert.equal(Buffer.from(await excel.arrayBuffer()).subarray(0, 2).toString(), "PK");
+  assert.ok(queries.every(query => query.where.shop === "a.myshopify.com" && query.where.createdAt.lte.toISOString() === "2026-11-30T12:00:00.000Z"));
+  oversized = true; await assert.rejects(run("csv"), error => error.status === 409);
+  denied = true; await assert.rejects(run("csv"), error => error.status === 403);
+  assert.equal(queries.length, 3); assert.equal(authenticated, 4);
 });

@@ -1,4 +1,5 @@
 /* global BigInt */
+import { summarizeCohorts, cohortRows } from "./cohorts.js";
 export function reportWindow(params, now = new Date()) {
   const raw = params.get("days") || "30";
   if (!/^(7|30|90|365)$/.test(raw)) throw new Response("Choose 7, 30, 90 or 365 days", { status: 400 });
@@ -81,10 +82,11 @@ export function summarizeReports(events, stock, days) {
 
 export async function loadReports(db, shop, window) {
   const where = { shop, createdAt: { gte: window.from, lte: window.to } };
-  const [events, stockGroups, snapshots] = await Promise.all([
+  const [events, stockGroups, snapshots, cohortEvents] = await Promise.all([
     db.analytics.groupBy({ by: ["eventType", "productId", "variantId", "wishlistId", "currency"], where, _count: { _all: true, netRevenue: true }, _sum: { revenue: true, netRevenue: true, refundedRevenue: true } }),
     db.wishlistItem.groupBy({ by: ["productId", "variantId"], where: { wishlist: { shop } }, _count: { _all: true } }),
     db.wishlistItem.findMany({ where: { wishlist: { shop } }, distinct: ["variantId"], orderBy: { createdAt: "desc" }, select: { variantId: true, variantItem: true, lastInventoryCount: true } }),
+    db.analytics.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 20001, select: { wishlistId: true, variantId: true, eventType: true, createdAt: true, netRevenue: true } }),
   ]);
   // Aggregate inventory across holders rather than loading every customer's saved item.
   const snapshotByVariant = new Map(snapshots.map(row => [row.variantId, row]));
@@ -92,10 +94,11 @@ export async function loadReports(db, shop, window) {
     const item = snapshotByVariant.get(row.variantId);
     return { ...row, count: row._count._all, title: item?.variantItem?.product_title || row.productId, inventory: item?.lastInventoryCount ?? null, options: item?.variantItem?.options || [] };
   });
-  return { ...summarizeReports(events, stock, window.days), days: window.days };
+  return { ...summarizeReports(events, stock, window.days), days: window.days, asOf: window.to.toISOString(), cohorts: summarizeCohorts(cohortEvents.slice(0, 20000), window, cohortEvents.length > 20000) };
 }
 
 export function reportRows(report, type) {
+  if (type === "cohorts") return cohortRows(report.cohorts);
   const currencies = row => [...new Set([...(row.revenue || []), ...(row.netRevenue || []), ...(row.refunds || [])].map(total => total.currency))];
   const totals = row => (currencies(row).length ? currencies(row) : [""]).map(currency => [currency, row.revenue?.find(total => total.currency === currency)?.amount ?? "", row.netRevenue?.find(total => total.currency === currency)?.amount ?? "", row.refunds?.find(total => total.currency === currency)?.amount ?? ""]);
   if (type === "products") return [["Product ID", "Variant ID", "Views", "Wishlist adds", "Cart events", "Purchase events", "Purchase/add %", "Currency", "Captured order value", "Paid value after refunds", "Recorded item refunds", "Unreconciled purchase events"], ...report.products.flatMap(row => totals(row).map(total => [row.productId, row.variantId, row.views, row.adds, row.carts, row.purchases, row.conversion, ...total, row.unreconciled]))];
