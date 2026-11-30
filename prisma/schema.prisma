@@ -306,6 +306,28 @@ model AgencyClient {
   @@index([shop, active])
 }
 
+model AdCampaignDraft {
+  id String @id @default(cuid())
+  shop String
+  provider String @default("meta")
+  accountId String
+  audienceId String
+  apiVersion String
+  operationKey String @unique
+  trackingCampaignId String
+  linkUrl String
+  config Json
+  remote Json @default("{}")
+  status String @default("draft")
+  pendingStep String?
+  lockedUntil DateTime?
+  lockToken String?
+  message String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([shop, createdAt, id])
+}
+
 model AdConnection {
   id String @id @default(cuid())
   shop String

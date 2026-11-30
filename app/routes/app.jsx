@@ -53,6 +53,7 @@ export default function App() {
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/forecasts">Sales and inventory forecasts</s-link>}
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/segments">Audience segments</s-link>}
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/advertising">Advertising audiences</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/ad-campaigns">Advertising campaigns</s-link>}
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/organization">Multi-store workspace</s-link>}
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/agency">Agency &amp; reseller</s-link>}
         {roadmapFeaturesEnabled && hasPlan && allowed("marketing.manage") && <s-link href="/app/experience">Storefront experience</s-link>}

@@ -38,6 +38,7 @@ export async function redactShop(shop) {
   return db.$transaction(async tx => {
     await tx.adOAuthAttempt.deleteMany({ where: { shop } });
     await tx.forecastJob.deleteMany({ where: { shop } });
+    await tx.adCampaignDraft.deleteMany({ where: { shop } });
     await prepareAdErasure(tx, shop);
     await tx.guestEmailProof.deleteMany({ where: { shop } });
     const events = await tx.wishlistEvent.findMany({ where: { shop }, select: { id: true } });
