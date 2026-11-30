@@ -37,10 +37,10 @@ are separate. See the dated entries for evidence and known limitations.
 | --- | --- | --- |
 | Original wishlist core | Core fixes pushed; guest/account/share/import/mobile fault checks passed; account extension builds | Publish matching backend/theme/account extension; permitted Profile-block installation and independent physical-device verification |
 | Controlled activation | Exact-store allowlist, optional theme loader and scoped/cleanup worker implemented; default remains off | Publish, apply migrations, configure verification store and run installed-store journeys |
-| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; current overall suite has 632 passing tests | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
+| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; current overall suite has 645 passing tests | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
 | Retargeting | Segments and audience adapters exist; All four provider sign-ins implemented with local checks; Google/Pinterest/TikTok renewal and verified Meta expiry | Creative/campaign/budget management, authorized operator setup and platform delivery/ROI verification |
-| AI and forecasting | Recommendations, save-demand trends, purchase model and order-based sales/subtotal/stock forecasts with retrospective quality checks exist | Background history for larger shops, forward accuracy evaluation and campaign optimization; installed-store verification |
+| AI and forecasting | Recommendations, save-demand trends, purchase model and order-based sales/subtotal/stock forecasts and resumable background history with retrospective quality checks exist | Installed-store worker/load verification, forward accuracy evaluation and campaign optimization |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification, actual payout/invoice/billing integration and custom-domain routing/TLS |
 | Release operations | Core health and reporting commits pushed | GitHub Actions account billing blocks jobs before execution; Shopify CLI account lacks the app organization membership |
 
@@ -111,7 +111,7 @@ separate delivery paths; see the deployment section before publishing.
 | Team roles and current staff verification | `app/routes/app.team.jsx`, `app/utils/access.server.js`, `app/utils/roles.js`, `app/shopify.server.js` | TeamMember; operator-verified owner bootstrap; never use offline installer identity | Migrate/release; verify owner staff ID, last-owner protection and role boundaries |
 | Audit history and data retention | `app/routes/app.audit.jsx`, `app/routes/app.security.jsx`, `app/utils/retention.server.js` | AuditEntry/DataPolicy, parent activity timestamps, automatic jobs | Migrate/release; opt-in retention, preserve quota/financial events, test deletion boundaries |
 | Cross-store portfolio | `app/routes/app.organization.jsx`, `app/utils/workspace.server.js` | Same verified staff identity, reporting role, installed session and unexpired proof in each store | Migrate/release; authenticate each store; isolation and expiry |
-| Order-based sales, revenue potential and seven-day stock coverage | `app/routes/app.forecasts.jsx`, `app/utils/sales-forecast.js`, `app/utils/sales-forecast.server.js` | Explicit read-only Shopify history, temporal selection/holdout, currency separation, current tracked stock; `reports.read` | Backend release; no migration; complete 56-day order permissions, interactive bounds, forward evaluation; see `integrations/forecasting/README.md` |
+| Order-based sales, revenue potential and seven-day stock coverage | `app/routes/app.forecasts.jsx`, `app/utils/sales-forecast.js`, `app/utils/sales-forecast.server.js`, `app/utils/forecast-jobs.server.js` | Explicit Shopify history, resumable job/series/order keys, temporal holdout, currency separation, live tracked stock; `reports.read` | Apply background_forecasts migration; backend/worker release; complete 56-day order permissions, rollover/load/forward evaluation; see `integrations/forecasting/README.md` |
 | Evaluated intent model and save-demand estimates | `app/routes/app.insights.jsx`, `app/utils/intent-model.js` | Bounded shop events, temporal holdout, baseline/quality gates | Backend release; cold starts, leakage and quality rejection; never label save estimates sales forecasts |
 | Scheduled report links and automatic jobs | `app/routes/app.report-schedules.jsx`, `app/utils/report-schedules.server.js`, `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | ReportSchedule, internal.jobs route, wishlist-report-ready Flow extension, Docker start command | Migrate/release backend/extensions; publish staff Flow workflow; verify actual delivery |
 | Mobile drawer, launcher, sticky controls, custom CSS | `app/routes/app.experience.jsx`, `extensions/theme-extension/assets/experience.js`, `experience.css` | New Customization fields and theme embed/page blocks | Migrate, release backend and theme extension; desktop/mobile browser checks |
@@ -433,6 +433,8 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/workspace.server.js`, `app/routes/app.organization.jsx` | Read-only cross-store summaries with short-lived per-store verified proof |
 | `app/utils/recommendations.js`, `app/routes/api.recommendations.jsx` | Signed-shop aggregate saved-together/similarity suggestions with a minimum three-peer threshold |
 | `app/utils/sales-forecast.js`, `app/utils/sales-forecast.server.js`, `app/routes/app.forecasts.jsx` | Complete bounded Shopify history, evaluated next-week sales/subtotals and live tracked-stock coverage; admin navigation/roles own access |
+| `app/utils/forecast-jobs.server.js`, `prisma/migrations/20261130050000_background_forecasts/migration.sql` | Leased resumable order/line pages, atomic aggregates/cursors, generation/cancel/erasure protection, completed-result pagination |
+| `tests/forecast-jobs.test.mjs`, `tests/forecast-scheduler.test.mjs`, `tests/helpers/forecast-job-fixture.mjs` | Synthetic large-history, race/retry/privacy/cursor tests, scheduler selection and in-memory worker fixture |
 | `tests/sales-forecast.test.mjs`, `tests/preview-sales-forecast.mjs`, `integrations/forecasting/README.md` | Synthetic history/quality/permissions/render checks, local browser fixture and forecasting assumptions/setup |
 | `app/utils/intent-model.js`, `app/routes/app.insights.jsx` | Evaluated experimental logistic propensity model and backtested save-event demand estimates |
 | `app/utils/segments.js`, `app/routes/app.segments.jsx` | Seven explicit app-intent audience definitions and bounded, formula-safe ID exports |
@@ -4336,3 +4338,82 @@ payments/spending limit. Push-history run 46395145961 also failed. Neither this
 API change nor the forecast feature has been verified deployed or live. The full
 roadmap remains active; next implementation includes background forecasting and
 campaign/creative/budget management before configured platform verification.
+
+
+## 2026-11-30: resumable background sales history beyond interactive limits
+
+Problem: the previous small-store preview intentionally withheld forecasts above
+500 orders, 50 lines/order or 200 variants. The new Generate in background action
+queues full paginated order/line history off the browser request. The small-store
+preview remains available under an explicit label. This does not turn a partial
+sample into a full-store estimate.
+
+Admin frontend: background status, processed-order count, Refresh status and Cancel
+controls; active jobs disable duplicate starts. Completed histories paginate 50
+variants per page and refresh only that page's inventory. Quality/baseline and
+currency rules are shared with the preview. Previous UTC-day results require fresh
+generation. No partial, failed or cancelled job exposes predictions. Page reads
+capture job generation and series under the same shop lock to prevent mixed runs.
+
+Backend/database: new ForecastJob, ForecastSeries and ForecastOrderSeen models and
+additive 20261130050000_background_forecasts migration. Apply it and regenerate
+Prisma Client before releasing backend and worker. Pages of 20 order metadata
+records and 100 line records commit aggregates plus cursor atomically. Per-shop
+locks, two-minute leases and generation keys stop duplicate workers, stale replies,
+cancelled work and responses arriving after erasure. Order updatedAt must remain
+stable while its lines are read. Duplicate orders/line IDs and cursor cycles fail
+closed. Three consecutive failures stop work; temporary failures back off a minute.
+Processing uses bounded steps/time and resumes through the existing scheduled
+worker/private installed-shop gate. The prior interactive order/variant caps do
+not apply to this path; a 100,000-line/order guard and UTC-day rollover still bound
+resource use. Real-store API costs, throttling and high-volume throughput remain
+unverified. Completed estimates remain retrospective, not forward accuracy proof.
+
+Privacy/external-service effects: queries are read-only and request no customer
+contact/address fields. Temporary state holds current-page order IDs/timestamps,
+financial status/subtotal, line IDs and deduplication keys. Completion clears that
+metadata and order keys; cancel clears partial data. Scheduler cleanup removes
+jobs older than seven days. Customer erasure discards the entire shop job because
+an aggregate cannot isolate one customer's contribution; shop erasure/uninstall
+cascades all series and keys. Customer exports include only metadata/keys for
+Shopify-requested order IDs. No audience, marketing consent, stock, billing amount
+or charge is changed. Storefront and customer-account extension: no change.
+Existing exact-store rollout remains off unless already configured by the operator.
+
+Exact files: app/routes/app.forecasts.jsx; app/routes/internal.jobs.jsx;
+app/utils/forecast-jobs.server.js; app/utils/sales-forecast.js;
+app/utils/sales-forecast.server.js; app/utils/privacy.server.js;
+prisma/schema.prisma;
+prisma/migrations/20261130050000_background_forecasts/migration.sql;
+scripts/scheduled-jobs.mjs; tests/forecast-jobs.test.mjs;
+tests/forecast-scheduler.test.mjs; tests/helpers/forecast-job-fixture.mjs;
+tests/helpers/render-admin.mjs; tests/sales-forecast.test.mjs;
+tests/internal-jobs.test.mjs; tests/customer-and-privacy.test.mjs;
+tests/review-fixes.test.mjs; tests/database-migrations.test.mjs;
+tests/preview-sales-forecast.mjs; integrations/forecasting/README.md; WORK_LOG.md.
+Guide responsibilities and file map updated; historical entries preserved.
+
+Checks so far: Prisma Client generation passed. Background tests exercise 560
+orders/221 variants, a 205-line order, atomic write failure/retry, cancellation,
+lease expiry, privacy erasure during a response, edited orders, duplicates, bad
+cursors, permissions and stale windows. PostgreSQL migration-chain test verifies
+unique order/series keys and cascading deletes. Scheduler selection and private
+job gate tests passed. Public Shopify 2026-04 schema validation accepted 32 static
+documents with zero failures; one dynamic recovery query still requires runtime
+verification. A synthetic browser job showed queued/disabled Generate, 19 orders
+processed without any table, then completed all 560 orders. Final fixture values
+were USD 1400 subtotal, 140 units and a 137-unit stock coverage gap. At 390px the
+document stayed 390px and both tables scrolled inside their containers. This is
+synthetic service/route/renderer evidence, not Shopify store or worker deployment.
+
+
+Final local checks for this background milestone: full suite passed 645 tests;
+lint, typecheck and production build passed. The earlier built-server smoke also
+returned login GET/HEAD 200 and invalid provider callbacks 400 with redacted
+queries; its synthetic database session warning is not a production health check.
+After making all successful cursor commits reset consecutive failures consistently,
+the background worker tests were rerun. No production migration, store rollout configuration,
+production worker or installed-store history has been applied/verified. Release
+remains blocked by the previously observed GitHub account billing failure and
+Shopify organization access. This is continued roadmap progress, not completion
+of campaign management, forward accuracy evaluation or external integrations.

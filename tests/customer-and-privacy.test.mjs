@@ -49,8 +49,19 @@ test("customer export gathers only the requested shop and customer", async () =>
   assert.equal(calls[2].where.eventId.in[0], "event-a");
   assert.equal(result.notifications.length, 1);
 });
+
+test("customer export includes only requested order metadata from an in-progress forecast", async () => {
+  const empty = { findMany: async () => [] };
+  const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: {
+    wishlist: empty, wishlistEvent: empty, notificationHistory: empty, guestRecovery: empty, giftOrder: empty, recoveryOffer: empty, creator: empty, pushSubscription: empty, channelDispatch: empty, guestEmailProof: empty, adConsent: { findUnique: async () => null },
+    forecastJob: { findUnique: async ({ where }) => { assert.equal(where.shop, "fixture.myshopify.com"); return { id: "job1", status: "running", requestedAt: "2026-11-30", state: { page: { nodes: [{ id: "gid://shopify/Order/1", createdAt: "2026-11-01" }, { id: "gid://shopify/Order/2", createdAt: "other-order" }] } } }; } },
+    forecastOrderSeen: { findMany: async ({ where }) => { assert.equal(where.jobId, "job1"); assert.deepEqual(Array.from(where.orderId.in), ["gid://shopify/Order/1"]); return [{ orderId: "gid://shopify/Order/1" }]; } },
+  } } });
+  const report = await api.exportCustomer("fixture.myshopify.com", "42", [1]);
+  assert.equal(report.forecastProcessing.pendingOrders.length, 1); assert.doesNotMatch(JSON.stringify(report.forecastProcessing), /other-order|Order\/2/);
+});
 test("privacy deletion failure propagates and stops subsequent deletions", async () => {
-  const tx = { analytics: { findMany: async () => [], deleteMany: async () => { throw new Error("database down"); } } };
+  const tx = { forecastJob: { deleteMany: async () => {} }, analytics: { findMany: async () => [], deleteMany: async () => { throw new Error("database down"); } } };
   tx.adConsent = { deleteMany: async () => {} }; tx.adMembership = { updateMany: async () => {} };
   tx.guestRecovery = { findMany: async () => [] }; tx.guestEmailProof = { deleteMany: async () => {} };
   const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: { $transaction: operation => operation(tx) } } });
@@ -59,7 +70,7 @@ test("privacy deletion failure propagates and stops subsequent deletions", async
 
 test("customer redaction removes orphan order guards and retains guards used by other events", async () => {
   let removal;
-  const tx = {
+  const tx = { forecastJob: { deleteMany: async () => {} },
     analytics: { findMany: async ({ where }) => where.wishlist ? [{ orderId: "123" }, { orderId: "456" }] : [{ orderId: "456" }], deleteMany: async () => {} },
     orderReconciliation: { deleteMany: async query => { removal = query; } },
     affiliateEarning: { deleteMany: async () => {} }, affiliatePayout: { updateMany: async () => {} }, campaign: { deleteMany: async () => {} },

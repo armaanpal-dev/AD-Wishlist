@@ -31,6 +31,15 @@ test("complete PostgreSQL migration chain preserves exact revenue, uniqueness an
     if (!columns.some(row => row.table_name === (model.dbName || model.name) && row.column_name === (field.dbName || field.name))) missing.push(`${model.name}.${field.name}`);
   }
   assert.deepEqual(missing, [], "Migration chain must produce every runtime Prisma column");
+  await db.exec(`INSERT INTO "ForecastJob" ("id","shop","runKey","windowStart","windowEnd","state") VALUES ('forecast1','forecast.myshopify.com','generation1','2026-10-05','2026-11-30','{}');
+    INSERT INTO "ForecastSeries" ("id","jobId","kind","key","days") VALUES ('series1','forecast1','variant','gid://shopify/ProductVariant/22','[2,3]');
+    INSERT INTO "ForecastOrderSeen" ("jobId","orderId") VALUES ('forecast1','gid://shopify/Order/1');`);
+  await assert.rejects(db.exec(`INSERT INTO "ForecastOrderSeen" ("jobId","orderId") VALUES ('forecast1','gid://shopify/Order/1')`), /unique/);
+  await assert.rejects(db.exec(`INSERT INTO "ForecastSeries" ("id","jobId","kind","key","days") VALUES ('series2','forecast1','variant','gid://shopify/ProductVariant/22','[]')`), /unique/);
+  await db.exec(`DELETE FROM "ForecastJob" WHERE "id"='forecast1'`);
+  assert.equal((await db.query('SELECT * FROM "ForecastSeries"')).rows.length, 0);
+  assert.equal((await db.query('SELECT * FROM "ForecastOrderSeen"')).rows.length, 0);
+
   await db.exec(`
     INSERT INTO "Wishlist" ("id", "shop", "sessionId", "updatedAt") VALUES ('w1', 'fixture.myshopify.com', 'guest_fixture_12345678901234567890', NOW());
     INSERT INTO "WishlistItem" ("id", "wishlistId", "productId", "variantId", "variantItem", "status") VALUES ('i1', 'w1', '11', '22', '{}', 'added');

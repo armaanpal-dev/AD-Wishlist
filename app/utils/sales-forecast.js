@@ -44,10 +44,14 @@ export function summarizeSalesForecast(orders, inventory, now = new Date()) {
       days[index] += line.currentQuantity; units.set(line.variant.id, days);
     }
   }
+  return salesForecastFromSeries(units, subtotals, inventory, { start: start.toISOString(), end: end.toISOString(), asOf: now.toISOString(), orders: orders.length, excludedOrders, unassignedUnits });
+}
+
+export function salesForecastFromSeries(units, subtotals, inventory, metadata) {
   const variants = [...units].map(([id, days]) => {
     const stock = inventory.get(id), forecast = evaluateSalesSeries(days);
     const availableStock = stock?.inventoryItem?.tracked === true && Number.isSafeInteger(stock.inventoryQuantity) ? Math.max(0, stock.inventoryQuantity) : null;
     return { id, title: stock?.displayName || id, ...forecast, availableStock, coverageGap: forecast.available && availableStock !== null ? Math.max(0, Math.ceil(forecast.next7) - availableStock) : null, oversellingAllowed: stock?.inventoryPolicy === "CONTINUE" };
   }).sort((a, b) => (b.next7 || 0) - (a.next7 || 0) || a.id.localeCompare(b.id));
-  return { available: true, start: start.toISOString(), end: end.toISOString(), asOf: now.toISOString(), orders: orders.length, excludedOrders, unassignedUnits, variants, revenue: [...subtotals].sort(([a], [b]) => a.localeCompare(b)).map(([currency, days]) => ({ currency, ...evaluateSalesSeries(days) })) };
+  return { available: true, ...metadata, variants, revenue: [...subtotals].sort(([a], [b]) => a.localeCompare(b)).map(([currency, days]) => ({ currency, ...evaluateSalesSeries(days) })) };
 }

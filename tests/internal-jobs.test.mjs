@@ -5,6 +5,7 @@ import { load, root } from "./helpers/modules.mjs";
 test("automatic jobs require the private key, installed shop and known task before dispatch", async () => {
   const calls = []; const key = "x".repeat(40);
   const api = await load("app/routes/internal.jobs.jsx", {
+    [path.join(root, "app/utils/forecast-jobs.server.js")]: { runForecastJob: async shop => { calls.push([shop, "forecasts"]); return { status: "queued" }; } },
     [path.join(root, "app/db.server.js")]: { default: { adConnection: { findFirst: async () => null }, session: { findFirst: async query => { assert.equal(query.where.isOnline, false); return query.where.shop === "installed.myshopify.com" ? { id: "offline" } : null; } } } },
     [path.join(root, "app/utils/recovery.server.js")]: { runRecovery: async shop => { calls.push([shop, "recovery"]); return { sent: 0 }; } },
     [path.join(root, "app/utils/product-alerts.server.js")]: { runProductAlerts: async shop => { calls.push([shop, "alerts"]); return { sent: 0 }; } },
@@ -17,13 +18,14 @@ test("automatic jobs require the private key, installed shop and known task befo
   assert.equal((await send({ shop: "absent.myshopify.com", task: "retention" })).status, 404);
   assert.equal((await send({ shop: "installed.myshopify.com", task: "arbitrary" })).status, 400);
   assert.equal(calls.length, 0);
-  for (const task of ["recovery", "reports", "retention", "alerts", "audiences"]) assert.equal((await send({ shop: "installed.myshopify.com", task })).status, 200);
-  assert.deepEqual(calls.map(row => row[1]), ["recovery", "reports", "retention", "alerts", "audiences"]);
+  for (const task of ["recovery", "reports", "retention", "alerts", "audiences", "forecasts"]) assert.equal((await send({ shop: "installed.myshopify.com", task })).status, 200);
+  assert.deepEqual(calls.map(row => row[1]), ["recovery", "reports", "retention", "alerts", "audiences", "forecasts"]);
 });
 
 test("rollout rollback permits only disabled audience erasure and passes removal-only mode", async () => {
   const key = "x".repeat(40); let erasure = false, calls = 0;
   const api = await load("app/routes/internal.jobs.jsx", {
+    [path.join(root, "app/utils/forecast-jobs.server.js")]: { runForecastJob: () => assert.fail("Forecasts must remain stopped") },
     [path.join(root, "app/db.server.js")]: { default: {
       session: { findFirst: async () => ({ id: "offline" }) },
       adConnection: { findFirst: async query => { assert.equal(query.where.shop, "paused.myshopify.com"); assert.equal(query.where.enabled, false); assert.deepEqual(JSON.parse(JSON.stringify(query.where.eraseRequestedAt)), { not: null }); return erasure ? { id: "erasing" } : null; } },
@@ -36,6 +38,7 @@ test("rollout rollback permits only disabled audience erasure and passes removal
   }, { process: { env: { RECOVERY_CRON_SECRET: key } } });
   const send = task => api.action({ request: new Request("https://app.test/internal/jobs", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ shop: "paused.myshopify.com", task }) }) });
   assert.equal((await send("recovery")).status, 404);
+  assert.equal((await send("forecasts")).status, 404);
   assert.equal((await send("audiences")).status, 404);
   erasure = true; assert.equal((await send("audiences")).status, 200); assert.equal(calls, 1);
 });

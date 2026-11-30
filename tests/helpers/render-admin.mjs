@@ -9,7 +9,7 @@ import { load, root } from "./modules.mjs";
 export async function renderAdmin(route, data, actionData = null) {
   const api = await load(`app/routes/${route}.jsx`, {
     react: React, "react/jsx-runtime": jsx, "prop-types": { default: PropTypes },
-    "react-router": { useLoaderData: () => data, useActionData: () => actionData, useNavigation: () => ({ state: "idle" }), Form: props => React.createElement("form", props), useSubmit: () => () => {}, Link: ({ to, children }) => React.createElement("a", { href: to }, children), useRevalidator: () => ({ revalidate() {} }) },
+    "react-router": { redirect() {}, useLoaderData: () => data, useActionData: () => actionData, useNavigation: () => ({ state: "idle" }), Form: props => React.createElement("form", props), useSubmit: () => () => {}, Link: ({ to, children }) => React.createElement("a", { href: to }, children), useRevalidator: () => ({ revalidate() {} }) },
     "@shopify/app-bridge-react": { useAppBridge: () => ({ toast: { show() {} } }) },
     [path.join(root, "app/shopify.server.js")]: { authenticate: {}, unauthenticated: {} },
     [path.join(root, "app/db.server.js")]: { default: {} },

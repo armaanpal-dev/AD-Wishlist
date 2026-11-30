@@ -32,17 +32,22 @@ export async function loadSalesForecast(admin, now = new Date()) {
     if (!complete) throw new Error();
     const ids = [...new Set(orders.flatMap(order => order.lineItems?.nodes || []).map(line => line.variant?.id).filter(Boolean))];
     if (ids.length > 200) throw new Error();
-    const inventory = new Map();
-    for (let offset = 0; offset < ids.length; offset += 50) {
-      const batch = ids.slice(offset, offset + 50);
-      try {
-        const response = await admin.graphql(`query ForecastStock($ids: [ID!]!) { nodes(ids: $ids) { ... on ProductVariant { id displayName inventoryQuantity inventoryPolicy inventoryItem { tracked } } } }`, { variables: { ids: batch } });
-        const json = await response.json();
-        // Sales history remains useful when stock access is unavailable; never invent a stock gap.
-        if (json.errors?.length || !Array.isArray(json.data?.nodes) || json.data.nodes.length !== batch.length) continue;
-        json.data.nodes.forEach((node, i) => { if (node?.id === batch[i]) inventory.set(node.id, node); });
-      } catch { /* Missing stock never becomes an invented replenishment quantity. */ }
-    }
+    const inventory = await loadForecastStock(admin, ids);
     return summarizeSalesForecast(orders, inventory, now);
   } catch { return { available: false, reason: "A complete 56-day Shopify history could not be verified. Check order permissions and store age. The interactive limit is 500 orders, 50 lines per order and 200 variants; larger histories require background processing. No estimates are shown from partial history." }; }
+}
+
+export async function loadForecastStock(admin, ids) {
+  const inventory = new Map();
+  for (let offset = 0; offset < ids.length; offset += 50) {
+    const batch = ids.slice(offset, offset + 50);
+    try {
+      const response = await admin.graphql(`query ForecastStock($ids: [ID!]!) { nodes(ids: $ids) { ... on ProductVariant { id displayName inventoryQuantity inventoryPolicy inventoryItem { tracked } } } }`, { variables: { ids: batch } });
+      const json = await response.json();
+      // Sales history remains useful when stock access is unavailable; never invent a stock gap.
+      if (json.errors?.length || !Array.isArray(json.data?.nodes) || json.data.nodes.length !== batch.length) continue;
+      json.data.nodes.forEach((node, i) => { if (node?.id === batch[i]) inventory.set(node.id, node); });
+    } catch { /* Missing stock never becomes an invented replenishment quantity. */ }
+  }
+  return inventory;
 }

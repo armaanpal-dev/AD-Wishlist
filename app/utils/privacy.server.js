@@ -5,6 +5,8 @@ export async function redactCustomer(shop, customerId, requestedOrders = []) {
   const customerIds = [String(customerId), `gid://shopify/Customer/${customerId}`];
   return db.$transaction(async tx => {
     await prepareAdErasure(tx, shop, customerIds);
+    // Forecast aggregates cannot isolate one customer; discard the whole shop job.
+    await tx.forecastJob.deleteMany({ where: { shop } });
     const guestIds = (await tx.guestRecovery.findMany({ where: { shop, customerId: { in: customerIds } }, select: { wishlistId: true } })).map(row => row.wishlistId);
     const ownerScope = guestIds.length ? { OR: [{ customerId: { in: customerIds } }, { id: { in: guestIds } }] } : { customerId: { in: customerIds } };
     await tx.guestEmailProof.deleteMany({ where: { shop, customerId: { in: customerIds } } });
@@ -35,6 +37,7 @@ export async function redactCustomer(shop, customerId, requestedOrders = []) {
 export async function redactShop(shop) {
   return db.$transaction(async tx => {
     await tx.adOAuthAttempt.deleteMany({ where: { shop } });
+    await tx.forecastJob.deleteMany({ where: { shop } });
     await prepareAdErasure(tx, shop);
     await tx.guestEmailProof.deleteMany({ where: { shop } });
     const events = await tx.wishlistEvent.findMany({ where: { shop }, select: { id: true } });
@@ -83,6 +86,16 @@ export async function exportCustomer(shop, customerId, requestedOrders = []) {
   const orderIds = [...new Set(wishlists.flatMap(row => (row.analytics || []).map(event => event.orderId)).filter(Boolean))];
   const orderReconciliations = orderIds.length ? await db.orderReconciliation.findMany({ where: { shop, orderId: { in: orderIds } } }) : [];
   const giftOrderIds = Array.isArray(requestedOrders) ? requestedOrders.map(String).filter(id => /^\d+$/.test(id)) : [];
+  let forecastProcessing = null;
+  if (giftOrderIds.length) {
+    const requested = giftOrderIds.map(id => `gid://shopify/Order/${id}`);
+    const job = await db.forecastJob.findUnique({ where: { shop } });
+    if (job) {
+      const pendingOrders = (job.state?.page?.nodes || []).filter(order => requested.includes(order.id));
+      const processed = await db.forecastOrderSeen.findMany({ where: { jobId: job.id, orderId: { in: requested } }, select: { orderId: true } });
+      if (pendingOrders.length || processed.length) forecastProcessing = { status: job.status, requestedAt: job.requestedAt, pendingOrders, processedOrderIds: processed.map(row => row.orderId) };
+    }
+  }
   const giftOrders = giftOrderIds.length ? await db.giftOrder.findMany({ where: { shop, orderId: { in: giftOrderIds } }, select: { orderId: true, sourceDate: true, purchases: { select: { quantity: true } } } }) : [];
   const recoveryOffers = await db.recoveryOffer.findMany({ where: { shop, customerId: { in: customerIds } } });
   const creatorPrograms = await db.creator.findMany({ where: { shop, customerId: { in: customerIds } }, include: { earnings: true, payouts: true } });
@@ -90,5 +103,5 @@ export async function exportCustomer(shop, customerId, requestedOrders = []) {
   const channelAttempts = await db.channelDispatch.findMany({ where: { shop, customerId: { in: customerIds } }, select: { channel: true, createdAt: true } });
   const advertisingConsent = await db.adConsent.findUnique({ where: { shop_customerId: { shop, customerId: String(customerId) } }, select: { granted: true, providers: true, version: true, updatedAt: true, expiresAt: true } });
   const guestEmailRequests = await db.guestEmailProof.findMany({ where: { shop, customerId: { in: customerIds } }, select: { createdAt: true, expiresAt: true, consumedAt: true } });
-  return { shop, customerId: String(customerId), wishlists, notifications, orderReconciliations, giftOrders, recoveryOffers, creatorPrograms, browserReminders, channelAttempts, advertisingConsent, guestEmailRequests };
+  return { shop, customerId: String(customerId), wishlists, notifications, orderReconciliations, giftOrders, recoveryOffers, creatorPrograms, browserReminders, channelAttempts, advertisingConsent, guestEmailRequests, forecastProcessing };
 }

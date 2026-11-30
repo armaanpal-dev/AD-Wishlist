@@ -84,13 +84,14 @@ test("forecast page is permission-gated, explicit to run and explains model and 
   assert.equal(permissionForPath("/app/forecasts"), "reports.read"); assert.equal(canRole("support", permissionForPath("/app/forecasts")), false);
   let calls = 0;
   const route = await load("app/routes/app.forecasts.jsx", {
-    "react/jsx-runtime": { jsx() {}, jsxs() {} }, "react-router": { Form() {}, useLoaderData() {} }, "../styles/analytics.css?url": { default: "analytics.css" },
-    [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ admin: {} }) } },
+    "react/jsx-runtime": { jsx() {}, jsxs() {} }, "react-router": { Form() {}, useLoaderData() {}, redirect() {} }, "../styles/analytics.css?url": { default: "analytics.css" },
+    [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ admin: {}, session: { shop: "fixture.myshopify.com" } }) } },
+    [path.join(root, "app/utils/forecast-jobs.server.js")]: { loadBackgroundForecast: async () => ({ job: null }), queueForecast() {}, cancelForecast() {} },
     [path.join(root, "app/utils/sales-forecast.server.js")]: { loadSalesForecast: () => { calls++; return { available: false }; } },
   }, {}, { transform: source => source.slice(0, source.indexOf("export default function")) });
   await route.loader({ request: new Request("https://app.test/app/forecasts") }); assert.equal(calls, 0);
   await route.loader({ request: new Request("https://app.test/app/forecasts?run=1") }); assert.equal(calls, 1);
   const html = await renderAdmin("app.forecasts", summarizeSalesForecast(history(), new Map([[variant, stock]]), now));
-  assert.match(html, /Generate forecast/); assert.match(html, /retrospective checks/); assert.match(html, /supplier lead times/); assert.match(html, /USD/); assert.doesNotMatch(html, /<script>fixture/);
+  assert.match(html, /Generate in background/); assert.match(html, /retrospective checks/); assert.match(html, /supplier lead times/); assert.match(html, /USD/); assert.doesNotMatch(html, /<script>fixture/);
   const empty = await renderAdmin("app.forecasts", { available: false, reason: "Incomplete history" }); assert.match(empty, /Incomplete history/); assert.doesNotMatch(empty, /<tbody>/);
 });

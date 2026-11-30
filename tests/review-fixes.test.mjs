@@ -92,6 +92,7 @@ test("Flow verifies requests and scopes checks to shop and exact variant", async
 test("customer redaction deletes personal records only within the shop", async () => {
   const calls = [];
   const tx = {
+    forecastJob: { deleteMany: async input => calls.push(["forecasts", input]) },
     wishlistEvent: { findMany: async input => { calls.push(["events", input]); return [{ id: "event-a" }]; } },
     analytics: { findMany: async () => [], deleteMany: async input => calls.push(["analytics", input]) },
     notificationHistory: { deleteMany: async input => calls.push(["notifications", input]) },
@@ -120,6 +121,7 @@ test("shop redaction removes analytics before wishlists and sessions last", asyn
   tx.adConsent = { deleteMany: async () => {} }; tx.adMembership = { updateMany: async () => {} }; tx.adConnection = { updateMany: async () => {} };
   tx.brandPortal = { deleteMany: async () => {} }; tx.agencyClient = { deleteMany: async () => {} };
   tx.guestEmailProof = { deleteMany: async () => {} };
+  tx.forecastJob = { deleteMany: async input => { assert.equal(input.where.shop, "a.myshopify.com"); } };
   tx.adOAuthAttempt = { deleteMany: async input => { assert.equal(input.where.shop, "a.myshopify.com"); } };
   for (const name of ["notificationHistory", "orderReconciliation", "teamMember", "dataPolicy", "auditEntry", "reportSchedule", "giftOrder", "recoveryOffer", "pushSubscription", "channelDispatch", "headlessNonce", "affiliatePayout", "creator", "campaign", "analytics", "wishlist", "dataRequest", "plan", "wishlistPage", "settings", "customization", "session"]) tx[name] = { deleteMany: async input => calls.push([name, input]) };
   const api = await load("app/utils/privacy.server.js", { [path.join(root, "app/db.server.js")]: { default: { $transaction: operation => operation(tx) } } });

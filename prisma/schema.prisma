@@ -59,6 +59,46 @@ model Wishlist {
   @@unique([shop, sessionId])
 }
 
+model ForecastJob {
+  id String @id @default(cuid())
+  shop String @unique
+  runKey String
+  status String @default("queued")
+  windowStart DateTime
+  windowEnd DateTime
+  requestedAt DateTime @default(now())
+  completedAt DateTime?
+  lockedUntil DateTime?
+  lockToken String?
+  nextAttemptAt DateTime @default(now())
+  failures Int @default(0)
+  orders Int @default(0)
+  excludedOrders Int @default(0)
+  unassignedUnits Int @default(0)
+  message String?
+  state Json
+  series ForecastSeries[]
+  seenOrders ForecastOrderSeen[]
+  @@index([status, nextAttemptAt])
+}
+
+model ForecastOrderSeen {
+  jobId String
+  orderId String
+  job ForecastJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  @@id([jobId, orderId])
+}
+
+model ForecastSeries {
+  id String @id @default(cuid())
+  jobId String
+  job ForecastJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  kind String
+  key String
+  days Json
+  @@unique([jobId, kind, key])
+}
+
 model Analytics {
   id         String    @id @default(cuid())
   shop       String
