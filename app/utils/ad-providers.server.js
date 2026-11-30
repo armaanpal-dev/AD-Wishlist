@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { adOAuthConfig } from "./ad-oauth-providers.server.js";
+import { metaAppSecretProof } from "./ad-oauth-business.server.js";
 import { AD_PROVIDERS } from "./ad-providers.js";
 export { AD_PROVIDERS } from "./ad-providers.js";
 export function audienceHash(email, provider) {
@@ -25,10 +27,14 @@ export async function sendAudienceBatch(connection, token, operation, hashes, tr
   };
   try {
     if (provider === "meta") {
-      const accountResponse = await transport(`https://graph.facebook.com/${connection.apiVersion}/${audienceId}?fields=account_id`, { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15000) });
+      const config = connection.authMode === "meta_oauth" ? adOAuthConfig("meta") : null;
+      if (connection.authMode === "meta_oauth" && (!config || connection.apiVersion !== config.apiVersion)) return { accepted: false };
+      const proof = config ? metaAppSecretProof(config, token) : null;
+      const accountQuery = new URLSearchParams({ fields: "account_id", ...(proof ? { appsecret_proof: proof } : {}) });
+      const accountResponse = await transport(`https://graph.facebook.com/${connection.apiVersion}/${audienceId}?${accountQuery}`, { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15000) });
       const account = accountResponse.ok ? await accountResponse.json() : null;
       if (!account || String(account.account_id) !== accountId) return { accepted: false };
-      const result = await call(`https://graph.facebook.com/${connection.apiVersion}/${audienceId}/users`, operation === "add" ? "POST" : "DELETE", { payload: { schema: "EMAIL_SHA256", data: hashes } });
+      const result = await call(`https://graph.facebook.com/${connection.apiVersion}/${audienceId}/users`, operation === "add" ? "POST" : "DELETE", { payload: { schema: "EMAIL_SHA256", data: hashes }, ...(proof ? { appsecret_proof: proof } : {}) });
       return { accepted: Boolean(result && !result.error && Number(result.num_received) === hashes.length && Number(result.num_invalid_entries || 0) === 0) };
     }
     if (provider === "google") {

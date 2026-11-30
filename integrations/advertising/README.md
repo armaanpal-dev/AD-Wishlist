@@ -2,9 +2,8 @@
 
 Audience membership and advertising campaign management are separate features.
 This implementation connects existing Google Ads customer lists through Data
-Manager and Pinterest customer lists through provider sign-in. It does not create,
-activate or pay for ads. Meta and TikTok currently use manually supplied access
-tokens; their OAuth flows remain pending.
+Manager, Pinterest, Meta and TikTok customer lists through provider sign-in. It
+does not create, activate or pay for ads. Manual-token connections remain supported.
 
 ## Google operator setup
 
@@ -69,15 +68,48 @@ pending removals. A long-unused paused connection may need reconnection.
 No Pinterest credentials were configured, no real app approval/authorization was
 performed, and no existing live list was changed during local implementation.
 
+## Meta and TikTok operator setup
+
+Apply `20261130040000_meta_oauth_version` with the complete migration chain and
+regenerate Prisma Client before publishing. Both providers require server-side
+client credentials, encryption, an exact HTTPS app origin, provider app approval,
+and permission for the selected existing advertiser/audience.
+
+For Meta configure `META_ADS_CLIENT_ID`, `META_ADS_CLIENT_SECRET`,
+`META_ADS_CONFIG_ID` (Facebook Login for Business configuration) and
+`META_ADS_API_VERSION` (the approved supported `vNN.0` version). Register
+`https://<app-host>/oauth/advertising/meta/callback`. The version is pinned in the
+attempt and destination; changing it during consent requires restarting. Configure
+`ads_management` through the business configuration. The server inspects tokens
+for app identity, validity, permission and expiry, verifies the audience's account,
+and supplies app-secret proof for audience operations. An expiring user token is
+exchanged for long-lived access; a reported zero expiry requires a verified
+business identity. Meta has no refresh-token loop here. Verified access/data-access
+deadlines are enforced and shown to staff; reconnect after expiry or revocation.
+
+For TikTok configure `TIKTOK_ADS_CLIENT_ID` and `TIKTOK_ADS_CLIENT_SECRET` and
+register `https://<app-host>/oauth/advertising/tiktok/callback`. Configure the
+published Marketing API app permissions and authorized advertisers with TikTok.
+The callback uses `auth_code`, not the separate `code`. The v2.0 confidential
+exchange requests short-term tokens and advertiser IDs; the chosen advertiser
+must be authorized. Access/refresh grants rotate with verified deadlines. Renewal
+starts within two hours of access expiry because TikTok's refresh endpoint also
+requires the old access token. Run the hourly worker; an expired old token or
+revoked grant can require reconnection. Rotation cannot be atomic across TikTok
+and this database, so a crash after upstream rotation may require reconnecting.
+Neither provider has been configured or verified with a real account here.
+
 ## Merchant flow
 
 Enter the provider account ID, an existing audience/list ID and the desired
-segment. Google Ads requires a ten-digit account ID; Pinterest accepts its numeric
-ad account ID. Choose **Connect with Google/Pinterest**, then the matching
-**Continue** link.
-The full browser window authenticates Shopify again and checks app permissions
-before creating a ten-minute, single-use authorization attempt. This avoids relying
-on third-party cookies inside Shopify's embedded frame.
+segment. Google Ads requires a ten-digit account ID; the other providers accept
+numeric account IDs. Choose the provider's **Connect** button, then **Continue**.
+Continue obtains a fresh App Bridge session token and submits a same-origin form
+POST into the full browser window. The token stays in the body, never the URL.
+The server requires the exact app Origin, verifies the token through Shopify's
+SDK and checks the current app role before issuing a ten-minute single-use
+attempt and first-party cookie. GET/HEAD starts return 405. A bare top-level GET
+cannot carry App Bridge authentication and previously bounced into Shopify Admin.
 
 After provider consent, the callback verifies the first-party secure cookie, hashed
 state, the provider-specific exchange, current app role, installed shop and rollout status. It stores tokens
@@ -95,7 +127,7 @@ Cancellation and invalid/expired attempts give a return link without changing
 credentials. Starting another attempt for the same provider in the same browser
 replaces that provider's nonce; finish the most recent attempt for each provider.
 
-Access is renewed before expiry using an encrypted refresh token and a short
+Google, Pinterest and TikTok access is renewed using an encrypted refresh token and a short
 database lease. Revoked grants, provider outages and concurrent replacements fail
 without replacing newer credentials. Pending removals can still use renewal after
 sync is paused. Deleting an empty local connection removes its saved credentials;
@@ -107,15 +139,18 @@ cleanup before deleting the connection.
 ## Local verification
 
 Run `node --experimental-vm-modules tests/preview-ad-oauth.mjs` for Google, or add
-`pinterest` after the filename for Pinterest, and open
+`pinterest`, `meta` or `tiktok` after the filename for that provider, and open
 `http://localhost:4192/app/advertising`. Ports 4192/4193 simulate the merchant and
 provider using the actual authorization service, route handlers and admin markup.
 No Shopify session or provider account is used, and no external request is sent.
 The authorization page in this fixture is clearly labelled synthetic.
 Approval/cancellation, single-use state, browser-cookie binding, encryption,
 permission changes, renewal and concurrent replacement are also covered by
-`tests/ad-oauth.test.mjs` and `tests/pinterest-oauth.test.mjs`. The built-server
-smoke checks rejection of both provider callbacks and
+`tests/ad-oauth.test.mjs`, `tests/pinterest-oauth.test.mjs` and
+`tests/business-ad-oauth.test.mjs`. `tests/ad-oauth-launch.test.mjs` additionally
+uses the installed Shopify SDK with a signed synthetic session and stored offline
+session; it checks the POST handoff and foreign-origin rejection. The built-server
+smoke checks rejection of all four provider callbacks and
 query redaction in the actual production request logger. These tests do not prove
 installed-store authentication, provider app approval, account eligibility or actual
 provider delivery; those require the configured authorized test environment.
@@ -127,3 +162,9 @@ provider delivery; those require the configured authorized test environment.
 - [Data Manager OAuth verification](https://developers.google.com/data-manager/api/devguides/concepts/oauth-verification)
 - [Pinterest authentication and continuous refresh](https://developers.pinterest.com/docs/getting-started/set-up-authentication-and-authorization/)
 - [Pinterest audiences and required scopes](https://developers.pinterest.com/docs/work-with-targets-and-audiences/create-audiences/)
+
+- [Meta Login for Business](https://developers.facebook.com/documentation/facebook-login/facebook-login-for-business)
+- [Meta token inspection](https://developers.facebook.com/docs/graph-api/reference/debug_token/)
+- [Meta long-lived access](https://developers.facebook.com/documentation/facebook-login/guides/access-tokens/get-long-lived)
+- [TikTok v2 advertiser token exchange](https://business-api.tiktok.com/portal/docs/obtain-an-advertiser-access-token/v2.0)
+- [TikTok v2 refresh](https://business-api.tiktok.com/portal/docs/refresh-a-short-term-advertiser-access-token/v2.0)

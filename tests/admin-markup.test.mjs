@@ -8,11 +8,11 @@ import { summarizeCustomerValue } from "../app/utils/customer-value.server.js";
 import { root } from "./helpers/modules.mjs";
 import { renderAdmin as renderRoute } from "./helpers/render-admin.mjs";
 
-test("Google connection uses a native named submit button and a top-level consent link", async () => {
+test("Google connection uses a native named submit button and a token-authenticated consent control", async () => {
   const data = { connections: [], canConnect: true, canManage: true, vaultReady: true, googleOAuthReady: true };
   const html = await renderRoute("app.advertising", data, { oauthStartUrl: "/oauth/advertising/google/start?shop=fixture.myshopify.com" });
   assert.match(html, /<button[^>]*name="connectGoogle"[^>]*value="on"[^>]*>Connect with Google<\/button>/);
-  assert.match(html, /href="\/oauth\/advertising\/google\/start[^>]*target="_top"/);
+  assert.match(html, /<button[^>]*data-oauth-start="\/oauth\/advertising\/google\/start/);
   assert.match(html, /sync stays paused for new connections/);
   const analyst = await renderRoute("app.advertising", { ...data, canConnect: false });
   assert.doesNotMatch(analyst, /name="connectGoogle"|name="token"/);
@@ -27,6 +27,25 @@ test("Pinterest connection exposes a native button only to credential managers a
   assert.match(disabled, /name="connectPinterest"[^>]*disabled/);
   const analyst = await renderRoute("app.advertising", { ...data, canConnect: false });
   assert.doesNotMatch(analyst, /name="connectPinterest"/);
+});
+
+for (const [provider, label, flag] of [["meta", "Meta", "metaOAuthReady"], ["tiktok", "TikTok", "tiktokOAuthReady"]]) test(`${label} connection has its own native control, provider label and role gate`, async () => {
+  const data = { connections: [], canConnect: true, canManage: true, vaultReady: true, [flag]: true, metaApiVersion: "v27.0" };
+  const html = await renderRoute("app.advertising", data, { oauthProvider: provider, oauthStartUrl: `/oauth/advertising/${provider}/start?shop=fixture.myshopify.com` });
+  assert.match(html, new RegExp(`<button[^>]*name="connect${label}"[^>]*value="on"[^>]*>Connect with ${label}<`));
+  assert.match(html, new RegExp(`Continue to ${label}`));
+  const analyst = await renderRoute("app.advertising", { ...data, canConnect: false }); assert.doesNotMatch(analyst, new RegExp(`name="connect${label}"`));
+});
+
+test("Meta expiry status distinguishes a verified deadline from no scheduled expiry and stays readable to analysts", async () => {
+  const connection = { provider: "meta", accountId: "1234567890", audienceId: "22", authMode: "meta_oauth", enabled: false, _count: { members: 0 }, tokenExpiresAt: "2026-12-10T07:00:00Z" };
+  const data = { connections: [connection], canConnect: false, canManage: false };
+  const html = await renderRoute("app.advertising", data);
+  assert.match(html, /Meta access expires at 2026-12-10T07:00:00.000Z \(UTC\)/); assert.doesNotMatch(html, /name="token"/);
+  const timeless = await renderRoute("app.advertising", { ...data, connections: [{ ...connection, tokenExpiresAt: null }] });
+  assert.match(timeless, /Meta reported no scheduled access expiry/);
+  const unknown = await renderRoute("app.advertising", { ...data, connections: [{ ...connection, tokenExpiresAt: "invalid" }] });
+  assert.match(unknown, /Meta access expiry is unavailable/);
 });
 
 test("cohort reports explain pending observations, retention and incomplete source data", async () => {

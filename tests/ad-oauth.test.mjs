@@ -83,7 +83,7 @@ test("top-level Google entry authenticates Shopify and app permissions before is
   });
   const url = `https://app.test/oauth/advertising/google/start?${new URLSearchParams(input)}`;
   assert.equal((await route.loader({ request: new Request(url, { method: "HEAD" }) })).status, 405);
-  const response = await route.loader({ request: new Request(url) });
+  const response = await route.action({ request: new Request(url, { method: "POST", headers: { Origin: "https://app.test" }, body: new URLSearchParams({ ...input, sessionToken: "fixture.session.jwt" }) }) });
   assert.equal(authenticated, 1); assert.equal(checked, 1); assert.equal(response.status, 302);
   assert.match(response.headers.get("Set-Cookie"), /^__Host-/); assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
   assert.equal(new URL(response.headers.get("Location")).origin, "https://accounts.google.com");

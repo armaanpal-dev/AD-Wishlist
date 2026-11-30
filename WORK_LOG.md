@@ -37,9 +37,9 @@ are separate. See the dated entries for evidence and known limitations.
 | --- | --- | --- |
 | Original wishlist core | Core fixes pushed; guest/account/share/import/mobile fault checks passed; account extension builds | Publish matching backend/theme/account extension; permitted Profile-block installation and independent physical-device verification |
 | Controlled activation | Exact-store allowlist, optional theme loader and scoped/cleanup worker implemented; default remains off | Publish, apply migrations, configure verification store and run installed-store journeys |
-| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; current overall suite has 570 passing tests | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
+| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; current overall suite has 614 passing tests | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
-| Retargeting | Segments and audience adapters exist; Google Data Manager and Pinterest OAuth/renewal added and locally tested | Meta/TikTok OAuth, creative/campaign/budget management, authorized operator setup and platform delivery/ROI verification |
+| Retargeting | Segments and audience adapters exist; All four provider sign-ins implemented with local checks; Google/Pinterest/TikTok renewal and verified Meta expiry | Creative/campaign/budget management, authorized operator setup and platform delivery/ROI verification |
 | AI and forecasting | Recommendations, demand trends and quality-gated purchase model exist | Evaluated sales/inventory forecasting, predicted revenue potential and campaign optimization; sufficient real history for evaluation |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification, actual payout/invoice/billing integration and custom-domain routing/TLS |
 | Release operations | Core health and reporting commits pushed | GitHub Actions account billing blocks jobs before execution; Shopify CLI account lacks the app organization membership |
@@ -122,7 +122,7 @@ separate delivery paths; see the deployment section before publishing.
 | SMS/push product price and stock alerts | `app/utils/product-alerts.server.js`, `app/routes/webhooks.products_update.jsx`, `app/utils/notification-copy.js` | ProductAlertJob, existing alert preferences, shared dispatch caps, internal alerts task and scheduler | Migrate product_channel_alerts; release worker/backend; test signed source ordering and current product/consent suppression |
 | Shopify POS and Hydrogen server access | `app/routes/app.connections.jsx`, `app/routes/api.pos-wishlist.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js` | `extensions/pos-wishlist`, `integrations/hydrogen`, shared `wishlist-actions.server.js`, signed staff/server identities | Migrate ecosystem_connections; publish POS extension, approve users, configure trusted backend and test actual stores/devices |
 | Exact Markets presentment prices | `extensions/theme-extension/assets/markets.js`, `wishlist.js`, `experience.js` | Wishlist page loads markets.js before wishlist.js; locale-aware Shopify Ajax data resolves the exact saved variant | Publish theme assets/blocks; verify exact variants across configured countries/currencies and failures |
-| Google/Pinterest audience sign-in and automatic access renewal | `app/utils/ad-oauth.server.js`, `app/utils/ad-oauth-providers.server.js`, provider OAuth routes, `app/routes/app.advertising.jsx` | Shared browser-bound state/roles, Google PKCE, Pinterest Basic exchange/continuous rotation, encrypted refresh deadlines | Apply google_ad_oauth and ad_refresh_expiry migrations; follow `integrations/advertising/README.md`; configure provider clients and upstream log redaction before live verification |
+| Four-provider audience sign-in and access lifecycle | `app/utils/ad-oauth.server.js`, `app/utils/ad-oauth-providers.server.js`, `app/utils/ad-oauth-business.server.js`, `app/utils/ad-oauth-launch.server.js`, `app/utils/ad-oauth-launch.js`, provider OAuth routes, `app/routes/app.advertising.jsx` | Same-origin authenticated POST, browser-bound state/roles, provider-specific exchange, encrypted renewal and Meta expiry | Apply google_ad_oauth, ad_refresh_expiry and meta_oauth_version migrations; follow `integrations/advertising/README.md`; configure provider clients and upstream log redaction before live verification |
 | Request log privacy | `scripts/private-request-logs.mjs`, `scripts/start-services.mjs`, package start command | Morgan URL token omits all query strings; routes/status/timing remain logged | Backend release; built smoke verifies actual callback logs omit synthetic code; upstream logging requires operator configuration |
 | Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
 | Branded public sharing and custom domains | `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `app/utils/branding.server.js` | BrandPortal, DNS ownership proof, signed share-origin response, hosting guide | Apply branding_agency migration; configure actual CNAME/TXT and HTTPS routing; verify public/private/expired-host behavior |
@@ -403,9 +403,13 @@ the uninstall handler deletes the store's saved app records.
 | `app/routes/api.pos-wishlist.jsx`, `extensions/pos-wishlist/` | Verified POS token/approved authenticated-user access, bounded customer wishlist read and native cart addition with same-customer check |
 | `extensions/theme-extension/assets/markets.js` | Shared exact localized-variant pricing, presentment currency, bounded fetches and unavailable-state formatting |
 | `app/utils/ad-providers.js`, `app/utils/ad-providers.server.js` | Client-safe provider names and fixed-host hashed-email audience transports for Meta, Google Data Manager, TikTok and Pinterest |
-| `app/utils/ad-oauth.server.js` | Shared state/cookie/role lifecycle and encrypted compare-and-swap renewal, provider-specific Google/Pinterest entry wrappers |
-| `app/utils/ad-oauth-providers.server.js` | Fixed provider endpoints, client auth/scopes and validated access/refresh lifetimes |
+| `app/utils/ad-oauth.server.js` | Shared state/cookie/role lifecycle and encrypted compare-and-swap renewal, four-provider entry wrappers and verified Meta expiry |
+| `app/utils/ad-oauth-providers.server.js` | Fixed endpoints, provider authorization parameters and validated access/refresh lifetimes |
 | `app/routes/oauth.advertising.google.start.jsx`, `app/routes/oauth.advertising.google.callback.jsx`, `app/routes/oauth.advertising.pinterest.start.jsx`, `app/routes/oauth.advertising.pinterest.callback.jsx` | Fresh top-level Shopify entry and provider-specific callback/cookie cleanup |
+| `app/utils/ad-oauth-business.server.js` | Meta inspection, business/expiry/destination checks and TikTok v2 short-term exchange/rotation |
+| `app/utils/ad-oauth-launch.js`, `app/utils/ad-oauth-launch.server.js` | App Bridge token body handoff, exact-origin enforcement and SDK/role verification for all four start actions |
+| `prisma/migrations/20261130040000_meta_oauth_version/migration.sql` | Nullable pinned Meta API version on pending authorization attempts |
+| `tests/business-ad-oauth.test.mjs`, `tests/ad-oauth-launch.test.mjs` | Synthetic business-provider exchange/race/error tests and installed Shopify SDK handoff check |
 | `app/utils/oauth-response.server.js` | Shared escaped, CSP-protected OAuth failure page and return link |
 | `prisma/migrations/20261130030000_ad_refresh_expiry/migration.sql`, `tests/pinterest-oauth.test.mjs` | Nullable refresh deadline and Pinterest rotation, expiry, isolation, callback and failure tests |
 | `scripts/private-request-logs.mjs`, `tests/private-request-logs.test.mjs` | Query-free production request logs and logger contract checks |
@@ -4111,3 +4115,75 @@ Prior Google OAuth commit `fb65e54` was observed pushed to main. Its deployment 
 failed with zero job steps; check annotation 141713464749 again reports GitHub
 account payment/spending-limit failure. No new backend deployment, extension
 release or real OAuth connection has been verified. Full roadmap work continues.
+
+
+## 2026-11-30: Meta/TikTok sign-in and repair embedded authorization handoff
+
+Problem: the roadmap still required provider sign-in for Meta and TikTok. Also,
+reviewing the installed Shopify SDK exposed a flaw in the earlier Google/Pinterest
+standalone GET entry: without an App Bridge bearer token the SDK requires host and
+embedded parameters and redirects into Shopify Admin. Synthetic authentication
+stubs had hidden this. The shared entry is now a same-origin POST carrying a fresh
+App Bridge token only in its body; Shopify verifies its signature and current role
+before provider consent. Foreign/missing/null Origin requests fail before auth or
+creating an attempt. GET/HEAD return 405. The browser token never enters a URL.
+
+Admin frontend: configured Meta/TikTok native connection buttons now work through
+the same Continue control as Google/Pinterest; permission gates remain. The control
+reports launch failures. Meta access displays its verified UTC deadline or an
+explicit provider-reported absence of scheduled expiry. New grants stay paused;
+connecting does not create campaigns or confirm charges.
+
+Backend: Meta uses Facebook Login for Business, token inspection, optional user
+long-lived exchange, audience-account verification and app-secret proof. App ID,
+ads_management, validity, business identity for zero expiry and access/data-access
+deadlines are checked; expired/revoked access needs reconnection. TikTok uses the
+Marketing API v2 short-term exchange, auth_code and verified advertiser IDs, then
+rotates encrypted access/refresh grants using the old Access-Token header. The
+hourly worker renews within two hours of expiry. Both retain browser nonce,
+single-use state, current installation/role/rollout checks and concurrent-change
+protection. Provider failures are sanitized; manual tokens remain supported.
+
+Database: nullable AdOAuthAttempt.apiVersion pins Meta's version during consent;
+apply additive 20261130040000_meta_oauth_version after previous migrations and
+regenerate Prisma Client before release. Existing manual/provider connections are
+not enabled by this migration. Storefront and customer-account extension: no changes.
+External services: new Meta/TikTok operator clients, approved app permissions,
+redirect URLs and existing account/audience authorization are required. Exact setup
+and official references are in integrations/advertising/README.md. No credentials,
+rollout configuration, live provider grants, consent subscriptions, real audiences
+or charges were changed. Infrastructure must redact outbound Meta token/debug
+queries as well as inbound callback queries; app logging cannot control that layer.
+
+Exact affected files: app/routes/app.advertising.jsx; all four
+app/routes/oauth.advertising.{google,pinterest,meta,tiktok}.start.jsx; new
+app/routes/oauth.advertising.{meta,tiktok}.callback.jsx; app/utils/ad-oauth.server.js;
+app/utils/ad-oauth-providers.server.js; app/utils/ad-oauth-business.server.js;
+app/utils/ad-oauth-launch.server.js; app/utils/ad-oauth-launch.js;
+app/utils/ad-providers.js; app/utils/ad-providers.server.js; prisma/schema.prisma;
+prisma/migrations/20261130040000_meta_oauth_version/migration.sql;
+tests/ad-oauth.test.mjs; tests/pinterest-oauth.test.mjs;
+tests/business-ad-oauth.test.mjs; tests/ad-oauth-launch.test.mjs;
+tests/admin-markup.test.mjs; tests/helpers/modules.mjs;
+tests/helpers/oauth-fixture.mjs; tests/preview-ad-oauth.mjs;
+tests/smoke-start-services.mjs; integrations/advertising/README.md; WORK_LOG.md.
+
+Checks: full suite passed 614 tests, including the PostgreSQL migration chain;
+lint, typecheck, production build and built-server smoke passed. The smoke observed
+login GET/HEAD 200, four invalid callbacks 400 and redacted query logging. Synthetic
+database credentials cause the expected SDK session-table warning; this does not
+verify database health. The installed Shopify SDK accepted a signed synthetic JWT
+with an active stored offline session through the new POST and rejected a tampered
+signature before creating state (five launch tests passed again after adding that
+assertion). Foreign-origin requests and cross-origin client targets were rejected.
+Synthetic two-origin Meta and TikTok browser journeys approved and returned paused
+connections, then cancellation preserved the connection and consumed pending state.
+The fixtures use mock provider responses and are not installed-store/provider proof.
+
+Release state at entry: Pinterest commit 378deb659f784ae9e15d38bb25b79403f5be24c5
+was pushed. Observed deployment run 46380848289 failed before any steps; check
+141719315465 explicitly reports GitHub account payment/spending-limit failure.
+Push-history run 46380848100 also failed. Shopify organization access remains
+unresolved. This entry's new code is locally verified; push/release results must be
+recorded only after observation. Real provider delivery, campaign/budget/ROI,
+forecasting and enterprise production integrations remain on the roadmap.

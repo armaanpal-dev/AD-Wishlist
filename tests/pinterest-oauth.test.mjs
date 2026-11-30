@@ -98,12 +98,12 @@ test("Pinterest operator config cannot use Google credentials or accept path inj
 test("Pinterest routes reauthenticate at entry, clear only their own cookie, and reject replay", async () => {
   const f = await setup("pinterest"); let checked = 0;
   const mocks = {
-    [path.join(root, "app/utils/ad-oauth.server.js")]: { ...f.api, beginPinterestOAuth: (actual, values) => f.api.beginPinterestOAuth(actual, values, now), finishPinterestOAuth: request => f.api.finishPinterestOAuth(request, now, f.provider) },
+    [path.join(root, "app/utils/ad-oauth.server.js")]: { ...f.api, beginAdOAuth: (provider, actual, values) => f.api.beginAdOAuth(provider, actual, values, now), beginPinterestOAuth: (actual, values) => f.api.beginPinterestOAuth(actual, values, now), finishPinterestOAuth: request => f.api.finishPinterestOAuth(request, now, f.provider) },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => context } },
     [path.join(root, "app/utils/access.server.js")]: { authorizeAdminContext: async (actual, request) => { checked++; assert.equal(new URL(request.url).pathname, "/app/advertising"); return actual; } },
   };
   const entry = await load("app/routes/oauth.advertising.pinterest.start.jsx", { ...mocks });
-  const response = await entry.loader({ request: new Request(`https://app.test/oauth/advertising/pinterest/start?${new URLSearchParams(input)}`) });
+  const response = await entry.action({ request: new Request(`https://app.test/oauth/advertising/pinterest/start?${new URLSearchParams(input)}`, { method: "POST", headers: { Origin: "https://app.test" }, body: new URLSearchParams({ ...input, sessionToken: "fixture.session.jwt" }) }) });
   assert.equal(checked, 1); assert.equal(response.status, 302);
   const callback = await load("app/routes/oauth.advertising.pinterest.callback.jsx", { ...mocks });
   const request = f.request({ url: response.headers.get("Location"), cookie: response.headers.get("Set-Cookie") });

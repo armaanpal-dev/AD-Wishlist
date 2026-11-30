@@ -300,6 +300,7 @@ model AdOAuthAttempt {
   verifierEncrypted String
   accountId String
   audienceId String
+  apiVersion String?
   segment String
   expectedConnectionId String?
   expectedTokenHash String?

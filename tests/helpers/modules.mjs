@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 export const root = path.resolve(import.meta.dirname, "../..");
 export async function load(relative, mocks = {}, globals = {}, { transform = source => source } = {}) {
-  const context = vm.createContext({ console: { log() {}, warn() {}, error() {} }, Request, Response, URL, URLSearchParams, Set, ...globals });
+  const context = vm.createContext({ console: { log() {}, warn() {}, error() {} }, Request, Response, Headers, URL, URLSearchParams, Set, ...globals });
   const cache = new Map();
   async function moduleFor(filename) {
     if (cache.has(filename)) return cache.get(filename);
@@ -85,4 +85,3 @@ export function fixture({ customerId = "42", used = 0, authError = false } = {})
   const request = body => new Request(`https://app.test/api/wishlist?shop=a.myshopify.com&logged_in_customer_id=${customerId || ""}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: "guest_12345678901234567890", productId: "11", variantId: "22", status: "added", ...body }) });
   return { state, mocks, request, db, tx, admin };
 }
-

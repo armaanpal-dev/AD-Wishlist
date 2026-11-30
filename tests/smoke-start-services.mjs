@@ -23,7 +23,7 @@ try {
         const head = await fetch("http://127.0.0.1:4181/auth/login", { method: "HEAD" });
         if (!head.ok) throw new Error(`Login HEAD returned ${head.status}`);
         console.log(`Production login HEAD smoke: HTTP ${head.status}`);
-        for (const provider of ["google", "pinterest"]) {
+        for (const provider of ["google", "pinterest", "meta", "tiktok"]) {
           const invalidCallback = await fetch(`http://127.0.0.1:4181/oauth/advertising/${provider}/callback?code=synthetic-log-redaction-check`);
           if (invalidCallback.status !== 400 || invalidCallback.headers.get("Referrer-Policy") !== "no-referrer") throw new Error("OAuth callback did not fail safely");
           console.log(`Production invalid ${provider} callback smoke: HTTP ${invalidCallback.status}`);
