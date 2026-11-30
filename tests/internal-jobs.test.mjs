@@ -5,6 +5,7 @@ import { load, root } from "./helpers/modules.mjs";
 test("automatic jobs require the private key, installed shop and known task before dispatch", async () => {
   const calls = []; const key = "x".repeat(40);
   const api = await load("app/routes/internal.jobs.jsx", {
+    [path.join(root, "app/utils/meta-campaign-stops.server.js")]: { runMetaCampaignStops() {} },
     [path.join(root, "app/utils/forecast-jobs.server.js")]: { runForecastJob: async shop => { calls.push([shop, "forecasts"]); return { status: "queued" }; } },
     [path.join(root, "app/db.server.js")]: { default: { adConnection: { findFirst: async () => null }, session: { findFirst: async query => { assert.equal(query.where.isOnline, false); return query.where.shop === "installed.myshopify.com" ? { id: "offline" } : null; } } } },
     [path.join(root, "app/utils/recovery.server.js")]: { runRecovery: async shop => { calls.push([shop, "recovery"]); return { sent: 0 }; } },
@@ -25,6 +26,7 @@ test("automatic jobs require the private key, installed shop and known task befo
 test("rollout rollback permits only disabled audience erasure and passes removal-only mode", async () => {
   const key = "x".repeat(40); let erasure = false, calls = 0;
   const api = await load("app/routes/internal.jobs.jsx", {
+    [path.join(root, "app/utils/meta-campaign-stops.server.js")]: { runMetaCampaignStops() {} },
     [path.join(root, "app/utils/forecast-jobs.server.js")]: { runForecastJob: () => assert.fail("Forecasts must remain stopped") },
     [path.join(root, "app/db.server.js")]: { default: {
       session: { findFirst: async () => ({ id: "offline" }) },
@@ -41,4 +43,19 @@ test("rollout rollback permits only disabled audience erasure and passes removal
   assert.equal((await send("forecasts")).status, 404);
   assert.equal((await send("audiences")).status, 404);
   erasure = true; assert.equal((await send("audiences")).status, 200); assert.equal(calls, 1);
+});
+
+test("campaign stop jobs survive uninstall and reinstallation without permitting ordinary work", async () => {
+  const key = "x".repeat(40); let pending = true, calls = 0;
+  const mocks = { [path.join(root, "app/db.server.js")]: { default: {
+    metaCampaignStop: { findFirst: async () => pending ? { id: "stop1" } : null },
+    adCampaignDraft: { findFirst: async () => null },
+    session: { findFirst: async () => assert.fail("Stop-only cleanup must not need an installed session") },
+  } }, [path.join(root, "app/utils/meta-campaign-stops.server.js")]: { runMetaCampaignStops: async shop => { assert.equal(shop, "erased.myshopify.com"); calls++; return { paused: 1 }; } } };
+  for (const [file, name] of [["recovery", "runRecovery"], ["report-schedules", "runReportSchedules"], ["retention", "applyRetention"], ["product-alerts", "runProductAlerts"], ["ad-sync", "runAudienceSync"], ["forecast-jobs", "runForecastJob"]]) mocks[path.join(root, `app/utils/${file}.server.js`)] = { [name]: () => assert.fail("Ordinary jobs are not part of stop-only dispatch") };
+  const api = await load("app/routes/internal.jobs.jsx", mocks, { process: { env: { RECOVERY_CRON_SECRET: key, APP_ROADMAP_SHOPS: "erased.myshopify.com" } } });
+  const send = auth => api.action({ request: new Request("https://app.test/internal/jobs", { method: "POST", headers: { Authorization: `Bearer ${auth}` }, body: JSON.stringify({ shop: "erased.myshopify.com", task: "campaign-stops" }) }) });
+  assert.equal((await send("wrong")).status, 401); assert.equal(calls, 0);
+  assert.equal((await send(key)).status, 200); assert.equal(calls, 1);
+  pending = false; assert.equal((await send(key)).status, 404); assert.equal(calls, 1);
 });

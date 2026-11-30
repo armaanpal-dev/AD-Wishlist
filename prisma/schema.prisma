@@ -320,12 +320,31 @@ model AdCampaignDraft {
   remote Json @default("{}")
   status String @default("draft")
   pendingStep String?
+  controlRevision Int @default(0)
+  control Json?
+  observed Json?
+  metrics Json?
   lockedUntil DateTime?
   lockToken String?
   message String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([shop, createdAt, id])
+}
+
+model MetaCampaignStop {
+  id String @id @default(cuid())
+  shop String
+  campaignId String
+  accountId String
+  apiVersion String
+  tokenEncrypted String
+  requestedAt DateTime @default(now())
+  nextAttemptAt DateTime @default(now())
+  lockedUntil DateTime?
+  confirmations Int @default(0)
+  @@unique([shop, campaignId])
+  @@index([nextAttemptAt])
 }
 
 model AdConnection {

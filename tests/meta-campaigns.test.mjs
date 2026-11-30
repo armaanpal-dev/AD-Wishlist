@@ -80,10 +80,10 @@ for (const mode of ["currency", "audience", "image", "active parent", "active ch
   const result = await f.api.publishMetaCampaignDraft(f.context, row.id, f.now(), changed);
   assert.ok(result.error); assert.notEqual(f.state.drafts[0].status, "paused"); assert.equal(f.state.calls.filter(row => row.write && row.body.status === "ACTIVE").length, 0);
 });
-test("campaign screen exposes labelled copy/budget/schedule controls only to managers and does not activate delivery", async () => {
+test("campaign screen exposes labelled copy/budget/schedule controls only to managers and distinguishes paused publication from activation", async () => {
   const f = await metaCampaignFixture(), row = await f.create();
   const html = await renderAdmin("app.ad-campaigns", { drafts: [row], canManage: true, ready: true, connection: f.state.connection });
-  assert.match(html, /id="ad-dailyBudget"/); assert.match(html, /id="ad-startAt"/); assert.match(html, /name="confirmPaused"/); assert.match(html, /does not activate delivery/);
+  assert.match(html, /id="ad-dailyBudget"/); assert.match(html, /id="ad-startAt"/); assert.match(html, /name="confirmPaused"/); assert.match(html, /Activating is a separate confirmed action/);
   const analyst = await renderAdmin("app.ad-campaigns", { drafts: [row], canManage: false, ready: true }); assert.doesNotMatch(analyst, /name="confirmPaused"|Save local ad draft/);
   assert.equal(permissionForPath("/app/ad-campaigns", "POST"), "marketing.manage"); assert.equal(canRole("support", permissionForPath("/app/ad-campaigns")), false);
   assert.throws(() => metaCampaignStep(row, "ad"));
@@ -91,10 +91,12 @@ test("campaign screen exposes labelled copy/budget/schedule controls only to man
 test("route requires paused confirmation and catches asynchronous reconciliation failures", async () => {
   const f = await metaCampaignFixture(), row = await f.create(); let calls = 0;
   const route = await load("app/routes/app.ad-campaigns.jsx", {
-    "react-router": { Form() {}, useActionData() {}, useLoaderData() {} }, "../styles/settings.css?url": { default: "settings.css" }, "../styles/analytics.css?url": { default: "analytics.css" },
+    "react-router": { Form() {}, useActionData() {}, useLoaderData() {} }, "../styles/settings.css?url": { default: "settings.css" }, "../styles/ad-campaigns.css?url": { default: "ad-campaigns.css" }, "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/db.server.js")]: { default: f.db },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => f.context } },
     [path.join(root, "app/utils/ad-oauth.server.js")]: { adOAuthReady: () => true, adOAuthConfig: () => f.config },
+    [path.join(root, "app/utils/rollout.server.js")]: { roadmapForShop: () => true },
+    [path.join(root, "app/utils/meta-campaign-controls.server.js")]: { controlMetaCampaign() {} },
     [path.join(root, "app/utils/ad-campaigns.server.js")]: { createMetaCampaignDraft() {}, publishMetaCampaignDraft: async () => { calls++; return { success: true }; }, reconcileMetaCampaignDraft: async () => { throw new Response("No matching object", { status: 409 }); } },
   }, {}, { transform: source => source.slice(0, source.indexOf("export default function")) });
   const send = values => route.action({ request: new Request("https://app.test/app/ad-campaigns", { method: "POST", body: new URLSearchParams({ id: row.id, ...values }) }) });

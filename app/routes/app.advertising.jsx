@@ -10,6 +10,8 @@ import { canRole } from "../utils/roles";
 import { validateAdConnection } from "../utils/ad-providers.server";
 import { AD_PROVIDERS, AD_PROVIDER_LABELS } from "../utils/ad-providers";
 import { credentialVaultReady, sealCredential } from "../utils/credential-vault.server";
+import { prepareMetaCampaignStops } from "../utils/meta-campaign-stop-records.server";
+import { requireNoLiveMetaCampaigns } from "../utils/ad-campaign-guard.server";
 import { SEGMENTS } from "../utils/segments";
 import { runAudienceSync } from "../utils/ad-sync.server";
 import { googleOAuthReady, pinterestOAuthReady, adOAuthReady, adOAuthConfig, adOAuthConnectionInput } from "../utils/ad-oauth.server";
@@ -37,7 +39,9 @@ export async function action({ request }) {
     await withWishlistLock(session.shop, async tx => {
       const row = await tx.adConnection.findUnique({ where: { shop_provider: { shop: session.shop, provider } } });
       if (!row) return;
+      if (provider === "meta") await requireNoLiveMetaCampaigns(tx, session.shop);
       if (await tx.adMembership.count({ where: { connectionId: row.id } })) throw new Response("Disable syncing and finish pending removals before deleting the connection", { status: 409 });
+      if (provider === "meta") await prepareMetaCampaignStops(tx, session.shop);
       await tx.adConnection.delete({ where: { id: row.id } });
     }); return { success: true };
   }
@@ -49,6 +53,7 @@ export async function action({ request }) {
   if (token && !credentialVaultReady()) return { error: "Configure server credential encryption before saving an access token." };
   await withWishlistLock(session.shop, async tx => {
     const existing = await tx.adConnection.findUnique({ where: { shop_provider: { shop: session.shop, provider } } });
+    if (provider === "meta" && existing && (token || existing.accountId !== values.accountId || existing.audienceId !== values.audienceId || existing.apiVersion !== values.apiVersion)) await requireNoLiveMetaCampaigns(tx, session.shop);
     if (existing?.eraseRequestedAt) throw new Response("Advertising erasure is pending; finish cleanup before reconnecting", { status: 409 });
     if (!existing && !token) throw new Response("Provide this provider's authorized access token", { status: 400 });
     if (existing && (existing.accountId !== values.accountId || existing.audienceId !== values.audienceId) && await tx.adMembership.count({ where: { connectionId: existing.id } })) throw new Response("Remove existing members before changing the destination", { status: 409 });

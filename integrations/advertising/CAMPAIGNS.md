@@ -2,9 +2,10 @@
 
 The first provider path is Meta paused publication at `/app/ad-campaigns`. This is
 separate from the audience membership screen and existing link-attribution reports.
-Activation, live budget changes, image upload/library selection, platform spend/
-conversion reports, optimization and campaign APIs for the other three providers
-remain roadmap work. This milestone does not declare campaign management complete.
+Separate controls now support explicit activation, pause, budget updates that leave
+the campaign paused, and cached Meta spend/conversion/ROAS reports. Image upload/
+library selection, optimization and campaign APIs for the other three providers
+remain roadmap work. Campaign management and live provider verification remain incomplete.
 
 Apply `20261130060000_meta_campaign_drafts`, regenerate Prisma Client and release
 the backend. New AdCampaignDraft rows hold public creative configuration, the
@@ -55,13 +56,53 @@ matching object stays on hold for investigation. The provider and this database
 cannot share an atomic transaction. No automatic cleanup deletes possibly reused
 remote creatives or campaigns.
 
-Shop erasure/uninstall removes local drafts through existing privacy handling.
-It does not remove objects from the merchant's Meta account. This publisher creates
-them paused; any later manual changes in Meta remain outside this app's guarantee.
+Shop erasure/uninstall captures stop-only jobs before deleting local drafts and
+connections. These jobs retain the encrypted provider credential temporarily and
+request PAUSED; they do not delete objects from the merchant's Meta account.
 No customer contact data is stored in draft configuration. Avoid putting customer
 personal data into ad copy. Credentials and provider error bodies never enter the
 UI or audit log. HTTP infrastructure must omit Authorization headers, request
 bodies and outbound proof queries from logs.
+
+## Local lifecycle and reporting change (not released)
+
+Apply `20261130070000_meta_campaign_controls` and regenerate Prisma Client before
+releasing these controls. It adds draft control revisions, pending operations,
+observed provider state, report snapshots and a separate MetaCampaignStop queue.
+
+Activation requires the marketing role, eligible paid access, enabled store rollout,
+a fresh revision and explicit spending confirmation. It rechecks account, currency,
+audience, creative, budget, schedule, targeting and the expected child objects.
+Children are enabled before the parent; the parent is enabled last. Failed or
+uncertain activation attempts a compensating parent pause, but an unverified pause
+requires operator review in Meta. The database and Meta cannot commit atomically.
+Strict targeting checks may reject fields omitted by Meta; live compatibility has
+not been established. Configured ACTIVE is distinct from actual ad delivery.
+
+Budget changes require confirmation, pause the parent first, verify both amounts,
+and leave it paused. Pause and report refresh remain available for existing drafts
+when rollout or paid access is disabled. An in-flight operation is serialized;
+use Meta directly when an immediate stop is needed. Connection replacement and
+disconnect are blocked while campaign state may be active or uncertain.
+
+Refresh makes provider reads only. Last-30-day reports preserve returned amounts,
+dates, attribution windows and action types. Missing data is unknown rather than
+zero; overlapping action types are not added. ROAS is neither profit ROI nor proof
+of causal lift. Reports can be stale and provider behavior still needs verification.
+
+The private campaign-stops task can run after uninstall or rollout rollback. It
+performs only pause operations, requires three verified pauses a minute apart,
+and removes retained credentials after success or a 48-hour deadline. At that
+deadline, an unverified stop is flagged for operator review; this does not prove
+delivery stopped. The scheduler, provider configuration and valid credentials must
+remain available. A pending stop job prevents new activation.
+
+Local checks: 682 tests passed, lint/type checking and production build passed.
+The synthetic desktop/mobile browser journey exercised reporting, budget change
+and pause, then stopped at the unchecked spending confirmation. Activation tests
+used a fake provider only. No real activation, charge, release or migration was
+performed during those checks. The user subsequently requested push and Shopify
+release; observed release results are recorded separately in WORK_LOG.md.
 
 Run `node --experimental-vm-modules tests/preview-meta-campaigns.mjs` and open
 `http://localhost:4195/app/ad-campaigns` for the synthetic merchant journey. It

@@ -6,7 +6,7 @@ export class MetaCampaignError extends Error {
 export function metaCampaignApi(config, token, transport = fetch) {
   if (!/^v\d{1,2}\.0$/.test(config?.apiVersion || "") || typeof token !== "string" || !token || /[\r\n]/.test(token)) throw new MetaCampaignError();
   return async (resource, values, write = false) => {
-    if (!/^(?:act_)?[1-9]\d{0,31}(?:\/(?:campaigns|adsets|adcreatives|ads|adimages))?$/.test(resource)) throw new MetaCampaignError();
+    if (!/^(?:act_)?[1-9]\d{0,31}(?:\/(?:campaigns|adsets|adcreatives|ads|adimages|insights))?$/.test(resource)) throw new MetaCampaignError();
     const fields = { ...values, appsecret_proof: metaAppSecretProof(config, token) };
     const params = new URLSearchParams(Object.entries(fields).map(([key, value]) => [key, typeof value === "object" ? JSON.stringify(value) : String(value)]));
     let response, result;

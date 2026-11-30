@@ -14,7 +14,17 @@ export async function authorizeAdminContext(context, request, client = db, envir
   let path;
   try { path = decodeURIComponent(url.pathname).replace(/\/+/g, "/").toLowerCase(); } catch { throw new Response("Invalid path", { status: 400 }); }
   if (!/^\/app(?:\/|$)/.test(path)) return context;
-  if (!roadmapEnabledForShop(context.session.shop, environment) && !isOriginalAdminPath(path)) throw new Response("Not found", { status: 404 });
+  if (!roadmapEnabledForShop(context.session.shop, environment) && !isOriginalAdminPath(path)) {
+    let stopOnly = false;
+    if (path.replace(/\/+$/, "") === "/app/ad-campaigns" && ["GET", "HEAD", "POST"].includes(request.method)) {
+      const exists = await client.adCampaignDraft.findFirst({ where: { shop: context.session.shop, provider: "meta" }, select: { id: true } });
+      if (exists) {
+        if (request.method !== "POST") stopOnly = true;
+        else try { const intent = (await request.clone().formData()).get("intent"); stopOnly = ["pause", "refresh"].includes(intent); } catch { /* Invalid body never permits a financial action. */ }
+      }
+    }
+    if (!stopOnly) throw new Response("Not found", { status: 404 });
+  }
   const shop = context.session.shop, staffId = staffIdentity(context);
   let configured = await client.teamMember.count({ where: { shop, role: "owner" } }) > 0;
   // Operator-controlled bootstrap; no first-visitor or form-based owner assignment.

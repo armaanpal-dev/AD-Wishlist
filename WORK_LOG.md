@@ -37,9 +37,9 @@ are separate. See the dated entries for evidence and known limitations.
 | --- | --- | --- |
 | Original wishlist core | Core fixes pushed; guest/account/share/import/mobile fault checks passed; account extension builds | Publish matching backend/theme/account extension; permitted Profile-block installation and independent physical-device verification |
 | Controlled activation | Exact-store allowlist, optional theme loader and scoped/cleanup worker implemented; default remains off | Publish, apply migrations, configure verification store and run installed-store journeys |
-| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; current overall suite has 665 passing tests | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
+| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; local Meta spend/conversion/ROAS snapshots added; current overall suite has 682 passing tests | Release migrations; verify reports and staff Flow delivery in installed store; profit ROI and causal recovery measurement remain missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
-| Retargeting | Segments and audience adapters exist; All four provider sign-ins implemented with local checks; Google/Pinterest/TikTok renewal, verified Meta expiry and initial Meta paused campaign/creative publication | Complete lifecycle/budget edits/asset selection/platform reporting, other provider campaign APIs, authorized setup and delivery/ROI verification |
+| Retargeting | Segments and audience adapters exist; four provider sign-ins, Google/Pinterest/TikTok renewal, verified Meta expiry and paused campaign publication implemented; Meta activation/pause/budget/report/stop controls completed locally; release requested | Asset selection/upload, optimization, other provider campaign APIs, authorized setup, migration/release and delivery/ROI verification |
 | AI and forecasting | Recommendations, save-demand trends, purchase model and order-based sales/subtotal/stock forecasts and resumable background history with retrospective quality checks exist | Installed-store worker/load verification, forward accuracy evaluation and campaign optimization |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification, actual payout/invoice/billing integration and custom-domain routing/TLS |
 | Release operations | Core health and reporting commits pushed | GitHub Actions account billing blocks jobs before execution; Shopify CLI account lacks the app organization membership |
@@ -124,7 +124,8 @@ separate delivery paths; see the deployment section before publishing.
 | Shopify POS and Hydrogen server access | `app/routes/app.connections.jsx`, `app/routes/api.pos-wishlist.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js` | `extensions/pos-wishlist`, `integrations/hydrogen`, shared `wishlist-actions.server.js`, signed staff/server identities | Migrate ecosystem_connections; publish POS extension, approve users, configure trusted backend and test actual stores/devices |
 | Exact Markets presentment prices | `extensions/theme-extension/assets/markets.js`, `wishlist.js`, `experience.js` | Wishlist page loads markets.js before wishlist.js; locale-aware Shopify Ajax data resolves the exact saved variant | Publish theme assets/blocks; verify exact variants across configured countries/currencies and failures |
 | Four-provider audience sign-in and access lifecycle | `app/utils/ad-oauth.server.js`, `app/utils/ad-oauth-providers.server.js`, `app/utils/ad-oauth-business.server.js`, `app/utils/ad-oauth-launch.server.js`, `app/utils/ad-oauth-launch.js`, provider OAuth routes, `app/routes/app.advertising.jsx` | Same-origin authenticated POST, browser-bound state/roles, provider-specific exchange, encrypted renewal and Meta expiry | Apply google_ad_oauth, ad_refresh_expiry and meta_oauth_version migrations; follow `integrations/advertising/README.md`; configure provider clients and upstream log redaction before live verification |
-| Meta creative, budgets and paused campaign publication | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Local draft/tracking link; leased campaign/ad-set/creative/ad creation, provider currency offsets, safe uncertainty/reconciliation, roles/plans | Apply meta_campaign_drafts migration; configure approved Meta/Page assets; publish backend and verify provider; lifecycle/other providers remain; see `integrations/advertising/CAMPAIGNS.md` |
+| Meta creative, publication, lifecycle and reports | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js`, `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js` | Explicit spending/budget confirmation, revision checks, pause-first budget updates, provider report snapshots; `app/styles/ad-campaigns.css` | Apply meta_campaign_drafts and meta_campaign_controls migrations; configure approved Meta/Page assets; release and verify provider; see `integrations/advertising/CAMPAIGNS.md` |
+| Stop Meta campaigns after rollback or uninstall | `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js`, `app/utils/ad-campaign-guard.server.js` | `app/utils/privacy.server.js`, `app/utils/access.server.js`, `app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs` | Verify stop-only worker, credential expiry/operator review and connection-change restrictions; no live stop was performed |
 | Request log privacy | `scripts/private-request-logs.mjs`, `scripts/start-services.mjs`, package start command | Morgan URL token omits all query strings; routes/status/timing remain logged | Backend release; built smoke verifies actual callback logs omit synthetic code; upstream logging requires operator configuration |
 | Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
 | Branded public sharing and custom domains | `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `app/utils/branding.server.js` | BrandPortal, DNS ownership proof, signed share-origin response, hosting guide | Apply branding_agency migration; configure actual CNAME/TXT and HTTPS routing; verify public/private/expired-host behavior |
@@ -407,6 +408,9 @@ the uninstall handler deletes the store's saved app records.
 | `extensions/theme-extension/assets/markets.js` | Shared exact localized-variant pricing, presentment currency, bounded fetches and unavailable-state formatting |
 | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js` | Local creative/budget/schedule drafts, paused Meta publication state machine and verified uncertain-object attachment |
 | `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Currency offsets, input validation, linked paused payloads, fixed-host token/proof transport and account/audience/image verification |
+| `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
+| `app/utils/ad-campaign-guard.server.js`, `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js` | Connection protection, encrypted stop-job capture and bounded stop-only cleanup after uninstall/rollback |
+| `prisma/migrations/20261130070000_meta_campaign_controls/migration.sql`, `tests/meta-campaign-controls.test.mjs` | Lifecycle/report metadata, stop queue and synthetic control/cleanup/security regression tests |
 | `prisma/migrations/20261130060000_meta_campaign_drafts/migration.sql` | Shop-scoped local ad publication configuration, remote IDs, pending step and lease metadata |
 | `tests/meta-campaigns.test.mjs`, `tests/helpers/meta-campaign-fixture.mjs`, `tests/preview-meta-campaigns.mjs`, `integrations/advertising/CAMPAIGNS.md` | Synthetic provider/state-machine/role/route/UI tests, native browser fixture and operator/remaining-work notes |
 | `app/utils/ad-providers.js`, `app/utils/ad-providers.server.js` | Client-safe provider names and fixed-host hashed-email audience transports for Meta, Google Data Manager, TikTok and Pinterest |
@@ -5087,3 +5091,73 @@ account payments/spending limit. Push-history run 46400186083 also failed. No
 campaign migration, backend release, live Meta publication or charge is established
 by this push. Full roadmap work continues with lifecycle controls, platform reports
 and the remaining providers/integrations; existing release blockers remain.
+
+## 2026-11-30: local Meta lifecycle, reporting and stop controls; work paused
+
+Problem: paused publication had no separate activation, budget management or
+provider reports, and uninstall/rollout rollback needed a stop path that survives
+local connection removal. This change completes that local milestone. The user
+requested stopping after this change and no push; it remains uncommitted/unpushed.
+
+Admin frontend: explicit confirmation and revision checks protect activation and
+budget changes. Budget changes pause first and leave the campaign paused. Reports
+show provider snapshots and their dates; unknown results are not reported as zero.
+Pause/refresh remain available for existing campaigns with rollout disabled.
+Forms wrap on mobile. Storefront and customer-account extension: no direct changes.
+
+Backend: activation verifies owned objects, targeting, creative, schedule, currency
+and budgets before enabling children and finally the parent. Failure attempts a
+compensating pause; uncertain outcomes require Meta review. Connection changes are
+restricted while campaigns may be active. Report refresh uses provider reads only.
+Stop-only cleanup captures an encrypted credential before uninstall erases local
+drafts/connections, also handles rollout rollback, and requires three verified
+pauses. It never activates. After 48 hours it discards cleanup credentials and
+flags unverified stops for operator review. It requires a working configured
+scheduler/provider; it cannot guarantee a stop during provider failure.
+
+Database: new draft control revision/operation/observed/report fields and the
+MetaCampaignStop queue require migration 20261130070000_meta_campaign_controls.
+Prisma Client generation passed locally; migration was not applied to production.
+External services: only synthetic Meta transport was exercised. No real campaign
+activation, payment confirmation, message, credential setup or provider deployment
+was performed. ROAS is not profit ROI or evidence of causal lift. Strict provider
+field checks, delivery behavior and installed-store compatibility remain unverified.
+
+Exact affected files:
+- Admin/routes: app/routes/app.ad-campaigns.jsx; app/routes/app.advertising.jsx;
+  app/routes/internal.jobs.jsx; app/styles/ad-campaigns.css.
+- Backend: app/utils/access.server.js; app/utils/ad-campaigns.server.js;
+  app/utils/meta-campaign-api.server.js; app/utils/privacy.server.js;
+  app/utils/ad-campaign-guard.server.js; app/utils/meta-campaign-controls.server.js;
+  app/utils/meta-campaign-metrics.js; app/utils/meta-campaign-stop-records.server.js;
+  app/utils/meta-campaign-stops.server.js; scripts/scheduled-jobs.mjs.
+- Database: prisma/schema.prisma;
+  prisma/migrations/20261130070000_meta_campaign_controls/migration.sql.
+- Checks/fixtures: tests/meta-campaign-controls.test.mjs;
+  tests/forecast-scheduler.test.mjs; tests/helpers/meta-campaign-fixture.mjs;
+  tests/helpers/render-admin.mjs; tests/internal-jobs.test.mjs;
+  tests/meta-campaigns.test.mjs; tests/preview-meta-campaigns.mjs;
+  tests/review-fixes.test.mjs.
+- Documentation: WORK_LOG.md; integrations/advertising/CAMPAIGNS.md.
+
+Checks observed: full suite passed 682 tests with zero failures; lint, typecheck
+and production build passed. Synthetic desktop browser journey exercised report
+refresh, budget update and pause; unchecked spending confirmation blocked activation
+and the provider fixture recorded zero activation writes. Activation unit tests
+use fake transport only. At 390px the document remained 390px wide and control
+buttons were readable. These checks do not establish that every bug is fixed.
+The synthetic preview server was stopped. Release/migration/live verification
+remain pending; existing GitHub billing and Shopify organization-access blockers
+were not rechecked or changed in this milestone. No commit, push or deployment was
+performed for this change. Broader roadmap work is paused at the user's request.
+
+## 2026-11-30: requested push and new Shopify app version
+
+The user subsequently authorized committing/pushing this change and deploying a
+new Shopify version. This replaces the earlier no-push instruction for this
+milestone only. Broader feature implementation remains paused. The affected file
+list and 682-test/local build evidence are recorded in the preceding entry;
+pre-push diff whitespace validation passed. No application behavior was changed
+since those checks. Shopify app deployment publishes configuration/extensions;
+the separate main-branch Actions workflow deploys the backend and its migrations.
+Push, release and installed-store results will be recorded after observation.

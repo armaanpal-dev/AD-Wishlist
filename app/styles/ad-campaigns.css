@@ -1,0 +1,20 @@
+.ad-campaign-manager {
+  overflow-wrap: anywhere;
+}
+
+.ad-campaign-manager form {
+  margin-block: 16px;
+}
+
+.ad-campaign-manager button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ad-campaign-manager .ad-control-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

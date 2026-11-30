@@ -1,4 +1,5 @@
 import db from "../db.server";
+import { prepareMetaCampaignStops } from "./meta-campaign-stop-records.server";
 import { prepareAdErasure } from "./ad-erasure.server";
 
 export async function redactCustomer(shop, customerId, requestedOrders = []) {
@@ -38,6 +39,7 @@ export async function redactShop(shop) {
   return db.$transaction(async tx => {
     await tx.adOAuthAttempt.deleteMany({ where: { shop } });
     await tx.forecastJob.deleteMany({ where: { shop } });
+    await prepareMetaCampaignStops(tx, shop);
     await tx.adCampaignDraft.deleteMany({ where: { shop } });
     await prepareAdErasure(tx, shop);
     await tx.guestEmailProof.deleteMany({ where: { shop } });

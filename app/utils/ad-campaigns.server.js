@@ -1,6 +1,7 @@
 import { randomUUID, randomBytes } from "node:crypto";
 import db from "../db.server";
 import { withWishlistLock } from "./wishlist-store.server";
+import { roadmapForShop } from "./rollout.server";
 import { canRole } from "./roles";
 import { requireIntegrationAccess } from "./planLimit.server";
 import { adOAuthConfig, adAccessToken } from "./ad-oauth.server";
@@ -14,6 +15,7 @@ function connectionReady(connection, config) {
 }
 export async function createMetaCampaignDraft(context, form, now = new Date()) {
   manager(context);
+  if (!roadmapForShop(context.session.shop)) throw new Response("Campaigns are disabled for this store.", { status: 404 });
   const shop = context.session.shop, config = validateMetaCampaign(form, now), operator = adOAuthConfig("meta");
   await requireIntegrationAccess(shop);
   return withWishlistLock(shop, async tx => {
@@ -55,6 +57,7 @@ async function savePublication(row, values) {
 export async function publishMetaCampaignDraft(context, id, now = new Date(), transport) {
   manager(context);
   const shop = context.session.shop;
+  if (!roadmapForShop(shop)) throw new Response("Campaigns are disabled for this store.", { status: 404 });
   await requireIntegrationAccess(shop);
   let row = await claimDraft(shop, id, now);
   try {
