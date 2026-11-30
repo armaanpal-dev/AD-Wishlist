@@ -37,9 +37,9 @@ are separate. See the dated entries for evidence and known limitations.
 | --- | --- | --- |
 | Original wishlist core | Core fixes pushed; guest/account/share/import/mobile fault checks passed; account extension builds | Publish matching backend/theme/account extension; permitted Profile-block installation and independent physical-device verification |
 | Controlled activation | Exact-store allowlist, optional theme loader and scoped/cleanup worker implemented; default remains off | Publish, apply migrations, configure verification store and run installed-store journeys |
-| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; current overall suite has 550 passing tests | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
+| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; current overall suite has 570 passing tests | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
-| Retargeting | Segments and audience adapters exist; Google Data Manager OAuth and access renewal added and locally tested | Other provider OAuth, creative/campaign/budget management, authorized operator setup and platform delivery/ROI verification |
+| Retargeting | Segments and audience adapters exist; Google Data Manager and Pinterest OAuth/renewal added and locally tested | Meta/TikTok OAuth, creative/campaign/budget management, authorized operator setup and platform delivery/ROI verification |
 | AI and forecasting | Recommendations, demand trends and quality-gated purchase model exist | Evaluated sales/inventory forecasting, predicted revenue potential and campaign optimization; sufficient real history for evaluation |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification, actual payout/invoice/billing integration and custom-domain routing/TLS |
 | Release operations | Core health and reporting commits pushed | GitHub Actions account billing blocks jobs before execution; Shopify CLI account lacks the app organization membership |
@@ -122,7 +122,7 @@ separate delivery paths; see the deployment section before publishing.
 | SMS/push product price and stock alerts | `app/utils/product-alerts.server.js`, `app/routes/webhooks.products_update.jsx`, `app/utils/notification-copy.js` | ProductAlertJob, existing alert preferences, shared dispatch caps, internal alerts task and scheduler | Migrate product_channel_alerts; release worker/backend; test signed source ordering and current product/consent suppression |
 | Shopify POS and Hydrogen server access | `app/routes/app.connections.jsx`, `app/routes/api.pos-wishlist.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js` | `extensions/pos-wishlist`, `integrations/hydrogen`, shared `wishlist-actions.server.js`, signed staff/server identities | Migrate ecosystem_connections; publish POS extension, approve users, configure trusted backend and test actual stores/devices |
 | Exact Markets presentment prices | `extensions/theme-extension/assets/markets.js`, `wishlist.js`, `experience.js` | Wishlist page loads markets.js before wishlist.js; locale-aware Shopify Ajax data resolves the exact saved variant | Publish theme assets/blocks; verify exact variants across configured countries/currencies and failures |
-| Google audience sign-in and automatic access renewal | `app/utils/ad-oauth.server.js`, `app/routes/oauth.advertising.google.*.jsx`, `app/routes/app.advertising.jsx` | AdOAuthAttempt, encrypted refresh metadata on AdConnection, role/rollout checks, single-use browser-bound PKCE | Apply google_ad_oauth migration; follow `integrations/advertising/README.md`; configure Google web client and proxy log redaction before live verification |
+| Google/Pinterest audience sign-in and automatic access renewal | `app/utils/ad-oauth.server.js`, `app/utils/ad-oauth-providers.server.js`, provider OAuth routes, `app/routes/app.advertising.jsx` | Shared browser-bound state/roles, Google PKCE, Pinterest Basic exchange/continuous rotation, encrypted refresh deadlines | Apply google_ad_oauth and ad_refresh_expiry migrations; follow `integrations/advertising/README.md`; configure provider clients and upstream log redaction before live verification |
 | Request log privacy | `scripts/private-request-logs.mjs`, `scripts/start-services.mjs`, package start command | Morgan URL token omits all query strings; routes/status/timing remain logged | Backend release; built smoke verifies actual callback logs omit synthetic code; upstream logging requires operator configuration |
 | Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
 | Branded public sharing and custom domains | `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `app/utils/branding.server.js` | BrandPortal, DNS ownership proof, signed share-origin response, hosting guide | Apply branding_agency migration; configure actual CNAME/TXT and HTTPS routing; verify public/private/expired-host behavior |
@@ -403,7 +403,11 @@ the uninstall handler deletes the store's saved app records.
 | `app/routes/api.pos-wishlist.jsx`, `extensions/pos-wishlist/` | Verified POS token/approved authenticated-user access, bounded customer wishlist read and native cart addition with same-customer check |
 | `extensions/theme-extension/assets/markets.js` | Shared exact localized-variant pricing, presentment currency, bounded fetches and unavailable-state formatting |
 | `app/utils/ad-providers.js`, `app/utils/ad-providers.server.js` | Client-safe provider names and fixed-host hashed-email audience transports for Meta, Google Data Manager, TikTok and Pinterest |
-| `app/utils/ad-oauth.server.js`, `app/routes/oauth.advertising.google.start.jsx`, `app/routes/oauth.advertising.google.callback.jsx` | Google Data Manager OAuth state/PKCE, top-level Shopify authorization, safe callback, encrypted credentials and compare-and-swap renewal |
+| `app/utils/ad-oauth.server.js` | Shared state/cookie/role lifecycle and encrypted compare-and-swap renewal, provider-specific Google/Pinterest entry wrappers |
+| `app/utils/ad-oauth-providers.server.js` | Fixed provider endpoints, client auth/scopes and validated access/refresh lifetimes |
+| `app/routes/oauth.advertising.google.start.jsx`, `app/routes/oauth.advertising.google.callback.jsx`, `app/routes/oauth.advertising.pinterest.start.jsx`, `app/routes/oauth.advertising.pinterest.callback.jsx` | Fresh top-level Shopify entry and provider-specific callback/cookie cleanup |
+| `app/utils/oauth-response.server.js` | Shared escaped, CSP-protected OAuth failure page and return link |
+| `prisma/migrations/20261130030000_ad_refresh_expiry/migration.sql`, `tests/pinterest-oauth.test.mjs` | Nullable refresh deadline and Pinterest rotation, expiry, isolation, callback and failure tests |
 | `scripts/private-request-logs.mjs`, `tests/private-request-logs.test.mjs` | Query-free production request logs and logger contract checks |
 | `prisma/migrations/20261130020000_google_ad_oauth/migration.sql` | OAuth attempts and nullable refresh metadata; existing connections default to manual tokens |
 | `tests/ad-oauth.test.mjs`, `tests/helpers/oauth-fixture.mjs`, `tests/preview-ad-oauth.mjs` | Synthetic authorization/renewal/role/race tests and two-origin browser fixture; never connects to real providers |
@@ -4036,3 +4040,74 @@ failed. No new backend deployment, extension release, live OAuth grant, audience
 processing or installed-store verification has been observed for this work.
 Other provider OAuth, real ad campaign management/budgets, platform ROI,
 forecasting and enterprise billing remain in the active roadmap.
+
+
+## 2026-11-30: Pinterest OAuth and continuous token renewal
+
+Problem: Pinterest still required manually copied access tokens and its longer
+access/refresh lifetimes did not fit Google's original exchange. Added Pinterest
+sign-in using its documented confidential-client endpoint and continuous token
+rotation, while preserving the existing Google flow and manual connections.
+
+Admin frontend: owners/admins get a configured-provider Connect with Pinterest
+button and full-window consent link. New connections remain paused. Existing
+terms, plan, role and customer advertising consent checks remain necessary.
+Reconnect keeps the destination and current segment/sync settings; manual token
+replacement clears all OAuth metadata, including the new refresh deadline.
+Meta and TikTok sign-in are still pending. No customer contact information is
+added to connection loaders or markup.
+
+Backend: provider endpoint, client authentication, required scopes and lifetime
+validation now belong to `ad-oauth-providers.server.js`; shared state/cookie/role
+logic remains in `ad-oauth.server.js`. Google retains PKCE and form credentials.
+Pinterest uses HTTP Basic server credentials, advertising read/write scopes and
+its documented continuous-refresh exchange. Its callback and __Host cookie are
+separate from Google's; a valid state cannot be consumed through another provider.
+Returned refresh tokens and their actual expiry are encrypted/stored under a
+short lease with compare-and-swap protection. The earlier of absolute/relative
+expiry wins; missing/expired Pinterest renewal metadata requires reconnection.
+Near-expiry continuous grants renew within three days even if access is fresh.
+Provider failures cannot extend a deadline. A crash between external rotation and
+local persistence can require reconnection; no distributed atomicity is claimed.
+Shared callback error markup keeps escaping, no-referrer and restrictive CSP.
+
+Database: new nullable AdConnection.refreshTokenExpiresAt in additive migration
+`20261130030000_ad_refresh_expiry`. Existing Google/manual rows remain valid with
+null; new Pinterest grants require a known deadline. Apply migrations/regenerate
+Prisma before backend release. Storefront and customer-account extension: no
+behavior changes. External services: no live provider authorization, credentials,
+audience change, campaign, marketing subscription, email, payment or charge.
+Pinterest app approval, configured callback/client credentials and an authorized
+test advertiser/list remain required for live verification.
+
+Exact affected files: `app/utils/ad-oauth-providers.server.js`,
+`app/utils/ad-oauth.server.js`, `app/utils/oauth-response.server.js`,
+`app/routes/app.advertising.jsx`,
+`app/routes/oauth.advertising.google.callback.jsx`,
+`app/routes/oauth.advertising.pinterest.start.jsx`,
+`app/routes/oauth.advertising.pinterest.callback.jsx`, `prisma/schema.prisma`,
+`prisma/migrations/20261130030000_ad_refresh_expiry/migration.sql`,
+`tests/pinterest-oauth.test.mjs`, `tests/admin-markup.test.mjs`,
+`tests/helpers/oauth-fixture.mjs`, `tests/preview-ad-oauth.mjs`,
+`tests/smoke-start-services.mjs`, `integrations/advertising/README.md`,
+and `WORK_LOG.md`.
+
+Checks: full suite passed 570 tests, including existing Google/consent behavior,
+provider isolation, rotation concurrency and the full PostgreSQL migration chain.
+Prisma generation, lint, typecheck and production build passed. The actual built
+server returned login GET/HEAD 200 and invalid Google/Pinterest callback 400;
+its logs omitted both synthetic query codes. As before, synthetic database
+credentials trigger the expected SDK session-table warning, so this is not a
+production database health check. Browser fixture navigation across localhost and
+127.0.0.1 completed Pinterest consent and returned one paused OAuth connection.
+Cancelling reconnection showed a return link and preserved that connection with
+zero pending attempts. Reading fixture state directly from the failure page was
+blocked by its intended CSP; state was checked after using its normal return link.
+This did not require weakening the policy. These are synthetic Shopify/provider
+responses, not actual provider approval or installed-store delivery verification.
+
+Prior Google OAuth commit `fb65e54` was observed pushed to main. Its deployment run
+[46379052235](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46379052235)
+failed with zero job steps; check annotation 141713464749 again reports GitHub
+account payment/spending-limit failure. No new backend deployment, extension
+release or real OAuth connection has been verified. Full roadmap work continues.

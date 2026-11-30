@@ -18,6 +18,17 @@ test("Google connection uses a native named submit button and a top-level consen
   assert.doesNotMatch(analyst, /name="connectGoogle"|name="token"/);
 });
 
+test("Pinterest connection exposes a native button only to credential managers and labels its consent link", async () => {
+  const data = { connections: [], canConnect: true, canManage: true, vaultReady: true, pinterestOAuthReady: true };
+  const html = await renderRoute("app.advertising", data, { oauthProvider: "pinterest", oauthStartUrl: "/oauth/advertising/pinterest/start?shop=fixture.myshopify.com" });
+  assert.match(html, /<button[^>]*name="connectPinterest"[^>]*value="on"[^>]*>Connect with Pinterest<\/button>/);
+  assert.match(html, /Continue to Pinterest/);
+  const disabled = await renderRoute("app.advertising", { ...data, pinterestOAuthReady: false });
+  assert.match(disabled, /name="connectPinterest"[^>]*disabled/);
+  const analyst = await renderRoute("app.advertising", { ...data, canConnect: false });
+  assert.doesNotMatch(analyst, /name="connectPinterest"/);
+});
+
 test("cohort reports explain pending observations, retention and incomplete source data", async () => {
   const report = { ...summarizeReports([], [], 30), days: 30, asOf: "2026-11-30T12:00:00.000Z", cohorts: summarizeCohorts([], { from: "2026-11-01", to: "2026-11-30" }) };
   const html = await renderRoute("app.reports", report);

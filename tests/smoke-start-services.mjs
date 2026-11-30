@@ -23,11 +23,13 @@ try {
         const head = await fetch("http://127.0.0.1:4181/auth/login", { method: "HEAD" });
         if (!head.ok) throw new Error(`Login HEAD returned ${head.status}`);
         console.log(`Production login HEAD smoke: HTTP ${head.status}`);
-        const invalidCallback = await fetch("http://127.0.0.1:4181/oauth/advertising/google/callback?code=synthetic-log-redaction-check");
-        if (invalidCallback.status !== 400 || invalidCallback.headers.get("Referrer-Policy") !== "no-referrer") throw new Error("OAuth callback did not fail safely");
-        console.log(`Production invalid OAuth callback smoke: HTTP ${invalidCallback.status}`);
-        await new Promise(resolve => setTimeout(resolve, 50));
-        if (serverOutput.includes("synthetic-log-redaction-check") || !serverOutput.includes("GET /oauth/advertising/google/callback 400")) throw new Error("Production request logs did not redact the OAuth query");
+        for (const provider of ["google", "pinterest"]) {
+          const invalidCallback = await fetch(`http://127.0.0.1:4181/oauth/advertising/${provider}/callback?code=synthetic-log-redaction-check`);
+          if (invalidCallback.status !== 400 || invalidCallback.headers.get("Referrer-Policy") !== "no-referrer") throw new Error("OAuth callback did not fail safely");
+          console.log(`Production invalid ${provider} callback smoke: HTTP ${invalidCallback.status}`);
+          await new Promise(resolve => setTimeout(resolve, 50));
+          if (serverOutput.includes("synthetic-log-redaction-check") || !serverOutput.includes(`GET /oauth/advertising/${provider}/callback 400`)) throw new Error("Production request logs did not redact the OAuth query");
+        }
         ready = true; break;
       }
     } catch { /* The spawned server may still be starting. */ }

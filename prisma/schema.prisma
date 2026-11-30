@@ -278,6 +278,7 @@ model AdConnection {
   authMode String @default("manual")
   refreshTokenEncrypted String?
   tokenExpiresAt DateTime?
+  refreshTokenExpiresAt DateTime?
   refreshLockedUntil DateTime?
   enabled Boolean @default(false)
   lockedUntil DateTime?
