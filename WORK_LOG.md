@@ -4326,3 +4326,13 @@ Primary review sources:
 [January migration notes](https://shopify.dev/changelog/release-notes/2026-01),
 [April migration notes](https://shopify.dev/changelog/release-notes/2026-04), and
 [recovery discount input](https://shopify.dev/docs/api/admin-graphql/2026-04/input-objects/DiscountCodeBasicInput).
+
+
+Observed after the API milestone: commit d5ba17b2c39cec91942fbefd2178ec6853d7b223
+was pushed to origin/main. Deployment
+[46395145936](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46395145936)
+failed with zero job steps. Check 141767146042 explicitly reports GitHub failed
+payments/spending limit. Push-history run 46395145961 also failed. Neither this
+API change nor the forecast feature has been verified deployed or live. The full
+roadmap remains active; next implementation includes background forecasting and
+campaign/creative/budget management before configured platform verification.
