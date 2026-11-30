@@ -12,7 +12,7 @@ import { launchAdvertisingOAuth } from "../app/utils/ad-oauth-launch.js";
 test("installed Shopify SDK authenticates the POST handoff without embedded URL parameters", async () => {
   const shop = "fixture.myshopify.com", secret = "synthetic-sdk-secret", apiKey = "synthetic-sdk-key";
   const session = new Session({ id: `offline_${shop}`, shop, state: "synthetic", isOnline: false, accessToken: "synthetic-offline", scope: "read_products" });
-  const app = shopifyApp({ apiKey, apiSecretKey: secret, apiVersion: ApiVersion.October25, appUrl: "https://app.test", scopes: ["read_products"], distribution: AppDistribution.AppStore, sessionStorage: { loadSession: async id => id === session.id ? session : undefined, storeSession: async () => true, deleteSession: async () => true, deleteSessions: async () => true, findSessionsByShop: async () => [session] }, logger: { level: 0 } });
+  const app = shopifyApp({ apiKey, apiSecretKey: secret, apiVersion: ApiVersion.April26, appUrl: "https://app.test", scopes: ["read_products"], distribution: AppDistribution.AppStore, sessionStorage: { loadSession: async id => id === session.id ? session : undefined, storeSession: async () => true, deleteSession: async () => true, deleteSessions: async () => true, findSessionsByShop: async () => [session] }, logger: { level: 0 } });
   const now = Math.floor(Date.now() / 1000);
   const encoded = value => Buffer.from(JSON.stringify(value)).toString("base64url");
   const unsigned = `${encoded({ alg: "HS256", typ: "JWT" })}.${encoded({ aud: apiKey, iss: `https://${shop}/admin`, dest: `https://${shop}`, sub: "42", exp: now + 60, nbf: now - 5, iat: now, sid: "synthetic-session" })}`;

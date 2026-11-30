@@ -196,7 +196,7 @@ separate delivery paths; see the deployment section before publishing.
 | Add/rename/remove a database field or table | `prisma/schema.prisma` | Create a **new** migration; update every reader/writer and affected UI | Migration + backend release; back up first and test against staging data |
 | Connect to a different database | Runtime `DATABASE_URL` and `app/db.server.js` | Deployment environment, not a hardcoded password in source | Environment/deployment change; verify intended database before migrating |
 | App permissions, proxy mapping, webhook subscriptions | `shopify.app.toml` | Separate staging TOML, backend handlers, server configuration | `shopify app deploy`; reauthorize when Shopify asks |
-| Which API version the server uses | `app/shopify.server.js`, `.graphqlrc.js` | TOML webhook version, queries/mutations, customer-account extension's own version | Backend/config/extension releases as applicable; verify against each API |
+| Which API version the server uses | `app/shopify.server.js`, `.graphqlrc.js`, `scripts/check-admin-schema.mjs` | TOML webhook version, queries/mutations, customer-account extension's own version | Backend/config/extension releases as applicable; verify against each API |
 | Build/runtime, deployment, or startup failures | `Dockerfile`, `package.json`, `.github/workflows/docker-image.yml` | Dependency lockfile, Prisma migration output, EC2 startup logs | CI + Docker build + HTTP startup + installed-store verification |
 | Server log volume | `app/shopify.server.js`, runtime request logger, repeated handlers | Docker logging settings in deployment workflow / server configuration | Measure first; changing JS logging alone does not set disk rotation limits |
 
@@ -359,7 +359,8 @@ the uninstall handler deletes the store's saved app records.
 | `tsconfig.json` | Root typecheck configuration |
 | `.eslintrc.cjs`, `.eslintignore` | Code-quality rules and generated-file exclusions |
 | `.editorconfig`, `.prettierignore` | Editor/formatting conventions and exclusions |
-| `.graphqlrc.js` | GraphQL editor/code-generation project setup and API version |
+| `.graphqlrc.js` | GraphQL editor/code-generation project setup and supported 2026-04 Admin API pin |
+| `scripts/check-admin-schema.mjs` | Read-only public Shopify schema compatibility check for static app queries; reports dynamic queries and does not verify values/permissions |
 | `.gitignore` | Files Git should not commit, including environment files and generated reports |
 | `.npmrc` | Package-manager installation behavior |
 | `.mcp.json` | Development-tool connection configuration; review before sharing; not app business logic |
@@ -4265,3 +4266,63 @@ still needs a supported-version review; newer Shopify documentation/schema is no
 proof of compatibility with an out-of-support pin. Background ingestion, forward
 forecast evaluation, campaign optimization and other roadmap items remain active.
 GitHub billing and Shopify organization membership still prevent release work.
+
+
+Observed after the forecast milestone: commit
+1bce99ec721670201d65dc826ee94c614939322f was pushed to origin/main. Deployment
+[46392378134](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46392378134)
+failed before any job steps. Check 141757765037 explicitly reports failed GitHub
+account payments or spending limit. Push-history run 46392378414 also failed.
+No forecast backend release or installed-store verification was observed.
+
+## 2026-11-30: move Admin API requests off the unsupported 2025-10 pin
+
+Problem: the server and GraphQL code-generation configuration still selected
+October 2025. Shopify's official versioning schedule marks 2025-10 unsupported as
+of this date; inaccessible-version requests fall forward, making the effective
+contract different from the pin. The installed SDK exposes April26, so both
+configurations now explicitly select supported 2026-04. No dependency upgrade was
+needed. The synthetic SDK authentication check now exercises the same version.
+
+Backend/external service: Admin API requests from authenticated/unauthenticated
+clients and the exported server API version now select 2026-04. Reviewed official
+2026-01/2026-04 migration notes and the app's operations: this app does not invoke
+the changed inventory/refund writes, removed Shop.draftOrders, subscription billing
+attempts, legacy fulfillment service SKU controls or ShopifyQL returns fields.
+Recovery discount context remains supported. The JSON-metafield limit change does
+not apply to the existing single-line wishlist variant_ids write. No permissions,
+customer subscriptions, billing amounts or charge approvals are changed.
+Admin frontend, storefront and account extension have no intended visual change.
+Their Shopify reads use the matching backend after release. Webhook and extension
+API versions are separate configuration; this patch does not republish them.
+Database: no migration or data conversion.
+
+New read-only scripts/check-admin-schema.mjs fetches only Shopify's public versioned
+introspection endpoint, never a shop or credentials. It parses JS/JSX static query
+literals and validates them against that schema. Observed result for 2026-04:
+30 static documents checked, zero failures, one dynamic RecoveryCustomer document
+requires runtime verification. Input variable values, permissions, API costs and
+live behavior are outside this check. The dynamic query has email-consent and
+SMS-consent branches already covered by the recovery tests, but those use fixtures.
+
+Exact files: app/shopify.server.js; .graphqlrc.js;
+scripts/check-admin-schema.mjs; tests/ad-oauth-launch.test.mjs; WORK_LOG.md.
+Relevant guide/file map updated. Network escalation was needed after the sandbox
+blocked the public schema request; the same command then completed successfully.
+
+
+Checks for the API pin: full suite passed 632 tests. Lint initially found an inner
+function declaration in the new checker; changed it to a scoped function expression
+and reran lint successfully. Typecheck, production build and built-server smoke
+passed. Login GET/HEAD returned 200 and all four invalid provider callbacks returned
+400 with redacted queries. Synthetic database credentials again triggered the
+expected SDK session-table warning; production database health is not established.
+No API call was sent to an installed shop during schema checking, and no charge
+was approved. No migration/configuration secret is required; backend release and
+installed-store read/billing-before-confirmation journeys remain necessary.
+
+Primary review sources:
+[version schedule](https://shopify.dev/docs/api/usage/versioning),
+[January migration notes](https://shopify.dev/changelog/release-notes/2026-01),
+[April migration notes](https://shopify.dev/changelog/release-notes/2026-04), and
+[recovery discount input](https://shopify.dev/docs/api/admin-graphql/2026-04/input-objects/DiscountCodeBasicInput).
