@@ -879,6 +879,53 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:d68e0bf59ef24687a5a7373a3b1b23352da564ca -->
+### Push d68e0bf: recorded 2026-11-30T12:19:33.904Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/d68e0bf59ef24687a5a7373a3b1b23352da564ca).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/378deb659f784ae9e15d38bb25b79403f5be24c5...d68e0bf59ef24687a5a7373a3b1b23352da564ca).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [d68e0bf](https://github.com/https-webvory-com/wishlist-growth-1/commit/d68e0bf59ef24687a5a7373a3b1b23352da564ca) Add Meta and TikTok OAuth and authenticate provider launch via POST
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.advertising.jsx](<app/routes/app.advertising.jsx>).
+- Changed: [app/routes/oauth.advertising.google.start.jsx](<app/routes/oauth.advertising.google.start.jsx>).
+- Added: [app/routes/oauth.advertising.meta.callback.jsx](<app/routes/oauth.advertising.meta.callback.jsx>).
+- Added: [app/routes/oauth.advertising.meta.start.jsx](<app/routes/oauth.advertising.meta.start.jsx>).
+- Changed: [app/routes/oauth.advertising.pinterest.start.jsx](<app/routes/oauth.advertising.pinterest.start.jsx>).
+- Added: [app/routes/oauth.advertising.tiktok.callback.jsx](<app/routes/oauth.advertising.tiktok.callback.jsx>).
+- Added: [app/routes/oauth.advertising.tiktok.start.jsx](<app/routes/oauth.advertising.tiktok.start.jsx>).
+- Added: [app/utils/ad-oauth-business.server.js](<app/utils/ad-oauth-business.server.js>).
+- Added: [app/utils/ad-oauth-launch.js](<app/utils/ad-oauth-launch.js>).
+- Added: [app/utils/ad-oauth-launch.server.js](<app/utils/ad-oauth-launch.server.js>).
+- Changed: [app/utils/ad-oauth-providers.server.js](<app/utils/ad-oauth-providers.server.js>).
+- Changed: [app/utils/ad-oauth.server.js](<app/utils/ad-oauth.server.js>).
+- Changed: [app/utils/ad-providers.js](<app/utils/ad-providers.js>).
+- Changed: [app/utils/ad-providers.server.js](<app/utils/ad-providers.server.js>).
+- Changed: [integrations/advertising/README.md](<integrations/advertising/README.md>).
+- Added: [prisma/migrations/20261130040000\_meta\_oauth\_version/migration.sql](<prisma/migrations/20261130040000_meta_oauth_version/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Added: [tests/ad-oauth-launch.test.mjs](<tests/ad-oauth-launch.test.mjs>).
+- Changed: [tests/ad-oauth.test.mjs](<tests/ad-oauth.test.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Added: [tests/business-ad-oauth.test.mjs](<tests/business-ad-oauth.test.mjs>).
+- Changed: [tests/helpers/modules.mjs](<tests/helpers/modules.mjs>).
+- Changed: [tests/helpers/oauth-fixture.mjs](<tests/helpers/oauth-fixture.mjs>).
+- Changed: [tests/pinterest-oauth.test.mjs](<tests/pinterest-oauth.test.mjs>).
+- Changed: [tests/preview-ad-oauth.mjs](<tests/preview-ad-oauth.mjs>).
+- Changed: [tests/smoke-start-services.mjs](<tests/smoke-start-services.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:378deb659f784ae9e15d38bb25b79403f5be24c5 -->
 ### Push 378deb6: recorded 2026-11-30T12:04:28.239Z
 
