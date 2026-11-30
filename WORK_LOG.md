@@ -3728,3 +3728,14 @@ No billing setting was changed. No new deployment or extension release has yet
 been observed. Complete the permitted Profile-block setup and publish backend
 and extensions before marking this core release verified live. Notifications and
 newer roadmap features are outside this original-wishlist scope.
+
+Observed delivery follow-up: core commit
+`78cfc3e9e858999fda1fc72fbf0dca75eb05a4c4` was pushed to main. Local HEAD and
+origin/main matched afterward; only the unrelated untracked `.claude/` directory
+remained. [Deployment run 46367936652](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46367936652)
+and [push-history run 46367936670](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46367936670)
+failed before deployment. The deployment check again reported that the job was
+not started because recent account payments failed or the spending limit needs
+to be increased. No new backend deployment, Shopify extension release or installed
+Profile block verification was observed. The core code and local checks are
+complete; operational release and permitted-store verification remain outstanding.
