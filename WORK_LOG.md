@@ -883,6 +883,68 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:1e028392e021cb428e1a2755b91e405eaa776230 -->
+### Push 1e02839: recorded 2026-11-30T13:57:43.558Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/1e028392e021cb428e1a2755b91e405eaa776230).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/e84d33b8df17a256f73b0969bd8bd5b38d3c6dec...1e028392e021cb428e1a2755b91e405eaa776230).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [1e02839](https://github.com/https-webvory-com/wishlist-growth-1/commit/1e028392e021cb428e1a2755b91e405eaa776230) Add Meta campaign lifecycle controls, reports and stop cleanup
+- [f344117](https://github.com/https-webvory-com/wishlist-growth-1/commit/f3441173ad0c35cee5748e3bb9ff0ddaee468c21) docs: record latest push in project guide
+- [dfe48f3](https://github.com/https-webvory-com/wishlist-growth-1/commit/dfe48f30f4f3cdd49e225a38272d10eac953fb66) docs: record latest push in project guide
+- [d81944f](https://github.com/https-webvory-com/wishlist-growth-1/commit/d81944f9e5622a3603222c86fe89179a17e9a407) docs: record latest push in project guide
+- [6c2b8eb](https://github.com/https-webvory-com/wishlist-growth-1/commit/6c2b8ebd11d2f9a1b1c577183aa36ddbc1e7b57f) docs: record latest push in project guide
+- [a4397ee](https://github.com/https-webvory-com/wishlist-growth-1/commit/a4397ee39e551ea9ed4d4aaff0c502cd34da8f8f) docs: record latest push in project guide
+- [e6e800d](https://github.com/https-webvory-com/wishlist-growth-1/commit/e6e800dac4cc1486d8c08af3d4003050009427f7) docs: record latest push in project guide
+- [41af102](https://github.com/https-webvory-com/wishlist-growth-1/commit/41af102f102485c915f1d3f96b2fa470b433e333) docs: record latest push in project guide
+- [8fcb7ff](https://github.com/https-webvory-com/wishlist-growth-1/commit/8fcb7ff0804f339d029d76b5f71cc18fc06dd69f) docs: record latest push in project guide
+- [f0699ea](https://github.com/https-webvory-com/wishlist-growth-1/commit/f0699eaacb1bc3bdb9ec30de6b143415e7869712) docs: record latest push in project guide
+- [7d8a8f0](https://github.com/https-webvory-com/wishlist-growth-1/commit/7d8a8f0b1309882f1a8426a68575bc7c1cbf1870) docs: record latest push in project guide
+- [470d995](https://github.com/https-webvory-com/wishlist-growth-1/commit/470d99593cb1ed9009b39cb6823ed120169472e7) docs: record latest push in project guide
+- [0222a5b](https://github.com/https-webvory-com/wishlist-growth-1/commit/0222a5b11120e6075fd8056bcfbd1b8467f0dbbd) docs: record latest push in project guide
+- [0642a28](https://github.com/https-webvory-com/wishlist-growth-1/commit/0642a283b3410bf7adc36d8d3c5d0e2db4742219) docs: record latest push in project guide
+- [b438bd2](https://github.com/https-webvory-com/wishlist-growth-1/commit/b438bd29b520161daad59220fdb70f4f2a7a75d4) docs: record latest push in project guide
+- [3e206bb](https://github.com/https-webvory-com/wishlist-growth-1/commit/3e206bbcd3db64f98d5a358466838f8bc2122247) docs: record latest push in project guide
+- [5560346](https://github.com/https-webvory-com/wishlist-growth-1/commit/55603461082baa3fde35cee9aac4cdcf2cc12f92) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.ad-campaigns.jsx](<app/routes/app.ad-campaigns.jsx>).
+- Changed: [app/routes/app.advertising.jsx](<app/routes/app.advertising.jsx>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Added: [app/styles/ad-campaigns.css](<app/styles/ad-campaigns.css>).
+- Changed: [app/utils/access.server.js](<app/utils/access.server.js>).
+- Added: [app/utils/ad-campaign-guard.server.js](<app/utils/ad-campaign-guard.server.js>).
+- Changed: [app/utils/ad-campaigns.server.js](<app/utils/ad-campaigns.server.js>).
+- Changed: [app/utils/meta-campaign-api.server.js](<app/utils/meta-campaign-api.server.js>).
+- Added: [app/utils/meta-campaign-controls.server.js](<app/utils/meta-campaign-controls.server.js>).
+- Added: [app/utils/meta-campaign-metrics.js](<app/utils/meta-campaign-metrics.js>).
+- Added: [app/utils/meta-campaign-stop-records.server.js](<app/utils/meta-campaign-stop-records.server.js>).
+- Added: [app/utils/meta-campaign-stops.server.js](<app/utils/meta-campaign-stops.server.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Changed: [integrations/advertising/CAMPAIGNS.md](<integrations/advertising/CAMPAIGNS.md>).
+- Added: [prisma/migrations/20261130070000\_meta\_campaign\_controls/migration.sql](<prisma/migrations/20261130070000_meta_campaign_controls/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Changed: [tests/helpers/meta-campaign-fixture.mjs](<tests/helpers/meta-campaign-fixture.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Changed: [tests/internal-jobs.test.mjs](<tests/internal-jobs.test.mjs>).
+- Added: [tests/meta-campaign-controls.test.mjs](<tests/meta-campaign-controls.test.mjs>).
+- Changed: [tests/meta-campaigns.test.mjs](<tests/meta-campaigns.test.mjs>).
+- Changed: [tests/preview-meta-campaigns.mjs](<tests/preview-meta-campaigns.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:e84d33b8df17a256f73b0969bd8bd5b38d3c6dec -->
 ### Push e84d33b: recorded 2026-11-30T13:52:00.664Z
 
