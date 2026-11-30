@@ -33,6 +33,12 @@ test("customer export gathers only the requested shop and customer", async () =>
     wishlist: { findMany: async input => { calls.push(input); return [{ id: "w1", items: [], analytics: [] }]; } },
     wishlistEvent: { findMany: async input => { calls.push(input); return [{ id: "event-a" }]; } },
     notificationHistory: { findMany: async input => { calls.push(input); return [{ status: "sent" }]; } },
+    recoveryOffer: { findMany: async () => [] },
+    creator: { findMany: async () => [] },
+    pushSubscription: { findMany: async () => [], deleteMany: async () => {} },
+    channelDispatch: { findMany: async () => [], deleteMany: async () => {} },
+    adConsent: { findUnique: async () => null, deleteMany: async () => {} }, adMembership: { updateMany: async () => {} }, adConnection: { updateMany: async () => {} },
+    guestRecovery: { findMany: async () => [] }, guestEmailProof: { findMany: async () => [], deleteMany: async () => {} },
   } } });
   const result = await api.exportCustomer("a.myshopify.com", "42");
   assert.equal(result.customerId, "42");
@@ -43,6 +49,8 @@ test("customer export gathers only the requested shop and customer", async () =>
 });
 test("privacy deletion failure propagates and stops subsequent deletions", async () => {
   const tx = { analytics: { findMany: async () => [], deleteMany: async () => { throw new Error("database down"); } } };
+  tx.adConsent = { deleteMany: async () => {} }; tx.adMembership = { updateMany: async () => {} };
+  tx.guestRecovery = { findMany: async () => [] }; tx.guestEmailProof = { deleteMany: async () => {} };
   const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: { $transaction: operation => operation(tx) } } });
   await assert.rejects(api.redactCustomer("a.myshopify.com", "42"), /database down/);
 });
@@ -52,7 +60,13 @@ test("customer redaction removes orphan order guards and retains guards used by 
   const tx = {
     analytics: { findMany: async ({ where }) => where.wishlist ? [{ orderId: "123" }, { orderId: "456" }] : [{ orderId: "456" }], deleteMany: async () => {} },
     orderReconciliation: { deleteMany: async query => { removal = query; } },
-    wishlistEvent: { findMany: async () => [] }, notificationHistory: { deleteMany: async () => {} }, dataRequest: { deleteMany: async () => {} }, wishlist: { deleteMany: async () => {} },
+    affiliateEarning: { deleteMany: async () => {} }, affiliatePayout: { updateMany: async () => {} }, campaign: { deleteMany: async () => {} },
+    pushSubscription: { deleteMany: async () => {} },
+    channelDispatch: { deleteMany: async () => {} },
+    adConsent: { deleteMany: async () => {} }, adMembership: { updateMany: async () => {} }, adConnection: { updateMany: async () => {} },
+    guestRecovery: { findMany: async () => [] }, guestEmailProof: { findMany: async () => [], deleteMany: async () => {} },
+    brandPortal: { deleteMany: async () => {} }, agencyClient: { deleteMany: async () => {} },
+    wishlistEvent: { findMany: async () => [] }, notificationHistory: { deleteMany: async () => {} }, dataRequest: { deleteMany: async () => {} }, wishlist: { deleteMany: async () => {} }, recoveryOffer: { deleteMany: async () => {} },
   };
   const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: { $transaction: operation => operation(tx) } } });
   await api.redactCustomer("a.myshopify.com", "42");

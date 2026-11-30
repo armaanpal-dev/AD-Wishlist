@@ -1,0 +1,16 @@
+[[extensions]]
+name = "Wishlist guest verification"
+handle = "wishlist-guest-verification"
+type = "flow_trigger"
+description = "A subscribed customer requested an email confirmation link for a guest wishlist."
+[settings]
+  [[settings.fields]]
+  type = "customer_reference"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "verificationUrl"
+  description = "One-time guest-list email confirmation URL, expires after 30 minutes"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "requestId"
+  description = "Stable verification request identifier"

@@ -41,6 +41,15 @@ test("empty reports avoid invalid percentages and preserve unknown inventory", (
   assert.equal(reportRows(report, "customers").length, 1);
 });
 
+test("restock review suggestions never turn unknown stock or saved intent into forecast sales", () => {
+  const report = summarizeReports([], [{ variantId: "unknown", count: 5, inventory: null }, { variantId: "out", count: 5, inventory: -2 }, { variantId: "low", count: 5, inventory: 2 }, { variantId: "enough", count: 5, inventory: 8 }], 30);
+  assert.equal(report.inventory[0].savedCoverageGap, null); assert.equal(report.inventory[0].restockReview, "Check inventory");
+  assert.equal(report.inventory[1].savedCoverageGap, 5); assert.equal(report.inventory[1].restockReview, "Review restocking");
+  assert.equal(report.inventory[2].savedCoverageGap, 3); assert.equal(report.inventory[2].restockReview, "Review saved demand");
+  assert.equal(report.inventory[3].savedCoverageGap, 0); assert.equal(report.inventory[3].restockReview, "Monitor");
+  assert.equal(reportRows(report, "inventory")[0].at(-1), "Restock review");
+});
+
 test("size/color demand uses authoritative option metadata and reports unclassified historical demand", () => {
   const report = summarizeReports([], [
     { variantId: "v1", count: 3, inventory: 0, options: [{ name: "Size", value: "Small" }, { name: "Color", value: "Red" }, { name: "Color", value: "Red" }] },

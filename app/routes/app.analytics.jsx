@@ -7,6 +7,8 @@ import db from "../db.server";
 import { GET_VARIANT_DETAILS } from "../graphQl/query";
 import styles from "../styles/analytics.css?url";
 import { revenueSummary } from "../utils/revenue.server";
+import { roadmapFeaturesEnabled } from "../utils/launch-mode";
+import { useEffect, useState } from "react";
 
 export const links = () => [
   { rel: "stylesheet", href: styles },
@@ -65,7 +67,7 @@ export const loader = async ({ request }) => {
 
   // 5. Check Limit Status
   const limitStatus = await checkPlanLimit(shop);
-  const revenue = await revenueSummary(db, shop);
+  const revenue = roadmapFeaturesEnabled ? await revenueSummary(db, shop) : null;
 
   return {
     stats: {
@@ -85,6 +87,16 @@ export default function Analytics() {
   const { stats, topProducts, recentActivity, limitStatus, revenue } = useLoaderData();
   const shopify = useAppBridge();
   const revalidator = useRevalidator();
+  // The server and the first browser render must agree before React hydrates.
+  // Use UTC initially, then show dates in the merchant's browser locale.
+  const [localizeDates, setLocalizeDates] = useState(false);
+  useEffect(() => setLocalizeDates(true), []);
+  const formatDate = (value, dateOnly = false) => {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "Unavailable";
+    if (localizeDates) return dateOnly ? date.toLocaleDateString() : date.toLocaleTimeString();
+    return dateOnly ? date.toISOString().slice(0, 10) : `${date.toISOString().slice(11, 19)} UTC`;
+  };
 
 
   const statCards = [
@@ -155,7 +167,7 @@ export default function Analytics() {
             ) : (
               <s-text>
                 You&#39;ve reached your monthly limit of <b>{limitStatus.limit}</b> wishlist actions on the <b>{limitStatus.planName}</b> plan.
-                Wishlist additions are paused until your cycle resets on <b>{new Date(limitStatus.resetDate).toLocaleDateString()}</b>.
+                Wishlist additions are paused until your cycle resets on <b>{formatDate(limitStatus.resetDate, true)}</b>.
               </s-text>
             )}
 
@@ -171,7 +183,7 @@ export default function Analytics() {
       )}
 
       <div className="analytics-dashboard">
-        <section className="table-card" aria-label="Wishlist attributed order value">
+        {roadmapFeaturesEnabled && <section className="table-card" aria-label="Wishlist attributed order value">
           <h2>Wishlist attributed order value</h2>
           {revenue.totals.length ? revenue.totals.map(total => (
             <p key={total.currency}><strong>{total.currency} {total.amount}</strong></p>
@@ -187,7 +199,7 @@ export default function Analytics() {
           <p>Uses the latest observed Shopify payment and refund state. Excludes cancelled and unpaid orders.
             Partial payments, ambiguous edits, and conflicting updates are excluded. This is item attribution, not a cash settlement report.</p>
           {revenue.unreconciledPurchases > 0 && <p>{revenue.unreconciledPurchases} purchase events need reconciliation and are excluded from paid totals.</p>}
-        </section>
+        </section>}
         {/* Header Section */}
         <div className="dashboard-header">
           <h1 className="dashboard-title">Performance Insights</h1>
@@ -267,7 +279,7 @@ export default function Analytics() {
                         Product <span className="highlight-id">#{activity.productId.slice(-4)}</span> was <span className="highlight-event">{activity.eventType.toLowerCase()}ed</span>.
                       </p>
                       <span className="timeline-time">
-                        {new Date(activity.createdAt).toLocaleTimeString()}
+                        {formatDate(activity.createdAt)}
                       </span>
                     </div>
                   </div>

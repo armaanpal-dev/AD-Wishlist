@@ -7,13 +7,14 @@ export function validateCampaign(form) {
 }
 
 export async function recordCampaignTouch(tx, shop, owner, linkToken, now = new Date()) {
-  const campaign = await tx.campaign.findFirst({ where: { shop, linkToken, active: true }, select: { id: true } });
+  const campaign = await tx.campaign.findFirst({ where: { shop, linkToken, active: true }, select: { id: true, creator: { select: { active: true, commissionBps: true, list: { select: { visibility: true, kind: true, entries: { take: 100, select: { item: { select: { variantId: true } } } } } } } } } });
   if (!campaign) throw new Response("Campaign unavailable", { status: 404 });
+  if (campaign.creator && (!campaign.creator.active || campaign.creator.list?.visibility !== "public" || campaign.creator.list?.kind !== "favorites")) throw new Response("Creator collection unavailable", { status: 404 });
   const existing = await tx.campaignTouch.findFirst({ where: { campaignId: campaign.id, wishlistId: owner.id, expiresAt: { gt: now }, revokedAt: null }, orderBy: { createdAt: "desc" } });
   if (existing) return existing;
   // Expired proofs remain available for delayed order webhooks; bound new records per owner.
   if (await tx.campaignTouch.count({ where: { wishlistId: owner.id } }) >= 100) throw new Response("Campaign visit limit reached", { status: 429 });
-  return tx.campaignTouch.create({ data: { campaignId: campaign.id, wishlistId: owner.id, token: randomBytes(24).toString("hex"), createdAt: now, expiresAt: new Date(now.getTime() + 7 * 86400000) } });
+  return tx.campaignTouch.create({ data: { campaignId: campaign.id, wishlistId: owner.id, token: randomBytes(24).toString("hex"), createdAt: now, expiresAt: new Date(now.getTime() + 7 * 86400000), ...(campaign.creator ? { creatorBps: campaign.creator.commissionBps, creatorVariants: [...new Set(campaign.creator.list.entries.map(entry => entry.item.variantId))] } : {}) } });
 }
 
 export async function purchaseCampaign(tx, shop, payload, variantId, wishlistId) {

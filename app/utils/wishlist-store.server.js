@@ -10,10 +10,13 @@ export function withWishlistLock(shop, operation) {
 }
 
 export async function findOrMergeWishlist(tx, shop, customerId, sessionId, create = false) {
-  const include = { items: true };
+  const include = { items: true, guestRecovery: true };
   let wishlist = customerId ? await tx.wishlist.findFirst({ where: { shop, customerId }, include }) : null;
   const guest = sessionId ? await tx.wishlist.findFirst({ where: { shop, sessionId, customerId: null }, include }) : null;
   if (customerId && guest) {
+    // Email proof authorizes only this guest list. Once a Shopify account claims
+    // it, remove the old contact association before the normal account merge.
+    if (guest.guestRecovery) await tx.guestRecovery.deleteMany({ where: { wishlistId: guest.id, shop } });
     const existingVariants = new Set(wishlist?.items.map(item => item.variantId) || []);
     const recoveredIds = guest.items.filter(item => !existingVariants.has(item.variantId)).map(item => item.id);
     if (!wishlist) {

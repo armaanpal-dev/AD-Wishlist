@@ -1,13 +1,20 @@
 import db from "../db.server";
+import { prepareAdErasure } from "./ad-erasure.server";
 
 export async function redactCustomer(shop, customerId, requestedOrders = []) {
   const customerIds = [String(customerId), `gid://shopify/Customer/${customerId}`];
   return db.$transaction(async tx => {
+    await prepareAdErasure(tx, shop, customerIds);
+    const guestIds = (await tx.guestRecovery.findMany({ where: { shop, customerId: { in: customerIds } }, select: { wishlistId: true } })).map(row => row.wishlistId);
+    const ownerScope = guestIds.length ? { OR: [{ customerId: { in: customerIds } }, { id: { in: guestIds } }] } : { customerId: { in: customerIds } };
+    await tx.guestEmailProof.deleteMany({ where: { shop, customerId: { in: customerIds } } });
     const giftOrderIds = Array.isArray(requestedOrders) ? requestedOrders.map(String).filter(id => /^\d+$/.test(id)) : [];
     if (giftOrderIds.length) await tx.giftOrder.deleteMany({ where: { shop, orderId: { in: giftOrderIds } } });
-    const orders = await tx.analytics.findMany({ where: { shop, wishlist: { customerId: { in: customerIds } } }, select: { orderId: true } });
-    await tx.analytics.deleteMany({ where: { shop, wishlist: { customerId: { in: customerIds } } } });
+    const orders = await tx.analytics.findMany({ where: { shop, wishlist: ownerScope }, select: { orderId: true } });
+    await tx.analytics.deleteMany({ where: { shop, wishlist: ownerScope } });
     const orderIds = [...new Set(orders.map(row => row.orderId).filter(Boolean))];
+    const affectedOrders = [...new Set([...orderIds, ...giftOrderIds])];
+    if (affectedOrders.length) await tx.affiliateEarning.deleteMany({ where: { shop, orderId: { in: affectedOrders } } });
     if (orderIds.length) {
       const remaining = await tx.analytics.findMany({ where: { shop, orderId: { in: orderIds }, eventType: "PURCHASE" }, select: { orderId: true } });
       const retained = new Set(remaining.map(row => row.orderId));
@@ -16,12 +23,19 @@ export async function redactCustomer(shop, customerId, requestedOrders = []) {
     const events = await tx.wishlistEvent.findMany({ where: { shop }, select: { id: true } });
     await tx.notificationHistory.deleteMany({ where: { customerId: { in: customerIds }, eventId: { in: events.map(e => e.id) } } });
     await tx.dataRequest.deleteMany({ where: { shop, customerId: { in: customerIds } } });
-    await tx.wishlist.deleteMany({ where: { shop, customerId: { in: customerIds } } });
+    await tx.recoveryOffer.deleteMany({ where: { shop, customerId: { in: customerIds } } });
+    await tx.pushSubscription.deleteMany({ where: { shop, customerId: { in: customerIds } } });
+    await tx.channelDispatch.deleteMany({ where: { shop, customerId: { in: customerIds } } });
+    await tx.affiliatePayout.updateMany({ where: { shop, creator: { customerId: { in: customerIds } } }, data: { reference: "" } });
+    await tx.campaign.deleteMany({ where: { shop, creator: { customerId: { in: customerIds } } } });
+    await tx.wishlist.deleteMany({ where: { shop, ...ownerScope } });
   });
 }
 
 export async function redactShop(shop) {
   return db.$transaction(async tx => {
+    await prepareAdErasure(tx, shop);
+    await tx.guestEmailProof.deleteMany({ where: { shop } });
     const events = await tx.wishlistEvent.findMany({ where: { shop }, select: { id: true } });
     await tx.notificationHistory.deleteMany({ where: { eventId: { in: events.map(e => e.id) } } });
     await tx.wishlistEvent.deleteMany({ where: { shop } });
@@ -31,6 +45,14 @@ export async function redactShop(shop) {
     await tx.auditEntry.deleteMany({ where: { shop } });
     await tx.reportSchedule.deleteMany({ where: { shop } });
     await tx.giftOrder.deleteMany({ where: { shop } });
+    await tx.recoveryOffer.deleteMany({ where: { shop } });
+    await tx.pushSubscription.deleteMany({ where: { shop } });
+    await tx.channelDispatch.deleteMany({ where: { shop } });
+    await tx.headlessNonce.deleteMany({ where: { shop } });
+    await tx.brandPortal.deleteMany({ where: { shop } });
+    await tx.agencyClient.deleteMany({ where: { OR: [{ shop }, { targetShop: shop }] } });
+    await tx.affiliatePayout.deleteMany({ where: { shop } });
+    await tx.creator.deleteMany({ where: { shop } });
     await tx.analytics.deleteMany({ where: { shop } });
     await tx.wishlist.deleteMany({ where: { shop } });
     await tx.campaign.deleteMany({ where: { shop } });
@@ -45,10 +67,12 @@ export async function redactShop(shop) {
 
 export async function exportCustomer(shop, customerId, requestedOrders = []) {
   const customerIds = [String(customerId), `gid://shopify/Customer/${customerId}`];
+  const guestIds = (await db.guestRecovery.findMany({ where: { shop, customerId: { in: customerIds } }, select: { wishlistId: true } })).map(row => row.wishlistId);
   const wishlists = await db.wishlist.findMany({
-    where: { shop, customerId: { in: customerIds } },
+    where: { shop, ...(guestIds.length ? { OR: [{ customerId: { in: customerIds } }, { id: { in: guestIds } }] } : { customerId: { in: customerIds } }) },
     include: {
-      items: { include: { recoveryJobs: true } }, analytics: true, emailPreference: true,
+      items: { include: { recoveryJobs: true, productAlertJobs: true } }, analytics: true, emailPreference: true,
+      guestRecovery: { select: { verifiedAt: true, expiresAt: true } },
       campaignTouches: { select: { createdAt: true, expiresAt: true, revokedAt: true, campaign: { select: { name: true, provider: true } } } },
       lists: { include: { entries: { include: { giftPurchases: { select: { quantity: true } } } } } },
     },
@@ -59,5 +83,11 @@ export async function exportCustomer(shop, customerId, requestedOrders = []) {
   const orderReconciliations = orderIds.length ? await db.orderReconciliation.findMany({ where: { shop, orderId: { in: orderIds } } }) : [];
   const giftOrderIds = Array.isArray(requestedOrders) ? requestedOrders.map(String).filter(id => /^\d+$/.test(id)) : [];
   const giftOrders = giftOrderIds.length ? await db.giftOrder.findMany({ where: { shop, orderId: { in: giftOrderIds } }, select: { orderId: true, sourceDate: true, purchases: { select: { quantity: true } } } }) : [];
-  return { shop, customerId: String(customerId), wishlists, notifications, orderReconciliations, giftOrders };
+  const recoveryOffers = await db.recoveryOffer.findMany({ where: { shop, customerId: { in: customerIds } } });
+  const creatorPrograms = await db.creator.findMany({ where: { shop, customerId: { in: customerIds } }, include: { earnings: true, payouts: true } });
+  const browserReminders = await db.pushSubscription.findMany({ where: { shop, customerId: { in: customerIds } }, select: { consentAt: true, expiresAt: true, createdAt: true } });
+  const channelAttempts = await db.channelDispatch.findMany({ where: { shop, customerId: { in: customerIds } }, select: { channel: true, createdAt: true } });
+  const advertisingConsent = await db.adConsent.findUnique({ where: { shop_customerId: { shop, customerId: String(customerId) } }, select: { granted: true, providers: true, version: true, updatedAt: true, expiresAt: true } });
+  const guestEmailRequests = await db.guestEmailProof.findMany({ where: { shop, customerId: { in: customerIds } }, select: { createdAt: true, expiresAt: true, consumedAt: true } });
+  return { shop, customerId: String(customerId), wishlists, notifications, orderReconciliations, giftOrders, recoveryOffers, creatorPrograms, browserReminders, channelAttempts, advertisingConsent, guestEmailRequests };
 }

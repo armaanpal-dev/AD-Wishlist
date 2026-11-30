@@ -517,121 +517,10 @@
 
       let items = data.items || [];
 
-      // 3. Enrich items with live localized prices from Shopify
-      if (items.length > 0) {
-        try {
-          const rootUrl = window.wishlist_root_url || "/";
-          const apiPrefix = rootUrl.endsWith("/") ? rootUrl : rootUrl + "/";
-
-          // Map over items to create an array of promises running concurrently
-          const enrichmentPromises = items.map(async (item) => {
-            const handle = item.variantItem
-              ? item.variantItem.product_handle
-              : null;
-            if (!handle) return item;
-
-            // Initialize with database values as fallback
-            item.price = item.variantItem ? item.variantItem.price : undefined;
-            if (item.variantItem && item.variantItem.available !== undefined) {
-              item.available = item.variantItem.available;
-            }
-
-            try {
-              let baseProductMinPrice = null;
-
-              // Run the two product fetches (base data & localized price) in parallel
-              const [pRes, searchRes] = await Promise.all([
-                fetch("/products/" + handle + ".js", {
-                  credentials: "include",
-                }).catch(() => null),
-                fetch(
-                  apiPrefix +
-                    "search/suggest.json?q=handle:" +
-                    handle +
-                    "&resources[type]=product",
-                  { credentials: "include" },
-                ).catch(() => null),
-              ]);
-
-              if (pRes && pRes.ok) {
-                try {
-                  const productData = await pRes.json();
-                  baseProductMinPrice = productData.price; // Base minimum price in cents
-                  const variant = productData.variants?.find(
-                    (v) => v.id.toString() === item.variantId.toString(),
-                  );
-                  if (variant) {
-                    item.price = variant.price; // Base variant price in cents
-                    if (variant.compare_at_price)
-                      item.compare_at_price = variant.compare_at_price;
-                    item.available = variant.available;
-                  } else if (productData.price && !item.price) {
-                    item.price = productData.price;
-                    if (productData.compare_at_price)
-                      item.compare_at_price = productData.compare_at_price;
-                  }
-
-                  // Check if product has tag 'Sale' (case-insensitive)
-                  if (Array.isArray(productData.tags)) {
-                    item.hasSaleTag = productData.tags.some(
-                      (t) => t && t.toString().trim().toLowerCase() === "sale",
-                    );
-                  } else if (typeof productData.tags === "string") {
-                    item.hasSaleTag = productData.tags
-                      .split(",")
-                      .some(
-                        (t) =>
-                          t && t.toString().trim().toLowerCase() === "sale",
-                      );
-                  }
-                } catch (e) {
-                  console.warn("Failed to parse .js JSON for", handle, e);
-                }
-              }
-
-              if (searchRes && searchRes.ok) {
-                try {
-                  const searchJson = await searchRes.json();
-                  const searchProduct =
-                    searchJson.resources?.results?.products?.[0];
-                  if (searchProduct && searchProduct.price) {
-                    const localizedMinPriceCents = Math.round(
-                      parseFloat(searchProduct.price) * 100,
-                    );
-                    if (!isNaN(localizedMinPriceCents)) {
-                      if (
-                        baseProductMinPrice &&
-                        baseProductMinPrice > 0 &&
-                        item.price
-                      ) {
-                        const marketRatio =
-                          localizedMinPriceCents / baseProductMinPrice;
-                        item.price = Math.round(item.price * marketRatio);
-                      } else if (!item.price) {
-                        item.price = localizedMinPriceCents;
-                      }
-                    }
-                  }
-                } catch (e) {
-                  console.warn("Failed to parse predictive search JSON", e);
-                }
-              }
-            } catch (e) {
-              console.warn("Failed to fetch live product data for", handle);
-            }
-            console.log(
-              `[Wishlist Page] Resolved price for ${handle} variant ${item.variantId}:`,
-              item.price,
-            );
-            return item;
-          });
-
-          // Await all enrichments simultaneously
-          items = await Promise.all(enrichmentPromises);
-        } catch (e) {
-          console.error("Enrichment error", e);
-        }
-      }
+      // Shopify Ajax product values already use the active presentment currency.
+      // Resolve the exact variant; never estimate its conversion from product minima.
+      if (items.length && window.wishlistMarket) items = await window.wishlistMarket.hydrate(items);
+      else items = items.map(item => ({ ...item, price: null, compare_at_price: null }));
 
       localStorage.setItem("shopify_wishlist_data", JSON.stringify(items));
       renderWishlist(items);
@@ -770,6 +659,7 @@
   }
 
   function formatPrice(priceInCents) {
+    if (priceInCents == null || !Number.isFinite(priceInCents)) return '<span class="money price-item">Price unavailable</span>';
     const isoCode = window.wishlist_currency_iso || "USD";
     const localeCode = window.wishlist_locale_iso || undefined;
     const formatted = new Intl.NumberFormat(localeCode, {
@@ -979,8 +869,8 @@
 
                     return `
                         <div class="wishlist__item" data-variant-id="${item.variantId}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a')) window.location.href='/products/${encodeHandle(data.product_handle)}'">
-                            <button class="wishlist__remove-btn" onclick="removeFromWishlist('${item.variantId}')" style="color: ${customConfig.wishlistPageRemoveIconColor}">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                            <button type="button" class="wishlist__remove-btn" aria-label="${escapeHtml(`Remove ${[data.product_title || "item", data.title !== "Default Title" && data.title].filter(Boolean).join(" — ")} from wishlist`)}" onclick="removeFromWishlist('${item.variantId}')" style="color: ${customConfig.wishlistPageRemoveIconColor}">
+                                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                             </button>
                             <div class="wishlist__image-wrapper">
                                 ${showSaleBadge ? '<span class="wishlist__sale-badge">ON SALE</span>' : ""}
@@ -1128,8 +1018,6 @@
         formData.append("properties[_eventType]", "PURCHASE");
         if (currentWishlistId) {
           formData.append("properties[_wishlistId]", currentWishlistId);
-          const campaignToken = await window.wishlistCampaignToken?.(currentWishlistId);
-          if (campaignToken) formData.append("properties[_wgCampaignTouch]", campaignToken);
         }
       }
 

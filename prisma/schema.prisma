@@ -52,6 +52,8 @@ model Wishlist {
   lists      SavedList[]
   emailPreference EmailPreference?
   campaignTouches CampaignTouch[]
+  guestRecovery GuestRecovery?
+  guestEmailProofs GuestEmailProof[]
 
   @@unique([shop, customerId])
   @@unique([shop, sessionId])
@@ -89,11 +91,14 @@ model Campaign {
   provider String
   linkToken String @unique
   active Boolean @default(true)
+  operationId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   touches CampaignTouch[]
   analytics Analytics[]
+  creator Creator?
   @@index([shop, createdAt])
+  @@unique([shop, operationId])
 }
 
 model CampaignTouch {
@@ -104,6 +109,8 @@ model CampaignTouch {
   createdAt DateTime @default(now())
   expiresAt DateTime
   revokedAt DateTime?
+  creatorBps Int?
+  creatorVariants Json?
   campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   wishlist Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
   @@index([campaignId, wishlistId, expiresAt])
@@ -122,10 +129,59 @@ model WishlistItem {
   wishlist           Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
   listEntries        SavedListEntry[]
   recoveryJobs       RecoveryJob[]
+  productAlertJobs   ProductAlertJob[]
+  alertSourceAt      DateTime?
 
   @@index([productId])
   @@index([variantId])
   @@unique([wishlistId, variantId])
+}
+
+model PushSubscription {
+  id String @id @default(cuid())
+  shop String
+  customerId String
+  endpointHash String
+  encrypted String
+  consentAt DateTime @default(now())
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@unique([shop, endpointHash])
+  @@index([shop, customerId, expiresAt])
+}
+
+model ChannelDispatch {
+  id String @id @default(cuid())
+  shop String
+  jobId String? @unique
+  alertId String? @unique
+  customerId String
+  channel String
+  createdAt DateTime @default(now())
+  job RecoveryJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  alert ProductAlertJob? @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  @@index([shop, createdAt])
+  @@index([shop, customerId, createdAt])
+}
+
+model ProductAlertJob {
+  id String @id @default(cuid())
+  shop String
+  itemId String
+  kind String
+  sourceAt DateTime
+  oldPrice Float?
+  newPrice Float?
+  status String @default("pending")
+  attempts Int @default(0)
+  lockedUntil DateTime?
+  nextAttemptAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  item WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  dispatch ChannelDispatch?
+  @@unique([itemId, kind, sourceAt])
+  @@index([shop, status, createdAt])
 }
 
 model Settings {
@@ -139,8 +195,23 @@ model Settings {
   updatedAt          DateTime @updatedAt
   shopifyFlowEnabled Boolean  @default(false)
   recoveryEnabled    Boolean  @default(false)
+  guestRecoveryEnabled Boolean @default(false)
   recoveryProvider   String   @default("shopify")
   brevoApiKey        String?
+  mailchimpApiKey    String?
+  mailchimpAudienceId String @default("")
+  omnisendApiKey     String?
+  twilioAccountSid   String?
+  twilioFrom         String?
+  twilioTokenEncrypted String?
+  headlessEnabled Boolean @default(false)
+  headlessKeyEncrypted String?
+  posEnabled Boolean @default(false)
+  posUserIds Json @default("[]")
+  recoveryOfferEnabled Boolean @default(false)
+  recoveryOfferPercent Int @default(10)
+  recoveryOfferLifetimeHours Int @default(24)
+  recoveryOfferDailyCap Int @default(10)
   emailSender        String   @default("")
   emailSenderName    String   @default("Wishlist Growth")
   emailLogoUrl                String   @default("")
@@ -165,6 +236,94 @@ model Settings {
   footerNav2Url               String   @default("/policies/privacy-policy")
   footerNav3Label             String   @default("Unsubscribe")
   footerNav3Url               String   @default("#")
+}
+
+model BrandPortal {
+  id String @id @default(cuid())
+  shop String @unique
+  name String @default("Wishlist")
+  logoUrl String @default("")
+  accent String @default("#5c6ac4")
+  domain String? @unique
+  challenge String?
+  verifiedUntil DateTime?
+  enabled Boolean @default(false)
+  updatedAt DateTime @updatedAt
+}
+
+model AgencyClient {
+  id String @id @default(cuid())
+  shop String
+  targetShop String
+  label String
+  servicePlan String @default("Managed")
+  fee Decimal? @db.Decimal(20,6)
+  currency String?
+  active Boolean @default(true)
+  updatedAt DateTime @updatedAt
+  @@unique([shop, targetShop])
+  @@index([shop, active])
+}
+
+model AdConnection {
+  id String @id @default(cuid())
+  shop String
+  provider String
+  accountId String
+  audienceId String
+  apiVersion String?
+  segment String @default("wishlist")
+  tokenEncrypted String
+  enabled Boolean @default(false)
+  lockedUntil DateTime?
+  cursor String @default("")
+  lastStatus String @default("not_run")
+  lastRunAt DateTime?
+  eraseRequestedAt DateTime?
+  createdAt DateTime @default(now())
+  members AdMembership[]
+  @@unique([shop, provider])
+}
+
+model AdConsent {
+  id String @id @default(cuid())
+  shop String
+  customerId String
+  granted Boolean @default(false)
+  providers Json @default("[]")
+  version String @default("2026-10-v1")
+  updatedAt DateTime @updatedAt
+  expiresAt DateTime
+  members AdMembership[]
+  @@unique([shop, customerId])
+  @@index([shop, id])
+}
+
+model AdMembership {
+  id String @id @default(cuid())
+  connectionId String
+  consentId String?
+  fingerprint String
+  encryptedHash String
+  desired Boolean @default(true)
+  status String @default("pending_add")
+  nextAttemptAt DateTime @default(now())
+  attempts Int @default(0)
+  eraseAfter DateTime?
+  createdAt DateTime @default(now())
+  connection AdConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  consent AdConsent? @relation(fields: [consentId], references: [id], onDelete: SetNull)
+  @@unique([connectionId, fingerprint])
+  @@index([connectionId, status, nextAttemptAt])
+}
+
+model HeadlessNonce {
+  id String @id @default(cuid())
+  shop String
+  nonce String
+  createdAt DateTime @default(now())
+  @@unique([shop, nonce])
+  @@index([shop, createdAt])
 }
 
 model Plan {
@@ -252,6 +411,7 @@ model SavedList {
   updatedAt   DateTime @updatedAt
   wishlist    Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
   entries     SavedListEntry[]
+  creator     Creator?
 
   @@index([wishlistId])
 }
@@ -269,6 +429,32 @@ model SavedListEntry {
   @@index([itemId])
 }
 
+model GuestRecovery {
+  id String @id @default(cuid())
+  wishlistId String @unique
+  shop String
+  customerId String
+  emailHash String
+  verifiedAt DateTime @default(now())
+  expiresAt DateTime
+  wishlist Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  @@index([shop, customerId])
+}
+
+model GuestEmailProof {
+  id String @id @default(cuid())
+  wishlistId String?
+  shop String
+  customerId String
+  emailHash String
+  tokenHash String @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  consumedAt DateTime?
+  wishlist Wishlist? @relation(fields: [wishlistId], references: [id], onDelete: SetNull)
+  @@index([shop, customerId, createdAt])
+}
+
 model RecoveryJob {
   id          String @id @default(cuid())
   shop        String
@@ -278,11 +464,78 @@ model RecoveryJob {
   status      String @default("pending")
   attempts    Int @default(0)
   lockedUntil DateTime?
+  offer       RecoveryOffer?
+  dispatch    ChannelDispatch?
   createdAt   DateTime @default(now())
   item        WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
   @@unique([itemId, hours])
   @@index([shop, status, dueAt])
+}
+
+model Creator {
+  id String @id @default(cuid())
+  shop String
+  customerId String
+  publicName String
+  commissionBps Int @default(1000)
+  active Boolean @default(false)
+  campaignId String @unique
+  savedListId String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  list SavedList? @relation(fields: [savedListId], references: [id], onDelete: SetNull)
+  earnings AffiliateEarning[]
+  payouts AffiliatePayout[]
+  @@index([shop, customerId])
+}
+
+model AffiliateEarning {
+  id String @id @default(cuid())
+  shop String
+  creatorId String
+  orderId String
+  variantId String
+  currency String?
+  baseRevenue Decimal? @db.Decimal(20,6)
+  commission Decimal? @db.Decimal(20,6)
+  basisPoints Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  creator Creator @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  @@unique([shop, orderId, variantId])
+  @@index([shop, creatorId, currency])
+}
+
+model AffiliatePayout {
+  id String @id @default(cuid())
+  shop String
+  creatorId String?
+  currency String
+  amount Decimal @db.Decimal(20,6)
+  operationId String
+  reference String @default("")
+  createdAt DateTime @default(now())
+  creator Creator? @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+  @@unique([shop, operationId])
+  @@index([shop, creatorId, currency])
+}
+
+model RecoveryOffer {
+  id String @id @default(cuid())
+  jobId String? @unique
+  shop String
+  customerId String
+  variantId String
+  code String @unique
+  percent Int
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  discountId String?
+  job RecoveryJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  @@index([shop, createdAt])
+  @@index([shop, customerId, createdAt])
 }
 
 model EmailPreference {

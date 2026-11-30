@@ -37,18 +37,18 @@ export async function triggerShopifyFlowEvent(admin, handle, payload) {
     if (!json.data?.flowTriggerReceive) return false;
 
     if (json.data?.flowTriggerReceive?.userErrors?.length > 0) {
-      console.error("Shopify Flow API User Errors:", json.data.flowTriggerReceive.userErrors);
+      console.error("Shopify Flow API rejected the trigger fields.");
       return false;
     }
 
     if (json.errors) {
-      console.error("Shopify Flow API GraphQL Errors:", json.errors);
+      console.error("Shopify Flow API returned GraphQL errors.");
       return false;
     }
 
     return true;
   } catch (error) {
-    console.error("Shopify Flow Fetch Error:", error);
+    console.error("Shopify Flow request failed.");
     return false;
   }
 }

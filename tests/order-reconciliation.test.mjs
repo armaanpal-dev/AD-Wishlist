@@ -94,6 +94,7 @@ for (const topic of ["ORDERS_UPDATED", "ORDERS_PAID", "ORDERS_CANCELLED", "UNREL
     [path.join(root, "app/utils/wishlist-store.server.js")]: { withWishlistLock: async (shop, fn) => { assert.equal(shop, "a.myshopify.com"); return fn({}); } },
     [path.join(root, "app/utils/order-reconciliation.server.js")]: { reconcileOrder: async () => { calls++; } },
     [path.join(root, "app/utils/gifts.server.js")]: { reconcileGiftOrder: async () => {} },
+    [path.join(root, "app/utils/affiliates.server.js")]: { reconcileAffiliateOrder: async () => {} },
   });
   assert.equal((await api.action({ request: new Request("https://app.test", { method: "POST" }) })).status, 200);
   assert.equal(calls, topic === "UNRELATED" ? 0 : 1);

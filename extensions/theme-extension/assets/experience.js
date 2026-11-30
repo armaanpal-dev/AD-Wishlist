@@ -7,6 +7,10 @@
   let cartAllowed = true, loginRequired = false;
   let recommendationsEnabled = false, suggestionPromise = null;
   let guestCaptureEnabled = false;
+  let guestEmailRecoveryEnabled = false;
+  let guestRecoveryToken = new URLSearchParams(location.hash.slice(1)).get("wg_recover") || "";
+  if (guestRecoveryToken) history.replaceState(null, "", location.pathname + location.search);
+  let brandedShareOrigin = "";
   const selectedCompare = new Set();
   let dialog, content, feedback;
   const element = (tag, text, attrs = {}) => {
@@ -22,7 +26,7 @@
   };
   async function request(path, body) {
     const response = await fetch(API + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: session(), ...body }) } : undefined);
-    const json = await response.json();
+    const json = await response.json().catch(() => ({ error: "Unable to update wishlist. Refresh and try again." }));
     if (!response.ok || json.error) throw new Error(json.error || "Unable to update wishlist. Please try again.");
     return json;
   }
@@ -48,14 +52,16 @@
     shared = Boolean(data.shared);
     if (shared) { lists = [{ ...data.shared, id: "shared" }]; selected = "shared"; items = data.shared.entries.map((entry, i) => ({ ...entry.item, id: String(i), registryEntryId: entry.id, desired: entry.desired, purchased: entry.purchased || 0 })); }
     else { lists = data.lists; items = data.items; if (selected && !lists.some(list => list.id === selected)) selected = ""; }
+    if (window.wishlistMarket && !hidePrices) items = await window.wishlistMarket.hydrate(items);
     suggestionPromise = null;
     render();
   }
   async function mutate(body) { await request("/lists", body); await load(); }
   function shareLinks(list) {
     const box = element("div", null, { class: "wg-experience-actions" });
-    const url = new URL("/pages/wishlist", location.origin);
-    url.searchParams.set("list_token", list.shareToken);
+    const url = brandedShareOrigin ? new URL(`/shared/${list.shareToken}`, brandedShareOrigin) : new URL((window.wishlistMarket?.root() || "/") + "pages/wishlist", location.origin);
+    if (!brandedShareOrigin) url.searchParams.set("list_token", list.shareToken);
+    if (list.creator?.linkToken) url.searchParams.set("wg_campaign", list.creator.linkToken);
     box.append(button("Copy link", async () => { await navigator.clipboard.writeText(url.href); notify("Link copied."); }));
     if (navigator.share) box.append(button("Share", async () => { try { await navigator.share({ title: list.name, url: url.href }); } catch (error) { if (error.name !== "AbortError") throw error; } }));
     for (const [label, href] of [["WhatsApp", `https://wa.me/?text=${encodeURIComponent(list.name + " " + url.href)}`], ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url.href)}`], ["Email", `mailto:?subject=${encodeURIComponent(list.name)}&body=${encodeURIComponent(url.href)}`], ["SMS", `sms:?body=${encodeURIComponent(url.href)}`]]) box.append(element("a", label, { href, target: "_blank", rel: "noopener noreferrer" }));
@@ -64,7 +70,7 @@
   function comparison(rows) {
     const wrapper = element("div", null, { class: "wg-experience-comparison" });
     const table = element("table");
-    for (const [label, fn] of [["Product", item => item.variantItem.product_title], ["Variant", item => item.variantItem.variant_title], ...(!hidePrices ? [["Price", item => item.variantItem.price != null ? (item.variantItem.price / 100).toFixed(2) : "Unknown"]] : []), ["Availability", item => item.variantItem.available ? "In stock" : "Sold out"]]) {
+    for (const [label, fn] of [["Product", item => item.variantItem.product_title], ["Variant", item => item.variantItem.variant_title], ...(!hidePrices ? [["Price", item => item.marketPrice || "Price unavailable"]] : []), ["Availability", item => item.variantItem.available ? "In stock" : "Sold out"]]) {
       const tr = element("tr"); tr.append(element("th", label, { scope: "row" })); rows.forEach(item => tr.append(element("td", fn(item)))); table.append(tr);
     }
     wrapper.append(table); return wrapper;
@@ -72,6 +78,7 @@
   function render() {
     content.replaceChildren();
     const list = lists.find(row => row.id === selected);
+    if (shared && list?.creator) content.append(element("p", `Curated by ${list.creator.name}. This creator may earn a commission from eligible purchases.`, { class: "wg-creator-disclosure" }));
     if (!shared) {
       const select = element("select", null, { "aria-label": "Choose wishlist" });
       select.append(element("option", "All saved products", { value: "" }));
@@ -100,7 +107,7 @@
     rows.forEach(item => {
       const card = element("article", null, { class: "wg-experience-card" });
       const data = item.variantItem || {};
-      const url = `/products/${encodeURIComponent(data.product_handle || "")}?variant=${encodeURIComponent(item.variantId)}`;
+      const url = `${window.wishlistMarket?.root() || "/"}products/${encodeURIComponent(data.product_handle || "")}?variant=${encodeURIComponent(item.variantId)}`;
       card.append(element("a", data.product_title || "View product", { href: url }), element("p", data.variant_title || ""));
       if (!shared) {
         const label = element("label", "Compare ");
@@ -115,14 +122,18 @@
           const destination = element("select", null, { "aria-label": `List for ${data.product_title || "product"}` }); lists.forEach(row => destination.append(element("option", row.name, { value: row.id })));
           card.append(destination, button("Add to list", () => mutate({ action: "add", listId: destination.value, itemId: item.id })));
         }
-      } else card.append(element("p", `Requested: ${item.desired}. Purchased through this list: ${item.purchased || 0}.`));
+      } else if (list.kind !== "favorites") card.append(element("p", `Requested: ${item.desired}. Purchased through this list: ${item.purchased || 0}.`));
       const giftEntry = list?.kind !== "favorites" ? (shared ? item.registryEntryId : list?.entries?.find(row => row.itemId === item.id)?.id) : null;
       const filled = Boolean(shared && list.kind !== "favorites" && item.purchased >= item.desired);
       const cartButton = button(filled ? "Requested quantity reached" : data.available === false ? "Sold out" : "Add to cart", async () => {
         const properties = { ...(!shared ? { _eventType: "PURCHASE", _wishlistId: item.wishlistId } : {}), ...(giftEntry ? { _wgRegistryEntry: giftEntry } : {}) };
         const campaignToken = !shared && await window.wishlistCampaignToken?.(item.wishlistId);
         if (campaignToken) properties._wgCampaignTouch = campaignToken;
-        const response = await fetch("/cart/add.js", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: [{ id: item.variantId, quantity: 1, properties }] }) });
+        if (shared && list?.creator) {
+          const proof = await window.wishlistCampaignCapture?.(list.creator.linkToken);
+          if (proof) Object.assign(properties, { _eventType: "PURCHASE", _wishlistId: proof.wishlistId, _wgCampaignTouch: proof.token });
+        }
+        const response = await fetch((window.wishlistMarket?.root() || "/") + "cart/add.js", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: [{ id: item.variantId, quantity: 1, properties }] }) });
         if (!response.ok) throw new Error("Unable to add this item to cart.");
         document.dispatchEvent(new CustomEvent("cart:refresh")); notify("Added to cart.");
       });
@@ -199,6 +210,14 @@
       capture.append(element("p", "Sign in through Shopify to keep your saved products across devices."));
       const form = document.getElementById("wg-guest-capture-form");
       if (form) { form.hidden = false; capture.append(form); }
+      if (guestEmailRecoveryEnabled) {
+        const recovery = element("form", null, { class: "wg-experience-actions" });
+        const email = element("input", null, { type: "email", required: true, maxlength: 254, autocomplete: "email", "aria-label": "Email for guest wishlist confirmation" });
+        const submit = element("button", "Email me a confirmation link", { type: "submit" }), status = element("p", "", { role: "status", "aria-live": "polite" });
+        recovery.append(element("p", "Already subscribed? Confirm your email to recover this guest list and receive reminders without signing in. This does not subscribe a new email or grant access to an existing customer account."), email, submit, status);
+        recovery.addEventListener("submit", async event => { event.preventDefault(); submit.disabled = true; try { const result = await request("/guest-recovery", { intent: "request", email: email.value }); status.textContent = result.message; } catch (error) { status.textContent = error.message; } finally { submit.disabled = false; } });
+        capture.append(recovery);
+      }
       const login = new URL("/customer_authentication/login", location.origin);
       login.searchParams.set("return_to", (window.Shopify?.routes?.root || "/") + "pages/wishlist");
       capture.append(element("a", "Sign in to save across devices", { href: login.href }));
@@ -209,7 +228,15 @@
     capture.showModal();
   }
   async function boot() {
+    let recovered = false, recoveryError = "";
+    if (guestRecoveryToken) {
+      try { const result = await request("/guest-recovery", { intent: "confirm", token: guestRecoveryToken }); localStorage.setItem("wishlist_session_id", result.sessionId); recovered = true; }
+      catch (error) { recoveryError = error.message; }
+      guestRecoveryToken = "";
+    }
     const config = await request("/customization");
+    try { guestEmailRecoveryEnabled = (await request("/guest-recovery")).enabled === true; } catch { /* Guest recovery is optional. */ }
+    request("/branding").then(value => { try { const url = new URL(value.shareOrigin); if (url.protocol === "https:" && !url.username && !url.password) brandedShareOrigin = url.origin; } catch { /* Keep normal store sharing. */ } }).catch(() => {});
     recommendationsEnabled = Boolean(config.recommendationsEnabled);
     guestCaptureEnabled = Boolean(config.guestCaptureEnabled);
     const customer = window.wishlist_experience_customer || {};
@@ -224,6 +251,65 @@
     dialog = element("dialog", null, { class: "wg-experience", "aria-labelledby": "wg-experience-title" });
     dialog.append(element("h2", "My Wishlists", { id: "wg-experience-title" }), button("Close", () => dialog.close()));
     feedback = element("p", "", { role: "status", "aria-live": "polite" }); content = element("div"); dialog.append(feedback, content); document.body.append(dialog);
+    if (recoveryError) notify(recoveryError);
+    if (customer.id) request("/ad-consent").then(preferences => {
+      if (!preferences.providers?.length && !preferences.granted) return;
+      const allowed = () => { try { return window.Shopify?.customerPrivacy?.marketingAllowed?.() === true && window.Shopify?.customerPrivacy?.saleOfDataAllowed?.() === true; } catch { return false; } };
+      const region = element("section"); region.append(element("h3", "Personalized advertising"), element("p", `If you choose to allow it, this store can share a hashed email identifier and wishlist audience membership with ${preferences.providers.join(", ")} for personalized ads. Permission expires after 90 days. This is separate from email and browser reminders. You can withdraw here.`));
+      const consent = element("input", null, { type: "checkbox", "aria-label": "Allow wishlist advertising data use and personalized ads for the listed providers" });
+      const label = element("label", "Allow advertising data use and personalized ads "); label.prepend(consent); region.append(label, button("Save advertising permission", async () => {
+        if (!consent.checked || !allowed()) throw new Error("Select advertising permission and allow marketing/data sharing in the store privacy settings first.");
+        await request("/ad-consent", { intent: "grant", providers: preferences.providers, marketingAllowed: true, saleOfDataAllowed: true }); notify("Advertising permission saved for the listed providers. You can withdraw at any time.");
+      }), button("Withdraw advertising permission", async () => { await request("/ad-consent", { intent: "withdraw" }); consent.checked = false; notify("Permission withdrawn. Removal requests will be sent to connected providers; processing may take time."); }));
+      dialog.append(region);
+      document.addEventListener("visitorConsentCollected", () => { if (!allowed()) { consent.checked = false; request("/ad-consent", { intent: "withdraw" }).catch(() => { /* Explicit withdrawal can retry if this browser is offline. */ }); } });
+    }).catch(() => { /* Optional advertising controls must not block wishlist use. */ });
+    if (customer.id && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
+      // Fetch configuration without prompting. Permission is requested only by the
+      // shopper's click after the store's marketing privacy permission is checked.
+      request("/push").then(push => {
+        const marketingAllowed = () => { try { return window.Shopify?.customerPrivacy?.marketingAllowed?.() === true; } catch { return false; } };
+        if (push.enabled) dialog.append(button("Enable browser reminders", async () => {
+          if (!marketingAllowed()) throw new Error("Allow marketing in the store's privacy settings before enabling browser reminders.");
+          if (await Notification.requestPermission() !== "granted") throw new Error("Browser notifications were not allowed. You can change this in your browser settings.");
+          const registration = await navigator.serviceWorker.register(`${API}/push-worker`, { scope: `${API}/` });
+          if (!registration.active) await new Promise((resolve, reject) => {
+            const worker = registration.installing || registration.waiting;
+            if (!worker) { reject(new Error("Browser reminder setup is unavailable.")); return; }
+            const timer = setTimeout(() => reject(new Error("Browser reminder setup timed out. Please try again.")), 15000);
+            const changed = () => { if (worker.state === "activated") { clearTimeout(timer); worker.removeEventListener("statechange", changed); resolve(); } else if (worker.state === "redundant") { clearTimeout(timer); worker.removeEventListener("statechange", changed); reject(new Error("Browser reminder setup failed.")); } };
+            worker.addEventListener("statechange", changed); changed();
+          });
+          const key = Uint8Array.from(atob(push.publicKey.replace(/-/g, "+").replace(/_/g, "/") + "="), char => char.charCodeAt(0));
+          let subscription = await registration.pushManager.getSubscription();
+          const fresh = !subscription;
+          subscription ||= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+          try {
+            if (!marketingAllowed()) throw new Error("Marketing permission changed; browser reminders were not enabled.");
+            await request("/push", { intent: "subscribe", consent: true, subscription: subscription.toJSON() });
+          } catch (error) { if (fresh) await subscription.unsubscribe(); throw error; }
+          notify("Browser reminders enabled for 90 days. Disable reminders here to remove all your registered browsers.");
+        }));
+        dialog.append(button("Disable browser reminders on all devices", async () => {
+          await request("/push", { intent: "remove" });
+          const registration = await navigator.serviceWorker.getRegistration(`${API}/`);
+          await (await registration?.pushManager.getSubscription())?.unsubscribe();
+          notify("Browser reminders disabled on all your registered devices.");
+        }));
+        document.addEventListener("visitorConsentCollected", async () => {
+          if (marketingAllowed()) return;
+          try { await request("/push", { intent: "remove" }); const registration = await navigator.serviceWorker.getRegistration(`${API}/`); await (await registration?.pushManager.getSubscription())?.unsubscribe(); } catch { /* Next explicit disable can retry; never subscribe on withdrawal. */ }
+        });
+      }).catch(() => { /* Optional push service must not block ordinary wishlist use. */ });
+    }
+    if (customer.id) dialog.append(button("My creator earnings", async () => {
+      const data = await request("/creator-earnings");
+      document.getElementById("wg-creator-earnings")?.remove();
+      const section = element("section", null, { id: "wg-creator-earnings" }); section.append(element("h3", "My creator earnings"));
+      if (!data.creators.length) section.append(element("p", "No creator programs approved yet."));
+      for (const creator of data.creators) { section.append(element("h4", creator.publicName)); for (const balance of creator.balances) section.append(element("p", `${balance.currency}: known commission ${balance.earned}; external payments recorded ${balance.paid}; known balance ${balance.balance}${balance.held ? " — on hold for review" : ""}.`)); }
+      section.append(element("p", "Payments shown here are recorded by the merchant for transfers made outside this app. Refunds can change your balance.")); content.prepend(section);
+    }));
     if (guestCaptureEnabled && !customer.id) {
       dialog.append(button("Keep wishlist across devices", showGuestCapture));
       document.addEventListener("wishlist:saved", () => {
@@ -239,6 +325,7 @@
       const manage = button("Manage lists, gifts & compare", open); manage.className = "wg-experience-manage"; document.querySelector("#wishlist-grid-container").before(manage);
     }
     if (new URL(location.href).searchParams.has("list_token")) await open();
+    else if (recovered) { await open(); changed(); notify("Your guest list was recovered. Reminder delivery still follows your email preferences."); }
     if (location.pathname.startsWith("/cart")) await cartSaveButtons();
     const match = location.pathname.match(/\/products\/([^/]+)/);
     if (match) {

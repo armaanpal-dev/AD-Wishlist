@@ -1,6 +1,6 @@
 # Wishlist Growth: project guide and work log
 
-Guide and manual history last reviewed: 2026-10-27. Local timezone: Asia/Kolkata
+Guide and manual history last reviewed: 2026-10-30. Local timezone: Asia/Kolkata
 (IST, UTC+05:30). Automatic push records below have their own timestamps; they do not
 automatically mark the guide's explanations or a production release as verified.
 
@@ -77,6 +77,8 @@ separate delivery paths; see the deployment section before publishing.
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
 | Admin navigation/sidebar links | `app/routes/app.jsx` | Its `s-app-nav` section defines the app links; Shopify renders the surrounding sidebar | Backend release; visit every link |
+| Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` | Parent reads stored plan; pricing checks Shopify live; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states, measure admin LCP and loader timings |
+| Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
 | Pricing page layout, tabs, buttons, banners | `app/routes/app._index.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
@@ -84,6 +86,7 @@ separate delivery paths; see the deployment section before publishing.
 | Analytics page layout and cards | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | The same route's loader calculates the values | Backend release; compare figures against known test activity |
 | Product/customer intent/inventory reports and CSV/Excel downloads | `app/routes/app.reports.jsx`, `app/utils/reports.js`, `app/utils/spreadsheet.server.js` | Existing analytics stylesheet; reports use event counts and separate currency totals | Backend release; controlled events, export safety, reporting windows, empty states |
 | Current collection revenue/conversion reports | `app/routes/app.collection-reports.jsx`, `app/utils/collection-reports.server.js` | Authenticated Shopify product collection membership, exact report amounts, bounded pagination and incomplete export blocking | Backend release; Shopify read_products, overlapping/deleted products, current-vs-historical membership, mobile table scrolling |
+| Historical customer value and repeat purchasing | `app/routes/app.customer-value.jsx`, `app/utils/customer-value.server.js` | Live Shopify amountSpent/numberOfOrders, shop-scoped wishlist owners and recorded paid values | Backend release, no migration; read_customers, exact currency arithmetic, unavailable values, protected keyset pagination, page-only exports |
 | Campaign links and assisted-purchase attribution | `app/routes/app.campaigns.jsx`, `api.campaign.jsx`, `app/utils/campaigns.server.js`, `campaigns.js` | Campaign/Touch models, campaign.js theme asset, cart markers, signed order create/reconciliation, consent and privacy | Migrate/release backend/theme; eligible browser consent, exact owner/shop/date checks, refunds, missing/mixed proof, source-label disclosure |
 | Audience definitions and sample/export limits | `app/routes/app.segments.jsx`, `app/utils/segments.js` | Current item counts, 90-day app events, role/audit wrapper; membership is not consent | Backend release; paid/unknown outcomes, UTC days, shop isolation, truncated-export rejection |
 | Team roles and current staff verification | `app/routes/app.team.jsx`, `app/utils/access.server.js`, `app/utils/roles.js`, `app/shopify.server.js` | TeamMember; operator-verified owner bootstrap; never use offline installer identity | Migrate/release; verify owner staff ID, last-owner protection and role boundaries |
@@ -93,6 +96,22 @@ separate delivery paths; see the deployment section before publishing.
 | Scheduled report links and automatic jobs | `app/routes/app.report-schedules.jsx`, `app/utils/report-schedules.server.js`, `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | ReportSchedule, internal.jobs route, wishlist-report-ready Flow extension, Docker start command | Migrate/release backend/extensions; publish staff Flow workflow; verify actual delivery |
 | Mobile drawer, launcher, sticky controls, custom CSS | `app/routes/app.experience.jsx`, `extensions/theme-extension/assets/experience.js`, `experience.css` | New Customization fields and theme embed/page blocks | Migrate, release backend and theme extension; desktop/mobile browser checks |
 | Recovery sequence, provider, credentials, and queue | `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js`, `email.server.js`, `brevo-config.server.js`, `recovery-schedule.js` | `RecoveryJob`, `EmailPreference`, Settings, `internal.recovery.jsx`, `scripts/run-recovery.mjs` | Migrate/release backend; configure worker and provider; verify consent, suppression, unsubscribe, and actual test inbox delivery |
+| Optional Mailchimp/Omnisend reminders | `app/utils/recovery-providers.server.js`, `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js` | Secret Settings fields, provider membership/consent lookup, selected provider automation and job retry status | Apply recovery_providers migration; configure accounts later, publish automation, verify live subscription suppression and delivery |
+| Optional SMS recovery | `app/utils/sms.server.js`, `app/utils/credential-vault.server.js`, `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js` | Twilio sender, encrypted token, channel-specific Shopify consent, existing queue; SMS replaces email recovery | Apply sms_recovery migration; configure server encryption and sender later; verify sender registration, consent, STOP and delivery on a test account |
+| Optional browser push recovery | `app/utils/push.server.js`, `app/utils/push-worker.js`, `app/routes/api.push.jsx`, `app/routes/api.push-worker.jsx`, `app/routes/app.recovery.jsx` | Existing experience drawer, signed customer, encrypted PushSubscription, consent withdrawal and expiry | Apply browser_push migration; configure VAPID/server encryption keys; release backend/theme; verify proxy worker and browser/device delivery |
+| SMS/push frequency and retry limits | `app/utils/channel-dispatch.server.js`, `app/utils/recovery.server.js` | ChannelDispatch reservations, shop lock, current provider/settings, customer/privacy scope | Apply channel_dispatch_limits migration; verify daily/customer caps, concurrent reservations and removal/re-save behavior |
+| SMS/push product price and stock alerts | `app/utils/product-alerts.server.js`, `app/routes/webhooks.products_update.jsx`, `app/utils/notification-copy.js` | ProductAlertJob, existing alert preferences, shared dispatch caps, internal alerts task and scheduler | Migrate product_channel_alerts; release worker/backend; test signed source ordering and current product/consent suppression |
+| Shopify POS and Hydrogen server access | `app/routes/app.connections.jsx`, `app/routes/api.pos-wishlist.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js` | `extensions/pos-wishlist`, `integrations/hydrogen`, shared `wishlist-actions.server.js`, signed staff/server identities | Migrate ecosystem_connections; publish POS extension, approve users, configure trusted backend and test actual stores/devices |
+| Exact Markets presentment prices | `extensions/theme-extension/assets/markets.js`, `wishlist.js`, `experience.js` | Locale-aware Shopify Ajax product/cart data; both Liquid blocks include the shared asset | Publish theme assets/blocks; verify exact variants across configured countries/currencies and failures |
+| Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
+| Branded public sharing and custom domains | `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `app/utils/branding.server.js` | BrandPortal, DNS ownership proof, signed share-origin response, hosting guide | Apply branding_agency migration; configure actual CNAME/TXT and HTTPS routing; verify public/private/expired-host behavior |
+| Agency/reseller client records | `app/routes/app.agency.jsx`, `app/utils/agency.server.js` | AgencyClient, verified multi-store reporting/marketing access and separate fee-record permission | Release backend; verify proof expiry, scoped records/exports and external-fee bookkeeping; no automatic billing |
+| Verified guest email recovery without account sign-in | `app/utils/guest-recovery.server.js`, `app/routes/api.guest-recovery.jsx`, `extensions/wishlist-guest-verification/` | GuestEmailProof/GuestRecovery, existing native email consent, guest capture UI, reminder queue and privacy | Migrate verified_guest_recovery; publish verification Flow trigger/email; test fragment-link consumption, rotation, consent and inbox |
+| Settings responses and private-key editing | `app/utils/browser-settings.server.js`, `app/routes/app.settings.jsx`, `app/routes/app.template_customize.jsx` | Positive browser field allowlist; empty private key preserves, explicit disconnect removes | Backend release; inspect loader/action responses and existing template/alert configuration |
+| Automatic three-day recovery offers | `app/routes/app.offers.jsx`, `app/utils/recovery-offers.server.js`, `app/utils/recovery.server.js` | RecoveryOffer reservations, optional discount scopes, consent, daily cap/customer cooldown, provider templates | Apply recovery_offers migration; publish optional scope/Flow fields; merchant grants access and opts in; test customer/variant restriction and redemption |
+| Creator collections and affiliate earnings | `app/routes/app.creators.jsx`, `app/utils/affiliates.server.js`, `app/routes/api.creator-earnings.jsx` | Creator approval, public SavedList, campaign proof term/variant snapshots, order/refund reconciliation, external-payment bookkeeping and privacy | Apply creator_affiliates migration; backend/theme release; test consent/self-purchases/refunds/holds, financial roles and signed creator access; no bank transfers are performed |
+| Cross-store registered campaign creation | `app/utils/workspace-campaigns.server.js`, `app/routes/app.organization.jsx` | Per-store staff proof and marketing role, campaign operation uniqueness, shop transaction locks and audits | Apply workspace_campaign_operations migration; fresh authorized access to each store; test expiry, partial outcomes and duplicate retries |
+| Saved-demand stock coverage and review suggestions | `app/utils/reports.js`, `app/routes/app.reports.jsx` | Last inventory snapshot and current saved variants; not projected sales or purchase orders | Backend release; unknown/negative/sufficient stock and CSV/Excel columns |
 | How conversion/top-product statistics are calculated | Loader in `app/routes/app.analytics.jsx` | `Analytics` model and purchase/add event writers | Backend release; create controlled test events |
 | Attributed order amounts and currency totals | `app/utils/revenue.server.js`, `app/routes/webhooks.order_create.jsx`, `app/routes/app.analytics.jsx` | Nullable quantity/currency/revenue fields in `Analytics`; `20261027000000_purchase_revenue` migration | Migrate before backend release; check discounted multi-line orders, retries, currencies, and historical exclusions |
 | Paid/refunded/cancelled item values | `app/utils/order-reconciliation.server.js`, `app/routes/webhooks.orders_updated.jsx`, `app/utils/revenue.server.js` | Analytics net/refund/status fields, OrderReconciliation guard, create handler, both Shopify app TOMLs | Migrate then release backend and webhook configuration; test partial refunds, stale/conflicting snapshots, currency changes, and privacy cleanup |
@@ -250,7 +269,9 @@ integration settings. The current implementation uses 30-day monthly billing win
 or the current UTC month for annual-plan monthly quotas.
 
 Shopify collects subscription approval and charges; the local `Plan` table is synchronized
-from subscription checks/webhooks. Cancellation must succeed at Shopify before local
+by the subscription webhook and a live check on the pricing page. Other admin pages read
+the stored plan so they do not wait for a Shopify billing request on every load.
+Cancellation must succeed at Shopify before local
 paid access is removed. `SHOPIFY_BILLING_TEST=true` explicitly enables test billing;
 otherwise billing is live.
 
@@ -347,9 +368,29 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/revenue.server.js` | Exact discounted order-value arithmetic, marked variant aggregation, and shop-scoped currency totals |
 | `app/utils/order-reconciliation.server.js` | Exact recorded refund arithmetic and ordered, shop-scoped payment/cancellation reconciliation; ambiguous states stay unknown |
 | `app/utils/collection-reports.server.js`, `app/routes/app.collection-reports.jsx` | Bounded live current collection mapping and precise overlapping revenue/event rollups; incomplete membership disables exports |
+| `app/utils/customer-value.server.js`, `app/routes/app.customer-value.jsx` | Shopify lifetime spend/order counts, exact mean spend per order, explicit page-only repeat-purchaser share, private CSV/Excel exports and safe unavailable states |
+| `app/utils/recovery-providers.server.js` | Fixed-host Mailchimp/Omnisend membership checks and custom reminder event transports; no auto-subscription or provider-body logging |
+| `app/utils/sms.server.js`, `app/utils/credential-vault.server.js` | Fixed-host Twilio SMS transport, bounded reminder copy and tenant/purpose-bound AES-GCM token encryption; ambiguous sends are not automatically retried |
+| `app/utils/push.server.js`, `app/utils/push-worker.js`, `app/routes/api.push.jsx`, `app/routes/api.push-worker.jsx` | Signed-in browser registration/withdrawal, encrypted endpoint credentials, safe service worker notification/click handling and bounded Web Push transport |
+| `app/utils/channel-dispatch.server.js` | Shop-locked shared SMS/push attempt caps, owned queue validation, stable reservation and atomic terminal marker |
+| `app/utils/browser-settings.server.js` | Positive list of settings fields permitted in admin browser responses; provider secrets and future unknown columns excluded |
+| `app/utils/product-alerts.server.js`, `app/utils/notification-copy.js` | Timestamped product alert enqueue, bounded processing, live price/inventory and consent recheck, SMS/push copy |
+| `app/utils/wishlist-actions.server.js` | Shared authoritative variant/quota/merge/mutation and integration logic for signed theme, POS and trusted server routes |
+| `app/routes/app.connections.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js`, `integrations/hydrogen/` | Owner/admin connection configuration and encrypted server key; HMAC/replay-limited trusted Hydrogen server adapter/setup |
+| `app/routes/api.pos-wishlist.jsx`, `extensions/pos-wishlist/` | Verified POS token/approved authenticated-user access, bounded customer wishlist read and native cart addition with same-customer check |
+| `extensions/theme-extension/assets/markets.js` | Shared exact localized-variant pricing, presentment currency, bounded fetches and unavailable-state formatting |
+| `app/utils/ad-providers.js`, `app/utils/ad-providers.server.js` | Client-safe provider names and fixed-host hashed-email audience transports for Meta, Google Data Manager, TikTok and Pinterest |
+| `app/utils/ad-sync.server.js`, `app/utils/ad-erasure.server.js`, `app/routes/api.ad-consent.jsx`, `app/routes/app.advertising.jsx` | Purpose-specific consent, source pagination, queued membership additions/removals, scoped leases and bounded erasure identifiers |
+| `app/utils/branding.server.js`, `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `integrations/white-label/README.md` | DNS proof/expiry, custom public shared-list rendering, safe brand settings and operator HTTPS setup |
+| `app/utils/agency.server.js`, `app/routes/app.agency.jsx` | Proof-scoped agency client/service records, external fee metadata and authorized CSV export |
+| `app/utils/guest-recovery.server.js`, `app/routes/api.guest-recovery.jsx`, `extensions/wishlist-guest-verification/shopify.extension.toml` | Rate-limited subscribed-contact proof request, one-time guest-list recovery and native verification email trigger |
+| `app/utils/recovery-offers.server.js`, `app/routes/app.offers.jsx` | Disabled-by-default offer policy, reserved stable codes, customer/variant-limited Shopify discounts, quota/cooldown and optional scope request |
+| `app/utils/affiliates.server.js`, `app/routes/app.creators.jsx`, `app/routes/api.creator-earnings.jsx` | Creator program management, exact refund-aware commission state, held/negative balances, private creator summaries and confirmed external-payment records |
+| `app/utils/workspace-campaigns.server.js` | Authorized bounded cross-store campaign link creation, per-store proof revalidation, operation retry reuse and completed audits |
 | `app/utils/campaigns.server.js`, `campaigns.js`, `app/routes/app.campaigns.jsx`, `api.campaign.jsx` | Source-label configuration, registered campaign links, seven-day consent-gated owner proofs and assisted-purchase reports |
 | `extensions/theme-extension/assets/campaign.js` | Browser Shopify analytics+marketing permission checks, bounded-wait proof retrieval and consent withdrawal revocation; never sets consent |
 | `app/utils/access.server.js`, `roles.js`, `app/routes/app.team.jsx` | Verified-current-staff role enforcement and protected owner/admin management |
+| `app/utils/launch-mode.js` | Original-app route allowlist and current roadmap visibility setting |
 | `app/utils/retention.server.js`, `app/routes/app.security.jsx`, `app.audit.jsx` | Bounded opt-in data cleanup, policy management and paginated administrative audit history |
 | `app/utils/workspace.server.js`, `app/routes/app.organization.jsx` | Read-only cross-store summaries with short-lived per-store verified proof |
 | `app/utils/recommendations.js`, `app/routes/api.recommendations.jsx` | Signed-shop aggregate saved-together/similarity suggestions with a minimum three-peer threshold |
@@ -358,7 +399,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/gifts.server.js` | Paid registry quantity reconciliation, refund uncertainty and timestamp/replay guards |
 | `app/utils/report-schedules.server.js`, `app/routes/app.report-schedules.jsx` | Protected staff report links, validated schedules and leased Flow dispatch |
 | `app/utils/job-auth.server.js`, `app/routes/internal.jobs.jsx` | Byte-safe private worker authentication and installed-shop task dispatch |
-| `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | Shared private runtime key, web/worker lifecycle, readiness, bounded periodic task discovery and graceful shutdown |
+| `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | Web lifecycle and optional roadmap worker; current launch mode starts the web service only |
 | `extensions/wishlist-report-ready/shopify.extension.toml` | Flow trigger for authenticated scheduled report links; merchant publishes fixed staff-recipient workflow |
 | `extensions/theme-extension/snippets/wishlist-guest-capture.liquid` | Native Shopify newsletter consent form, separate from verified wishlist ownership |
 | `app/routes/webhooks.orders_updated.jsx` | Signed orders/updated, orders/paid, and orders/cancelled handler with the existing shop transaction lock |
@@ -431,8 +472,8 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `app/styles/analytics.css` | Analytics and customer admin screen styles |
 | `app/styles/settings.css` | Integration and email-template admin screen styles |
 | `extensions/theme-extension/shopify.extension.toml` | Registers the theme app extension |
-| `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the injection snippet |
-| `extensions/theme-extension/blocks/wishlist_page.liquid` | Dedicated wishlist page block, assets, Shopify context |
+| `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet; roadmap assets are currently omitted |
+| `extensions/theme-extension/blocks/wishlist_page.liquid` | Dedicated original wishlist page block and Shopify context; roadmap assets are currently omitted |
 | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | Product/header hearts, card/PDP injection, selected variants, cache/session sync, toasts, click handling |
 | `extensions/theme-extension/assets/wishlist.js` | Dedicated wishlist page rendering, live product enrichment, share/import, Remove, cart/drawer interaction |
 | `extensions/theme-extension/assets/wishlist.css` | Dedicated wishlist page/card presentation |
@@ -480,6 +521,11 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `access-and-retention.test.mjs`, `workspace.test.mjs` | Roles, path normalization, installer-identity rejection, verified bootstrap, audit exclusion, retention and cross-store proof boundaries |
 | `team-management.test.mjs`, `internal-jobs.test.mjs`, `smoke-start-services.mjs` | Last-owner/admin privilege boundaries, private installed-shop task dispatch, and synthetic production startup smoke |
 | `collection-reports.test.mjs`, `campaigns.test.mjs`, `campaign-storefront.test.mjs` | Collection pagination/limits/overlap/large money, campaign validation/scope/proof conflicts, browser consent/owner/expiry/revocation and signed-context API ownership |
+| `customer-value.test.mjs` | Exact large lifetime amounts, separate app revenue, duplicate IDs, missing/invalid Shopify values, shop-owned pagination, bounded queries, node-ID mismatch and authenticated exports |
+| `recovery-providers.test.mjs`, `recovery-provider-settings.test.mjs` | Provider request contracts, contact suppression, credential validation/private loaders, preserved/removed keys and selected-provider configuration |
+| `workspace-campaigns.test.mjs` | Writer-only authorization, foreign targets, expiry during processing, idempotent retries and explicit per-store failures |
+| `recovery-offers.test.mjs` | Opt-in/permission/limit/job guards, scoped discount inputs, code retry/crash reuse, expiry and malformed/rejected provider handling |
+| `affiliates.test.mjs`, `creator-access.test.mjs` | Commission precision/snapshots/refunds/self-exclusion/replays, payment confirmation/balance/holds/retry reuse, signed creator privacy and management/payment role boundaries |
 | `recommendations.test.mjs`, `intent-model.test.mjs`, `segments.test.mjs` | Aggregate suppression, experimental model gates/leakage and explicit audience membership |
 | `report-schedules.test.mjs`, `gifts.test.mjs`, `guest-capture.test.mjs` | Schedule dispatch/auth/lifecycle, registry paid/refund uncertainty, native consent and per-shop opt-in capture |
 | `helpers/render-admin.mjs` | Shared actual-route SSR renderer for regression assertions and local preview |
@@ -514,6 +560,8 @@ comes from the private runtime `DATABASE_URL`, not from this guide.
 | `TeamMember` | Per-shop verified staff role and short-lived cross-store proof expiry | Auth wrapper, Team screen, workspace; shop privacy cleanup |
 | `AuditEntry` / `DataPolicy` | Body-free access attempts/completed policy actions; opt-in bounded retention periods | Auth wrapper, team/security screens, worker, shop deletion |
 | `ReportSchedule` | Enabled/paused report configuration, next slot, bounded retry count and lease | Report Delivery screen and private automatic worker; shop deletion |
+| `RecoveryOffer` | One stable reserved discount code per job, customer/variant restrictions, percentage/expiry and native discount ID | Three-day recovery; job deletion sets relation null so removal cannot reset quotas; explicit customer/shop privacy deletion |
+| `Creator` / `AffiliateEarning` / `AffiliatePayout` | Approved signed-customer public collections, frozen-rate commission records and immutable recorded external payment amounts | Creator/admin APIs, signed order reconciliation, privacy erasure; creator deletion removes earnings and anonymizes retained payment association/reference |
 | `GiftOrder` / `GiftPurchase` | Order timestamp/fingerprint and entry-level retained paid quantities; unknown states remain null | Signed order handlers, aggregate registry API, requested-order privacy export/redaction and shop deletion |
 | `Campaign` / `CampaignTouch` | Merchant source label/public link, active flag, wishlist-owned random seven-day proof and revocation timestamp | Campaign screen, signed proxy, consent-aware cart markers; owner merge and privacy cleanup; Analytics.campaignId preserves refund-aware assisted attribution |
 | `Settings` | Integration preferences/credentials and email branding/navigation settings | Settings/template screens, event delivery, privacy cleanup |
@@ -662,7 +710,11 @@ not prove every screen, external service, or production condition works.
 The backend workflow validates Node 22 dependencies, generates Prisma, runs checks,
 builds the Docker image, pushes it to ECR (the image registry), and connects to EC2
 (the server) to replace the container. Container startup runs setup/migrations, then
-starts the app. The workflow waits for the local HTTP login endpoint to respond.
+starts the app. The workflow waits for the local HTTP login endpoint to respond. The
+current replacement stops the old container first and can briefly return HTTP 502.
+An overlap deployment needs a second healthy container and an atomic Nginx or load
+balancer switch, followed by draining the old container. Confirm the actual server
+proxy configuration before changing that workflow; the EC2 host serves other apps.
 
 GitHub deployment credentials are stored as repository secrets. A teammate needs
 authorized repository/server access to operate these; their values do not belong in a guide.
@@ -777,13 +829,17 @@ Maintainer follow-up: review the file lookup, architecture/behavior explanations
 | Item | Last verified state |
 | --- | --- |
 | Application backend | https://wishlistgrowth.webvory.com |
-| Production release | `39ef291342ba8a83d5cf7a83e68bfab14fde0581` (`Polaris Fix`) |
-| Production deployment | Successful; server started 2026-10-26 11:35:54 IST |
-| Deployment checks | Lint, typechecks, 178 tests, Docker build, EC2 deployment, HTTP startup check passed |
+| Production release | `0f5fe7d3fe57e93492b668e86297ca6a4442196d` (`Reduce admin loader billing work`), pushed to `main` 2026-10-30; isolated from the local roadmap work |
+| Production deployment | [Deploy Wishlist run 41059112034](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41059112034) completed successfully 2026-10-30 13:00:15 UTC; installed Pricing and Analytics pages loaded afterward |
+| Shopify app/extension version | No extension release was needed for `0f5fe7d`; the previously observed active app version was `wishlist-original-audit-20261030-1aa3b46`. Current extension status was not rechecked during this backend release |
+| Deployment checks | GitHub reports successful validation, Docker build/push and EC2 deployment steps; public login HTTP 200, report URLs redirect unauthenticated requests to login, unauthenticated internal jobs HTTP 401 |
 | Primary verification store | `collection-filter-pro.myshopify.com` |
 | Customer data requests page | Loads successfully; displays `No customer data requests.` for the verification store |
+| Latest user-journey checks | 2026-11-30: core wishlist, variant, cart/checkout handoff and admin persistence journeys exercised; sharing overlap, Analytics React #418 and unnamed remove buttons observed; see the dated browser-journey entry for gaps and cleanup |
 | Important unresolved issue | `dylandavids.myshopify.com` has no saved Shopify session or plan record; its storefront proxy returns HTTP 401 |
-| Log rotation | Not configured for the current production container |
+| Log rotation | Deployed workflow specifies json-file max-size 10m/max-file 3; container runtime configuration not independently inspected |
+| Latest local-only features | Customer Value, optional Mailchimp/Omnisend/SMS/browser push recovery with shared attempt caps, cross-store campaign links, stock-review suggestions, automatic recovery offers, creator earnings/manual payment records and private settings responses; added after deployed commit 749516e; 448 tests passed locally with lint/typecheck/build; not published |
+| Current local launch visibility | Original admin and core wishlist presentation only; newer roadmap navigation, admin routes, storefront assets and scheduler are hidden locally as of 2026-10-30. No release or installed-store verification for this change |
 
 Production state and log sizes are point-in-time observations, not continuous monitoring.
 
@@ -1772,3 +1828,1170 @@ remain open; these additions do not complete ad integrations or the whole docume
 References reviewed: [Shopify Product.collections and read_products](https://shopify.dev/docs/api/admin-graphql/2026-07/objects/Product),
 [private cart line properties](https://shopify.dev/docs/api/ajax/reference/cart), and
 [Customer Privacy API purpose checks/events](https://shopify.dev/docs/api/customer-privacy).
+
+## 2026-10-27: observed deployment and historical customer-value report
+
+Request: user reported deployment and asked to check it and create other pending
+features. Read the maintained guide and current Git state before changes. Local HEAD
+is `749516e7e2040ec0b26100eabf19f0ffbd4c8297`. Two pre-existing Flow extension UID
+changes were present and preserved; this work does not claim their registration or
+publication merely from those files.
+
+### Observed production release and installed-store checks
+
+- GitHub API/CLI reports [Deploy Wishlist run 40481955451](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/40481955451)
+  successful for that exact SHA, completed 2026-10-27 09:39:25 UTC. The validation,
+  Docker image build/push and EC2 deployment steps all reported success. Push-history
+  workflow is separate and is not used as proof of application deployment.
+- Production `/auth/login` returned HTTP 200. Unauthenticated `/app/campaigns` and
+  `/app/collection-reports` redirected to login. POST `/internal/jobs` without its
+  secret returned 401. Unsigned campaign API POST returned 400 from proxy auth/input
+  handling; no campaign, customer, job, email, order or privacy request was created.
+- Inside the authenticated Shopify app on collection-filter-pro, Campaign Performance
+  rendered the registration/report sections and empty campaign state. Collection
+  Performance rendered its heading/table. This verifies those screens loaded, not a
+  real purchase, refund attribution, complete collection accuracy or every app route.
+- The installed storefront served its signed customization proxy with HTTP 200 and
+  the expected typed experience fields. Recommendations and guest capture were both
+  false; these merchant preferences were left unchanged. Homepage referenced the
+  experience and campaign theme assets. The public campaign asset returned 200 and
+  contained the proof getter, marketing-permission check and revocation code.
+- Detailed deployment-log retrieval initially hit a sandbox network denial; retried
+  with network approval, but GitHub CLI refused to print terminal escape sequences.
+  Detailed log contents were therefore not verified. Do not infer particular migration output or worker
+  processing results from the successful job summary alone. No host/container process
+  inspection, inbox verification or live purchase was performed.
+
+### New local behavior: Customer Value
+
+Before: the app showed wishlist purchase events and experimental propensity but no
+separate Shopify lifetime spend/order view. After:
+
+- **Admin frontend:** added Customer Value navigation and a matching analytics screen
+  with live historical spend, lifetime order count, mean spend per order and observed
+  wishlist paid values. Values are explicitly distinct. Page summaries separate
+  currencies and show repeat-purchaser share among available customers with any orders.
+  This is not time-cohort retention, future predicted CLV, profit, causal campaign
+  attribution, or a whole-store statistic. Zero and unavailable remain distinct.
+- **Backend:** reads up to 50 signed-in wishlist owners per page, plus one pagination
+  sentinel. Shop-owned keyset cursors reject malformed or foreign IDs. Shopify queries
+  fetch only customer ID, amountSpent and numberOfOrders; no contact details. Legacy
+  raw/GID customer IDs are normalized and duplicates within the page are combined.
+  Returned Shopify IDs must match requested IDs. API failures produce a visible
+  incomplete state and block downloads. Deleted/malformed individual values stay
+  unavailable; they do not become zero spend. App paid totals remain separately
+  shop-scoped and show unreconciled event counts. Integer arithmetic preserves large
+  decimal values and rounds mean spend per order to six decimals.
+- **Exports/security:** private CSV/Excel exports explicitly cover the current page,
+  not all customers. Exports preserve exact text and existing spreadsheet/formula
+  protections. The common authentication/role/audit wrapper applies reporting access
+  and records export attempts; no unauthenticated download endpoint was added.
+- **Storefront/customer-account extension:** unchanged in this continuation.
+- **Database/privacy:** no new model, migration, stored customer snapshot or contact
+  data. Existing customer deletion removes the underlying wishlist data. Shopify
+  remains the live source for lifetime figures; exports are produced on request.
+- **External service:** uses existing read_customers scope and Shopify's aggregate
+  fields. No additional email/ad account or all-orders scope is required for those
+  aggregates. Actual field availability still depends on Shopify permissions and
+  protected customer-data access. No real account operations or writes were made.
+
+Exact affected files: new `app/routes/app.customer-value.jsx`,
+`app/utils/customer-value.server.js`, `tests/customer-value.test.mjs`; updated
+`app/routes/app.jsx`, `app/utils/roles.js`, `tests/access-and-retention.test.mjs`,
+`tests/admin-markup.test.mjs`, `tests/preview-roadmap.mjs`, and `WORK_LOG.md` ownership
+tables, file map, current-state section and dated history.
+
+### Checks and release requirements
+
+Full `npm.cmd test`: **357 passed, zero failures**. Includes lifetime spend precision,
+currency separation, same-page duplicate customers, true zero vs missing data, invalid
+order totals, rounding, foreign cursors, bounded shop queries, mismatched Shopify IDs,
+outage handling, actual private CSV/Excel responses, export blocking and rendered UI.
+Lint, typecheck, production build and `git diff --check` passed. At 390px the populated synthetic screen
+had two rows, an explicit unavailable state, both page export links and no page overflow.
+
+No migration or new environment variable is needed. Release the backend to expose
+`/app/customer-value`; use the installed store to verify actual aggregate values
+afterward. These new files are local, uncommitted and undeployed. The previously
+observed production release remains 749516e. No push/deploy was performed by this turn.
+
+Still pending: actual customer-value field verification, whole-store lifetime/retention
+and future CLV modelling, provider-verified revenue/spend/ROI, SMS/push, external
+audience synchronization, provider adapters, discounts, affiliate payouts, POS/headless,
+cross-store campaign writes and white-label/reseller features. Prior local test success
+does not mark these complete or prove live email delivery/background processing.
+
+Reference: [Shopify Customer amountSpent, numberOfOrders and read_customers](https://shopify.dev/docs/api/admin-graphql/2026-07/objects/Customer).
+
+## 2026-10-27: optional provider recovery, cross-store campaign links and stock review
+
+Request: continue all remaining features and report completion. User clarified that
+advertising/email accounts will be connected later. Accordingly no real provider key,
+account, contact, message, advertising audience or campaign was created or used. The
+whole roadmap remains unfinished; the implementation below is local and testable.
+
+### Behavior changes by layer
+
+- **Admin recovery screen:** Mailchimp and Omnisend are optional provider choices.
+  Shopify Messaging remains the default. New key inputs are empty password fields;
+  loaders return configuration flags/audience ID, never stored keys. Blank key keeps
+  existing configuration. Explicit removal clears the selected key only when reminders
+  are disabled; enabling without valid configuration is rejected. Provider format
+  validation does not certify account connectivity. Setup text identifies required
+  automation events and distinguishes provider acceptance from actual delivery.
+- **Backend/provider effects:** new fixed-host, timeout-bounded transports first check
+  an existing Mailchimp member or Omnisend contact and its email subscription status.
+  Missing/unsubscribed contacts are skipped; no subscription is created or changed.
+  Shopify consent, paid-plan access, current saved item, purchase suppression and the
+  app opt-out remain prerequisites. Unknown/malformed responses, authorization errors,
+  outages and rate limits retry through the existing leased queue. Every reminder has
+  a stable jobId and original due timestamp. Mailchimp uses wishlist_reminder and
+  string properties; Omnisend uses a custom Wishlist Reminder event, API version
+  2026-03-15, minimal existing email identifier and no opt-in fields. Credentials cannot
+  choose an arbitrary host and redirects are rejected. Provider response bodies,
+  recipients and keys are not logged. Retries can duplicate automation events:
+  exactly-once live automation delivery is not guaranteed by either adapter.
+- **Worker budget:** a run stops claiming more jobs after 60 seconds, allowing the
+  next worker cycle to resume untouched jobs. An individual in-flight provider/Shopify
+  request can extend runtime beyond that budget; this is not an absolute request
+  deadline. Existing terminal-lease cleanup remains in effect.
+- **Multi-store admin:** staff with marketing/owner/admin permission can create
+  registered campaign links in up to 10 authorized installed stores. Analysts cannot
+  write. Remote stores require a fresh verified staff proof and the correct role;
+  this is rechecked while holding each store's transaction lock. Foreign selections
+  fail before writes. Each store saves independently and returns an explicit result
+  if another store fails/expires. A per-shop operation ID reuses existing links on
+  retry, rejects changed operation configuration, and records a completed audit in
+  each store. UI retains that operation across action revalidation; Start another
+  campaign begins a fresh request. No external ad/email campaign is published and
+  no advertising money is spent by this action.
+- **Reports:** inventory CSV/Excel/UI now includes saved-demand coverage gap and
+  Check inventory / Review restocking / Review saved demand / Monitor suggestions.
+  Unknown stock produces no numeric gap. Negative stock is treated as zero available
+  stock. These are current saved-intent review signals, not sales forecasts, supplier
+  purchase instructions or whole-store inventory requirements. Existing reports
+  retain matching dashboard styling and separate currency behavior.
+- **Storefront/customer-account extension:** unchanged by this continuation. No SMS,
+  push subscription, headless/POS integration or affiliate payout feature is implied.
+- **Database:** three nullable/defaulted provider configuration fields in Settings;
+  nullable Campaign.operationId with per-shop uniqueness. No new customer export,
+  contact snapshot, provider subscriber table or customer personal-data fixture.
+  Existing shop deletion removes Settings/Campaign and their dependents. Existing
+  financial/campaign values are preserved by both additive migrations.
+
+### Exact affected files and configuration
+
+New `app/utils/recovery-providers.server.js`, `app/utils/workspace-campaigns.server.js`;
+updated `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js`,
+`app/routes/app.organization.jsx`, `app/utils/roles.js`, `app/utils/reports.js`,
+`app/routes/app.reports.jsx`, and `prisma/schema.prisma`.
+New migration files:
+`prisma/migrations/20261027160000_recovery_providers/migration.sql` and
+`prisma/migrations/20261027170000_workspace_campaign_operations/migration.sql`.
+
+New tests `tests/recovery-providers.test.mjs`,
+`tests/recovery-provider-settings.test.mjs`, `tests/workspace-campaigns.test.mjs`;
+updated `tests/recovery.test.mjs`, `tests/reports.test.mjs`,
+`tests/database-migrations.test.mjs`, `tests/access-and-retention.test.mjs`,
+`tests/admin-markup.test.mjs`, `tests/preview-roadmap.mjs`, and `WORK_LOG.md`.
+Pre-existing extension UID edits and prior customer-value work were preserved.
+
+Apply both migrations and regenerate Prisma before backend release. No new Shopify
+scope is required for these changes. When accounts are available, configure only the
+chosen optional provider and publish its actual workflow. Mailchimp needs an API key
+and audience ID with existing subscribed members; event/automation eligibility depends
+on the account plan. Omnisend needs contacts.read and event access, existing subscribed
+contacts, and a published automation. API origin/account integration compatibility and
+actual response contracts still require real account validation. Store credentials
+through authenticated admin forms, not chat or documentation. Native Shopify recovery
+continues to work without either external service.
+
+### Verification and release state
+
+Full regression suite: **387 passed, zero failures**. Includes fixed-host credential
+validation, provider subscription/missing-contact suppression, malformed responses,
+outages/post failures, selected-provider queue statuses/app opt-outs, secret-free
+loaders and clearing, cross-store privilege/expiry/partial results/retry reuse, stock
+unknown/negative/coverage boundaries, UI labels and all previous regressions.
+Full migration chain passed on embedded PostgreSQL/PGlite with generated schema-column
+coverage and per-shop operation uniqueness (same operation allowed across stores).
+Prisma generation, lint, typecheck and build passed. Browser synthetic fixtures at
+390px and 1280px: both provider forms, writable workspace and reports had no page
+overflow; controls had labels and password fields contained no saved values.
+
+No commit, push, remote migration, deployment, real contact lookup, email send,
+cross-store live mutation or new external account setup occurred. These changes still
+need deployment; configured account/automation validation is explicitly deferred by
+the user's reply. Cross-store link creation is not complete cross-store advertising
+campaign management. Mailchimp/Omnisend recovery adapters are not general-purpose
+contact synchronization, price/stock broadcasting or SMS support.
+
+Remaining work includes provider audience OAuth/synchronization/deletion, SMS/push,
+automated discounts, creator attribution/payouts, POS/Hydrogen, white-label/domain/
+reseller administration, validated sales/stock/future-CLV models and live integration
+tests. Do not mark the entire roadmap complete from the passing local tests.
+
+References reviewed: [Mailchimp member events](https://mailchimp.com/developer/marketing/api/lists/members/create-member-event),
+[Mailchimp member lookup](https://mailchimp.com/developer/marketing/api/lists/members/get-member),
+[Omnisend events/versioning](https://api-docs.omnisend.com/reference/events),
+[Omnisend contacts lookup](https://api-docs.omnisend.com/reference/get_contacts), and
+[Omnisend channel statuses](https://api-docs.omnisend.com/reference/contacts).
+
+## 2026-10-27: resumed roadmap implementation — automatic recovery offers
+
+User corrected stopping after a tested batch while the full roadmap remained open.
+Resumed implementation without requiring account connections or claiming completion.
+
+Before: the three-day reminder could trigger a merchant workflow but could not create
+a controlled customer-specific offer. After, locally:
+
+- **Admin:** Recovery Offers screen reuses settings styling and labelled controls.
+  Defaults off. A merchant separately grants optional Shopify discount access and
+  opts in to a policy: 1–30% discount, 1–72-hour expiry, 1–100 reservations per UTC day.
+  At most one reservation per customer per rolling 30 days; only the 72-hour recovery
+  stage can issue an offer. Reaching a limit continues the ordinary reminder without
+  an offer. This daily cap limits code reservations, not monetary discount cost.
+- **Backend:** checks installed offline scope, current enabled policy, job/item/shop/
+  customer ownership, cap and cooldown under the existing per-shop transaction lock.
+  Reserves a random stable code before calling Shopify. Native discount targets one
+  customer and exact saved variant, expires, allows one redemption, one subscription
+  cycle, and no combination with other discounts. Multiple matching units in that
+  redemption may qualify; this is not a one-unit coupon. API errors never produce an
+  invented valid code. A retry first looks up the reserved code to recover a successful
+  Shopify write followed by a process crash. Existing merchant-edited native discounts
+  remain subject to Shopify's current redemption rules.
+- **Recovery/providers:** current Shopify marketing consent and item/purchase checks
+  precede offers. Brevo app opt-out precedes creation. Mailchimp/Omnisend resolve offer
+  properties lazily only after their provider-side subscription check, so missing or
+  unsubscribed contacts cannot cause an offer allocation. Klaviyo automations still
+  must enforce provider unsubscribe status; Shopify consent is the app prerequisite.
+  Native Flow receives optional discountCode/Percent/ExpiresAt/Url fields. Email and
+  event templates handle missing offers. Brevo plain text includes offer restrictions.
+  Disabling policy stops new creation; already issued native codes remain valid until
+  expiry or merchant deactivation. Delivery acceptance is not inbox confirmation.
+- **Database/privacy:** additive Settings policy fields and RecoveryOffer. Job removal
+  sets jobId null and retains the reservation, preventing remove/re-add quota resets.
+  Explicit customer/shop redaction deletes app reservation records; customer exports
+  include the customer's own records. Native Shopify discounts are not deleted by app
+  erasure and can remain eligible until their configured expiry; merchant-side cleanup
+  and real privacy/redemption behavior still need installed-store validation.
+- **Storefront/account:** no theme/customer-account UI changes. Native discount
+  redemption link redirects to the saved variant; Shopify enforces checkout eligibility.
+- **External configuration:** production/staging TOMLs declare read_discounts and
+  write_discounts as optional scopes, without changing required scopes or granting
+  access automatically. Publish app configuration/Flow fields, grant permission in
+  Shopify Admin, explicitly enable policy and update published templates to use optional
+  fields. No live permission request, discount creation, email or checkout occurred.
+
+Exact files: new `app/routes/app.offers.jsx`, `app/utils/recovery-offers.server.js`,
+`prisma/migrations/20261027180000_recovery_offers/migration.sql`,
+`tests/recovery-offers.test.mjs`; updated `prisma/schema.prisma`, `app/routes/app.jsx`,
+`app/utils/roles.js`, `app/utils/recovery.server.js`, `app/utils/recovery-providers.server.js`,
+`app/utils/email.server.js`, `app/utils/privacy.server.js`, both Shopify app TOMLs,
+`extensions/wishlist-reminder-ready/shopify.extension.toml`,
+`tests/customer-and-privacy.test.mjs`, `tests/review-fixes.test.mjs`,
+`tests/recovery.test.mjs`, `tests/recovery-providers.test.mjs`,
+`tests/database-migrations.test.mjs`, `tests/admin-markup.test.mjs`,
+`tests/preview-roadmap.mjs`, and this guide. Pre-existing Flow UID lines were preserved.
+
+Verification so far: **402 tests passed**, including policy limits, scope/ownership/
+stage suppression, scoped native mutation inputs, code retry/crash recovery, malformed
+lookups/user errors, provider consent-before-property callbacks, Flow offer fields,
+privacy and SQL uniqueness/SetNull quota preservation. Prisma generation, lint,
+typecheck and production build passed. No commit/push/remote migration/deployment or
+real redemption observed. This is a continued local implementation, not full-roadmap
+completion. Browser/installed scope approval, discount redemption, revocation, actual
+Flow publication and live template handling remain separate checks.
+
+References: [optional scope management](https://shopify.dev/docs/apps/build/authentication-authorization/manage-access-scopes),
+[native discount creation](https://shopify.dev/docs/api/admin-graphql/2026-07/mutations/discountCodeBasicCreate),
+[buyer context](https://shopify.dev/docs/api/admin-graphql/2026-07/input-objects/DiscountContextInput),
+[variant discount eligibility](https://shopify.dev/docs/api/admin-graphql/2026-07/input-objects/DiscountProductsInput),
+and [code lookup](https://shopify.dev/docs/api/admin-graphql/2026-07/queries/codeDiscountNodeByCode).
+
+## 2026-10-27: continued creator collections and affiliate bookkeeping
+
+Continued the roadmap after offers rather than stopping at the prior batch. New
+functionality is local; no real creator, order, payment, commission or public campaign
+was created. It records external payments; it does not send money or connect a bank.
+
+- **Admin:** Creator Collections screen reuses existing settings/analytics styles.
+  Marketing staff can approve a signed-in customer's existing public favorites list,
+  set an explicit public name and 1–5000 basis-point commission, activate/pause tracking
+  and update future terms. Programs default inactive. Approved profiles have a registered
+  campaign link. Analysts can read; only owners/admins (or pre-role legacy app access)
+  can record payments. Payment form requires explicit confirmation of an actual
+  transfer performed outside this app, amount/currency/reference, and available known
+  commission balance. Stable operation IDs prevent duplicate records on retry.
+- **Storefront:** shared approved creator collections display an affiliate disclosure
+  and use the existing drawer/cards/cart. Cart tracking is bound to the buyer's own
+  signed-proxy-derived wishlist, not the creator/list owner's wishlist. Without Shopify
+  analytics and marketing processing permission, cart still works with no campaign
+  proof. Optional tracking waits at most 500ms; its fetch has a timeout. Owned creator
+  lists include the registered campaign in share links. Signed-in customers can request
+  their own creator earnings summary from the drawer. Long text wraps safely.
+- **Backend/terms:** campaign proofs snapshot commission basis points and up to 100
+  curated variant IDs when created. Existing proofs keep those terms for up to seven
+  days, including when a program later pauses. New tracking rejects paused/nonpublic/
+  unavailable collections. Mixed/missing/expired/revoked proofs do not establish new
+  commission. Account-matched self-purchases and variants outside the snapshot are
+  excluded; this is not a general fraud-detection guarantee.
+- **Financial records:** signed order handlers reconcile earnings in the same locked
+  transaction after financial payment/refund state. One earning per shop/order/variant;
+  first valid proof rate is retained. Exact integer arithmetic computes six-decimal
+  commission. Refunds/cancellations update earned amounts but never rewrite recorded
+  payment amounts; balances can become negative. Ambiguous financial/timestamp/currency
+  states hold payment recording. Known subtotals are labelled as known values, not a
+  promise of final commission. No causal marketing ROI or accounting/tax certification
+  is implied. Merchant must reconcile actual payment obligations with Shopify and its
+  external accounting/payment service.
+- **Access/privacy:** all reads/mutations are shop-scoped, with ownership checks and
+  separate payment role enforcement. Creator earnings API uses only the verified
+  signed-in customer, ignoring supplied customer/shop IDs; no guest earnings access.
+  Public list responses expose creator public name and campaign link only, not owner
+  identity, commission ledger, payment reference or private program records. Customer
+  exports include their creator programs/records. Creator erasure clears references,
+  removes their campaign/profile/earnings and leaves payment amounts without creator
+  association. Buyer order erasure removes related earning records; this can change
+  known balances and requires merchant reconciliation rather than automatic payouts.
+  Shop deletion removes all app ledger records. These are mechanical data-handling
+  changes, not proof of comprehensive legal/accounting compliance.
+- **Customer-account extension:** unchanged. Creator summaries are in the theme drawer
+  and signed proxy API; no new POS/headless/account extension integration is claimed.
+- **Database/services:** additive Creator, AffiliateEarning and AffiliatePayout models;
+  creator rate/variant snapshots on CampaignTouch; creator source label enabled. No new
+  external provider or required Shopify scope. Payment records are bookkeeping only.
+
+Exact files: new `app/utils/affiliates.server.js`, `app/routes/app.creators.jsx`,
+`app/routes/api.creator-earnings.jsx`,
+`prisma/migrations/20261027190000_creator_affiliates/migration.sql`,
+`tests/affiliates.test.mjs`, `tests/creator-access.test.mjs`; updated
+`prisma/schema.prisma`, `app/utils/campaigns.js`, `app/utils/campaigns.server.js`,
+`app/routes/api.lists.jsx`, `app/routes/app.jsx`, `app/utils/roles.js`,
+`app/routes/webhooks.order_create.jsx`, `app/routes/webhooks.orders_updated.jsx`,
+`app/utils/privacy.server.js`, theme assets `campaign.js`, `experience.js`,
+`experience.css`, `tests/customer-and-privacy.test.mjs`, `tests/review-fixes.test.mjs`,
+`tests/order-reconciliation.test.mjs`, `tests/campaign-storefront.test.mjs`,
+`tests/campaigns.test.mjs`, `tests/admin-markup.test.mjs`,
+`tests/database-migrations.test.mjs`, `tests/preview-roadmap.mjs`, and `WORK_LOG.md`.
+
+Checks so far: Prisma generation, lint, typecheck and production build passed. Full
+suite passed 417 tests including the latest added snapshot assertion; further counts are
+recorded after the next full run. SQL chain tests exercise creator/list/campaign
+relations, earnings cleanup and retained/anonymized external payment amounts. Browser
+at 390px: Offers and populated Creators had labelled controls and no page overflow.
+Synthetic shared creator cart displayed disclosure, carried the buyer proof and
+executed no injected product-title script. With tracking permission false, the same
+cart worked with empty tracking properties. No installed-theme checkout or actual
+financial transfer was used for these tests.
+
+Apply the new migration before backend release and publish theme asset updates.
+No commit/push/deployment occurred. Automatic bank payouts, provider audience sync,
+SMS/push, POS/Hydrogen, white-label/reseller features and remaining forecasting/live
+checks are still open; these records do not mark the whole roadmap complete.
+
+## 2026-10-27: optional SMS recovery and encrypted sender credentials
+
+Continued implementation after the request to finish the pending roadmap. Previously
+the scheduled recovery queue could only dispatch email/automation events. It can now
+use Twilio SMS as the selected recovery channel. This is local code, not an observed
+live SMS integration or completion of every roadmap feature.
+
+- **Admin frontend:** existing Recovery screen styles and labelled fields are reused.
+  SMS is optional and replaces the email recovery sequence. Blank credentials preserve
+  saved values; changing account requires a new token. Disconnecting requires disabled
+  reminders. Loader exposes presence flags only, never token/ciphertext/sender/account.
+- **Backend/external service:** same leased four-stage queue and removed/purchased/
+  guest suppression. SMS reads current Shopify phone and SMS marketing consent;
+  email consent does not qualify. Requests use a fixed Twilio API destination,
+  international phone validation, form encoding, 15-second timeout and no redirects.
+  STOP rejection 21610 skips the job. Accepted means provider queued, not delivered.
+  Before the charged request, the job is marked terminal. Timeouts, server errors,
+  crashes and final status write failures therefore do not automatically resend it.
+  This intentionally trades possible missed reminders for avoiding duplicate charged
+  requests; it is not exactly-once delivery. Pre-send consent lookup failures retain
+  normal retry behavior. Messages contain store name, product link and STOP instruction;
+  no product-title injection and no native recovery coupon in SMS.
+- **Database/configuration:** additive `20261027200000_sms_recovery` adds account SID,
+  sender and encrypted token fields. Operator must supply `RECOVERY_CREDENTIAL_KEY`
+  as a persistent random 32-byte key encoded in standard base64 through secret storage.
+  Never commit or document its value. AES-256-GCM uses a random nonce and authenticated
+  shop/purpose context. Missing, changed or invalid keys fail closed; changing the key
+  requires reconnecting saved SMS credentials. This protects new SMS tokens only;
+  older email provider credential storage is unchanged.
+- **Storefront/customer account:** unchanged. The app does not collect phone numbers,
+  grant SMS consent or change subscriptions. Existing Shopify protected customer
+  data access must allow the queried phone and consent fields. These Customer fields
+  remain available but deprecated in API 2026-07; migrate when upgrading API versions.
+- **Privacy:** no phone/message copy/provider response is stored or logged by the new
+  transport. Existing shop erasure removes Settings credentials and related queues.
+  Existing customer erasure removes their wishlist and recovery jobs.
+
+Exact files: new `app/utils/credential-vault.server.js`, `app/utils/sms.server.js`,
+`prisma/migrations/20261027200000_sms_recovery/migration.sql`, `tests/sms.test.mjs`;
+updated `prisma/schema.prisma`, `app/routes/app.recovery.jsx`,
+`app/utils/recovery.server.js`, `tests/recovery-provider-settings.test.mjs`,
+`tests/admin-markup.test.mjs`, `tests/preview-roadmap.mjs`, and `WORK_LOG.md`.
+
+Checks actually run: Prisma generation, full suite **428 passed**, lint, typecheck and
+production build passed. Added encryption/context/tamper tests, transport/rejection/
+timeout tests, independent SMS consent checks, pre-send terminal-marker and post-send
+database failure regression, private configuration loader and replacement/disconnect
+checks. Browser synthetic Recovery SMS page had labelled empty credential fields and
+no horizontal overflow at 390px. No real account, phone or message was used.
+
+Remaining SMS limits: one recovery channel at a time, four stages per saved item, no
+per-recipient frequency cap across different saves, quiet-hours engine, real delivery
+receipt callbacks, inbound app consent synchronization or price/stock SMS dispatch.
+Merchant must configure/verify its sender, registration, subscription collection and
+provider costs before opting in. No key/account requested again because connections
+were deferred by the user. No commit, push or deployment occurred.
+
+References: [Shopify Customer API](https://shopify.dev/docs/api/admin-graphql/2026-07/objects/Customer),
+[SMS consent](https://shopify.dev/docs/api/admin-graphql/2026-07/objects/CustomerSmsMarketingConsentState),
+[Twilio Messages API](https://www.twilio.com/docs/messaging/api/message-resource),
+[Twilio opt-out rejection](https://www.twilio.com/docs/api/errors/21610).
+
+## 2026-10-27: optional browser push recovery
+
+Continued beyond the SMS batch. Browser reminders were previously unavailable. The
+selected recovery channel can now be browser push, with explicit signed-in shopper
+opt-in. No actual browser notification subscription, permission grant or push send
+was performed against the installed store. Synthetic browser APIs were used for the
+interaction check, not a claim that Shopify proxy registration works live.
+
+- **Admin frontend:** Recovery's existing dashboard and labelled provider selector
+  include Browser push. Server key readiness is a boolean only; private keys never
+  enter loaders. It replaces email recovery, not concurrent multichannel orchestration.
+- **Storefront:** signed-in drawer users on supporting browsers can explicitly enable
+  reminders after Shopify marketing permission and browser notification permission.
+  No automatic permission prompts. At most three devices per customer; consent is
+  eligible for 90 days before renewal. Disable removes all devices for the signed
+  customer, including after merchant disablement. Observed privacy withdrawal events
+  request server removal and local unsubscribe. Offline/failed withdrawal requires
+  retry using Disable; there is no guarantee an offline browser reaches the server.
+  The worker stays under `/apps/wishlist/`, has no fetch/cache handler, and refuses
+  cross-origin/non-product notification destinations. Existing hardcoded proxy prefix
+  conventions are retained; customized app proxy paths are not yet supported here.
+- **Backend/security:** verified proxy identity determines shop/customer, never body
+  IDs. Registration requires explicit consent and active integration entitlement;
+  per-shop locked mutations cap devices and prevent endpoint transfer to another
+  customer. Fixed browser-provider host allowlist rejects arbitrary/IP/private hosts,
+  credentials and non-HTTPS endpoints. Browser endpoint/auth keys are encrypted with
+  tenant/purpose-bound AES-GCM. Worker decrypts and validates immediately before sends,
+  uses per-request VAPID keys rather than mutable global provider configuration, and
+  deletes 404/410 subscriptions. Web Push library uses direct HTTPS and does not
+  follow redirects. Up to three devices are attempted with 15-second socket timeouts
+  and one-hour provider TTL. Provider acceptance is not device delivery. The recovery
+  job terminal marker precedes requests, so ambiguous failures/crashes are not retried;
+  this can miss notifications. Removed/purchased/guest items remain suppressed.
+- **Database/privacy:** `PushSubscription` has scoped unique endpoint hash, customer,
+  encrypted subscription, consent/expiry/creation dates. Customer/shop erasure removes
+  subscriptions. Customer export includes consent/expiry metadata only, without
+  endpoint or encryption keys. Expiry suppresses sending; it is not a guarantee that
+  every inactive expired row has already been physically deleted.
+- **Customer account extension:** unchanged. Controls appear in the theme drawer.
+- **Configuration/external service:** apply `20261027210000_browser_push`, install the
+  locked `web-push` dependency, configure persistent `RECOVERY_CREDENTIAL_KEY` plus a
+  matching P-256 VAPID pair in `WEB_PUSH_PUBLIC_KEY`/`WEB_PUSH_PRIVATE_KEY` using server
+  secret storage. Do not put key values in docs or Git. Generate with the library's
+  key tooling in a trusted environment; changing keys requires customers to disable
+  and re-enable their subscriptions. Registration and notifications rely on browser
+  push services and actual storefront worker support; no external marketing account
+  is needed. Shopify strips `Service-Worker-Allowed`, so no root scope is requested.
+  iOS/platform support and any home-screen requirements need actual device checks.
+
+Exact files: new `app/utils/push.server.js`, `app/utils/push-worker.js`,
+`app/routes/api.push.jsx`, `app/routes/api.push-worker.jsx`,
+`prisma/migrations/20261027210000_browser_push/migration.sql`, `tests/push.test.mjs`;
+updated `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js`,
+`app/utils/privacy.server.js`, `prisma/schema.prisma`, `package.json`,
+`package-lock.json`, `extensions/theme-extension/assets/experience.js`,
+`tests/helpers/modules.mjs`, `tests/customer-and-privacy.test.mjs`,
+`tests/review-fixes.test.mjs`, `tests/admin-markup.test.mjs`,
+`tests/preview-roadmap.mjs`, and `WORK_LOG.md`.
+
+Checks actually run: Prisma generation; **438 unit/regression tests passed** including
+the complete SQL migration chain; lint, typecheck and production build passed. New
+checks cover endpoint SSRF restrictions, credential tenant binding, VAPID pair mismatch,
+signed customer identity, registration limits, withdrawal after disabling, scoped
+expired-endpoint cleanup, worker click safety and queue purchase/removal suppression.
+Synthetic browser fixture: no permission/registration calls before marketing allowed;
+explicit enable made one mocked permission and worker registration call, posted
+subscription consent, and privacy withdrawal posted removal. Recovery Push screen had
+no horizontal overflow at 390px. This is not real push permission/worker/provider proof.
+
+Dependency installation initially hit sandbox network denial; approved retry installed
+the dependency. Installer reported 41 overall dependency advisories (4 moderate,
+37 high). Offline audit then returned no cached findings; that does not establish
+resolution or a clean online audit. No bulk dependency upgrade was applied.
+
+Remaining: price/stock push dispatch, cross-item frequency cap, multichannel sequencing,
+actual installed worker/permission/device checks, advertising audience sync and the
+other previously open roadmap work. No commit, push, deployment or new live keys.
+References: [Shopify proxy/header rules](https://shopify.dev/docs/apps/build/online-store/app-proxies),
+[Web Push library and VAPID](https://github.com/web-push-libs/web-push).
+
+## 2026-10-27: shared notification caps and private settings response fix
+
+Follow-up review closed two gaps in the local SMS/push implementation and existing
+settings responses. The earlier SMS/push entries describe the first implementation;
+this entry supersedes their statement that cross-item frequency caps are absent.
+
+- **Admin:** selected SMS/push policy now explains fixed caps: one reserved attempt per
+  customer in 24 hours and ten per store per UTC day, shared between these two channels.
+  Counts are jobs, not delivery, device notifications, SMS segments or a spending cap.
+  Exceeding stages/items are skipped rather than delayed. Existing Settings and email
+  template loaders previously serialized the entire Settings database row. They now
+  use an explicit safe-field allowlist. All current provider keys, encrypted SMS token,
+  sender/account details and future unknown fields are excluded. Klaviyo's existing
+  private key input stays empty; blank preserves, replacement updates, explicit
+  disconnect removes, and replacement+disconnect together fails visibly. Stored
+  credentials are not returned by the save action. Alert/template fields remain.
+- **Backend/database:** `ChannelDispatch` reserves an owned, currently sending job
+  under the same shop advisory lock used by wishlist writes. Fresh settings must still
+  enable the same selected channel. Reservation and terminal marker are atomic; the
+  outer worker also retains its conservative marker. Unique job reservations prevent
+  repeat attempts. Records survive job/item deletion with nullable job association,
+  preventing removal/re-save from resetting quota. Successful reservation transactions
+  remove records older than 30 days. Customer/shop erasure explicitly deletes them;
+  customer export includes channel/date metadata. No phone, message body or endpoint
+  is added to reservations. Privacy erasure removes the associated cap history too.
+- **Storefront/customer-account/external service:** no new UI surface or permissions;
+  fewer SMS/push jobs can reach providers. Existing drawer and account extension
+  styling remain. No provider call was made during cap tests. This does not add
+  quiet-hours rules, price/stock dispatch or concurrent email/SMS/push sequences.
+
+Exact files: new `app/utils/channel-dispatch.server.js`,
+`app/utils/browser-settings.server.js`,
+`prisma/migrations/20261027220000_channel_dispatch_limits/migration.sql`,
+`tests/channel-dispatch.test.mjs`, `tests/browser-settings.test.mjs`; updated
+`app/utils/recovery.server.js`, `app/utils/privacy.server.js`,
+`app/routes/app.recovery.jsx`, `app/routes/app.settings.jsx`,
+`app/routes/app.template_customize.jsx`, `prisma/schema.prisma`,
+`tests/sms.test.mjs`, `tests/push.test.mjs`, `tests/customer-and-privacy.test.mjs`,
+`tests/review-fixes.test.mjs`, `tests/database-migrations.test.mjs`, and `WORK_LOG.md`.
+
+Final checks: Prisma generation, **448 full regression tests**, lint, typecheck and
+production build passed. Targeted tests passed for day/customer caps, disabled/changed providers, foreign jobs,
+repeat reservations, positive settings projection, empty-key preservation, explicit
+disconnect and secret-free loader/action serialization. SQL chain verifies dispatch
+job uniqueness and retained quota records after item deletion. Prisma generation,
+full regression and final build results are recorded in the current-state row after
+observing completion. Apply the additive migration before enabling SMS/push. No
+commit, push, deployment, actual subscription/send or credential rotation occurred.
+
+## 2026-10-27: continued product alert channels and Shopify ecosystem implementation
+
+Re-read the original roadmap in the signed-in document session. Continued the
+specified price-drop/back-in-stock/low-stock channels, POS, Hydrogen and Markets
+items. No real merchant setting, message, customer, cart or provider account was
+changed. These are local implementations; installed release/device checks remain.
+
+- **Admin frontend:** Recovery can manually process pending SMS/push product alerts
+  and explains alert preferences/24-hour expiry. New POS & Hydrogen connection screen
+  reuses settings styles; owner/admin security permission controls access after team
+  activation. Both integrations default off. POS users must be explicitly approved.
+  Headless key is encrypted and shown only in the authorized generation response,
+  never ordinary loaders; blank/disable retains it, rotation replaces it immediately.
+  Existing whole-row settings response projections exclude all new private fields.
+- **Product alert backend:** signed product updates use a bounded, shop-locked alert
+  queue when SMS/push is selected/enabled. Monotonic source timestamp prevents old or
+  repeated payloads from moving price/inventory backwards; missing/invalid source
+  timestamp fails closed. Snapshot updates and unique source/kind jobs are atomic.
+  Alerts expire 24 hours after source time. Worker claims at most 25 jobs, rechecks
+  live variant price/inventory/active status, current save, observed purchases and
+  channel consent. Normal shared SMS/push limits/reservations apply. Pre-send lookup
+  failures retry with an hour delay (maximum three attempts); uncertain sends do not
+  automatically retry. A separate authenticated internal `alerts` task and scheduler
+  discovery process these jobs. The existing email/Flow path is retained for stores
+  selecting email providers. Base Shopify price-drop eligibility does not promise a
+  drop in a market with a fixed contextual price; storefront prices remain live.
+- **Hydrogen backend:** server-only adapter signs raw requests with shop-bound HMAC,
+  timestamp and single-use nonce. Validity is one minute, nonces retained at least
+  two minutes, bounded at 2,000 in the retained window. Installation and current
+  enabled/encrypted-key configuration are rechecked inside a store lock. The trusted
+  merchant backend must derive identity from its verified Shopify customer-account
+  session and a private signed guest session; browser body identity is not accepted
+  without that server signature. The key intentionally authorizes that backend to
+  assert customers in its shop, so it must never be exposed publicly. Read/merge and
+  add/remove/cart activity reuse core wishlist quotas, authoritative variant metadata,
+  recovery scheduling, privacy and integration behavior. `wishlist-actions.server.js`
+  owns shared mutations; the theme route remains a signed-proxy boundary. The first
+  route-export refactor failed the client/server build check; moved the service into
+  a server-only utility and fixed the loader's metafield-sync import. Targeted guest
+  merge regressions then passed. SDK/setup and Markets Storefront query are supplied.
+- **POS backend/extension:** Shopify `authenticate.pos` verifies the POS account token;
+  store is derived from its destination and its authenticated user must be approved.
+  PIN staff identity is not treated as the authenticated user. Reads expose up to 100
+  selected-customer items with explicit truncation, and are audited. Writes reuse the
+  same core mutation service and preserve failed statuses. New customer-details POS
+  menu/modal extension loads lists and adds through native POS cart APIs, checking
+  that the cart has the same selected customer before attaching wishlist properties.
+  Cancellation is handled; metadata failure leaves pre-existing cart contents intact
+  and reports that tracking is unavailable. Actual pricing/oversell checks belong to
+  POS. No campaign/creator proof or POS purchase was fabricated.
+- **Storefront/Markets:** removed product-minimum conversion ratios. Shared market
+  asset fetches locale-aware Shopify Ajax products (one per distinct handle, up to
+  six concurrent), matches exact variants, uses current presentment currency and
+  preserves availability/sale metadata. Drawer comparison and the main wishlist use
+  the same values. Lookup failure displays unavailable instead of a stale base
+  amount labelled as another currency. Locale root is validated and used for product,
+  shared-page and drawer cart URLs. Existing CSS/layout is reused. Independent third
+  party currency-converter behavior still needs installed-store checks.
+- **Database/privacy:** additive ProductAlertJob, snapshot source timestamp, nullable
+  alert association on ChannelDispatch, HeadlessNonce and disabled connection fields
+  on Settings. Saved item erasure cascades alert jobs; cap reservations survive with
+  nullable associations. Customer export includes owned alert history. Shop erasure
+  removes headless replay rows and encrypted connection settings. Nonces store no
+  customer/contact data. Customer-account extension is unchanged; native POS is a
+  separate extension. Publish it separately from backend/theme changes.
+
+Exact new files: `app/utils/product-alerts.server.js`, `app/utils/notification-copy.js`,
+`app/utils/headless-auth.server.js`, `app/utils/wishlist-actions.server.js`,
+`app/routes/api.headless.jsx`, `app/routes/api.pos-wishlist.jsx`,
+`app/routes/app.connections.jsx`, `extensions/pos-wishlist/package.json`,
+`extensions/pos-wishlist/shopify.extension.toml`, `extensions/pos-wishlist/tsconfig.json`,
+`extensions/pos-wishlist/globals.d.ts`, `extensions/pos-wishlist/src/Menu.jsx`,
+`extensions/pos-wishlist/src/CustomerWishlist.jsx`, `extensions/pos-wishlist/src/cart.mjs`,
+`extensions/theme-extension/assets/markets.js`,
+`integrations/hydrogen/wishlist.server.mjs`, `integrations/hydrogen/README.md`,
+`prisma/migrations/20261027230000_product_channel_alerts/migration.sql`,
+`prisma/migrations/20261028000000_ecosystem_connections/migration.sql`,
+`tests/product-channel-alerts.test.mjs`, `tests/ecosystem-connections.test.mjs`,
+`tests/markets.test.mjs`.
+Updated files: `prisma/schema.prisma`, `app/utils/channel-dispatch.server.js`,
+`app/utils/sms.server.js`, `app/utils/push.server.js`, `app/utils/privacy.server.js`,
+`app/utils/roles.js`, `app/routes/api.wishlist.jsx`, `app/routes/app.jsx`,
+`app/routes/app.recovery.jsx`, `app/routes/internal.jobs.jsx`,
+`app/routes/webhooks.products_update.jsx`, `scripts/scheduled-jobs.mjs`, `package.json`,
+`package-lock.json`, `extensions/theme-extension/assets/wishlist.js`,
+`extensions/theme-extension/assets/experience.js`, theme blocks
+`wishlist_page.liquid` and `wishlist_in_products.liquid`,
+`tests/review-fixes.test.mjs`, `tests/experience-routes.test.mjs`,
+`tests/internal-jobs.test.mjs`, `tests/recovery-provider-settings.test.mjs`,
+`tests/admin-markup.test.mjs`, and `WORK_LOG.md`.
+
+Checks so far: Prisma generation, POS extension typecheck and targeted alert,
+signature/replay, POS authorization/cart, Markets and shared mutation regressions
+passed. Production build passed after moving shared mutations into the server utility;
+subsequent missing loader import was caught by the full regression and corrected.
+Final full-suite/build counts are recorded only after the next observed run. No
+commit/push/deployment, actual POS extension registration, headless server connection,
+remote migration or installed Markets/notification delivery was performed.
+
+Configuration: apply additive migrations, deploy backend and scheduler, publish theme
+asset/block updates and the POS extension. Configure persistent server credential
+encryption, approve POS account user IDs, and generate/store the headless key only on
+the merchant's trusted server. Follow the Hydrogen guide's verified identity, cookie
+and CSRF requirements. External account/live checks remain deferred by the user;
+advertising synchronization, broader enterprise branding/reseller and remaining
+predictive/ROI work are not marked complete by these additions.
+
+References: [POS authentication/session](https://shopify.dev/docs/api/pos-ui-extensions/latest/target-apis/standard-apis/session-api),
+[POS extension development](https://shopify.dev/docs/apps/build/pos),
+[Hydrogen accounts](https://shopify.dev/docs/storefronts/hydrogen/customer-accounts),
+[Shopify Ajax product presentment pricing](https://shopify.dev/docs/api/ajax/reference/product).
+
+## 2026-10-27: advertising audience connections and erasure processing
+
+Continued Phase 5 account connection, purpose-specific consent and membership sync.
+No live advertising token, audience, identity upload, deletion or ad spend was used.
+
+- **Admin:** Advertising Audiences screen reuses settings styling and shows safe
+  connection metadata only. Owners/admins can save encrypted provider tokens, existing
+  account/list IDs, Meta API version and segment. Marketing can run existing sync;
+  analysts can read. Explicit destination-control/customer-data-terms acknowledgement
+  is required to enable. Blank token preserves it. Changing a destination is blocked
+  while known members exist; disabling queues removals, and deleting credentials is
+  blocked until membership records are empty. Connections pending erasure cannot be
+  re-enabled. Tokens require renewal when expired; provider OAuth is not initiated.
+- **Storefront/customer-account:** signed-in theme drawer offers explicit advertising
+  data/personalization permission for named connected providers. Both Shopify marketing
+  and data-sale permission gates are checked before requesting consent. Email consent
+  alone never enrolls an audience. Server uses signed customer/shop identity and
+  accepts only reviewed, currently enabled destinations. Consent expires after 90 days.
+  Withdrawal works after merchant disablement and queues removals; observed native
+  privacy withdrawal does the same. Offline requests need a later explicit retry.
+  Customer-account extension is unchanged; this is not consent for unrelated services.
+- **Backend:** sync visits 50 consent records per connection/pass with a stable cursor;
+  90-day segment activity page is capped at 20,000 and fails closed when incomplete.
+  Only Shopify-verified email identities matching requested customer GIDs are hashed.
+  Raw email is not stored by this feature. SHA-256 hashes and tokens are encrypted
+  with tenant/purpose-bound AES-GCM. Provider calls use fixed hosts, bounded batches,
+  15-second timeouts and no redirects. Meta verifies audience account ownership before
+  mutation; Google uses current Data Manager ingest/remove with explicit grant fields
+  rather than deprecated new-customer Customer Match routes. Pinterest uses customer
+  list add/remove; TikTok uploads a hashed file then append/remove, never replace.
+  TikTok FIRST_SHA256/file format and provider-specific account/minimum-size behavior
+  still require actual account validation. No provider response/identifier/token logs.
+- **Scheduling/reliability:** per-connection leases serialize workers. Removals precede
+  source-page lookup, so Shopify lookup failure does not block known withdrawals.
+  Removals continue while paused or paid entitlement expires. Accepted fingerprints
+  do not re-upload unchanged on each scan. Changed email/segment/consent schedules
+  appropriate changes; overlapping withdrawal updates are not overwritten after a
+  provider call. Failed requests retry after an hour. Scheduled additions are normally
+  hourly; due removals are discovered separately. Large accounts fill over multiple
+  passes, not a falsely labelled complete first sample. Acceptance is not processing,
+  matching or ad delivery; Google request-status polling and platform match-rate
+  reporting are not implemented yet. No campaign/ad creative is published here.
+- **Database/privacy:** `20261028010000_advertising_audiences` adds AdConnection,
+  AdConsent and AdMembership. Customer export includes consent metadata. Customer/shop
+  erasure deletes consent/identity association immediately and queues encrypted hash
+  removal identifiers without the customer association for up to 48 hours. Shop
+  erasure pauses connections; a secret-authenticated cleanup task may run after the
+  Shopify offline session is deleted, but only for explicitly pending erasure.
+  Credentials disappear when cleanup finishes or the deadline expires. The running
+  worker enforces deadlines; expired identifiers are cleared even if the provider
+  rejected removal, with a generic operator-review warning. External provider erasure
+  remains unconfirmed until checked there; these mechanics do not certify legal
+  compliance or promise third-party deletion when tokens/accounts fail.
+
+Exact new files: `app/utils/ad-providers.js`, `app/utils/ad-providers.server.js`,
+`app/utils/ad-sync.server.js`, `app/utils/ad-erasure.server.js`,
+`app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`,
+`prisma/migrations/20261028010000_advertising_audiences/migration.sql`,
+`tests/advertising.test.mjs`, `tests/ad-sync.test.mjs`.
+Updated: `prisma/schema.prisma`, `app/routes/app.jsx`, `app/utils/roles.js`,
+`app/utils/privacy.server.js`, `app/routes/internal.jobs.jsx`,
+`scripts/scheduled-jobs.mjs`, `extensions/theme-extension/assets/experience.js`,
+`tests/internal-jobs.test.mjs`, `tests/customer-and-privacy.test.mjs`,
+`tests/review-fixes.test.mjs`, `tests/admin-markup.test.mjs`,
+`tests/preview-roadmap.mjs`, `WORK_LOG.md`.
+
+Checks observed: provider transport/consent/erasure/lease/source tests passed with
+synthetic data; full suite reached **487 passing tests** before the subsequent brand
+tests. Prisma generation, lint and typecheck passed. Build caught a server-only
+provider-constant import in UI; moved the constants to a client-safe module and the
+next production build passed. No provider account, deployment, real consent or actual
+ad operation was performed. Apply migration and run scheduler before opt-in; accounts,
+eligibility, token permissions/renewal, matching/deletion and API contracts need live
+validation later as requested. Dynamic ad publishing/automatic retargeting remains
+separate pending work, not implied by adding an audience screen.
+
+References: [Google Data Manager ingest](https://developers.google.com/data-manager/api/reference/rest/v1/audienceMembers/ingest),
+[remove](https://developers.google.com/data-manager/api/reference/rest/v1/audienceMembers/remove),
+[consent](https://developers.google.com/data-manager/api/reference/rest/v1/Consent),
+[Meta official audience SDK](https://github.com/facebook/facebook-python-business-sdk/blob/main/facebook_business/adobjects/helpers/customaudiencemixin.py),
+[TikTok official Audience API](https://github.com/tiktok/tiktok-business-api-sdk/blob/main/python_sdk/docs/AudienceApi.md),
+[Pinterest official customer list model](https://github.com/pinterest/pinterest-python-generated-api-client/blob/main/openapi_generated/pinterest_client/model/customer_list_update_request.py).
+
+## 2026-10-27: branded public sharing and agency/reseller records
+
+- **Admin:** white-label screen records public brand name, HTTPS logo, color and owned
+  sharing subdomain; security roles control changes. DNS must contain both app-issued
+  TXT proof and the operator's configured CNAME. Proof lasts seven days and changing
+  a domain revokes it. Agency screen organizes currently verified client stores,
+  service labels and optional exact-decimal fee/currency records. Financial edits
+  require owner/admin permission; ordinary marketing edits do not expose/edit fees.
+  Fees are external bookkeeping, not invoices, transfers or Shopify billing changes.
+- **Storefront/backend:** signed branding endpoint exposes only a currently verified
+  share origin. Drawer links can use the branded public route; it binds the token to
+  the verified Host and that shop's explicitly public list. Safe DTO excludes owner,
+  DNS challenge and private records. Private/revoked lists and expired domains return
+  unavailable. Product text is escaped by React, creator disclosure remains, and gift
+  progress is aggregate only. Buyers open the store for live pricing, registry cart
+  tracking and checkout; no cross-domain cart/consent bypass is attempted. Public
+  pages are noindex with no-referrer headers. Existing settings styles are reused.
+- **Agency access:** client labels do not grant store access. Reads/exports use current
+  reporting proofs; mutations recheck current marketing proof under the source-shop
+  lock. Up to 100 records; exact external fee strings remain separate from observed
+  store revenue. Existing portfolio analytics/cross-store campaign links are linked.
+- **Database/privacy/external:** BrandPortal and AgencyClient are additive models.
+  Shop erasure removes its branding and associated client-store records. DNS uses
+  bounded resolver retries. CNAME proof is not certificate/hosting provisioning;
+  operator must configure actual HTTPS routing/certificates. Setup guide supplies a
+  restricted reverse-proxy structure. No DNS, certificate, external fee or hosting
+  change was made. Customer-account and POS extensions are unchanged by this batch.
+
+Exact new files: `app/utils/branding.server.js`, `app/utils/agency.server.js`,
+`app/routes/app.branding.jsx`, `app/routes/app.agency.jsx`,
+`app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`,
+`prisma/migrations/20261028020000_branding_agency/migration.sql`,
+`integrations/white-label/README.md`, `tests/branding-agency.test.mjs`.
+Updated: `prisma/schema.prisma`, `app/routes/app.jsx`, `app/utils/roles.js`,
+`app/utils/privacy.server.js`, `extensions/theme-extension/assets/experience.js`,
+`tests/admin-markup.test.mjs`, `tests/preview-roadmap.mjs`,
+`tests/customer-and-privacy.test.mjs`, `tests/review-fixes.test.mjs`, `WORK_LOG.md`.
+
+Targeted tests passed for invalid domains/logo/style values, TXT+CNAME proof/expiry,
+public-host/list ownership isolation, customer-data exclusion, client proof expiry
+and separate financial permission. Prisma generation passed. Full checks and browser
+observations are recorded after completion; no commit, push, production migration,
+custom-domain verification or live hosting certificate was performed.
+
+## 2026-10-27: verified guest email recovery without Shopify login
+
+Previously guest recovery required Shopify login before reminders could be scheduled.
+Added an optional email-proof path for the guest list, preserving the separate native
+account boundary. This does not expose a customer account merely from an entered email.
+
+- **Admin/external service:** Recovery can opt into confirmed guest email recovery only
+  with an enabled email provider. It requires publishing the new Wishlist guest
+  verification Flow trigger and a Shopify Messaging email containing verificationUrl.
+  Native Shopify email consent must already be subscribed; no contact or subscription
+  is created by the proof API. This works without a Brevo key. Enable the existing
+  guest-capture experience separately to display the request form. Actual Flow/template
+  publication and verification email delivery remain unobserved.
+- **Storefront:** guest dialog provides an explicit email confirmation request. Response
+  text does not disclose whether an entered address exists/is subscribed. A random
+  one-time link expires after 30 minutes; its token is in the URL fragment rather
+  than server query strings and is removed before consumption. Confirmation rechecks
+  the same current email hash/consent, consumes proof atomically and rotates the guest
+  bearer, invalidating the old one. It returns only the guest list's new bearer, never
+  existing customer-account data. A conflicting signed-in account is rejected.
+- **Backend/database:** GuestEmailProof stores hashed token/email, contact ID, dates and
+  nullable guest-list association. Reservations enforce ten requests per store/UTC day
+  and one per contact in 24 hours, including failed sends, with 30-day cleanup during
+  new reservations. GuestRecovery binds the verified contact to that list for 90 days.
+  Confirmation schedules the four reminder stages, bounded at 500 items, and new saves
+  on an eligible verified guest list schedule normal reminders. Email workers recheck
+  current address hash, native consent, expiry, save/purchase state and app opt-out.
+  SMS/push and automatic discounts are not granted by this email proof. Account login
+  merge removes the old guest-contact association before the normal account merge,
+  preventing the previous email identity from remaining attached to another account.
+- **Privacy/security:** customer export/deletion includes lists verified to that email
+  identity and proof metadata; it excludes raw confirmation tokens. Pending proofs
+  do not make an anonymous list belong to an unverified email. Shop erasure removes
+  proof requests; list erasure cascades verification binding and nulls proof association
+  so ordinary list re-save cannot reset anti-abuse reservations. Every email recovery
+  provider now respects the app's unsubscribe preference, including Shopify Flow and
+  Klaviyo. Flow error logs were changed to generic errors to avoid reflected fields
+  leaking proof links/customer data. No contact, email or token is written to this log.
+- **Customer-account/POS:** unchanged; this proof is not a Shopify login/session token.
+
+Exact new files: `app/utils/guest-recovery.server.js`,
+`app/routes/api.guest-recovery.jsx`,
+`extensions/wishlist-guest-verification/shopify.extension.toml`,
+`prisma/migrations/20261028030000_verified_guest_recovery/migration.sql`,
+`tests/guest-email-recovery.test.mjs`.
+Updated: `prisma/schema.prisma`, `app/routes/app.recovery.jsx`,
+`app/utils/recovery.server.js`, `app/utils/wishlist-store.server.js`,
+`app/utils/wishlist-actions.server.js`, `app/utils/privacy.server.js`,
+`app/utils/flow.server.js`, `extensions/theme-extension/assets/experience.js`,
+`tests/recovery.test.mjs`, `tests/customer-and-privacy.test.mjs`,
+`tests/review-fixes.test.mjs`, `tests/database-migrations.test.mjs`, `WORK_LOG.md`.
+
+Targeted tests passed for hashed issuance, request caps, one-time confirmation,
+rotation, four-stage scheduling, email/consent changes, expiry, conflicting login,
+already claimed list and verified-guest send/opt-out suppression. Prisma generation
+and lint passed. Full regression/build results are recorded after observing them.
+No actual proof email, account/guest ownership change, Flow release, remote migration,
+commit, push or deployment was performed. Failed/limited proof requests can require
+waiting until the next eligible day; native template/link-fragment behavior and
+installed cross-device browser recovery still need actual verification later.
+
+## 2026-10-30: restore original-app visibility while roadmap work is reviewed
+
+Request: keep the features present before the October 27 roadmap implementation working,
+and hide the newer features. The original set is Pricing, Analytics engagement cards,
+Customers Growth, Settings, Customization, Template, customer data requests, core
+storefront hearts/wishlist page, customer-account wishlist, billing, Klaviyo/Flow
+preferences, stock/price alerts, and privacy handling. The newer roadmap code remains
+in this working tree for later review.
+
+- **Admin frontend:** navigation now shows only the original screens. Direct requests to
+  newer `/app` pages return 404 through the authenticated access wrapper. Analytics
+  keeps its original engagement cards, top products and recent activity; its new money
+  panel is hidden. Billing cancellation remains reachable.
+- **Storefront:** the app embed loads only the original heart snippet, and the wishlist
+  page loads only its original CSS/JS. New experience, market-pricing and campaign assets
+  are omitted; wishlist cart actions no longer attach campaign proof. The original
+  signed wishlist, customization, plan and page-provisioning proxy URLs remain allowed;
+  newer proxy routes return 404.
+- **Customer-account extension:** no UI or route change.
+- **Backend:** original wishlist saves still use signed identity, quota checks and
+  Shopify product data. Roadmap recovery jobs are not enqueued from new saves, and the
+  roadmap scheduler is not started. Existing original billing, stock/price alert,
+  privacy and integration paths remain in the code. Some newer direct server routes
+  and webhook reconciliation code remain present; this visibility change is not a
+  complete rollback of their internal implementations.
+- **Database:** no migration or data deletion. Existing stored roadmap records remain.
+- **External services:** no account, Flow workflow, theme configuration or provider
+  setting was changed by this local edit.
+
+Exact affected application files: new `app/utils/launch-mode.js`; updated
+`app/routes/app.jsx`, `app/routes/app.analytics.jsx`,
+`app/utils/access.server.js`, `app/utils/storefront.server.js`,
+`app/utils/wishlist-actions.server.js`, `scripts/start-services.mjs`,
+`extensions/theme-extension/blocks/wishlist_in_products.liquid`,
+`extensions/theme-extension/blocks/wishlist_page.liquid`, and
+`extensions/theme-extension/assets/wishlist.js`. Updated regression expectations in
+`tests/access-and-retention.test.mjs`, `tests/admin-markup.test.mjs`,
+`tests/recovery.test.mjs`, `tests/report-schedules.test.mjs`, and
+`tests/database-migrations.test.mjs`, `tests/wishlist-failures.test.mjs`; updated this guide's
+ownership table and file map.
+
+Checks observed: full `npm.cmd test` **505 passed, zero failed**; lint, typecheck,
+production build, `git diff --check`, and the targeted full migration-chain test passed.
+The signed proxy regression passed 19 cases, including a new check that roadmap proxy
+URLs reject requests while the four original proxy URLs remain authenticated. The first build
+briefly read the launch-mode file during editing and failed; a completed rerun passed.
+The first full test run found expectations for newly hidden UI/recovery/worker behavior.
+The migration-chain failure was an incorrect test expectation: GuestRecovery is owned
+by Wishlist, not WishlistItem, and GuestEmailProof sets its wishlist reference to null
+when the Wishlist is deleted. The schema and migration were already consistent; only
+the test assertion was corrected. An isolated `9cd90a2` commit with only the visibility
+change, matching tests and guide was pushed to `main`. [Deploy Wishlist run 41045403757](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41045403757)
+completed successfully for that SHA; public `/auth/login` returned HTTP 200 afterward.
+Shopify app version `wishlist-original-20261030-9cd90a2` was later created from the clean
+`9cd90a2` checkout and released. Shopify CLI listed it as active and the prior
+`wishlist-growth-91` version as inactive. The CLI snapshots all app extensions and
+configuration in one version; `git diff 749516e..9cd90a2 -- extensions shopify.app.toml`
+showed only the theme wishlist asset and its two blocks changed among those files.
+Shopify CLI also reinserted existing UIDs into two Flow TOMLs and generated a customer
+account declaration in the temporary checkout; those generated local edits were not
+committed or included in the backend push. The public verification store returned HTTP
+200 at `/password`, preventing direct storefront inspection. No authenticated installed-store
+verification was observed. Passing local
+checks cannot establish that every original feature works perfectly on every store.
+
+## 2026-10-30: investigate Shopify Dev Dashboard performance and webhook warnings
+
+Problem: screenshots of the Wishlist Growth Dev Dashboard showed admin Largest
+Contentful Paint (LCP) of 2,652 ms marked "Needs improvement" and an Oct 30
+webhook failure-rate point of 0.17%, while the seven-day webhook headline rounded
+to 0%. This was a read-only production investigation; no application behavior,
+configuration, database data, or external-service setting was changed.
+
+- **Admin frontend:** Shopify's LCP warning is 152 ms above its 2,500 ms good
+  threshold. The screenshots do not identify which admin route or load caused it.
+  The local `app/routes/app.jsx` loader currently waits for a Shopify subscription
+  GraphQL request, plan database synchronization/read, and a limit check before
+  rendering. On `/app`, `app/routes/app._index.jsx` also checks billing and reads
+  plan/limit data. These sequential operations are possible contributors, not a
+  measured root cause. Admin performance needs route-level timing and a repeatable
+  browser trace before choosing a code change.
+- **Storefront and customer-account extension:** no related warning was shown or
+  behavior changed; LCP here measures the embedded admin app.
+- **Backend and external service:** Shopify's filtered webhook logs show two
+  failed attempts for the *same* `orders/updated` event from
+  `thedressoutlet.myshopify.com` at 11:07:52 and 11:07:53 UTC. Both returned HTTP
+  502 in 112 and 181 ms. Shopify's Oct 30 graph showed 2 failures among 1,174
+  deliveries (0.17%). The GitHub EC2 deploy step for run 41045403757 ran from
+  11:07:42 to 11:07:58 UTC. The workflow stops/removes the old container, starts
+  the replacement, then waits for HTTP health. The failed deliveries fell inside
+  that availability gap, making the deployment the supported explanation for
+  these 502s. The dashboard evidence does not prove whether a later retry
+  succeeded; do not count this as a missed order without checking the later
+  delivery or reconciled data.
+- **Database:** no query, migration, or data correction was performed.
+
+Files inspected: `app/routes/app.jsx`, `app/routes/app._index.jsx`,
+`app/utils/planLimit.server.js`, `app/routes/webhooks.orders_updated.jsx`,
+`scripts/start-services.mjs`, `.github/workflows/docker-image.yml`, and this guide.
+Only `WORK_LOG.md` changed for this investigation. Checks actually run: read the
+two screenshots; inspected the Shopify Dev Dashboard's filtered failure log and
+its delivery details; read GitHub Actions run 41045403757's job/step timestamps;
+reviewed the listed code and Shopify's published LCP/webhook guidance. The two
+Oct 30 failures had the same webhook ID and were attempts 1 and 2. No application
+tests were run because no executable code changed. No commit, push, deployment, or
+installed-store verification was performed for this entry. A zero-downtime
+deployment change and measured admin timing remain open follow-ups.
+
+Follow-up delivery check: Shopify's successful-webhook log showed the same
+`orders/updated` webhook ID returned HTTP 200 on delivery attempt 3 at
+11:08:54 UTC, after the EC2 deploy step completed. This verifies successful
+delivery of that particular event; it does not remove the deployment gap that
+caused the first two failed attempts.
+
+## 2026-10-30: remove duplicate billing work from every admin load
+
+Problem: the parent admin loader requested live subscriptions from Shopify,
+synchronized the plan, and counted quota usage before rendering every admin route.
+The pricing route separately checks live billing and calculates the quota, and the
+installed `app_subscriptions/update` webhook synchronizes subscription changes.
+The duplicated parent work was a plausible LCP contributor; the Dev Dashboard
+screenshots did not attribute LCP to an individual route or network request.
+
+- **Admin frontend:** `app/routes/app.jsx` now reads the stored plan to render its
+  navigation. The pricing route still verifies live billing and shows quota data.
+  Other route loaders still calculate any quota data they display. This removes a
+  Shopify GraphQL round trip and quota count from the parent critical path. The
+  observed 2,652 ms field LCP has not yet been remeasured after deployment.
+- **Storefront and customer-account extension:** no behavior or files changed.
+- **Backend:** plan synchronization on the pricing route and the subscription
+  webhook remains. If a subscription webhook is delayed or missed, other admin
+  pages can temporarily display the last stored plan until the pricing page
+  rechecks Shopify. No billing authorization or usage enforcement was removed
+  from the feature routes or storefront API.
+- **Database:** no schema or migration change; fewer plan/quota reads occur on
+  ordinary admin navigation. Existing plan data was not changed locally.
+- **External services and deployment:** no Shopify configuration or live service
+  changed. The EC2 workflow still stops the old container before starting the
+  new one, so it can still cause 502s during deployment. A healthy second
+  container plus an atomic proxy switch is the required production fix. The
+  current Nginx site/upstream configuration has not been inspected, so that
+  infrastructure change was not applied to a shared server.
+
+Exact affected files: `app/routes/app.jsx` and `WORK_LOG.md` (admin change table,
+billing guide, deployment guide, this entry). Checks actually run: targeted ESLint
+passed, production React Router build passed, the full test suite passed (505
+tests, zero failures), and `git diff --check` passed for the route. A Chrome
+trace of an installed Shopify Admin shell was attempted but did not isolate the
+embedded app iframe's LCP; it does not establish an improved LCP. No migration,
+configuration change, commit, push, deployment, or installed-store verification
+was performed for these local edits. Measure the embedded app's server timing
+and LCP after release, and verify an actual subscription change and webhook
+delivery before concluding this warning is resolved.
+
+### Isolated release and installed-store follow-up observed on 2026-10-30
+
+The admin loader change was copied onto a clean worktree from remote `main` so
+the unrelated local roadmap edits were excluded. The released commit
+`0f5fe7d3fe57e93492b668e86297ca6a4442196d` changed only
+`app/routes/app.jsx` and `WORK_LOG.md`; it was pushed to `main`. In that clean
+checkout, locked dependency installation, Prisma generation, ESLint, typecheck,
+production build, `git diff --check`, and the full test suite (351 passed,
+zero failed) succeeded. The first test run had one migration-chain failure
+because Prisma had not yet been generated from the clean checkout; the full
+rerun passed after generation.
+
+[Deploy Wishlist run 41059112034](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41059112034)
+completed successfully at 13:00:15 UTC, including its validation, image build,
+push, EC2 replacement, and health-check steps. Afterward, the installed
+`collection-filter-pro.myshopify.com` admin app loaded Pricing with plan cards
+and the original navigation; Analytics loaded with Performance Insights, Top
+Wishlisted Products, and Recent Activity. This verifies those pages render on
+that store, not a new LCP score or all billing transitions. No Shopify app or
+extension version was deployed because no extension/configuration files changed.
+The EC2 replacement workflow still has a potential brief 502 gap.
+The Shopify Dev Dashboard failure-log snapshot checked after this release
+showed no newer failed webhook attempt than the earlier 11:07:53 UTC event;
+dashboard ingestion can lag, so this is not a guarantee for future deploys.
+
+## 2026-11-30: local validation and installed-app health check
+
+Request: check whether everything works in the app. This was a read-only
+application investigation; only this work log was edited. The existing local
+roadmap changes were preserved. File ownership and the change tables are unchanged.
+
+- **Admin frontend:** the installed app on the primary verification store loaded
+  Pricing, Analytics, Settings, Customers Growth, Customization, Template, and
+  Customer data requests. Pricing displayed the current Pro plan; Analytics
+  displayed engagement cards, products and activity. The inspected Customers,
+  Customization, Template and data-request pages had no browser console errors.
+  Page rendering does not verify saving settings, billing transitions or exports.
+- **Storefront:** opening the verification store's wishlist page redirected to
+  its password page. Shopper save/remove/cart/share behavior was not verified live.
+- **Customer-account extension:** local typechecking passed; signed-in customer
+  actions were not exercised live. POS generated declarations have three lint
+  errors at `extensions/pos-wishlist/shopify.d.ts` lines 3, 9 and 15 because
+  `@ts-ignore` violates `@typescript-eslint/ban-ts-comment`. No fix was applied.
+- **Backend:** all 505 local tests passed, with zero failures or skips. Production
+  React Router build passed. `npm.cmd run typecheck` passed (explicit exit 0).
+  `node tests/smoke-start-services.mjs` passed using synthetic configuration,
+  disabled jobs and no migration; its local login returned HTTP 200. The live
+  public `/auth/login` also returned HTTP 200. Local build and live production
+  are separate versions; this check does not establish deployment of local edits.
+- **Database:** the full test suite included the PostgreSQL migration-chain test.
+  Prisma schema validation initially required missing local `DATABASE_URL`;
+  it passed with a synthetic local URL, without connecting to a database.
+  Production schema/migration state was not queried or changed.
+- **External services:** no configuration, provider delivery, Flow execution,
+  paid subscription change, stock transition or webhook retry was exercised.
+
+Other checks: ESLint over the project, excluding the two nested investigation
+copies `.audit-nginx-20261103/` and `.fix-webhook-warnings-20261103/`, reported
+only the three POS declaration errors above. `git diff --check` reported no
+whitespace errors; Git emitted line-ending warnings. npm also warned about the
+existing `shamefully-hoist` setting. The generated POS declaration is not
+excluded by `.eslintrc.cjs`, although the customer-account declaration is.
+
+Exact maintained file changed by this investigation: `WORK_LOG.md`. No app code,
+configuration or migration was changed; no commit, push, deployment or new app
+version was performed. Remaining verification includes storefront access,
+customer-account actions, settings persistence, billing/cancellation, privacy
+export and notification delivery. Passing local checks and page rendering do
+not establish that every app feature works on every installed store.
+
+## 2026-11-30: merchant and shopper browser journeys
+
+Request: test the app end to end from a user's perspective. Checks below used
+the installed app and storefront on the primary verification store, with the
+browser's existing test customer after the user authorized that identity.
+The user required stopping before charge confirmation and authorized test email
+only to that customer. No customer identity, contact data or authentication link
+is included here. The existing local roadmap changes were not deployed.
+
+### Journeys observed
+
+| Journey | Observed result |
+| --- | --- |
+| Empty wishlist and Shop Now | Empty message displayed; Shop Now opened the product catalog |
+| Catalog heart to wishlist | Saved test product appeared with its correct image, variant, price and header count |
+| Wishlist reload | Saved item survived navigation and reload |
+| Wishlist to cart | Correct variant and quantity one appeared in the theme cart drawer; subtotal matched the wishlist price |
+| Cart to checkout | Checkout showed the correct product, variant, quantity and price; stopped before payment |
+| Mobile wishlist | At 390 x 844, page width matched the viewport; two saved sizes displayed independently and removal updated the list |
+| Product-page variant selection | Switching from size 4 to size 2 changed the wishlist button state; both sizes could be saved independently |
+| Signed-in persistence | Saved variants survived reload and appeared in a second storefront tab |
+| Merchant customer details | Search found the customer; item count and detail view matched the saved variant and price; removals appeared after refresh |
+| Customer search with no match | Explicit empty-result message displayed; customer detail purchase tab also displayed its empty state |
+| Sold-out item | Could be saved; wishlist displayed Sold out with a disabled cart button |
+| Integration preferences | Changed price-drop checkbox, saved, reloaded and observed persistence; restored false and confirmed it after another reload |
+| Customization to storefront | Published temporary page title, observed it on the storefront and after admin reload, restored My Wishlist and observed restoration |
+| Email-template settings | Changed a navigation label, saved and reloaded, then restored and observed the original value after another reload |
+| Template topic and clipboard | Topic selector changed the displayed template; Copy HTML produced clipboard content matching the displayed template after normalizing Windows line endings |
+| Pricing intervals | Monthly and annual tabs displayed their respective prices |
+| Subscription handoff | Starter Monthly Upgrade reached Shopify's approval screen with the expected price; no approval or charge confirmation occurred |
+| Existing subscription after handoff | Returned to Pricing and observed Pro still marked CURRENT PLAN |
+| Customer account Profile | Profile loaded, but no Wishlist block was present to test |
+| Guest persistence and isolation | After customer sign-out, saved an item and reloaded; storefront identified the visitor as signed out, item persisted, and the former customer's admin wishlist remained empty |
+| Guest login merge | After the user completed email-code sign-in, the guest item appeared once in the signed-in wishlist, survived another reload, and appeared with matching variant and price in the customer's admin details |
+| Customer data requests | Page displayed No customer data requests; no export request was created or downloaded |
+
+### Confirmed issues and configuration gaps
+
+- **Storefront sharing:** the default bottom-right Share Wishlist button overlaps
+  the separate Store Assistant chat launcher. Pointer activation opened chat.
+  Screenshot and center-point hit testing confirmed that the chat icon sits above
+  the wishlist button on desktop and mobile. Keyboard activation reached native
+  sharing, which returned NotAllowedError / Permission denied in this browser;
+  no visible fallback appeared. Cross-customer shared-link import was not verified.
+- **Analytics:** Refresh Data and a later full reload each produced React error
+  #418 from the app's assets. The page recovered and displayed its content.
+  This is a reproducible client error, not proof that analytics values are wrong;
+  its root cause was not established in this investigation.
+- **Accessibility:** the wishlist card's icon-only remove button has no text,
+  aria-label, title or aria-labelledby. The accessibility snapshot exposes an
+  unnamed button, even though pointer removal works.
+- **Email:** Shopify Flow's app page explicitly said it was not installed.
+  Klaviyo public and private key inputs were empty; price-drop, restock and Flow
+  preferences were false. There is no Send Test Email control in the installed
+  original-app screens. Actual app reminder/stock/price-drop delivery could not
+  be verified with this configuration. No integration was installed and no
+  marketing subscription was changed. Shopify's login code is separate from
+  Wishlist Growth notification delivery.
+- **Customer-account extension:** absence of a Wishlist block on Profile is an
+  installed-configuration gap; extension behavior itself remains unverified.
+- **Scope limits:** billing approval/cancellation and order completion were not
+  performed under the user's charge restriction. Privacy export/deletion, quota
+  boundaries on other plans, external stock/price transitions and unpublished
+  roadmap features are not marked passed by this exercise.
+
+### Effects and cleanup
+
+- **Admin frontend/backend:** exercised existing screens and form actions;
+  integration preference, page title and template navigation label were restored.
+- **Storefront:** test additions and removals created real app activity records.
+  Cart was returned to its initially empty state. After the login-merge check,
+  the final test item was removed; the signed-in storefront and customer admin
+  count were checked again for an empty wishlist. The test customer remains
+  signed in. Test activity remains in historical analytics and quota counters.
+- **Customer-account extension:** no block or account setting was changed.
+- **Database:** normal test wishlist/events and a pending billing approval request
+  may remain; historical analytics/quota activity was not deleted or rewritten.
+  No schema migration or manual production data query was performed.
+- **External services:** no paid approval, order payment, Shopify Flow installation,
+  provider credential change or marketing subscription change occurred.
+
+Exact maintained file edited: `WORK_LOG.md`. Relevant inspected owners are
+`app/routes/app.analytics.jsx`, `app/routes/app.customers.jsx`,
+`app/routes/app.settings.jsx`, `app/routes/app.template_customize.jsx`,
+`app/utils/wishlist-actions.server.js`, `app/utils/flow.server.js`,
+`app/utils/klaviyo.server.js`, `extensions/theme-extension/assets/wishlist.js`,
+and `extensions/theme-extension/snippets/wishlistIconInProducts.liquid`.
+No executable file was edited, committed, pushed or deployed. Existing file
+ownership is unchanged. Application tests were not rerun for this browser-only
+investigation; the preceding entry separately records the 505-test local run.

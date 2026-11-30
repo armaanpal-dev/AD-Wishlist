@@ -1,6 +1,7 @@
 [[extensions]]
 name = "Wishlist report ready"
 handle = "wishlist-report-ready"
+uid = "1d692aab-e31f-e7b5-ecbc-666180ba178c4b1bbeb2"
 type = "flow_trigger"
 description = "A scheduled report link is ready for an internal staff notification."
 [settings]

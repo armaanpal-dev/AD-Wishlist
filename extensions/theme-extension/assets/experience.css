@@ -1,5 +1,6 @@
 .wg-experience { box-sizing: border-box; inset: 0 0 0 auto; margin: 0; width: min(100%, 520px); max-width: 100vw; height: 100dvh; max-height: 100dvh; border: 1px solid var(--wishlist-card-border-color, #e8e8e8); padding: 24px; overflow: auto; background: #fff; color: #222; font-family: var(--wishlist-page-font, inherit); }
 .wg-experience::backdrop { background: rgb(0 0 0 / 35%); }
+.wg-experience p, .wg-experience a { overflow-wrap: anywhere; }
 #wg-guest-dialog { inset: 0; margin: auto; width: min(440px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); border-radius: var(--wishlist-card-border-radius, 12px); }
 #wg-guest-dialog a { display: inline-block; margin-block: 16px; color: inherit; text-underline-offset: 3px; }
 #wg-newsletter-email { display: block; width: 100%; margin-block: 8px 16px; }

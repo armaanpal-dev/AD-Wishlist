@@ -23,6 +23,7 @@ export async function load(relative, mocks = {}, globals = {}, { transform = sou
   const mod = await moduleFor(path.resolve(root, relative));
   await mod.link(async (specifier, parent) => {
       if (specifier.startsWith("node:") && !mocks[specifier]) mocks[specifier] = await import(specifier);
+      if (specifier === "web-push" && !mocks[specifier]) mocks[specifier] = await import(specifier);
       if (mocks[specifier]) return moduleFor(specifier);
       let filename = path.resolve(path.dirname(parent.identifier), specifier);
       if (!/\.[cm]?[jt]sx?$/.test(filename)) filename += ".js";

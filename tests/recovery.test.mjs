@@ -1,8 +1,25 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
+import { createHash } from "node:crypto";
 import { recoverySchedule } from "../app/utils/recovery-schedule.js";
-import { fixture, load, root } from "./helpers/modules.mjs";
+import { fixture, load as loadModule, root } from "./helpers/modules.mjs";
+async function load(...args) {
+  const client = args[1]?.[path.join(root, "app/db.server.js")]?.default;
+  if (client) { client.emailPreference ||= {}; client.emailPreference.findUnique ||= async () => null; }
+  return loadModule(...args);
+}
+
+for (const mode of ["sent", "changed email", "expired proof", "app opt-out"]) test(`verified guest email reminder: ${mode}`, async () => {
+  const writes = [], sent = [], emailHash = createHash("sha256").update("fixture@example.test").digest("hex");
+  const client = { settings: { findUnique: async () => ({ recoveryEnabled: true, recoveryProvider: "shopify", shopifyFlowEnabled: true, guestRecoveryEnabled: true }) }, recoveryJob: { findMany: async () => [{ id: "j1", itemId: "i1", hours: 24, attempts: 0, createdAt: new Date("2026-10-26") }], updateMany: async () => ({ count: 1 }), update: async query => writes.push(query.data) }, wishlistItem: { findFirst: async () => ({ id: "i1", productId: "11", variantId: "22", variantItem: {}, wishlist: { id: "w1", customerId: null, guestRecovery: { shop: "a.myshopify.com", customerId: "42", emailHash, expiresAt: new Date(mode === "expired proof" ? "2026-10-26" : "2027-01-01") } } }) }, analytics: { findFirst: async () => null }, emailPreference: { findUnique: async () => ({ subscribed: mode !== "app opt-out" }) } };
+  const api = await load("app/utils/recovery.server.js", { [path.join(root, "app/db.server.js")]: { default: client },
+    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async (_query, options) => { assert.equal(options.variables.id, "gid://shopify/Customer/42"); return { json: async () => ({ data: { customer: { email: mode === "changed email" ? "other@example.test" : "fixture@example.test", emailMarketingConsent: { marketingState: "SUBSCRIBED" } } } }) }; } } }) } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async (_admin, _handle, payload) => { sent.push(payload); return true; } },
+  });
+  await api.runRecovery("a.myshopify.com", new Date("2026-10-27")); assert.equal(sent.length, mode === "sent" ? 1 : 0); assert.equal(writes.at(-1).status, mode === "sent" ? "sent" : "skipped");
+});
 
 test("recovery sequence schedules all four stages from the save time", () => {
   const now = new Date("2026-10-27T00:00:00Z"); const jobs = recoverySchedule("a.myshopify.com", "i1", now);
@@ -45,16 +62,17 @@ for (const mode of ["sent", "purchased", "removed", "guest", "unsubscribed", "mi
   });
 }
 
-test("enabled customer saves enqueue reminders once and failures rollback saved data", async () => {
+test("original wishlist saves do not enqueue hidden recovery reminders", async () => {
   for (const failure of [false, true]) {
     const f = fixture(); const queued = [];
     f.db.settings.findUnique = async () => ({ recoveryEnabled: true });
     f.tx.recoveryJob = { createMany: async ({ data }) => { if (failure) throw new Error("Queue unavailable"); queued.push(...data); } };
     const api = await load("app/routes/api.wishlist.jsx", f.mocks);
     const response = await api.action({ request: f.request({}) });
-    assert.equal(response.data.success, failure ? undefined : true);
-    if (failure) { assert.equal(response.status, 500); assert.equal(f.state.items.length, 0); }
-    else { await api.action({ request: f.request({}) }); assert.equal(queued.length, 4); assert.equal(queued[0].itemId, f.state.items[0].id); }
+    assert.equal(response.data.success, true);
+    await api.action({ request: f.request({}) });
+    assert.equal(queued.length, 0);
+    assert.equal(f.state.items.length, 1);
   }
 });
 
@@ -125,4 +143,36 @@ for (const subscribed of [true, false]) test(`Brevo recovery respects app unsubs
   });
   const result = await api.runRecovery("a.myshopify.com", new Date("2026-10-27"));
   assert.equal(sent.length, subscribed ? 1 : 0); assert.equal(writes.at(-1).status, subscribed ? "sent" : "skipped"); assert.equal(result.sent, subscribed ? 1 : 0);
+});
+
+for (const provider of ["mailchimp", "omnisend"]) for (const delivery of ["accepted", "retry", "skipped", "app opt-out"]) test(`${provider} recovery dispatch ${delivery}`, async () => {
+  const writes = [], calls = [];
+  const settings = { recoveryEnabled: true, recoveryProvider: provider, mailchimpApiKey: "a".repeat(32) + "-us1", mailchimpAudienceId: "abc123", omnisendApiKey: "fixture_key_123456" };
+  const item = { id: "i1", productId: "11", variantId: "22", variantItem: { product_handle: "dress" }, wishlist: { id: "w1", customerId: "42" } };
+  const db = { settings: { findUnique: async () => settings }, recoveryJob: { findMany: async () => [{ id: "j1", itemId: "i1", hours: 24, attempts: 0, createdAt: new Date("2026-10-26") }], updateMany: async () => ({ count: 1 }), update: async query => writes.push(query.data) }, wishlistItem: { findFirst: async () => item }, analytics: { findFirst: async () => null }, emailPreference: { findUnique: async () => ({ subscribed: delivery !== "app opt-out" }) } };
+  const real = await import("../app/utils/recovery-providers.server.js");
+  const api = await load("app/utils/recovery.server.js", {
+    [path.join(root, "app/db.server.js")]: { default: db },
+    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { email: "fixture@example.test", emailMarketingConsent: { marketingState: "SUBSCRIBED" } } } }) }) } }) } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/utils/recovery-providers.server.js")]: { mailchimpConfigured: real.mailchimpConfigured, omnisendConfigured: real.omnisendConfigured, sendRecoveryEvent: async (_settings, actualProvider, event) => { calls.push({ ...event, properties: await event.properties() }); assert.equal(actualProvider, provider); return delivery; } },
+  });
+  await api.runRecovery("a.myshopify.com", new Date("2026-10-27"));
+  assert.equal(writes.at(-1).status, delivery === "accepted" ? "sent" : delivery === "retry" ? "pending" : "skipped"); assert.equal(calls.length, delivery === "app opt-out" ? 0 : 1);
+  if (calls.length) { assert.equal(calls[0].jobId, "wishlist-recovery-j1"); assert.equal(calls[0].properties.recoveryHours, "24"); assert.equal(calls[0].now.toISOString(), "2026-10-27T00:00:00.000Z"); }
+});
+
+for (const eligible of [true, false]) test(`native recovery offer is prepared only after marketing consent: ${eligible}`, async () => {
+  const writes = [], offers = [], events = [];
+  const db = { settings: { findUnique: async () => ({ recoveryEnabled: true, recoveryProvider: "shopify", shopifyFlowEnabled: true, recoveryOfferEnabled: true }) }, recoveryJob: { findMany: async () => [{ id: "j1", itemId: "i1", hours: 72, attempts: 0, createdAt: new Date("2026-10-24") }], updateMany: async () => ({ count: 1 }), update: async query => writes.push(query.data) }, wishlistItem: { findFirst: async () => ({ id: "i1", productId: "11", variantId: "22", variantItem: {}, wishlist: { id: "w1", customerId: "42" } }) }, analytics: { findFirst: async () => null } };
+  const api = await load("app/utils/recovery.server.js", {
+    [path.join(root, "app/db.server.js")]: { default: db },
+    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { email: "fixture@example.test", emailMarketingConsent: { marketingState: eligible ? "SUBSCRIBED" : "UNSUBSCRIBED" } } } }) }) } }) } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/utils/recovery-offers.server.js")]: { recoveryOffer: async (_db, _admin, shop) => { offers.push(shop); return { discountCode: "WG-FIXTURE", discountPercent: "10", discountExpiresAt: "2026-10-28T00:00:00Z", discountUrl: "https://a.myshopify.com/discount/WG-FIXTURE" }; } },
+    [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async (_admin, _handle, payload) => { events.push(payload); return true; } },
+  });
+  await api.runRecovery("a.myshopify.com", new Date("2026-10-27"));
+  assert.equal(offers.length, eligible ? 1 : 0); assert.equal(events.length, offers.length); assert.equal(writes.at(-1).status, eligible ? "sent" : "skipped");
+  if (eligible) assert.equal(events[0].discountCode, "WG-FIXTURE");
 });

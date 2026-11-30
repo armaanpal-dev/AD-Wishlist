@@ -5,6 +5,7 @@ import { attributedPurchases } from "../utils/revenue.server";
 import { reconcileOrder } from "../utils/order-reconciliation.server";
 import { reconcileGiftOrder } from "../utils/gifts.server";
 import { purchaseCampaign } from "../utils/campaigns.server";
+import { reconcileAffiliateOrder } from "../utils/affiliates.server";
 
 export const action = async ({ request }) => {
   const { shop, session, topic, payload } = await authenticate.webhook(request);
@@ -48,7 +49,7 @@ export const action = async ({ request }) => {
         }
       });
     }
-    if (payload.updated_at) await withWishlistLock(shop, async tx => { await reconcileOrder(tx, shop, payload); await reconcileGiftOrder(tx, shop, payload); });
+    if (payload.updated_at) await withWishlistLock(shop, async tx => { await reconcileOrder(tx, shop, payload); await reconcileGiftOrder(tx, shop, payload); await reconcileAffiliateOrder(tx, shop, payload); });
   }
 
   return new Response();

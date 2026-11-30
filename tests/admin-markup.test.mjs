@@ -3,6 +3,7 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { summarizeReports } from "../app/utils/reports.js";
+import { summarizeCustomerValue } from "../app/utils/customer-value.server.js";
 import { root } from "./helpers/modules.mjs";
 import { renderAdmin as renderRoute } from "./helpers/render-admin.mjs";
 
@@ -33,34 +34,33 @@ test("email template code has an accessible name and field id", async () => {
   assert.match(html, /<textarea[^>]*id="email-template-html"[^>]*aria-label="Selected email template HTML"/);
 });
 
-test("analytics shows separate currency totals and warns about excluded historical purchases", async () => {
+test("baseline analytics hides roadmap revenue totals", async () => {
   const html = await renderRoute("app.analytics", {
     stats: { totalWishlists: 1, guestSessions: 0, conversion: 50 },
     topProducts: [], recentActivity: [], limitStatus: { used: 2, type: "lifetime", limit: 500 },
     revenue: { totals: [{ currency: "USD", amount: "12.34" }, { currency: "EUR", amount: "5" }], unpricedPurchases: 3 },
   });
-  assert.match(html, /USD 12.34/);
-  assert.match(html, /EUR 5/);
-  assert.match(html, /3 purchase events have no recorded amount/);
-  assert.match(html, /does not subtract later refunds or cancellations/);
+  assert.match(html, /Performance Insights/);
+  assert.match(html, /Total Wishlists/);
+  assert.doesNotMatch(html, /Wishlist attributed order value|USD 12.34|EUR 5/);
 });
 
-test("analytics empty revenue state does not invent historical revenue", async () => {
+test("baseline analytics has no roadmap revenue empty state", async () => {
   const html = await renderRoute("app.analytics", {
     stats: { totalWishlists: 0, guestSessions: 0, conversion: 0 },
     topProducts: [], recentActivity: [], limitStatus: { used: 0, type: "lifetime", limit: 500 },
     revenue: { totals: [], unpricedPurchases: 0 },
   });
-  assert.match(html, /No priced wishlist purchases recorded yet/);
+  assert.doesNotMatch(html, /No priced wishlist purchases recorded yet/);
   assert.doesNotMatch(html, /purchase events have no recorded amount/);
 });
 
-test("analytics differentiates captured and reconciled paid totals", async () => {
+test("baseline analytics hides roadmap reconciliation totals", async () => {
   const html = await renderRoute("app.analytics", {
     stats: { totalWishlists: 1, guestSessions: 0, conversion: 50 }, topProducts: [], recentActivity: [], limitStatus: { used: 2, type: "lifetime", limit: 500 },
     revenue: { totals: [{ currency: "USD", amount: "18" }], unpricedPurchases: 0, reconciled: [{ currency: "USD", amount: "9" }], unreconciledPurchases: 2 },
   });
-  assert.match(html, /USD 18/); assert.match(html, /USD 9/); assert.match(html, /Paid item value after recorded refunds/); assert.match(html, /2 purchase events need reconciliation/); assert.match(html, /not a cash settlement report/);
+  assert.match(html, /Performance Insights/); assert.doesNotMatch(html, /USD 18|USD 9|Paid item value after recorded refunds|purchase events need reconciliation/);
 });
 
 test("new admin screens reuse the existing design classes and named controls", async () => {
@@ -98,4 +98,64 @@ test("collection and campaign reports retain dashboard styling and expose attrib
   assert.match(campaigns, /class="luxury-table"/); assert.match(campaigns, /id="campaign-name"/); assert.match(campaigns, /id="campaign-provider"/); assert.match(campaigns, /seven-day proof/); assert.match(campaigns, /not ad-platform verified revenue/);
   const analyst = await renderRoute("app.campaigns", { days: 30, campaigns: [], shop: "fixture.myshopify.com", canManage: false });
   assert.doesNotMatch(analyst, /Create tracking link/);
+});
+
+test("customer value screen distinguishes lifetime history, per-page export and unknown values", async () => {
+  const data = { ...summarizeCustomerValue([], [], []), incomplete: false, after: "", hasNext: false };
+  const html = await renderRoute("app.customer-value", data);
+  assert.match(html, /class="analytics-dashboard"/); assert.match(html, /class="luxury-table"/); assert.match(html, /Export this page CSV/); assert.match(html, /not predicted future customer value/); assert.match(html, /No signed-in wishlist customers/);
+  const unavailable = await renderRoute("app.customer-value", { ...data, incomplete: true });
+  assert.match(unavailable, /Export is disabled/); assert.doesNotMatch(unavailable, /Export this page CSV/);
+});
+
+test("optional recovery providers expose labelled empty secret inputs and cross-store campaigns reuse dashboard UI", async () => {
+  for (const provider of ["mailchimp", "omnisend"]) {
+    const html = await renderRoute("app.recovery", { provider, enabled: false, jobs: [], mailchimpAudienceId: "abc123" });
+    assert.match(html, new RegExp(`id="${provider}-key"`)); assert.match(html, /type="password"/); assert.match(html, /No customer is automatically subscribed/);
+  }
+  const html = await renderRoute("app.organization", { stores: [], writable: ["a.myshopify.com"], operationId: "fixture" });
+  assert.match(html, /Create registered links/); assert.match(html, /for="workspace-campaign-name"/); assert.match(html, /for="workspace-campaign-provider"/);
+});
+
+test("recovery offers remain opt-in with labelled limits and a separate permission request", async () => {
+  const html = await renderRoute("app.offers", { enabled: false, percent: 10, hours: 24, cap: 10, access: false, grants: 0 });
+  assert.match(html, /Grant discount access/); assert.match(html, /name="enabled"/); assert.doesNotMatch(html, /name="enabled"[^>]*checked/);
+  for (const id of ["recoveryOfferPercent", "recoveryOfferLifetimeHours", "recoveryOfferDailyCap"]) assert.ok(html.includes(`for="${id}"`));
+  assert.match(html, /ordinary reminder continues without an offer/); assert.match(html, /already created codes remain valid until expiry/);
+});
+
+test("SMS recovery uses existing dashboard styles, labelled blank credentials and explicit channel limits", async () => {
+  const html = await renderRoute("app.recovery", { provider: "twilio", enabled: false, jobs: [], smsConnected: true, smsVaultReady: true });
+  for (const id of ["twilio-account", "twilio-token", "twilio-from"]) assert.ok(html.includes(`for="${id}"`));
+  assert.match(html, /class="settings-dashboard-container"/); assert.match(html, /SMS replaces the email recovery sequence/); assert.match(html, /not automatically retried/);
+  assert.doesNotMatch(html, /value="AC[a-f0-9]{32}"/);
+});
+
+test("browser recovery explains explicit opt-in, consent expiry and unsupported live checks", async () => {
+  const html = await renderRoute("app.recovery", { provider: "push", enabled: false, jobs: [], pushReady: false });
+  assert.match(html, /class="settings-dashboard-container"/); assert.match(html, /three browsers/); assert.match(html, /90 days/); assert.match(html, /service worker registration must be verified/);
+});
+
+test("ecosystem connections preserve dashboard style and explain trusted customer identity", async () => {
+  const html = await renderRoute("app.connections", { shop: "a.myshopify.com", posUsers: "12", headlessEnabled: false, posEnabled: false });
+  assert.match(html, /class="settings-dashboard-container"/); assert.match(html, /htmlFor="pos-users"|for="pos-users"/); assert.match(html, /verified Shopify customer-account session/); assert.match(html, /not the staff member currently using a PIN/);
+});
+
+test("advertising UI distinguishes membership acceptance and hides credential forms from analysts", async () => {
+  const html = await renderRoute("app.advertising", { connections: [], canConnect: false, canManage: false, vaultReady: false });
+  assert.match(html, /class="settings-dashboard-container"/); assert.match(html, /Email permission alone is insufficient/); assert.match(html, /No ads are created/); assert.doesNotMatch(html, /name="token"/);
+});
+
+test("brand and agency screens reuse settings styles and distinguish domain proof and fee records", async () => {
+  const brand = await renderRoute("app.branding", { portal: null, target: null });
+  assert.match(brand, /class="settings-dashboard-container"/); assert.match(brand, /hosting operator must configure routing and HTTPS/); assert.match(brand, /for="brand-domain"/);
+  const agency = await renderRoute("app.agency", { rows: [], writable: ["fixture.myshopify.com"], canBill: false });
+  assert.match(agency, /class="settings-dashboard-container"/); assert.match(agency, /do not grant store access/); assert.doesNotMatch(agency, /name="fee"/);
+});
+
+test("creator screens explain external payment bookkeeping and hide financial mutations from analysts", async () => {
+  const html = await renderRoute("app.creators", { creators: [], lists: [], canManage: false, canPay: false, operationId: "fixture" });
+  assert.match(html, /does not transfer funds/); assert.match(html, /No creator programs approved/); assert.doesNotMatch(html, /Approve collection/); assert.doesNotMatch(html, /Record external payment/);
+  const manager = await renderRoute("app.creators", { creators: [], lists: [], canManage: true, canPay: true, operationId: "fixture" });
+  assert.match(manager, /for="creator-name"/); assert.match(manager, /for="creator-list"/); assert.match(manager, /for="creator-rate"/);
 });

@@ -12,11 +12,17 @@ export function canRole(role, permission) {
 export function permissionForPath(path, method = "GET") {
   if (path === "/app" || path === "/app/") return method === "GET" ? "pricing.read" : "billing.manage";
   if (/^\/app\/campaigns(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
-  if (/^\/app\/(analytics|reports|collection-reports|insights|organization|segments)(\/|$)/.test(path)) return "reports.read";
+  if (/^\/app\/advertising(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
+  if (/^\/app\/agency(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
+  if (/^\/app\/creators(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
+  if (/^\/app\/organization(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
+  if (/^\/app\/(analytics|reports|collection-reports|customer-value|insights|organization|segments)(\/|$)/.test(path)) return "reports.read";
   if (/^\/app\/(customers|data-requests)(\/|$)/.test(path)) return "customers.read";
-  if (/^\/app\/(settings|customization|experience|recovery|template_customize|report-schedules)(\/|$)/.test(path)) return "marketing.manage";
+  if (/^\/app\/(settings|customization|experience|recovery|offers|template_customize|report-schedules)(\/|$)/.test(path)) return "marketing.manage";
   if (/^\/app\/team(\/|$)/.test(path)) return "team.manage";
   if (/^\/app\/security(\/|$)/.test(path)) return "security.manage";
+  if (/^\/app\/connections(\/|$)/.test(path)) return "security.manage";
+  if (/^\/app\/branding(\/|$)/.test(path)) return "security.manage";
   if (/^\/app\/audit(\/|$)/.test(path)) return "audit.read";
   if (/^\/app\/cancel(\/|$)/.test(path)) return "billing.manage";
   return "app.manage";

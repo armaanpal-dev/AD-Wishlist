@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import styles from "../styles/settings.css?url";
 import { requireIntegrationAccess, checkPlanLimit } from "../utils/planLimit.server";
+import { browserSettings } from "../utils/browser-settings.server";
 
 export const links = () => [{ rel: "stylesheet", href: styles }];
 
@@ -33,7 +34,7 @@ export const loader = async ({ request }) => {
   const isFreePlan = activePlanName === "Free";
 
   return {
-    ...(settings || { shop }),
+    ...browserSettings(settings || { shop }),
     currentPlan: activePlanName,
     isFreePlan,
     limitStatus,
@@ -46,12 +47,17 @@ export const action = async ({ request }) => {
   await requireIntegrationAccess(session.shop);
   const formData = await request.formData();
   const data = Object.fromEntries(formData);
+  const privateKey = String(data.klaviyoPrivateKey || "").trim();
+  if (privateKey.length > 512 || /[\r\n]/.test(privateKey)) return { error: "Enter a valid Klaviyo private key." };
+  const clear = formData.get("clearKlaviyoKey") === "on";
+  if (clear && privateKey) return { error: "Choose either a replacement key or disconnect, then save." };
+  const secretUpdate = clear ? { klaviyoPrivateKey: null } : privateKey ? { klaviyoPrivateKey: privateKey } : {};
 
   const updatedSettings = await db.settings.upsert({
     where: { shop: session.shop },
     update: {
       klaviyoPublicId: data.klaviyoPublicId,
-      klaviyoPrivateKey: data.klaviyoPrivateKey,
+      ...secretUpdate,
       priceDropAlerts: data.priceDropAlerts === "true",
       restockAlerts: data.restockAlerts === "true",
       shopifyFlowEnabled: data.shopifyFlowEnabled === "true",
@@ -59,14 +65,14 @@ export const action = async ({ request }) => {
     create: {
       shop: session.shop,
       klaviyoPublicId: data.klaviyoPublicId,
-      klaviyoPrivateKey: data.klaviyoPrivateKey,
+      ...secretUpdate,
       priceDropAlerts: data.priceDropAlerts === "true",
       restockAlerts: data.restockAlerts === "true",
       shopifyFlowEnabled: data.shopifyFlowEnabled === "true",
     },
   });
 
-  return { success: true, settings: updatedSettings };
+  return { success: true, settings: browserSettings(updatedSettings) };
 };
 
 export default function Settings() {
@@ -86,6 +92,7 @@ export default function Settings() {
 
   return (
     <s-page heading="Klaviyo Settings">
+      {actionData?.error && <s-banner tone="critical">{actionData.error}</s-banner>}
       {/* ── Limit Reached Banner ── */}
       {limitStatus?.isExceeded && (
         <s-section>
@@ -222,8 +229,9 @@ export default function Settings() {
                         name="klaviyoPrivateKey"
                         type={showKey ? "text" : "password"}
                         className="premium-settings-input private-key-input"
-                        defaultValue={settings.klaviyoPrivateKey || ""}
-                        placeholder="pk_xxxxxxxxxxxxxxxx"
+                        defaultValue=""
+                        autoComplete="new-password"
+                        placeholder={settings.klaviyoConnected ? "Saved - leave blank to keep" : "pk_xxxxxxxxxxxxxxxx"}
                       />
                       <button
                         type="button"
@@ -233,6 +241,7 @@ export default function Settings() {
                         {showKey ? "Hide" : "Show"}
                       </button>
                     </div>
+                    <label><input type="checkbox" name="clearKlaviyoKey" /> Disconnect the saved Klaviyo key</label>
                   </div>
                 </div>
 

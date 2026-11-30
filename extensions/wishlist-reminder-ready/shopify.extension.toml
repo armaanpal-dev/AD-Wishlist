@@ -1,6 +1,7 @@
 [[extensions]]
 name = "Wishlist reminder ready"
 handle = "wishlist-reminder-ready"
+uid = "edb8dd5b-b2da-748d-b0a1-e7e04ca2edfd7c3596f5"
 type = "flow_trigger"
 description = "A consented, unpurchased wishlist item is ready for a recovery marketing email."
 
@@ -33,3 +34,19 @@ description = "A consented, unpurchased wishlist item is ready for a recovery ma
   type = "single_line_text_field"
   key = "jobId"
   description = "Stable reminder job identifier for workflow deduplication"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "discountCode"
+  description = "Optional single-use saved-variant discount code, blank without an offer"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "discountPercent"
+  description = "Optional offer percentage"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "discountExpiresAt"
+  description = "Optional offer expiry in UTC"
+  [[settings.fields]]
+  type = "single_line_text_field"
+  key = "discountUrl"
+  description = "Optional Shopify discount redemption link"

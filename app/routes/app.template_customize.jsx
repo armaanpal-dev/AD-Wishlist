@@ -8,6 +8,7 @@ import {
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { requireIntegrationAccess } from "../utils/planLimit.server";
+import { browserSettings } from "../utils/browser-settings.server";
 import { useState, useCallback, useEffect } from "react";
 import styles from "../styles/settings.css?url";
 
@@ -29,7 +30,7 @@ export async function loader({ request }) {
     });
   }
 
-  return { settings };
+  return { settings: browserSettings(settings) };
 }
 
 export async function action({ request }) {

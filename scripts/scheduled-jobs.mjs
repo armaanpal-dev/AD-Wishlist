@@ -12,12 +12,14 @@ while (!stopped) {
     const ready = await fetch(new URL("/auth/login", base), { signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(5000)]), redirect: "error" });
     await ready.body?.cancel();
     if (ready.ok) {
-      const [recovery, reports, retention] = await Promise.all([
+      const [recovery, reports, retention, alerts, audiences] = await Promise.all([
         db.settings.findMany({ where: { recoveryEnabled: true }, select: { shop: true } }),
         db.reportSchedule.findMany({ where: { enabled: true }, distinct: ["shop"], select: { shop: true } }),
         db.dataPolicy.findMany({ where: { enabled: true }, select: { shop: true } }),
+        db.productAlertJob.findMany({ where: { status: { in: ["pending", "sending"] } }, distinct: ["shop"], select: { shop: true } }),
+        db.adConnection.findMany({ where: { OR: [{ eraseRequestedAt: { not: null } }, { enabled: true, lastRunAt: null }, { enabled: true, lastRunAt: { lte: new Date(Date.now() - 3600000) } }, { members: { some: { desired: false, nextAttemptAt: { lte: new Date() } } } }] }, distinct: ["shop"], select: { shop: true } }),
       ]);
-      const tasks = [...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" }))];
+      const tasks = [...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...alerts.map(row => ({ shop: row.shop, task: "alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" }))];
       const batch = Array.from({ length: Math.min(20, tasks.length) }, (_, i) => tasks[(offset + i) % tasks.length]);
       offset = tasks.length ? (offset + batch.length) % tasks.length : 0;
       for (const task of batch) {

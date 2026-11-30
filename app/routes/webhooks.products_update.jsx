@@ -6,6 +6,7 @@ import { trackKlaviyoEvent } from "../utils/klaviyo.server";
 import { triggerShopifyFlowEvent } from "../utils/flow.server";
 import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
 import { SET_CUSTOMER_METAFIELDS } from "../graphQl/mutations";
+import { queueProductAlerts } from "../utils/product-alerts.server";
 
 // Helper function to handle the entire event flow
 async function handleWishlistEvent({
@@ -339,6 +340,9 @@ export const action = async ({ request }) => {
   const integrationAccess = await hasIntegrationAccess(shop);
 
   if (!integrationAccess) { settings.priceDropAlerts = false; settings.restockAlerts = false; }
+  if (["twilio", "push"].includes(settings.recoveryProvider) && settings.recoveryEnabled && integrationAccess) {
+    await queueProductAlerts(shop, product); return new Response();
+  }
 
   for (const variant of product.variants) {
     const variantId = variant.id.toString();

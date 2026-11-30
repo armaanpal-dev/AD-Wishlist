@@ -15,6 +15,7 @@ test("Shopify recovery can be enabled without external credentials and does not 
     [dbPath]: { default: { settings: { findUnique: async () => ({}), upsert: async query => { saved = query; } } } },
     [path.join(root, "app/utils/planLimit.server.js")]: { requireIntegrationAccess: async () => {} },
     [path.join(root, "app/utils/recovery.server.js")]: { runRecovery() {} },
+    [path.join(root, "app/utils/product-alerts.server.js")]: { runProductAlerts() {} },
   }, {}, { transform: source => source.slice(0, source.indexOf("export default function")) });
   const result = await api.action({ request: new Request("https://app.test", { method: "POST", body: new URLSearchParams({ intent: "save", enabled: "on", provider: "shopify" }) }) });
   assert.equal(result.success, true); assert.equal(saved.where.shop, "a.myshopify.com"); assert.equal(saved.update.shopifyFlowEnabled, true); assert.equal(saved.update.recoveryProvider, "shopify"); assert.equal(saved.update.emailSender, undefined); assert.equal(saved.update.brevoApiKey, undefined);

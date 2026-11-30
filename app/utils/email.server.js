@@ -16,12 +16,12 @@ export async function sendBrevoEmail(settings, { to, subject, text, uniqueId }, 
   } catch { return false; }
 }
 
-export function recoveryEmail({ shop, item, hours, unsubscribeToken }) {
+export function recoveryEmail({ shop, item, hours, unsubscribeToken, discountCode, discountPercent, discountExpiresAt, discountUrl }) {
   const title = String(item.variantItem?.product_title || "Your saved product");
   const url = `https://${shop}/products/${encodeURIComponent(item.variantItem?.product_handle || "")}?variant=${item.variantId}`;
   const unsubscribe = `https://${shop}/apps/wishlist/unsubscribe?token=${unsubscribeToken}`;
   return {
     subject: hours === 168 ? "Still thinking about your wishlist?" : "Your wishlist is waiting for you",
-    text: `${title} is still on your wishlist.\n\nTake another look: ${url}\n\nYou received this reminder because you subscribed and saved this product.\nStop wishlist reminder emails: ${unsubscribe}`,
+    text: `${title} is still on your wishlist.\n\nTake another look: ${url}${discountCode ? `\n\nYour saved-variant offer: ${discountPercent}% off with ${discountCode}. Expires ${discountExpiresAt}. Eligible customer only, one use; cannot combine with other discounts.\n${discountUrl}` : ""}\n\nYou received this reminder because you subscribed and saved this product.\nStop wishlist reminder emails: ${unsubscribe}`,
   };
 }

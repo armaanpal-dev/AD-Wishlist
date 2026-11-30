@@ -11,7 +11,7 @@ test("storefront campaign capture respects both privacy purposes, owner identity
   const localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) };
   const touch = { token: proof, wishlistId: "owner1", expiresAt: new Date(Date.now() + 86400000).toISOString() };
   vm.runInNewContext(await readFile(path.join(root, "extensions/theme-extension/assets/campaign.js"), "utf8"), {
-    window, localStorage, URL, location: { href: `https://a.myshopify.com/pages/wishlist?wg_campaign=${token}` },
+    window, localStorage, URL, AbortSignal, location: { href: `https://a.myshopify.com/pages/wishlist?wg_campaign=${token}` },
     document: { addEventListener: (name, listener) => { listeners[name] = listener; } }, setTimeout,
     fetch: async (_url, options) => { calls.push(JSON.parse(options.body)); return { ok: true, json: async () => touch }; },
   });

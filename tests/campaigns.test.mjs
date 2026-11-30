@@ -49,3 +49,11 @@ test("campaign reports query only the authenticated shop and preserve separate e
   assert.ok(queries.every(query => query.where.shop === "a.myshopify.com")); assert.equal(report[0].unreconciled, 1); assert.equal(report[0].purchases, 3);
   assert.equal(report[0].netRevenue[1].amount, "0.100001"); assert.equal(reportRows({ campaigns: report }, "campaigns").length, 3);
 });
+
+test("creator campaign proofs snapshot eligible variants and rate, and paused collections reject fresh tracking", async () => {
+  let active = true, written;
+  const tx = { campaign: { findFirst: async () => ({ id: "campaign1", creator: { active, commissionBps: 1250, list: { visibility: "public", kind: "favorites", entries: [{ item: { variantId: "22" } }, { item: { variantId: "22" } }, { item: { variantId: "23" } }] } } }) }, campaignTouch: { findFirst: async () => null, count: async () => 0, create: async ({ data }) => { written = data; return data; } } };
+  await recordCampaignTouch(tx, "a.myshopify.com", { id: "owner1" }, token, now);
+  assert.equal(written.creatorBps, 1250); assert.deepEqual(written.creatorVariants, ["22", "23"]);
+  active = false; await assert.rejects(recordCampaignTouch(tx, "a.myshopify.com", { id: "owner1" }, token, now), error => error.status === 404);
+});
