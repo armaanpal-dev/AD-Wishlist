@@ -39,10 +39,10 @@ are separate. See the dated entries for evidence and known limitations.
 | Controlled activation | Exact-store allowlist, optional theme loader and scoped/cleanup worker implemented; default remains off | Publish, apply migrations, configure verification store and run installed-store journeys |
 | Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; local Meta spend/conversion/ROAS snapshots added; current overall suite has 682 passing tests | Release migrations; verify reports and staff Flow delivery in installed store; profit ROI and causal recovery measurement remain missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
-| Retargeting | Segments and audience adapters exist; four provider sign-ins, Google/Pinterest/TikTok renewal, verified Meta expiry and paused campaign publication implemented; Meta activation/pause/budget/report/stop controls completed locally; release requested | Asset selection/upload, optimization, other provider campaign APIs, authorized setup, migration/release and delivery/ROI verification |
+| Retargeting | Segments and audience adapters exist; four provider sign-ins, Google/Pinterest/TikTok renewal, verified Meta expiry and paused campaign publication implemented; Meta controls pushed in 1e02839 and backend deployment succeeded | Asset selection/upload, optimization, other provider campaign APIs, authorized setup, Shopify release and installed-store/provider verification |
 | AI and forecasting | Recommendations, save-demand trends, purchase model and order-based sales/subtotal/stock forecasts and resumable background history with retrospective quality checks exist | Installed-store worker/load verification, forward accuracy evaluation and campaign optimization |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification, actual payout/invoice/billing integration and custom-domain routing/TLS |
-| Release operations | Core health and reporting commits pushed | GitHub Actions account billing blocks jobs before execution; Shopify CLI account lacks the app organization membership |
+| Release operations | Backend deployment 46433729431 succeeded for 1e02839; public login HTTP 200 | Shopify CLI organization access still blocks new app version; previous GitHub billing blocker no longer prevents workflow execution |
 
 ## What this project is
 
@@ -5223,3 +5223,23 @@ pre-push diff whitespace validation passed. No application behavior was changed
 since those checks. Shopify app deployment publishes configuration/extensions;
 the separate main-branch Actions workflow deploys the backend and its migrations.
 Push, release and installed-store results will be recorded after observation.
+
+Observed release results: initial push was rejected because origin/main contained
+new generated documentation commits. Fetch plus rebase integrated them without
+conflicts or force-push; code commit 1e028392e021cb428e1a2755b91e405eaa776230
+was pushed successfully. Unrelated untracked .claude content was excluded.
+[Backend deployment 46433729431](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46433729431)
+completed successfully, including validation (682 tests passed), container build,
+registry push and EC2 deployment/health check. The public /auth/login endpoint
+returned HTTP 200 after completion. This supersedes the previously observed GitHub
+billing blocker. Startup is configured to run Prisma migrations before serving;
+individual migration output was not exposed in the inspected workflow log, so no
+separate database inspection is claimed. Installed-store/customer/provider journeys
+were not repeated; HTTP health alone does not establish feature correctness.
+
+Shopify deploy with --allow-updates and requested version meta-controls-ac526af
+failed HTTP 403: current account is not a member of the requested organization.
+No new Shopify version was created/released. The source URL used the pre-rebase
+local commit because that attempt preceded successful integration; it was never
+published as a version. The user is signing in again; retry awaits their readiness.
+This documentation update records observed results and changes no runtime behavior.
