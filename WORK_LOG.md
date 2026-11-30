@@ -879,6 +879,39 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:78cfc3e9e858999fda1fc72fbf0dca75eb05a4c4 -->
+### Push 78cfc3e: recorded 2026-11-30T11:38:14.079Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/78cfc3e9e858999fda1fc72fbf0dca75eb05a4c4).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/7d29a3429f0bab108657f591613bd8ac66a17120...78cfc3e9e858999fda1fc72fbf0dca75eb05a4c4).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [78cfc3e](https://github.com/https-webvory-com/wishlist-growth-1/commit/78cfc3e9e858999fda1fc72fbf0dca75eb05a4c4) Complete core wishlist sharing, prices and account experience
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.customer.profile.wishlist.jsx](<app/routes/api.customer.profile.wishlist.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [extensions/customer-account-ui/README.md](<extensions/customer-account-ui/README.md>).
+- Changed: [extensions/customer-account-ui/shopify.extension.toml](<extensions/customer-account-ui/shopify.extension.toml>).
+- Changed: [extensions/customer-account-ui/src/OrderStatusBlock.jsx](<extensions/customer-account-ui/src/OrderStatusBlock.jsx>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_page.liquid](<extensions/theme-extension/blocks/wishlist_page.liquid>).
+- Changed: [tests/customer-and-privacy.test.mjs](<tests/customer-and-privacy.test.mjs>).
+- Added: [tests/preview-core.mjs](<tests/preview-core.mjs>).
+- Changed: [tests/route-boundaries.test.mjs](<tests/route-boundaries.test.mjs>).
+- Changed: [tests/wishlist-failures.test.mjs](<tests/wishlist-failures.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:7d29a3429f0bab108657f591613bd8ac66a17120 -->
 ### Push 7d29a34: recorded 2026-11-30T11:20:33.925Z
 
