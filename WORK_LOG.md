@@ -879,6 +879,50 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:fb65e5497778d7876e1f494a468f74d4c68520f8 -->
+### Push fb65e54: recorded 2026-11-30T12:03:46.188Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/fb65e5497778d7876e1f494a468f74d4c68520f8).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/632838fd9feeb89c5100ef8b1a362ddab0ec9be5...fb65e5497778d7876e1f494a468f74d4c68520f8).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [fb65e54](https://github.com/https-webvory-com/wishlist-growth-1/commit/fb65e5497778d7876e1f494a468f74d4c68520f8) Add Google audience OAuth and automatic encrypted token renewal
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.advertising.jsx](<app/routes/app.advertising.jsx>).
+- Added: [app/routes/oauth.advertising.google.callback.jsx](<app/routes/oauth.advertising.google.callback.jsx>).
+- Added: [app/routes/oauth.advertising.google.start.jsx](<app/routes/oauth.advertising.google.start.jsx>).
+- Added: [app/utils/ad-oauth.server.js](<app/utils/ad-oauth.server.js>).
+- Changed: [app/utils/ad-sync.server.js](<app/utils/ad-sync.server.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Added: [integrations/advertising/README.md](<integrations/advertising/README.md>).
+- Changed: [package-lock.json](<package-lock.json>).
+- Changed: [package.json](<package.json>).
+- Added: [prisma/migrations/20261130020000\_google\_ad\_oauth/migration.sql](<prisma/migrations/20261130020000_google_ad_oauth/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Added: [scripts/private-request-logs.mjs](<scripts/private-request-logs.mjs>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [scripts/start-services.mjs](<scripts/start-services.mjs>).
+- Added: [tests/ad-oauth.test.mjs](<tests/ad-oauth.test.mjs>).
+- Changed: [tests/ad-sync.test.mjs](<tests/ad-sync.test.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Added: [tests/helpers/oauth-fixture.mjs](<tests/helpers/oauth-fixture.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Added: [tests/preview-ad-oauth.mjs](<tests/preview-ad-oauth.mjs>).
+- Added: [tests/private-request-logs.test.mjs](<tests/private-request-logs.test.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+- Changed: [tests/smoke-start-services.mjs](<tests/smoke-start-services.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:632838fd9feeb89c5100ef8b1a362ddab0ec9be5 -->
 ### Push 632838f: recorded 2026-11-30T11:54:32.992Z
 
