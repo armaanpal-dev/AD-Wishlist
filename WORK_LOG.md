@@ -3553,3 +3553,21 @@ file map were updated. No manual database migration was applied. These are
 local verification results; push, deployment and installed-store verification
 will be recorded only after observation. The chat/share overlap is outside
 this requested fix and remains unresolved.
+
+Observed delivery follow-up: merge commit `be1fb40d227217a580e4d39b50c1b8cee99199cf`
+was pushed to `main`, preserving local Extra Features commit `cfcbf4d` and the
+remote history through `e9617f0`. A subsequent fetch confirmed local HEAD and
+origin/main both at `be1fb40`; the merge was complete and no tracked edits remained.
+An unrelated untracked `.claude/` directory was left untouched.
+
+[Deploy Wishlist run 46357063492](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46357063492)
+and [push-history run 46357063516](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46357063516)
+both failed before executing any job step. Their GitHub check annotations stated
+that jobs were not started because recent account payments failed or the spending
+limit must be increased. This is a GitHub account billing restriction, not an
+observed application build/test failure. No billing setting or payment was changed.
+Production deployment and installed-store verification of these fixes remain
+unperformed, and no Shopify extension version was published. Resolve the GitHub
+billing restriction and rerun deployment; the remove-button change additionally
+requires the Shopify theme-extension release before shoppers receive it. The
+automatic push-history block was not manually updated to compensate for its job.
