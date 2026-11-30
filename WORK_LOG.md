@@ -4508,3 +4508,13 @@ Existing GitHub billing/Shopify membership release blockers remain unresolved.
 After allowing the documented upper budget boundary (100,000,000) without a
 misleading digit-count restriction, all 20 targeted Meta campaign tests passed
 again, including the exact upper-bound conversion. No other behavior changed.
+
+
+Observed after this milestone: commit
+e8a3dea54e1d8e8d158c798f9e618941399e1ff8 was pushed to origin/main. Deployment
+[46400187340](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46400187340)
+failed with zero job steps. Check 141784337492 explicitly reports failed GitHub
+account payments/spending limit. Push-history run 46400186083 also failed. No
+campaign migration, backend release, live Meta publication or charge is established
+by this push. Full roadmap work continues with lifecycle controls, platform reports
+and the remaining providers/integrations; existing release blockers remain.
