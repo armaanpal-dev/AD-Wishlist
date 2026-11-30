@@ -883,6 +883,30 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:7f8926777bee31577b5a7222cd34e69576f800bc -->
+### Push 7f89267: recorded 2026-11-30T14:19:32.141Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/7f8926777bee31577b5a7222cd34e69576f800bc).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/1defe40d28395ea93b6c1c592f34657222e85ab0...7f8926777bee31577b5a7222cd34e69576f800bc).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [7f89267](https://github.com/https-webvory-com/wishlist-growth-1/commit/7f8926777bee31577b5a7222cd34e69576f800bc) Record active Shopify release and preserve extension identifiers
+- [d13b5c2](https://github.com/https-webvory-com/wishlist-growth-1/commit/d13b5c2adfcdaca8484446727a4e1dbf19de740e) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [extensions/pos-wishlist/shopify.extension.toml](<extensions/pos-wishlist/shopify.extension.toml>).
+- Changed: [extensions/wishlist-guest-verification/shopify.extension.toml](<extensions/wishlist-guest-verification/shopify.extension.toml>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:1defe40d28395ea93b6c1c592f34657222e85ab0 -->
 ### Push 1defe40: recorded 2026-11-30T14:15:37.548Z
 
