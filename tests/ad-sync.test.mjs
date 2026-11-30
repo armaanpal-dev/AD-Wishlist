@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { audienceHash } from "../app/utils/ad-providers.server.js";
 import { load, root } from "./helpers/modules.mjs";
 const shop = "a.myshopify.com", now = new Date("2026-10-27T12:00:00Z");
-for (const mode of ["add", "remove", "paused", "plan expired", "revoked", "provider failure", "lease lost", "erasure"]) test(`audience worker consent/removal/lease boundary: ${mode}`, async () => {
+for (const mode of ["add", "remove", "paused", "plan expired", "revoked", "provider failure", "lease lost", "erasure", "cleanup only"]) test(`audience worker consent/removal/lease boundary: ${mode}`, async () => {
   const sends = [], writes = [], state = { desired: !["remove", "paused", "plan expired", "revoked", "erasure"].includes(mode) };
   const connection = { id: "conn", shop, provider: "google", accountId: "1234567890", audienceId: "22", segment: "wishlist", enabled: !["paused", "erasure"].includes(mode), tokenEncrypted: "encrypted", ...(mode === "erasure" ? { eraseRequestedAt: new Date("2026-10-27T11:00:00Z") } : {}) };
   const consent = { granted: mode !== "revoked", expiresAt: new Date("2027-01-01"), providers: ["google"] };
@@ -20,7 +20,8 @@ for (const mode of ["add", "remove", "paused", "plan expired", "revoked", "provi
     [path.join(root, "app/utils/credential-vault.server.js")]: { openCredential: (_value, tenant, purpose) => { assert.equal(tenant, shop); return purpose === "ad_token" ? "fixture-token" : "a".repeat(64); }, sealCredential: () => "sealed" },
     [path.join(root, "app/utils/ad-providers.server.js")]: { audienceHash: () => "a".repeat(64), sendAudienceBatch: async (actual, _token, operation, hashes) => { assert.equal(actual.shop, shop); assert.equal(hashes.length, 1); sends.push(operation); return { accepted: mode !== "provider failure" }; } },
   });
-  const result = await api.runAudienceSync(shop, now);
+  const result = await api.runAudienceSync(shop, now, { cleanupOnly: mode === "cleanup only" });
+  if (mode === "cleanup only") { assert.equal(sends.length, 0); assert.equal(result.accepted, 0); return; }
   if (mode === "lease lost") { assert.equal(result.skipped, 1); assert.equal(sends.length, 0); return; }
   assert.equal(sends[0], state.desired ? "add" : "remove");
   assert.equal(result.failed, mode === "provider failure" ? 1 : 0);

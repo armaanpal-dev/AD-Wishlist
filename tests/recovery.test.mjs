@@ -76,6 +76,21 @@ test("original wishlist saves do not enqueue hidden recovery reminders", async (
   }
 });
 
+for (const mode of ["signed in", "guest", "queue failure"]) test(`enabled store recovery enrollment: ${mode}`, async () => {
+  const f = fixture({ customerId: mode === "guest" ? null : "42" }), queued = [];
+  f.db.settings.findUnique = async () => ({ recoveryEnabled: true });
+  f.tx.recoveryJob = { createMany: async query => { assert.equal(query.skipDuplicates, true); if (mode === "queue failure") throw new Error("Queue unavailable"); queued.push(...query.data); } };
+  f.mocks[path.join(root, "app/utils/rollout.server.js")] = { roadmapForShop: shop => shop === "a.myshopify.com" };
+  const api = await load("app/routes/api.wishlist.jsx", f.mocks);
+  const response = await api.action({ request: f.request({}) });
+  if (mode === "queue failure") { assert.equal(response.status, 500); assert.equal(f.state.items.length, 0); assert.equal(f.state.analytics.length, 0); return; }
+  assert.equal(response.data.success, true);
+  await api.action({ request: f.request({}) });
+  assert.equal(f.state.items.length, 1);
+  assert.equal(queued.length, mode === "guest" ? 0 : 4);
+  if (queued.length) { assert.deepEqual([...queued.map(row => row.hours)], [1, 24, 72, 168]); assert.ok(queued.every(row => row.shop === "a.myshopify.com" && row.itemId === f.state.items[0].id)); }
+});
+
 test("removal emits its Klaviyo event once without blocking ordinary wishlist removal", async () => {
   const f = fixture(); const events = [];
   f.db.plan.findUnique = async () => ({ planName: "Starter Monthly", status: "ACTIVE" });

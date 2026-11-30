@@ -9,7 +9,7 @@ import { checkPlanLimit, hasIntegrationAccess } from "./planLimit.server";
 import { validateWishlistInput } from "./wishlist-rules";
 import { findOrMergeWishlist, withWishlistLock } from "./wishlist-store.server";
 import { recoverySchedule } from "./recovery-schedule";
-import { roadmapFeaturesEnabled } from "./launch-mode.js";
+import { roadmapForShop } from "./rollout.server.js";
 async function handleKlaviyoTracking(shop, customerId, eventName, properties) {
   if (!customerId) return;
   try {
@@ -103,8 +103,8 @@ export async function wishlistAction(request, { shop, customerId, admin }) {
         const existing = new Set(wishlist.items.map(item => item.variantId));
         const pending = variants.filter(item => !existing.has(item.variantId));
         const limit = await checkPlanLimit(shop, tx);
-        const verifiedGuest = roadmapFeaturesEnabled && wishlist.guestRecovery && new Date(wishlist.guestRecovery.expiresAt) > new Date();
-        const recovery = roadmapFeaturesEnabled && (customerId || verifiedGuest) && pending.length ? await tx.settings.findUnique({ where: { shop } }) : null;
+        const verifiedGuest = roadmapForShop(shop) && wishlist.guestRecovery && new Date(wishlist.guestRecovery.expiresAt) > new Date();
+        const recovery = roadmapForShop(shop) && (customerId || verifiedGuest) && pending.length ? await tx.settings.findUnique({ where: { shop } }) : null;
         if (pending.length > limit.remaining) throw new Response("Wishlist plan limit reached", { status: 403 });
         for (const item of pending) {
           const saved = await tx.wishlistItem.create({ data: { ...item, wishlistId: wishlist.id, status: "added" } });

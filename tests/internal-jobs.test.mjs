@@ -5,13 +5,13 @@ import { load, root } from "./helpers/modules.mjs";
 test("automatic jobs require the private key, installed shop and known task before dispatch", async () => {
   const calls = []; const key = "x".repeat(40);
   const api = await load("app/routes/internal.jobs.jsx", {
-    [path.join(root, "app/db.server.js")]: { default: { session: { findFirst: async query => { assert.equal(query.where.isOnline, false); return query.where.shop === "installed.myshopify.com" ? { id: "offline" } : null; } } } },
+    [path.join(root, "app/db.server.js")]: { default: { adConnection: { findFirst: async () => null }, session: { findFirst: async query => { assert.equal(query.where.isOnline, false); return query.where.shop === "installed.myshopify.com" ? { id: "offline" } : null; } } } },
     [path.join(root, "app/utils/recovery.server.js")]: { runRecovery: async shop => { calls.push([shop, "recovery"]); return { sent: 0 }; } },
     [path.join(root, "app/utils/product-alerts.server.js")]: { runProductAlerts: async shop => { calls.push([shop, "alerts"]); return { sent: 0 }; } },
     [path.join(root, "app/utils/ad-sync.server.js")]: { runAudienceSync: async shop => { calls.push([shop, "audiences"]); return { accepted: 0 }; } },
     [path.join(root, "app/utils/report-schedules.server.js")]: { runReportSchedules: async shop => { calls.push([shop, "reports"]); return { accepted: 0 }; } },
     [path.join(root, "app/utils/retention.server.js")]: { applyRetention: async shop => { calls.push([shop, "retention"]); return { activity: 0 }; } },
-  }, { process: { env: { RECOVERY_CRON_SECRET: key } } });
+  }, { process: { env: { RECOVERY_CRON_SECRET: key, APP_ROADMAP_SHOPS: "installed.myshopify.com" } } });
   const send = (body, auth = key) => api.action({ request: new Request("https://example.test/internal/jobs", { method: "POST", headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
   assert.equal((await send({ shop: "installed.myshopify.com", task: "retention" }, "wrong")).status, 401);
   assert.equal((await send({ shop: "absent.myshopify.com", task: "retention" })).status, 404);
@@ -19,4 +19,23 @@ test("automatic jobs require the private key, installed shop and known task befo
   assert.equal(calls.length, 0);
   for (const task of ["recovery", "reports", "retention", "alerts", "audiences"]) assert.equal((await send({ shop: "installed.myshopify.com", task })).status, 200);
   assert.deepEqual(calls.map(row => row[1]), ["recovery", "reports", "retention", "alerts", "audiences"]);
+});
+
+test("rollout rollback permits only disabled audience erasure and passes removal-only mode", async () => {
+  const key = "x".repeat(40); let erasure = false, calls = 0;
+  const api = await load("app/routes/internal.jobs.jsx", {
+    [path.join(root, "app/db.server.js")]: { default: {
+      session: { findFirst: async () => ({ id: "offline" }) },
+      adConnection: { findFirst: async query => { assert.equal(query.where.shop, "paused.myshopify.com"); assert.equal(query.where.enabled, false); assert.deepEqual(JSON.parse(JSON.stringify(query.where.eraseRequestedAt)), { not: null }); return erasure ? { id: "erasing" } : null; } },
+    } },
+    [path.join(root, "app/utils/recovery.server.js")]: { runRecovery: () => assert.fail("Recovery must remain stopped") },
+    [path.join(root, "app/utils/product-alerts.server.js")]: { runProductAlerts: () => assert.fail("Alerts must remain stopped") },
+    [path.join(root, "app/utils/report-schedules.server.js")]: { runReportSchedules: () => assert.fail("Reports must remain stopped") },
+    [path.join(root, "app/utils/retention.server.js")]: { applyRetention: () => assert.fail("Retention must remain stopped") },
+    [path.join(root, "app/utils/ad-sync.server.js")]: { runAudienceSync: async (shop, _now, options) => { assert.equal(shop, "paused.myshopify.com"); assert.equal(options.cleanupOnly, true); calls++; return { accepted: 0 }; } },
+  }, { process: { env: { RECOVERY_CRON_SECRET: key } } });
+  const send = task => api.action({ request: new Request("https://app.test/internal/jobs", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ shop: "paused.myshopify.com", task }) }) });
+  assert.equal((await send("recovery")).status, 404);
+  assert.equal((await send("audiences")).status, 404);
+  erasure = true; assert.equal((await send("audiences")).status, 200); assert.equal(calls, 1);
 });

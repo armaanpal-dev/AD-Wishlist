@@ -1,5 +1,5 @@
 import { authenticate } from "../shopify.server";
-import { roadmapFeaturesEnabled } from "./launch-mode.js";
+import { roadmapForShop } from "./rollout.server.js";
 
 const originalProxyPaths = new Set([
   "/api/wishlist", "/api/customization", "/api/plan-status",
@@ -9,9 +9,9 @@ const originalProxyPaths = new Set([
 // Shopify signs both the shop and logged-in customer. Never trust body IDs.
 export async function authenticateStorefront(request) {
   const path = new URL(request.url).pathname.replace(/\/+$/, "").toLowerCase();
-  if (!roadmapFeaturesEnabled && path !== "" && !originalProxyPaths.has(path)) throw new Response("Not found", { status: 404 });
   const context = await authenticate.public.appProxy(request);
   if (!context.session || !context.admin) throw new Response("Shop not installed", { status: 401 });
+  if (!roadmapForShop(context.session.shop) && path !== "" && !originalProxyPaths.has(path)) throw new Response("Not found", { status: 404 });
   const params = new URL(request.url).searchParams;
   const customerId = params.get("logged_in_customer_id") || null;
   if (customerId && !/^\d+$/.test(customerId)) throw new Response("Invalid customer", { status: 400 });

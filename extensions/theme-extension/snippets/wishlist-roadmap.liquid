@@ -1,0 +1,8 @@
+<template data-wg-guest-capture>{% render 'wishlist-guest-capture' %}</template>
+<script src="{{ 'roadmap-loader.js' | asset_url }}" defer="defer"
+  data-wg-markets="{{ 'markets.js' | asset_url }}"
+  data-wg-experience="{{ 'experience.js' | asset_url }}"
+  data-wg-campaign="{{ 'campaign.js' | asset_url }}"
+  data-wg-style="{{ 'experience.css' | asset_url }}"
+  data-wg-customer="{{ customer.id }}"
+  data-wg-tags="{{ customer.tags | json | escape }}"></script>

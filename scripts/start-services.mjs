@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
-import { roadmapFeaturesEnabled } from "../app/utils/launch-mode.js";
+import { roadmapShops } from "../app/utils/launch-mode.js";
 
 export function serviceEnvironment(source = process.env) {
   if (source.RECOVERY_CRON_SECRET && source.RECOVERY_CRON_SECRET.length < 32) throw new Error("RECOVERY_CRON_SECRET must contain at least 32 characters.");
@@ -14,7 +14,7 @@ export function startServices(source = process.env, spawnChild = spawn) {
   const environment = serviceEnvironment(source);
   const webPath = fileURLToPath(new URL("./bin.js", import.meta.resolve("@react-router/serve/package.json")));
   const web = spawnChild(process.execPath, [webPath, "./build/server/index.js"], { env: environment, stdio: "inherit", windowsHide: true });
-  const jobs = !roadmapFeaturesEnabled || source.APP_JOBS_DISABLED === "true" ? null : spawnChild(process.execPath, [fileURLToPath(new URL("./scheduled-jobs.mjs", import.meta.url))], { env: environment, stdio: "inherit", windowsHide: true });
+  const jobs = (!roadmapShops(source).length && source.APP_ROADMAP_CLEANUP !== "true") || source.APP_JOBS_DISABLED === "true" ? null : spawnChild(process.execPath, [fileURLToPath(new URL("./scheduled-jobs.mjs", import.meta.url))], { env: environment, stdio: "inherit", windowsHide: true });
   let stopping = false;
   const stop = () => { if (stopping) return; stopping = true; for (const child of [web, jobs]) if (child && !child.killed) child.kill("SIGTERM"); };
   return { web, jobs, stop };

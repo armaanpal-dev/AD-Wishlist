@@ -34,6 +34,17 @@ test("roadmap admin pages reject direct requests while original pages stay avail
     assert.equal(allowed.access.role, "legacy");
   }
 });
+
+test("store-specific rollout opens authenticated routes while preserving role restrictions", async () => {
+  const api = await accessModule();
+  const db = { teamMember: { count: async () => 0 }, auditEntry: { create: async () => {} } };
+  const request = new Request("https://app.test/app/reports?shop=spoof.myshopify.com");
+  const environment = { APP_ROADMAP_SHOPS: "a.myshopify.com" };
+  assert.equal((await api.authorizeAdminContext(context, request, db, environment)).access.role, "legacy");
+  await assert.rejects(api.authorizeAdminContext(context, request, db, { APP_ROADMAP_SHOPS: "spoof.myshopify.com" }), error => error.status === 404);
+  db.teamMember = { count: async () => 1, findUnique: async () => ({ role: "support" }) };
+  await assert.rejects(api.authorizeAdminContext(context, request, db, environment), error => error.status === 403);
+});
 for (const path of ["/app/settings", "/APP/SETTINGS", "/%61pp/settings", "/app/%73ettings", "/app//settings"]) test(`role checks cannot be bypassed through path spelling: ${path}`, async () => {
   const api = await accessModule(); const audits = [];
   const db = { teamMember: { count: async () => 1, findUnique: async query => { assert.equal(query.where.shop_staffId.shop, "a.myshopify.com"); return { role: "analyst" }; } }, auditEntry: { create: async query => audits.push(query.data) } };

@@ -50,7 +50,7 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://127.0.0.1:4179");
     const json = body => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(body)); };
-    if (url.pathname === "/apps/wishlist/customization") return json({ floatingLauncher: true, wishlistDrawer: true, stickyMobile: true, guestCaptureEnabled: true });
+    if (url.pathname === "/apps/wishlist/customization") return json({ roadmapFeaturesEnabled: !String(req.headers.referer).includes("rollout-disabled"), floatingLauncher: true, wishlistDrawer: true, stickyMobile: true, guestCaptureEnabled: true });
     if (url.pathname === "/apps/wishlist/branding") return json({ shareOrigin: null });
     if (url.pathname === "/cart.js") return json({ currency: "USD" });
     if (/^\/products\/dress-[12]\.js$/.test(url.pathname)) { const index = Number(url.pathname.match(/dress-(\d)/)[1]); return json({ tags: [], variants: [{ id: index + 10, price: index * 2500, available: true }] }); }
@@ -84,6 +84,10 @@ const server = createServer(async (req, res) => {
       res.setHeader("Content-Type", filename.endsWith(".css") ? "text/css" : "text/javascript"); res.end(await readFile(file)); return;
     }
     if (pages[url.pathname]) { res.end(pages[url.pathname]); return; }
+    if (url.pathname.startsWith("/pages/rollout-")) {
+      const loader = '<template data-wg-guest-capture><div id="wg-guest-capture-form" hidden><form><input type="email" aria-label="Fixture email"></form></div></template><script src="/assets/roadmap-loader.js" defer data-wg-markets="/assets/markets.js" data-wg-experience="/assets/experience.js" data-wg-campaign="/assets/campaign.js" data-wg-style="/assets/experience.css" data-wg-customer="42" data-wg-tags="[]"></script>';
+      return res.end('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><main><h1>Store rollout fixture</h1><div id="wishlist-grid-container"></div></main>' + loader + loader + '</html>');
+    }
     const pushFixture = url.pathname === "/pages/push-fixture" ? `<script>
       window.wishlist_experience_customer = { id: "42" }; window.fixtureConsent = false; window.fixturePermissionCalls = 0; window.fixtureRegisterCalls = 0;
       window.Shopify = { customerPrivacy: { marketingAllowed: () => window.fixtureConsent } }; window.PushManager = function(){};

@@ -13,6 +13,7 @@ customer personal information to this file.
 
 ## Find the answer quickly
 
+- [Roadmap completion status](#roadmap-completion-status)
 - [What this project is](#what-this-project-is)
 - [I want to change something: find the right file](#i-want-to-change-something-find-the-right-file)
 - [How the main features work](#how-the-main-features-work)
@@ -26,6 +27,22 @@ customer personal information to this file.
 - [Current verified production state](#current-state)
 - [Dated findings and work history](#2026-10-26-initial-code-and-feature-review)
 - [Unresolved work](#open-items-and-next-checks)
+
+## Roadmap completion status
+
+Last observed locally: 2026-11-30. Implementation, publishing and live verification
+are separate. See the dated entries for evidence and known limitations.
+
+| Area | Code and local checks | Still required |
+| --- | --- | --- |
+| Original wishlist core | Core fixes pushed; guest/account/share/import/mobile fault checks passed; account extension builds | Publish matching backend/theme/account extension; permitted Profile-block installation and independent physical-device verification |
+| Controlled activation | Exact-store allowlist, optional theme loader and scoped/cleanup worker implemented; default remains off | Publish, apply migrations, configure verification store and run installed-store journeys |
+| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; 528 overall tests pass | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
+| Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
+| Retargeting | Segments and consent-scoped audience membership adapters exist; removal-only rollback tested | OAuth onboarding/refresh, creative/campaign/budget management, authorized accounts and platform delivery/ROI verification |
+| AI and forecasting | Recommendations, demand trends and quality-gated purchase model exist | Evaluated sales/inventory forecasting, predicted revenue potential and campaign optimization; sufficient real history for evaluation |
+| Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification, actual payout/invoice/billing integration and custom-domain routing/TLS |
+| Release operations | Core health and reporting commits pushed | GitHub Actions account billing blocks jobs before execution; Shopify CLI account lacks the app organization membership |
 
 ## What this project is
 
@@ -84,6 +101,7 @@ separate delivery paths; see the deployment section before publishing.
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
 | Analytics page layout, cards and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
+| Enable a store for roadmap features or roll it back | `app/utils/launch-mode.js`, `app/utils/rollout.server.js`, `extensions/theme-extension/assets/roadmap-loader.js` | Authenticated shop allowlist, admin/proxy access, recovery enrollment and scoped worker; `wishlist-roadmap.liquid` loads storefront assets once | Set `APP_ROADMAP_SHOPS` only after migrations/backend/extension release and provider checks; keep cleanup worker for pending audience erasure |
 | Unique wishlist-owner conversion cohorts and activity retention | `app/utils/cohorts.js`, `app/utils/reports.js`, `app/routes/app.reports.jsx` | Same-variant ordered 14-day funnel, complete UTC day retention, bounded source events; CSV/Excel and Flow schedule links | Apply cohort_event_window index migration before backend release; test duplicate, pending, refunded, unknown and oversized windows |
 | Product/customer intent/inventory reports and CSV/Excel downloads | `app/routes/app.reports.jsx`, `app/utils/reports.js`, `app/utils/spreadsheet.server.js` | Existing analytics stylesheet; reports use event counts and separate currency totals | Backend release; controlled events, export safety, reporting windows, empty states |
 | Current collection revenue/conversion reports | `app/routes/app.collection-reports.jsx`, `app/utils/collection-reports.server.js` | Authenticated Shopify product collection membership, exact report amounts, bounded pagination and incomplete export blocking | Backend release; Shopify read_products, overlapping/deleted products, current-vs-historical membership, mobile table scrolling |
@@ -407,6 +425,8 @@ the uninstall handler deletes the store's saved app records.
 | `extensions/theme-extension/snippets/wishlist-guest-capture.liquid` | Native Shopify newsletter consent form, separate from verified wishlist ownership |
 | `app/routes/webhooks.orders_updated.jsx` | Signed orders/updated, orders/paid, and orders/cancelled handler with the existing shop transaction lock |
 | `extensions/wishlist-reminder-ready/shopify.extension.toml` | Shopify Flow trigger for each due, consented recovery stage; merchant workflows select/publish the actual marketing emails |
+| `app/utils/launch-mode.js`, `app/utils/rollout.server.js`, `tests/rollout.test.mjs` | Pure exact-domain rollout configuration and server environment adapter; default off, authenticated shop boundary tests |
+| `extensions/theme-extension/assets/roadmap-loader.js`, `extensions/theme-extension/snippets/wishlist-roadmap.liquid` | Server-approved optional asset loader shared by embed/page, duplicate guard and native newsletter template |
 | `app/utils/cohorts.js`, `tests/cohorts.test.mjs` | Owner conversion/retention aggregation, export definitions and boundary/identity/financial tests |
 | `prisma/migrations/20261130010000_cohort_event_window/migration.sql` | Shop/date/id index for bounded chronological Analytics scans; no data rewrite |
 | `app/utils/reports.js` | Shared report window/row/CSV routines and server-invoked shop-scoped report aggregation |
@@ -651,6 +671,34 @@ prices is not proof that existing subscriptions were changed.
 6. Preserve other customers'/shops' data and do not create real erasure requests as a shortcut.
 
 ## Setup, testing, and deployment
+
+### Enable roadmap features for a verification store
+
+The default is the original wishlist experience. After applying the complete
+migration chain and publishing the matching backend and theme extension, set
+`APP_ROADMAP_SHOPS` in the server environment to a comma-separated list of exact
+permanent `*.myshopify.com` domains. No wildcard is accepted. Restart the service
+and verify only the designated test store first. This setting is an operator
+rollout control, not a subscription override or provider connection. Role, plan,
+marketing consent, optional scopes and individual merchant toggles still apply.
+
+The same trusted shop decision controls advanced admin navigation/routes, signed
+storefront APIs, automatic recovery enrollment and scheduler source queries.
+The theme embed and wishlist page ask the signed customization API before loading
+Markets, experience and campaign assets; duplicate theme inclusion loads them once.
+A failed configuration request leaves the original wishlist controls available.
+Use the production service bootstrap for background jobs; `npm start` runs only
+the web process. `APP_JOBS_DISABLED=true` stops the worker.
+
+For rollback, disable/disconnect audience connections while the store is still
+allowed, so membership erasure is queued, then remove the store from the list and
+restart. Set `APP_ROADMAP_CLEANUP=true` to keep the worker running when no store is
+allowed; it can process disabled audience connections with pending erasure, in
+removal-only mode. Do not use the jobs-disabled switch until cleanup is complete.
+Other saved configuration stays stored, but reminders, reports and other normal
+jobs for removed stores are blocked. Existing captured paid/refund snapshots and
+old signed links are not deleted by a rollout change. Verify opt-outs and pending
+jobs before re-enabling a store. These steps have not been performed live yet.
 
 ### What a non-technical teammate can do without editing source
 
@@ -3823,3 +3871,69 @@ These checks are local; no deployment or installed-store verification is claimed
 Limitations: source cap, recorded wishlist identity/activity, current reconciled
 financial state and existing disabled rollout gate; no ad ROI, causal recovery
 revenue or sales forecast is inferred from these figures.
+
+
+## 2026-11-30: store-specific rollout and optional theme activation
+
+Problem: the hardcoded false switch made implemented roadmap features impossible
+to test on an installed store without enabling them globally in source. Replaced
+it with an exact operator-configured permanent-domain allowlist, default empty.
+No deployment environment was changed during this implementation.
+
+Admin frontend: navigation and additional Analytics revenue panel receive the
+server's decision through loader data, preserving the default original interface
+and stable server/browser rendering. Backend: authorization checks the authenticated
+shop and keeps existing role restrictions. Signed proxy routes authenticate before
+checking the trusted shop; spoofed shop query parameters cannot enable access.
+Internal jobs and the legacy recovery endpoint reject normal work for removed
+stores. Recovery enrollment runs only for enabled stores and eligible signed-in
+or verified guest saves; duplicate saves do not enqueue extra stages. A queue
+failure rolls back the whole save transaction rather than leaving partial data.
+
+Storefront: both theme entry points render a shared loader and inert newsletter
+template. Only a strict true response from the signed customization API loads the
+advanced CSS/JS. The loader sets the existing customer context from escaped Liquid
+attributes, loads Markets first and prevents duplicate dialogs/scripts/forms. An
+unavailable configuration does not interrupt original wishlist rendering. Enabled
+stores can reach the existing lists/drawer controls; merchant toggles still decide
+floating/sticky/recommendation behavior. Customer-account extension: unchanged.
+Database: no new schema/migration for rollout; the earlier cohort index still
+needs deployment. External services: no credentials, consent, providers, paid
+campaigns, charges or live messages changed. The worker scopes normal tasks to
+enabled shops and supports explicit removal-only audience cleanup after rollback;
+this mode cannot prepare or upload new members.
+
+Exact affected files: `app/utils/launch-mode.js`, `app/utils/rollout.server.js`,
+`app/utils/access.server.js`, `app/utils/storefront.server.js`,
+`app/utils/wishlist-actions.server.js`, `app/utils/ad-sync.server.js`,
+`app/routes/api.customization.jsx`, `app/routes/app.jsx`,
+`app/routes/app.analytics.jsx`, `app/routes/internal.jobs.jsx`,
+`app/routes/internal.recovery.jsx`, `scripts/start-services.mjs`,
+`scripts/scheduled-jobs.mjs`,
+`extensions/theme-extension/assets/roadmap-loader.js`,
+`extensions/theme-extension/snippets/wishlist-roadmap.liquid`,
+`extensions/theme-extension/blocks/wishlist_in_products.liquid`,
+`extensions/theme-extension/blocks/wishlist_page.liquid`, `tests/rollout.test.mjs`,
+`tests/access-and-retention.test.mjs`, `tests/wishlist-failures.test.mjs`,
+`tests/internal-jobs.test.mjs`, `tests/report-schedules.test.mjs`,
+`tests/ad-sync.test.mjs`, `tests/recovery.test.mjs`,
+`tests/preview-roadmap.mjs`, and `WORK_LOG.md`.
+
+Checks: final full suite passed 528 tests, including recovery enrollment,
+transaction rollback and the PostgreSQL migration chain. Lint, typecheck, production build and
+Shopify extension build passed. Built-service smoke returned GET/HEAD login HTTP
+200. The new rollback test initially needed explicit
+unused-worker mocks; corrected the harness before its successful run. Browser
+fixtures used actual assets: disabled store had no advanced dialog/scripts or
+live guest form; enabled store had one dialog, one guest form and one load of each
+asset despite double inclusion. Opening Manage lists showed two synthetic product
+cards and no error. These are synthetic checks, not installed-store verification.
+
+Observed publishing: `8d5b0ef` and `240070a` were pushed to main. Deployment run
+[46375194700](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46375194700)
+for full SHA `240070ad25b3548ed07a44b5acf24e738cc46ea7` failed with zero job steps;
+check annotation 141700964789 again reports failed account payments/spending
+limit. Shopify organization access and provider setup remain unresolved. No
+backend deployment, extension release or installed-store activation is claimed.
+The overall roadmap remains in progress; OAuth/ad campaign management, verified
+platform ROI, evaluated forecasting and enterprise billing still require work.

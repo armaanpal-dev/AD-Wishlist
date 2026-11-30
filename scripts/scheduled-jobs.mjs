@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { setTimeout as delay } from "node:timers/promises";
+import { roadmapShops } from "../app/utils/launch-mode.js";
 const db = new PrismaClient();
 const base = process.env.INTERNAL_APP_URL;
 const secret = process.env.RECOVERY_CRON_SECRET;
@@ -12,12 +13,13 @@ while (!stopped) {
     const ready = await fetch(new URL("/auth/login", base), { signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(5000)]), redirect: "error" });
     await ready.body?.cancel();
     if (ready.ok) {
+      const enabledShops = { in: roadmapShops(process.env) };
       const [recovery, reports, retention, alerts, audiences] = await Promise.all([
-        db.settings.findMany({ where: { recoveryEnabled: true }, select: { shop: true } }),
-        db.reportSchedule.findMany({ where: { enabled: true }, distinct: ["shop"], select: { shop: true } }),
-        db.dataPolicy.findMany({ where: { enabled: true }, select: { shop: true } }),
-        db.productAlertJob.findMany({ where: { status: { in: ["pending", "sending"] } }, distinct: ["shop"], select: { shop: true } }),
-        db.adConnection.findMany({ where: { OR: [{ eraseRequestedAt: { not: null } }, { enabled: true, lastRunAt: null }, { enabled: true, lastRunAt: { lte: new Date(Date.now() - 3600000) } }, { members: { some: { desired: false, nextAttemptAt: { lte: new Date() } } } }] }, distinct: ["shop"], select: { shop: true } }),
+        db.settings.findMany({ where: { shop: enabledShops, recoveryEnabled: true }, select: { shop: true } }),
+        db.reportSchedule.findMany({ where: { shop: enabledShops, enabled: true }, distinct: ["shop"], select: { shop: true } }),
+        db.dataPolicy.findMany({ where: { shop: enabledShops, enabled: true }, select: { shop: true } }),
+        db.productAlertJob.findMany({ where: { shop: enabledShops, status: { in: ["pending", "sending"] } }, distinct: ["shop"], select: { shop: true } }),
+        db.adConnection.findMany({ where: { OR: [{ eraseRequestedAt: { not: null } }, { shop: enabledShops, enabled: true, lastRunAt: null }, { shop: enabledShops, enabled: true, lastRunAt: { lte: new Date(Date.now() - 3600000) } }, { shop: enabledShops, members: { some: { desired: false, nextAttemptAt: { lte: new Date() } } } }] }, distinct: ["shop"], select: { shop: true } }),
       ]);
       const tasks = [...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...alerts.map(row => ({ shop: row.shop, task: "alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" }))];
       const batch = Array.from({ length: Math.min(20, tasks.length) }, (_, i) => tasks[(offset + i) % tasks.length]);

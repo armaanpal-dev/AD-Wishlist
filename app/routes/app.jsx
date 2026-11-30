@@ -4,7 +4,7 @@ import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { canRole } from "../utils/roles";
-import { roadmapFeaturesEnabled } from "../utils/launch-mode";
+import { roadmapForShop } from "../utils/rollout.server";
 
 export const loader = async ({ request }) => {
   const { session, access } = await authenticate.admin(request);
@@ -25,13 +25,14 @@ export const loader = async ({ request }) => {
     // eslint-disable-next-line no-undef
     apiKey: process.env.SHOPIFY_API_KEY || "",
     access,
+    roadmapFeaturesEnabled: roadmapForShop(shop),
     hasPlan: !!dbPlan,
     currentPlan: dbPlan.planName,
   };
 };
 
 export default function App() {
-  const { apiKey, hasPlan, access } = useLoaderData();
+  const { apiKey, hasPlan, access, roadmapFeaturesEnabled } = useLoaderData();
   const allowed = permission => canRole(access?.role || "legacy", permission);
 
   return (

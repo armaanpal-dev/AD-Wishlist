@@ -7,7 +7,7 @@ import db from "../db.server";
 import { GET_VARIANT_DETAILS } from "../graphQl/query";
 import styles from "../styles/analytics.css?url";
 import { revenueSummary } from "../utils/revenue.server";
-import { roadmapFeaturesEnabled } from "../utils/launch-mode";
+import { roadmapForShop } from "../utils/rollout.server";
 import { useEffect, useState } from "react";
 
 export const links = () => [
@@ -67,6 +67,7 @@ export const loader = async ({ request }) => {
 
   // 5. Check Limit Status
   const limitStatus = await checkPlanLimit(shop);
+  const roadmapFeaturesEnabled = roadmapForShop(shop);
   const revenue = roadmapFeaturesEnabled ? await revenueSummary(db, shop) : null;
 
   return {
@@ -79,12 +80,13 @@ export const loader = async ({ request }) => {
     topProducts: enrichedVariants,
     recentActivity,
     revenue,
+    roadmapFeaturesEnabled,
     limitStatus
   };
 };
 
 export default function Analytics() {
-  const { stats, topProducts, recentActivity, limitStatus, revenue } = useLoaderData();
+  const { stats, topProducts, recentActivity, limitStatus, revenue, roadmapFeaturesEnabled } = useLoaderData();
   const shopify = useAppBridge();
   const revalidator = useRevalidator();
   // The server and the first browser render must agree before React hydrates.

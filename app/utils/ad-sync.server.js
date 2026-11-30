@@ -40,8 +40,8 @@ export async function prepareAudiencePage(connection, admin, now = new Date()) {
   });
 }
 
-export async function runAudienceSync(shop, now = new Date()) {
-  const connections = await db.adConnection.findMany({ where: { shop }, take: 4, orderBy: { provider: "asc" } }), result = { accepted: 0, failed: 0, skipped: 0 };
+export async function runAudienceSync(shop, now = new Date(), { cleanupOnly = false } = {}) {
+  const connections = await db.adConnection.findMany({ where: { shop, ...(cleanupOnly ? { enabled: false, eraseRequestedAt: { not: null } } : {}) }, take: 4, orderBy: { provider: "asc" } }), result = { accepted: 0, failed: 0, skipped: 0 };
   const access = await hasIntegrationAccess(shop), deadline = Date.now() + 60000;
   for (const connection of connections) {
     const failedBefore = result.failed;
@@ -54,7 +54,7 @@ export async function runAudienceSync(shop, now = new Date()) {
       // Withdrawals/removals continue when a paid plan expires or syncing is paused.
       await db.adMembership.updateMany({ where: { connectionId: connection.id, OR: [{ desired: false }, { consentId: null }, { consent: { granted: false } }, { consent: { expiresAt: { lte: now } } }] }, data: { desired: false, status: "pending_remove" } });
       const token = openCredential(connection.tokenEncrypted, shop, "ad_token");
-      for (const operation of ["remove", ...(connection.enabled && access ? ["add"] : [])]) {
+      for (const operation of ["remove", ...(!cleanupOnly && connection.enabled && access ? ["add"] : [])]) {
         if (Date.now() >= deadline) break;
         if (operation === "add") { const { admin } = await shopify.unauthenticated.admin(shop); await prepareAudiencePage(connection, admin, now); }
         const members = await db.adMembership.findMany({ where: { connectionId: connection.id, desired: operation === "add", status: operation === "add" ? "pending_add" : "pending_remove", nextAttemptAt: { lte: now } }, orderBy: { id: "asc" }, take: 100, include: { consent: true } });

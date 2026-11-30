@@ -62,4 +62,8 @@ test("service bootstrap shares a private runtime key and supports an explicit sc
   assert.equal(children.length, 1); assert.equal(children[0].options.windowsHide, true);
   services.stop(); assert.ok(children.every(child => child.killed));
   children.length = 0; startServices({ APP_JOBS_DISABLED: "true" }, spawn); assert.equal(children.length, 1);
+  children.length = 0; const enabled = startServices({ APP_ROADMAP_SHOPS: "fixture.myshopify.com" }, spawn); assert.equal(children.length, 2); enabled.stop();
+  children.length = 0; startServices({ APP_ROADMAP_SHOPS: "fixture.myshopify.com", APP_JOBS_DISABLED: "true" }, spawn); assert.equal(children.length, 1);
+  children.length = 0; startServices({ APP_ROADMAP_SHOPS: "*" }, spawn); assert.equal(children.length, 1);
+  children.length = 0; startServices({ APP_ROADMAP_CLEANUP: "true" }, spawn); assert.equal(children.length, 2);
 });

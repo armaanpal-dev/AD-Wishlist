@@ -1,5 +1,14 @@
-// Keep roadmap work in the codebase while the original wishlist experience is polished.
-export const roadmapFeaturesEnabled = false;
+// Default to the original experience. Only exact operator-configured stores opt in.
+export function roadmapShops(environment = {}) {
+  const value = environment.APP_ROADMAP_SHOPS;
+  if (typeof value !== "string") return [];
+  return [...new Set(value.split(",").map(shop => shop.trim().toLowerCase())
+    .filter(shop => /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop)))];
+}
+
+export function roadmapEnabledForShop(shop, environment = {}) {
+  return typeof shop === "string" && roadmapShops(environment).includes(shop);
+}
 
 const originalAdminPaths = new Set([
   "/app", "/app/analytics", "/app/customers", "/app/settings",
