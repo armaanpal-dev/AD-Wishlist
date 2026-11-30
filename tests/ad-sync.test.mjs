@@ -17,7 +17,7 @@ for (const mode of ["add", "remove", "paused", "plan expired", "revoked", "provi
     [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: () => assert.fail("Empty source must not read customer contacts") } }) } },
     [path.join(root, "app/utils/wishlist-store.server.js")]: { withWishlistLock: async (tenant, operation) => { assert.equal(tenant, shop); return operation(db); } },
     [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => mode !== "plan expired" },
-    [path.join(root, "app/utils/credential-vault.server.js")]: { openCredential: (_value, tenant, purpose) => { assert.equal(tenant, shop); return purpose === "ad_token" ? "fixture-token" : "a".repeat(64); }, sealCredential: () => "sealed" },
+    [path.join(root, "app/utils/credential-vault.server.js")]: { credentialVaultReady: () => false, openCredential: (_value, tenant, purpose) => { assert.equal(tenant, shop); return purpose === "ad_token" ? "fixture-token" : "a".repeat(64); }, sealCredential: () => "sealed" },
     [path.join(root, "app/utils/ad-providers.server.js")]: { audienceHash: () => "a".repeat(64), sendAudienceBatch: async (actual, _token, operation, hashes) => { assert.equal(actual.shop, shop); assert.equal(hashes.length, 1); sends.push(operation); return { accepted: mode !== "provider failure" }; } },
   });
   const result = await api.runAudienceSync(shop, now, { cleanupOnly: mode === "cleanup only" });
@@ -37,7 +37,7 @@ test("audience source pagination rechecks consent, verifies Shopify IDs and does
     [path.join(root, "app/db.server.js")]: { default: db }, [path.join(root, "app/shopify.server.js")]: {},
     [path.join(root, "app/utils/wishlist-store.server.js")]: { withWishlistLock: async (_shop, operation) => operation(db) },
     [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
-    [path.join(root, "app/utils/credential-vault.server.js")]: { openCredential() {}, sealCredential: () => "fixture-encrypted-hash" },
+    [path.join(root, "app/utils/credential-vault.server.js")]: { credentialVaultReady: () => false, openCredential() {}, sealCredential: () => "fixture-encrypted-hash" },
   });
   await api.prepareAudiencePage(connection, { graphql: async () => ({ json: async () => ({ data: { nodes: [{ id: "gid://shopify/Customer/42", email: "fixture@example.test", verifiedEmail: true }] } }) }) }, now);
   assert.equal(writes.length, 1); assert.equal(writes[0].create.consentId, "c1"); assert.equal(writes[0].update.status, "accepted"); assert.ok(!JSON.stringify(writes).includes("fixture@example.test"));

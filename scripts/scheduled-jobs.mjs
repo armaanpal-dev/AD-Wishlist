@@ -13,6 +13,7 @@ while (!stopped) {
     const ready = await fetch(new URL("/auth/login", base), { signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(5000)]), redirect: "error" });
     await ready.body?.cancel();
     if (ready.ok) {
+      await db.adOAuthAttempt.deleteMany({ where: { expiresAt: { lte: new Date() } } });
       const enabledShops = { in: roadmapShops(process.env) };
       const [recovery, reports, retention, alerts, audiences] = await Promise.all([
         db.settings.findMany({ where: { shop: enabledShops, recoveryEnabled: true }, select: { shop: true } }),

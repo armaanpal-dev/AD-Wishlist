@@ -37,9 +37,9 @@ are separate. See the dated entries for evidence and known limitations.
 | --- | --- | --- |
 | Original wishlist core | Core fixes pushed; guest/account/share/import/mobile fault checks passed; account extension builds | Publish matching backend/theme/account extension; permitted Profile-block installation and independent physical-device verification |
 | Controlled activation | Exact-store allowlist, optional theme loader and scoped/cleanup worker implemented; default remains off | Publish, apply migrations, configure verification store and run installed-store journeys |
-| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; 528 overall tests pass | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
+| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; current overall suite has 550 passing tests | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
-| Retargeting | Segments and consent-scoped audience membership adapters exist; removal-only rollback tested | OAuth onboarding/refresh, creative/campaign/budget management, authorized accounts and platform delivery/ROI verification |
+| Retargeting | Segments and audience adapters exist; Google Data Manager OAuth and access renewal added and locally tested | Other provider OAuth, creative/campaign/budget management, authorized operator setup and platform delivery/ROI verification |
 | AI and forecasting | Recommendations, demand trends and quality-gated purchase model exist | Evaluated sales/inventory forecasting, predicted revenue potential and campaign optimization; sufficient real history for evaluation |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification, actual payout/invoice/billing integration and custom-domain routing/TLS |
 | Release operations | Core health and reporting commits pushed | GitHub Actions account billing blocks jobs before execution; Shopify CLI account lacks the app organization membership |
@@ -122,6 +122,8 @@ separate delivery paths; see the deployment section before publishing.
 | SMS/push product price and stock alerts | `app/utils/product-alerts.server.js`, `app/routes/webhooks.products_update.jsx`, `app/utils/notification-copy.js` | ProductAlertJob, existing alert preferences, shared dispatch caps, internal alerts task and scheduler | Migrate product_channel_alerts; release worker/backend; test signed source ordering and current product/consent suppression |
 | Shopify POS and Hydrogen server access | `app/routes/app.connections.jsx`, `app/routes/api.pos-wishlist.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js` | `extensions/pos-wishlist`, `integrations/hydrogen`, shared `wishlist-actions.server.js`, signed staff/server identities | Migrate ecosystem_connections; publish POS extension, approve users, configure trusted backend and test actual stores/devices |
 | Exact Markets presentment prices | `extensions/theme-extension/assets/markets.js`, `wishlist.js`, `experience.js` | Wishlist page loads markets.js before wishlist.js; locale-aware Shopify Ajax data resolves the exact saved variant | Publish theme assets/blocks; verify exact variants across configured countries/currencies and failures |
+| Google audience sign-in and automatic access renewal | `app/utils/ad-oauth.server.js`, `app/routes/oauth.advertising.google.*.jsx`, `app/routes/app.advertising.jsx` | AdOAuthAttempt, encrypted refresh metadata on AdConnection, role/rollout checks, single-use browser-bound PKCE | Apply google_ad_oauth migration; follow `integrations/advertising/README.md`; configure Google web client and proxy log redaction before live verification |
+| Request log privacy | `scripts/private-request-logs.mjs`, `scripts/start-services.mjs`, package start command | Morgan URL token omits all query strings; routes/status/timing remain logged | Backend release; built smoke verifies actual callback logs omit synthetic code; upstream logging requires operator configuration |
 | Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
 | Branded public sharing and custom domains | `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `app/utils/branding.server.js` | BrandPortal, DNS ownership proof, signed share-origin response, hosting guide | Apply branding_agency migration; configure actual CNAME/TXT and HTTPS routing; verify public/private/expired-host behavior |
 | Agency/reseller client records | `app/routes/app.agency.jsx`, `app/utils/agency.server.js` | AgencyClient, verified multi-store reporting/marketing access and separate fee-record permission | Release backend; verify proof expiry, scoped records/exports and external-fee bookkeeping; no automatic billing |
@@ -401,6 +403,11 @@ the uninstall handler deletes the store's saved app records.
 | `app/routes/api.pos-wishlist.jsx`, `extensions/pos-wishlist/` | Verified POS token/approved authenticated-user access, bounded customer wishlist read and native cart addition with same-customer check |
 | `extensions/theme-extension/assets/markets.js` | Shared exact localized-variant pricing, presentment currency, bounded fetches and unavailable-state formatting |
 | `app/utils/ad-providers.js`, `app/utils/ad-providers.server.js` | Client-safe provider names and fixed-host hashed-email audience transports for Meta, Google Data Manager, TikTok and Pinterest |
+| `app/utils/ad-oauth.server.js`, `app/routes/oauth.advertising.google.start.jsx`, `app/routes/oauth.advertising.google.callback.jsx` | Google Data Manager OAuth state/PKCE, top-level Shopify authorization, safe callback, encrypted credentials and compare-and-swap renewal |
+| `scripts/private-request-logs.mjs`, `tests/private-request-logs.test.mjs` | Query-free production request logs and logger contract checks |
+| `prisma/migrations/20261130020000_google_ad_oauth/migration.sql` | OAuth attempts and nullable refresh metadata; existing connections default to manual tokens |
+| `tests/ad-oauth.test.mjs`, `tests/helpers/oauth-fixture.mjs`, `tests/preview-ad-oauth.mjs` | Synthetic authorization/renewal/role/race tests and two-origin browser fixture; never connects to real providers |
+| `integrations/advertising/README.md` | Operator client/callback/scope/logging setup, merchant reconnect/rollback behavior and local-vs-live verification limits |
 | `app/utils/ad-sync.server.js`, `app/utils/ad-erasure.server.js`, `app/routes/api.ad-consent.jsx`, `app/routes/app.advertising.jsx` | Purpose-specific consent, source pagination, queued membership additions/removals, scoped leases and bounded erasure identifiers |
 | `app/utils/branding.server.js`, `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `integrations/white-label/README.md` | DNS proof/expiry, custom public shared-list rendering, safe brand settings and operator HTTPS setup |
 | `app/utils/agency.server.js`, `app/routes/app.agency.jsx` | Proof-scoped agency client/service records, external fee metadata and authorized CSV export |
@@ -3937,3 +3944,95 @@ limit. Shopify organization access and provider setup remain unresolved. No
 backend deployment, extension release or installed-store activation is claimed.
 The overall roadmap remains in progress; OAuth/ad campaign management, verified
 platform ROI, evaluated forecasting and enterprise billing still require work.
+
+
+## 2026-11-30: Google audience OAuth, renewal and private request logs
+
+Problem: advertising connections accepted only copied access tokens, so Google
+access could expire without renewal. Existing Data Manager membership calls need
+the Data Manager scope; an Ads API-only grant is insufficient. Added Google web
+OAuth and encrypted refresh support while keeping manual-token connections.
+
+Admin frontend: owners/admins can submit an existing Google Ads account/list and
+segment, then follow a full-window sign-in link. A native named submit button
+avoids relying on unsupported custom-element name/value submission. Operator
+configuration is required before the button is enabled. New OAuth connections stay
+paused until explicit terms confirmation, plan access and sync enablement. Existing
+connections retain their segment/sync settings when reauthorized. Manual token
+replacement clears refresh metadata; blank input retains it. No credentials are
+returned by the loader. Other providers still use manual tokens.
+
+Backend: top-level entry reauthenticates Shopify and checks current app permissions.
+Ten-minute attempts contain hashed state/browser nonce and an encrypted PKCE
+verifier, capped at five pending attempts per shop. A Secure HttpOnly __Host cookie
+binds the returning browser. State is consumed once, before exchanging a code.
+Callbacks recheck installation, app role and rollout before and after exchange,
+reject changed destinations/credentials, and never overwrite a concurrent manual
+replacement. Tokens go only to Google's fixed HTTPS endpoint, with timeouts and
+redirects disabled. Missing offline permission, cancellation and outages cannot
+save a partial connection. Failure pages offer a return link and strict CSP;
+provider bodies and code/query values are not reflected. Refresh uses a short
+lease and compare-and-swap write; newer credentials win over an in-flight renewal.
+Audience removal cleanup can renew OAuth access while ordinary sync is paused.
+
+Database: additive `20261130020000_google_ad_oauth` migration adds AdOAuthAttempt
+and nullable AdConnection refresh fields; existing records keep manual mode.
+Prisma Client was regenerated locally. Shop erasure deletes pending attempts; the
+worker deletes expired attempts. Existing bounded audience cleanup retains only
+needed encrypted credentials until its established deadline. This does not revoke
+a Google user's complete grant across multiple stores.
+
+Storefront/customer-account extension: unchanged. External-service configuration:
+Google web-client credentials, exact HTTPS callback, Data Manager API/scope,
+Google consent-screen/test-user/verification setup and authorized destination are
+still required. No provider account was connected, no marketing permission was
+changed, and no live audience, campaign, email, payment or charge was submitted.
+See `integrations/advertising/README.md` and its primary Google documentation links.
+
+Production logging: React Router Serve's existing Morgan logger included full
+queries, which could expose an OAuth callback code or customer search. A shared
+preload now strips query/fragment data for both npm start and service bootstrap,
+retaining route/status/timing. Morgan is now a direct dependency using the already
+installed version. Upstream proxy/CDN/load-balancer/tracing logs require separate
+operator redaction before enabling real OAuth. This local change cannot verify
+those external logs. npm install completed; its audit reported 47 dependency
+findings (9 moderate, 38 high). No automatic breaking dependency fix was applied;
+a separate dependency review remains necessary.
+
+Exact affected files: `app/utils/ad-oauth.server.js`,
+`app/routes/oauth.advertising.google.start.jsx`,
+`app/routes/oauth.advertising.google.callback.jsx`,
+`app/routes/app.advertising.jsx`, `app/utils/ad-sync.server.js`,
+`app/utils/privacy.server.js`, `prisma/schema.prisma`,
+`prisma/migrations/20261130020000_google_ad_oauth/migration.sql`,
+`scripts/private-request-logs.mjs`, `scripts/start-services.mjs`,
+`scripts/scheduled-jobs.mjs`, `package.json`, `package-lock.json`,
+`tests/ad-oauth.test.mjs`, `tests/private-request-logs.test.mjs`,
+`tests/helpers/oauth-fixture.mjs`, `tests/preview-ad-oauth.mjs`,
+`tests/ad-sync.test.mjs`, `tests/admin-markup.test.mjs`,
+`tests/helpers/render-admin.mjs`, `tests/review-fixes.test.mjs`,
+`tests/smoke-start-services.mjs`, `integrations/advertising/README.md`,
+and `WORK_LOG.md`.
+
+Checks: final full suite passed 550 tests, including the two OAuth route checks;
+42 targeted OAuth/admin-render checks also passed. Lint, typecheck, production
+build and Prisma generation passed. The migration chain runs against PostgreSQL
+via PGlite in the suite. Actual local browser navigation across two fixture
+origins completed consent/callback and returned a paused OAuth connection;
+cancellation preserved that connection and replay returned 400 with no remaining
+attempt. These were synthetic identities, provider and Shopify auth responses.
+The test fixture initially lacked a JSX Fragment mock and the privacy test lacked
+the new attempt-table mock; corrected those test harnesses. A Windows absolute
+path passed to --import failed the first built smoke; changed it to a file URL.
+The rerun returned login GET/HEAD 200 and invalid callback 400, and confirmed the
+actual server log omitted the synthetic code. The smoke uses no real database
+credentials and its expected Prisma session-table warning is not a database
+health or installed-store success claim. The final built smoke also passed after
+the callback error page and inline validation changes.
+
+Publishing remains distinct: prior rollout commit `632838f` was pushed; its
+[deployment run 46376253154](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46376253154)
+failed. No new backend deployment, extension release, live OAuth grant, audience
+processing or installed-store verification has been observed for this work.
+Other provider OAuth, real ad campaign management/budgets, platform ROI,
+forecasting and enterprise billing remain in the active roadmap.

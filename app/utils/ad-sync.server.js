@@ -6,6 +6,7 @@ import { hasIntegrationAccess } from "./planLimit.server";
 import { segmentWishlists } from "./segments";
 import { audienceHash, sendAudienceBatch } from "./ad-providers.server";
 import { openCredential, sealCredential } from "./credential-vault.server";
+import { adAccessToken } from "./ad-oauth.server";
 
 export async function prepareAudiencePage(connection, admin, now = new Date()) {
   const page = await db.adConsent.findMany({ where: { shop: connection.shop, ...(connection.cursor ? { id: { gt: connection.cursor } } : {}) }, orderBy: { id: "asc" }, take: 50 });
@@ -53,7 +54,7 @@ export async function runAudienceSync(shop, now = new Date(), { cleanupOnly = fa
       if (expired.count) console.warn("Advertising erasure deadline reached; provider-side removal needs operator review.");
       // Withdrawals/removals continue when a paid plan expires or syncing is paused.
       await db.adMembership.updateMany({ where: { connectionId: connection.id, OR: [{ desired: false }, { consentId: null }, { consent: { granted: false } }, { consent: { expiresAt: { lte: now } } }] }, data: { desired: false, status: "pending_remove" } });
-      const token = openCredential(connection.tokenEncrypted, shop, "ad_token");
+      const token = await adAccessToken(connection, now);
       for (const operation of ["remove", ...(!cleanupOnly && connection.enabled && access ? ["add"] : [])]) {
         if (Date.now() >= deadline) break;
         if (operation === "add") { const { admin } = await shopify.unauthenticated.admin(shop); await prepareAudiencePage(connection, admin, now); }

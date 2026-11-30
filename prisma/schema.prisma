@@ -275,6 +275,10 @@ model AdConnection {
   apiVersion String?
   segment String @default("wishlist")
   tokenEncrypted String
+  authMode String @default("manual")
+  refreshTokenEncrypted String?
+  tokenExpiresAt DateTime?
+  refreshLockedUntil DateTime?
   enabled Boolean @default(false)
   lockedUntil DateTime?
   cursor String @default("")
@@ -284,6 +288,24 @@ model AdConnection {
   createdAt DateTime @default(now())
   members AdMembership[]
   @@unique([shop, provider])
+}
+
+model AdOAuthAttempt {
+  stateHash String @id
+  shop String
+  provider String
+  staffId String?
+  browserHash String
+  verifierEncrypted String
+  accountId String
+  audienceId String
+  segment String
+  expectedConnectionId String?
+  expectedTokenHash String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([shop, expiresAt])
+  @@index([expiresAt])
 }
 
 model AdConsent {

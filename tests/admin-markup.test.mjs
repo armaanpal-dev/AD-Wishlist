@@ -8,6 +8,16 @@ import { summarizeCustomerValue } from "../app/utils/customer-value.server.js";
 import { root } from "./helpers/modules.mjs";
 import { renderAdmin as renderRoute } from "./helpers/render-admin.mjs";
 
+test("Google connection uses a native named submit button and a top-level consent link", async () => {
+  const data = { connections: [], canConnect: true, canManage: true, vaultReady: true, googleOAuthReady: true };
+  const html = await renderRoute("app.advertising", data, { oauthStartUrl: "/oauth/advertising/google/start?shop=fixture.myshopify.com" });
+  assert.match(html, /<button[^>]*name="connectGoogle"[^>]*value="on"[^>]*>Connect with Google<\/button>/);
+  assert.match(html, /href="\/oauth\/advertising\/google\/start[^>]*target="_top"/);
+  assert.match(html, /sync stays paused for new connections/);
+  const analyst = await renderRoute("app.advertising", { ...data, canConnect: false });
+  assert.doesNotMatch(analyst, /name="connectGoogle"|name="token"/);
+});
+
 test("cohort reports explain pending observations, retention and incomplete source data", async () => {
   const report = { ...summarizeReports([], [], 30), days: 30, asOf: "2026-11-30T12:00:00.000Z", cohorts: summarizeCohorts([], { from: "2026-11-01", to: "2026-11-30" }) };
   const html = await renderRoute("app.reports", report);

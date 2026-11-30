@@ -120,6 +120,7 @@ test("shop redaction removes analytics before wishlists and sessions last", asyn
   tx.adConsent = { deleteMany: async () => {} }; tx.adMembership = { updateMany: async () => {} }; tx.adConnection = { updateMany: async () => {} };
   tx.brandPortal = { deleteMany: async () => {} }; tx.agencyClient = { deleteMany: async () => {} };
   tx.guestEmailProof = { deleteMany: async () => {} };
+  tx.adOAuthAttempt = { deleteMany: async input => { assert.equal(input.where.shop, "a.myshopify.com"); } };
   for (const name of ["notificationHistory", "orderReconciliation", "teamMember", "dataPolicy", "auditEntry", "reportSchedule", "giftOrder", "recoveryOffer", "pushSubscription", "channelDispatch", "headlessNonce", "affiliatePayout", "creator", "campaign", "analytics", "wishlist", "dataRequest", "plan", "wishlistPage", "settings", "customization", "session"]) tx[name] = { deleteMany: async input => calls.push([name, input]) };
   const api = await load("app/utils/privacy.server.js", { [path.join(root, "app/db.server.js")]: { default: { $transaction: operation => operation(tx) } } });
   await api.redactShop("a.myshopify.com");

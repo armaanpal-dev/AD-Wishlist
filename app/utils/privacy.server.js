@@ -34,6 +34,7 @@ export async function redactCustomer(shop, customerId, requestedOrders = []) {
 
 export async function redactShop(shop) {
   return db.$transaction(async tx => {
+    await tx.adOAuthAttempt.deleteMany({ where: { shop } });
     await prepareAdErasure(tx, shop);
     await tx.guestEmailProof.deleteMany({ where: { shop } });
     const events = await tx.wishlistEvent.findMany({ where: { shop }, select: { id: true } });
