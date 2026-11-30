@@ -375,7 +375,8 @@ export const action = async ({ request }) => {
           available: !variant.inventory_management || variant.inventory_policy === "continue" || newInventory > 0 },
       } });
       const customerId = item.wishlist.customerId;
-      if (!customerId || !admin || (!settings.priceDropAlerts && !settings.restockAlerts)) {
+      if (!customerId || !admin || (!settings.priceDropAlerts && !settings.restockAlerts) ||
+          (!settings.klaviyoPrivateKey && !settings.shopifyFlowEnabled)) {
         await persistVariant();
         continue;
       }
@@ -393,7 +394,7 @@ export const action = async ({ request }) => {
 
       // 1. Price Drop Logic
       if (settings.priceDropAlerts && lastPrice !== null && newPrice < lastPrice) {
-        await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Price Drop", {
+        if (settings.klaviyoPrivateKey) await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Price Drop", {
           productTitle: product.title,
           variantTitle: variant.title,
           oldPrice: lastPrice.toFixed(2),
@@ -415,7 +416,7 @@ export const action = async ({ request }) => {
 
       // 2. Out of Stock Logic
       if (settings.restockAlerts && !!variant.inventory_management && transitions.includes("out_of_stock")) {
-        await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Out of Stock", {
+        if (settings.klaviyoPrivateKey) await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Out of Stock", {
           productTitle: product.title,
           variantTitle: variant.title,
           productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
@@ -435,7 +436,7 @@ export const action = async ({ request }) => {
 
       // 3. Low Stock Logic
       if (settings.restockAlerts && !!variant.inventory_management && transitions.includes("low_stock")) {
-        await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Low Stock", {
+        if (settings.klaviyoPrivateKey) await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Low Stock", {
           productTitle: product.title,
           variantTitle: variant.title,
           inventory: newInventory,
@@ -456,7 +457,7 @@ export const action = async ({ request }) => {
 
       // 4. Back in Stock Logic
       if (settings.restockAlerts && !!variant.inventory_management && transitions.includes("back_in_stock")) {
-        await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Back in Stock", {
+        if (settings.klaviyoPrivateKey) await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Back in Stock", {
           productTitle: product.title,
           variantTitle: variant.title,
           inventory: newInventory,

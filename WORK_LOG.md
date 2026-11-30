@@ -83,7 +83,7 @@ separate delivery paths; see the deployment section before publishing.
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
-| Analytics page layout and cards | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | The same route's loader calculates the values | Backend release; compare figures against known test activity |
+| Analytics page layout, cards and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
 | Product/customer intent/inventory reports and CSV/Excel downloads | `app/routes/app.reports.jsx`, `app/utils/reports.js`, `app/utils/spreadsheet.server.js` | Existing analytics stylesheet; reports use event counts and separate currency totals | Backend release; controlled events, export safety, reporting windows, empty states |
 | Current collection revenue/conversion reports | `app/routes/app.collection-reports.jsx`, `app/utils/collection-reports.server.js` | Authenticated Shopify product collection membership, exact report amounts, bounded pagination and incomplete export blocking | Backend release; Shopify read_products, overlapping/deleted products, current-vs-historical membership, mobile table scrolling |
 | Historical customer value and repeat purchasing | `app/routes/app.customer-value.jsx`, `app/utils/customer-value.server.js` | Live Shopify amountSpent/numberOfOrders, shop-scoped wishlist owners and recorded paid values | Backend release, no migration; read_customers, exact currency arithmetic, unavailable values, protected keyset pagination, page-only exports |
@@ -135,7 +135,7 @@ separate delivery paths; see the deployment section before publishing.
 | Product-page Add to Wishlist button | Same snippet | Selected-variant detection and `getCurrentlySelectedVariantId` | Extension release; change size/color before saving |
 | Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed wishlist page | Extension release; click the header icon and refresh after saving/removing |
 | What happens when a product heart is clicked | Same snippet's delegated click handler | `/api/wishlist` backend must accept the request | Extension release for browser behavior; backend release too if server behavior changes |
-| Wishlist page cards, price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | `renderWishlist`, `removeFromWishlist`, `handleShare`, `toggleCart` | Extension release; test populated/empty lists, stock states, sharing, and cart actions |
+| Wishlist page cards, price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | `renderWishlist`, `removeFromWishlist`, `handleShare`, `toggleCart`; remove buttons name the product and variant for assistive technology | Extension release; test accessible names, populated/empty lists, stock states, sharing, and cart actions |
 | Named/gift lists, privacy, channel sharing, comparison, recently viewed, cart save-for-later | `extensions/theme-extension/assets/experience.js`, `experience.css`, `app/routes/api.lists.jsx`, `app/utils/saved-lists.server.js` | SavedList/Entry relations, canonical wishlist merge and removal, experience preferences | Migrate; backend + extension releases; cross-customer/store isolation, link revocation, cart failure handling |
 | Purchase-aware registry quantities | `app/utils/gifts.server.js`, `experience.js`, `api.lists.jsx`, signed order handlers | GiftOrder/GiftPurchase, exact registry-entry/variant marker, privacy order IDs | Migrate/release; paid/refund/stale/conflicting states; concurrent checkouts are not reservations |
 | Optional product recommendations | `app/routes/api.recommendations.jsx`, `app/utils/recommendations.js`, `experience.js` | Opt-in Experience setting; Shopify related/complementary recommendations; aggregate threshold | Migrate/release backend/theme; sold-out exclusion, shop identity, no peer data exposure |
@@ -164,7 +164,7 @@ separate delivery paths; see the deployment section before publishing.
 | Create/find the Wishlist page | `api.handle.wishlist.page.jsx` | `CREATE_PAGE` and `GET_WISHLIST_PAGE` in GraphQL files; `WishlistPage` table | Backend release; existing page, missing page, two stores |
 | Read wishlist in customer accounts | `api.customer.profile.wishlist.jsx` | Customer account extension session token | Backend release; signed-in, empty list, and missing token |
 | Check wishlist membership in Flow | `api.flow.check-wishlist.jsx` | `extensions/check-item-in-wishlist/shopify.extension.toml` | Backend/extension release; exact variant, product-only, other shop |
-| Detect price changes, out/low/back-in-stock | `webhooks.products_update.jsx`, `wishlist-rules.js` | `WishlistItem` price/inventory baseline, Settings, integration helpers | Backend release; known stock transitions and repeated deliveries |
+| Detect price changes, out/low/back-in-stock | `webhooks.products_update.jsx`, `wishlist-rules.js` | `WishlistItem` price/inventory baseline, Settings, configured Klaviyo key or Flow, integration helpers | Backend release; known stock transitions, missing provider configuration, and repeated deliveries |
 | Klaviyo request format or delivery | `app/utils/klaviyo.server.js` | Wishlist/product-event call sites and saved Settings | Backend release; test credentials and event arrival |
 | Shopify Flow event format or delivery | `app/utils/flow.server.js` | Trigger definitions in `extensions/` and event call sites | Backend + extension releases if fields change; test an installed workflow |
 | Purchase attribution | `webhooks.order_create.jsx` | Cart properties added in `wishlist.js`, `Analytics` records | Backend/extension release as applicable; test purchase and duplicate webhook |
@@ -281,6 +281,8 @@ Shopify sends `products/update` -> `webhooks.products_update.jsx`. The handler c
 the current variant against saved price/inventory baselines, updates saved state, and
 may emit eligible Klaviyo/Flow events. Out-of-stock, low-stock, and back-in-stock mean
 different transitions; see `stockTransitions` and its tests.
+Klaviyo calls require a saved private key. Without a key or enabled Flow,
+the handler still updates the saved baseline without looking up customer email.
 
 Definitions in `extensions/added-to-wishlist`, `wishlist-item-to-cart`, and the stock/price
 trigger folders tell Shopify what events/fields exist. Flow-template folders provide
@@ -531,7 +533,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `helpers/render-admin.mjs` | Shared actual-route SSR renderer for regression assertions and local preview |
 | `preview-roadmap.mjs` | Localhost-only synthetic UI/browser fixtures; never connects to real stores or providers |
 | `route-boundaries.test.mjs` | Route restrictions, privacy handlers, lock behavior, billing return URL |
-| `admin-markup.test.mjs` | Rendered admin modal headings, accessible labels, editor IDs |
+| `admin-markup.test.mjs` | Rendered admin modal headings, accessible labels, editor IDs, and Analytics initial-render consistency across time zones |
 | `work-log-updates.test.mjs` | Automatic history updates, preserved manual content, duplicate protection, safe formatting |
 | `helpers/modules.mjs` | Isolated module loader and fake service/database fixtures used by tests |
 
@@ -799,6 +801,265 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:4b373d86dedc2fcdebf2a5a144ba17cdd2c930ae -->
+### Push 4b373d8: recorded 2026-11-03T11:29:47.425Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/4b373d86dedc2fcdebf2a5a144ba17cdd2c930ae).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/0f5fe7d3fe57e93492b668e86297ca6a4442196d...4b373d86dedc2fcdebf2a5a144ba17cdd2c930ae).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [4b373d8](https://github.com/https-webvory-com/wishlist-growth-1/commit/4b373d86dedc2fcdebf2a5a144ba17cdd2c930ae) Skip unconfigured Klaviyo calls in product webhooks
+- [c95676b](https://github.com/https-webvory-com/wishlist-growth-1/commit/c95676b7458f8bad18723dbe34a577458954a9e4) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Changed: [tests/product-webhooks.test.mjs](<tests/product-webhooks.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:0f5fe7d3fe57e93492b668e86297ca6a4442196d -->
+### Push 0f5fe7d: recorded 2026-10-30T12:56:07.603Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/0f5fe7d3fe57e93492b668e86297ca6a4442196d).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/7b9a4cb66e828d4ec3954caa51dfbd875638bf1f...0f5fe7d3fe57e93492b668e86297ca6a4442196d).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [0f5fe7d](https://github.com/https-webvory-com/wishlist-growth-1/commit/0f5fe7d3fe57e93492b668e86297ca6a4442196d) Reduce admin loader billing work
+- [79a094f](https://github.com/https-webvory-com/wishlist-growth-1/commit/79a094f51e04dc701271999b660778e73e8f9068) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:7b9a4cb66e828d4ec3954caa51dfbd875638bf1f -->
+### Push 7b9a4cb: recorded 2026-10-30T11:50:53.633Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/7b9a4cb66e828d4ec3954caa51dfbd875638bf1f).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/1aa3b46bd9854aca47728a5ac99325fc742d18ef...7b9a4cb66e828d4ec3954caa51dfbd875638bf1f).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [7b9a4cb](https://github.com/https-webvory-com/wishlist-growth-1/commit/7b9a4cb66e828d4ec3954caa51dfbd875638bf1f) Document installed-store audit release checks
+- [a558f9c](https://github.com/https-webvory-com/wishlist-growth-1/commit/a558f9c667e04294ded801bbb82bdd4b17da1569) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:1aa3b46bd9854aca47728a5ac99325fc742d18ef -->
+### Push 1aa3b46: recorded 2026-10-30T11:45:28.520Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/1aa3b46bd9854aca47728a5ac99325fc742d18ef).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/360ffde7497169b24978cbb832e4a39e3763f3e7...1aa3b46bd9854aca47728a5ac99325fc742d18ef).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [1aa3b46](https://github.com/https-webvory-com/wishlist-growth-1/commit/1aa3b46bd9854aca47728a5ac99325fc742d18ef) Repair reused collection heart markup
+- [08aaab8](https://github.com/https-webvory-com/wishlist-growth-1/commit/08aaab8fa5fa920f0d87bed90aa161cca0d4f9ce) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:360ffde7497169b24978cbb832e4a39e3763f3e7 -->
+### Push 360ffde: recorded 2026-10-30T11:43:21.516Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/360ffde7497169b24978cbb832e4a39e3763f3e7).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/9fb9320d72a4eb26856fe734e5920e5352357b12...360ffde7497169b24978cbb832e4a39e3763f3e7).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [360ffde](https://github.com/https-webvory-com/wishlist-growth-1/commit/360ffde7497169b24978cbb832e4a39e3763f3e7) Keep wishlist card button outside product links
+- [f2455cd](https://github.com/https-webvory-com/wishlist-growth-1/commit/f2455cd7a0166880957b465562da7fb7f75a6d1d) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:9fb9320d72a4eb26856fe734e5920e5352357b12 -->
+### Push 9fb9320: recorded 2026-10-30T11:39:25.670Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/9fb9320d72a4eb26856fe734e5920e5352357b12).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/9cd90a25002979e23ec95d8f1157b5d2bff6c38d...9fb9320d72a4eb26856fe734e5920e5352357b12).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [9fb9320](https://github.com/https-webvory-com/wishlist-growth-1/commit/9fb9320d72a4eb26856fe734e5920e5352357b12) Fix annual price label and wishlist heart accessibility
+- [0e4a23e](https://github.com/https-webvory-com/wishlist-growth-1/commit/0e4a23e578f20c6d1c76091025b70d87a44e599a) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.\_index.jsx](<app/routes/app._index.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:9cd90a25002979e23ec95d8f1157b5d2bff6c38d -->
+### Push 9cd90a2: recorded 2026-10-30T11:04:37.182Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/9cd90a25002979e23ec95d8f1157b5d2bff6c38d).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/749516e7e2040ec0b26100eabf19f0ffbd4c8297...9cd90a25002979e23ec95d8f1157b5d2bff6c38d).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [9cd90a2](https://github.com/https-webvory-com/wishlist-growth-1/commit/9cd90a25002979e23ec95d8f1157b5d2bff6c38d) Hide roadmap features for original wishlist launch
+- [75b46f4](https://github.com/https-webvory-com/wishlist-growth-1/commit/75b46f47b19055097e28de23b677d3c444b708c1) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.wishlist.jsx](<app/routes/api.wishlist.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/utils/access.server.js](<app/utils/access.server.js>).
+- Added: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Changed: [app/utils/storefront.server.js](<app/utils/storefront.server.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_in\_products.liquid](<extensions/theme-extension/blocks/wishlist_in_products.liquid>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_page.liquid](<extensions/theme-extension/blocks/wishlist_page.liquid>).
+- Changed: [scripts/start-services.mjs](<scripts/start-services.mjs>).
+- Changed: [tests/access-and-retention.test.mjs](<tests/access-and-retention.test.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/recovery.test.mjs](<tests/recovery.test.mjs>).
+- Changed: [tests/report-schedules.test.mjs](<tests/report-schedules.test.mjs>).
+- Changed: [tests/wishlist-failures.test.mjs](<tests/wishlist-failures.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:749516e7e2040ec0b26100eabf19f0ffbd4c8297 -->
+### Push 749516e: recorded 2026-10-27T09:35:42.259Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/749516e7e2040ec0b26100eabf19f0ffbd4c8297).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/2a4510f28c40059b573a79370db663b6e4f748b0...749516e7e2040ec0b26100eabf19f0ffbd4c8297).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [749516e](https://github.com/https-webvory-com/wishlist-growth-1/commit/749516e7e2040ec0b26100eabf19f0ffbd4c8297) New Additional Features Added
+- [cfbe6ff](https://github.com/https-webvory-com/wishlist-growth-1/commit/cfbe6ff0c83e9c3b42975be0a8fb5636086d2961) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [.github/workflows/docker-image.yml](<.github/workflows/docker-image.yml>).
+- Changed: [Dockerfile](<Dockerfile>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/routes/api.activity.jsx](<app/routes/api.activity.jsx>).
+- Added: [app/routes/api.campaign.jsx](<app/routes/api.campaign.jsx>).
+- Added: [app/routes/api.lists.jsx](<app/routes/api.lists.jsx>).
+- Added: [app/routes/api.recommendations.jsx](<app/routes/api.recommendations.jsx>).
+- Added: [app/routes/api.unsubscribe.jsx](<app/routes/api.unsubscribe.jsx>).
+- Changed: [app/routes/api.wishlist.jsx](<app/routes/api.wishlist.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Added: [app/routes/app.audit.jsx](<app/routes/app.audit.jsx>).
+- Added: [app/routes/app.campaigns.jsx](<app/routes/app.campaigns.jsx>).
+- Added: [app/routes/app.collection-reports.jsx](<app/routes/app.collection-reports.jsx>).
+- Added: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Added: [app/routes/app.insights.jsx](<app/routes/app.insights.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Added: [app/routes/app.organization.jsx](<app/routes/app.organization.jsx>).
+- Added: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Added: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Added: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Added: [app/routes/app.security.jsx](<app/routes/app.security.jsx>).
+- Added: [app/routes/app.segments.jsx](<app/routes/app.segments.jsx>).
+- Added: [app/routes/app.team.jsx](<app/routes/app.team.jsx>).
+- Added: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Added: [app/routes/internal.recovery.jsx](<app/routes/internal.recovery.jsx>).
+- Changed: [app/routes/webhooks.customers.data\_request.jsx](<app/routes/webhooks.customers.data_request.jsx>).
+- Changed: [app/routes/webhooks.customers.redact.jsx](<app/routes/webhooks.customers.redact.jsx>).
+- Changed: [app/routes/webhooks.order\_create.jsx](<app/routes/webhooks.order_create.jsx>).
+- Added: [app/routes/webhooks.orders\_updated.jsx](<app/routes/webhooks.orders_updated.jsx>).
+- Changed: [app/shopify.server.js](<app/shopify.server.js>).
+- Added: [app/utils/access.server.js](<app/utils/access.server.js>).
+- Added: [app/utils/brevo-config.server.js](<app/utils/brevo-config.server.js>).
+- Added: [app/utils/campaigns.js](<app/utils/campaigns.js>).
+- Added: [app/utils/campaigns.server.js](<app/utils/campaigns.server.js>).
+- Added: [app/utils/collection-reports.server.js](<app/utils/collection-reports.server.js>).
+- Added: [app/utils/email.server.js](<app/utils/email.server.js>).
+- Added: [app/utils/gifts.server.js](<app/utils/gifts.server.js>).
+- Added: [app/utils/intent-model.js](<app/utils/intent-model.js>).
+- Added: [app/utils/job-auth.server.js](<app/utils/job-auth.server.js>).
+- Changed: [app/utils/klaviyo.server.js](<app/utils/klaviyo.server.js>).
+- Added: [app/utils/order-reconciliation.server.js](<app/utils/order-reconciliation.server.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Added: [app/utils/recommendations.js](<app/utils/recommendations.js>).
+- Added: [app/utils/recovery-schedule.js](<app/utils/recovery-schedule.js>).
+- Added: [app/utils/recovery.server.js](<app/utils/recovery.server.js>).
+- Added: [app/utils/report-schedules.server.js](<app/utils/report-schedules.server.js>).
+- Added: [app/utils/reports.js](<app/utils/reports.js>).
+- Added: [app/utils/retention.server.js](<app/utils/retention.server.js>).
+- Added: [app/utils/revenue.server.js](<app/utils/revenue.server.js>).
+- Added: [app/utils/roles.js](<app/utils/roles.js>).
+- Added: [app/utils/saved-lists.server.js](<app/utils/saved-lists.server.js>).
+- Added: [app/utils/segments.js](<app/utils/segments.js>).
+- Added: [app/utils/spreadsheet.server.js](<app/utils/spreadsheet.server.js>).
+- Changed: [app/utils/wishlist-store.server.js](<app/utils/wishlist-store.server.js>).
+- Added: [app/utils/workspace.server.js](<app/utils/workspace.server.js>).
+- Added: [extensions/theme-extension/assets/campaign.js](<extensions/theme-extension/assets/campaign.js>).
+- Added: [extensions/theme-extension/assets/experience.css](<extensions/theme-extension/assets/experience.css>).
+- Added: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_in\_products.liquid](<extensions/theme-extension/blocks/wishlist_in_products.liquid>).
+- 58 additional changed files; use the comparison link.
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:2a4510f28c40059b573a79370db663b6e4f748b0 -->
 ### Push 2a4510f: recorded 2026-10-26T11:09:07.579Z
 
@@ -2995,3 +3256,300 @@ and `extensions/theme-extension/snippets/wishlistIconInProducts.liquid`.
 No executable file was edited, committed, pushed or deployed. Existing file
 ownership is unchanged. Application tests were not rerun for this browser-only
 investigation; the preceding entry separately records the 505-test local run.
+
+## 2026-10-30: original-app visibility release
+
+Request: push only the change that hides newer roadmap features while keeping the app's
+pre-roadmap experience. This change was prepared in an isolated checkout of `origin/main`
+so unrelated local roadmap files and migrations cannot enter the push.
+
+Before: the admin navigation exposed newer reports, campaigns, audiences, team and
+recovery pages; the theme loaded experience and campaign scripts; saves could enqueue
+recovery reminders; the scheduler started with the web server. After:
+
+- **Admin frontend:** only the original Pricing, Analytics, Customers Growth, Settings,
+  Customization, Template and customer-data-request pages appear. Direct requests to
+  newer admin pages return 404. Analytics retains its engagement cards, popular
+  products and recent activity; the new monetary panel is hidden. Original billing
+  cancellation remains available.
+- **Storefront:** the app embed loads the original heart snippet and the wishlist page
+  loads its original CSS/JS. New experience and campaign scripts do not load. Wishlist
+  cart actions do not attach campaign proof. The four original signed proxy endpoints
+  remain available; newer signed proxy paths return 404.
+- **Customer-account extension:** unchanged.
+- **Backend:** original wishlist identity, quota and product validation remain. New
+  saves do not enqueue roadmap recovery; startup does not launch the roadmap scheduler.
+  Existing original stock/price alerts, billing, privacy and Klaviyo/Flow code remain.
+  Some newer webhook reconciliation and private direct endpoint code remains in the
+  repository; this is a visibility release, not a database rollback.
+- **Database:** no schema change or migration; existing records are retained.
+- **External services:** no provider account or merchant workflow is changed by this
+  commit. Shopify theme-extension publication is separate from the backend deployment.
+
+Exact affected files: new `app/utils/launch-mode.js`; changed
+`app/routes/app.jsx`, `app/routes/app.analytics.jsx`, `app/routes/api.wishlist.jsx`,
+`app/utils/access.server.js`, `app/utils/storefront.server.js`,
+`scripts/start-services.mjs`, `extensions/theme-extension/assets/wishlist.js`,
+`extensions/theme-extension/blocks/wishlist_in_products.liquid`,
+`extensions/theme-extension/blocks/wishlist_page.liquid`,
+`tests/access-and-retention.test.mjs`, `tests/admin-markup.test.mjs`,
+`tests/recovery.test.mjs`, `tests/report-schedules.test.mjs`,
+`tests/wishlist-failures.test.mjs`, and `WORK_LOG.md`.
+
+Checks in the isolated checkout: Prisma client generation passed; full `npm.cmd test`
+passed **351/351**; typecheck, production build, ESLint without its cache, and
+`git diff --check` passed. The first test run used a Prisma client generated from the
+other checkout's newer local schema, so its migration test failed; regenerating from
+this checkout's committed schema and rerunning resolved it. The standard lint script
+could not write its cache through the temporary `node_modules` junction, so the same
+ESLint rules were run successfully with `--no-cache`. These are local checks only and
+cannot establish that every original feature works on every installed store.
+
+Push/deployment: pending at the time of this entry. Do not infer a backend deployment,
+theme extension release or installed-store verification from this local test result.
+No customer data or merchant setting was changed while preparing this patch.
+
+## 2026-10-30: installed-store original-feature audit and focused fixes
+
+Request: test the live original app deeply as a shopper and merchant, including save,
+change, reset and integration behavior. This is a bounded audit of the installed
+`collection-filter-pro` store, not proof that every theme or external app works.
+
+Before/finding: the Annual pricing tab displayed the correct $150/$390 annual charge
+amounts but labelled them `/ month`; the Shopify billing mutation already uses
+`ANNUAL`. Collection-card heart buttons and the header heart link had no accessible
+name. In the installed collection filter theme, the card heart was also nested inside
+the product link. Resetting customization omitted `hidePriceGuest` from its default state.
+After the local patch, Annual paid cards say `/ year`, card hearts expose their
+add/remove state and keyboard focus, card overlays sit outside product links when an
+image is wrapped by one, the header heart has a name, and reset explicitly
+sets guest price hiding to false. Shopify's theme accessibility guidance requires
+controls to have accessible names and visible keyboard focus.
+
+- **Admin frontend:** pricing label and customization reset state change; no charge
+  amounts, billing mutations or other admin screens change.
+- **Storefront:** collection hearts and the header wishlist link gain accessible names;
+  card heart state and keyboard focus are exposed; on themes that wrap product images
+  in links, the overlay is inserted as a sibling of that link. Wishlist persistence
+  logic is unchanged.
+- **Customer-account extension:** no code change; no authenticated customer session was
+  available for an installed extension test.
+- **Backend:** no behavior change; signed proxy and settings save paths were exercised.
+- **Database:** no schema change, migration or data deletion.
+- **External services:** no Klaviyo credential, Shopify Flow workflow, paid subscription
+  or other app was changed. App compatibility was checked only with the store's
+  installed collection filter assets, not with every possible integration.
+
+Exact application files: `app/routes/app._index.jsx`,
+`app/routes/app.customization.jsx`,
+`extensions/theme-extension/snippets/wishlistIconInProducts.liquid`; this guide.
+The ownership table and file map above already identify those files and release paths.
+
+Installed-store checks **before this patch**: Pricing, Analytics, Customers Growth,
+Settings, Customization, Template and customer-data-request pages loaded; direct
+roadmap admin page returned 404. Monthly/Annual tab switching showed the label defect.
+Customization heart color was changed, saved, survived reload, and was restored to its
+original value. Reset confirmation applied local defaults with an explicit separate
+Save notice. Settings Save returned success with the displayed values unchanged.
+In the password-protected theme editor preview, collection-card and product-page hearts
+added and removed the same test item; the count, toast and empty wishlist reflected
+the changes, and signed wishlist requests returned 200. The store also loaded its
+collection filter app assets. Unsigned wishlist/customization/plan requests were
+rejected. Browser console showed no storefront errors during those interactions;
+Shopify Admin showed a ShopifyQL warning and a failed development-tunnel WebSocket.
+No billing cancellation, real message, privacy export/deletion, customer-account login,
+or arbitrary third-party integration was executed.
+
+After the first extension release, the installed collection card exposed a named heart
+but DOM inspection showed its button still nested in the collection filter product link.
+The sibling-overlay correction above was made after that observation and requires a
+second extension release and installed-store verification before claiming it live.
+After that second release, the fresh preview still contained an older overlay nested in
+the link, even though the new snippet source was present. The collection app can reuse
+card markup, so `updateUI` now also moves an existing nested overlay to the product
+link's parent before updating its state. That repair needs its own extension release and
+installed-store check; the second release alone did not verify this behavior.
+
+Local checks **after this patch**: Prisma client regenerated for the isolated checkout;
+full test suite exited successfully with 351 passed and zero failed; ESLint with `--no-cache`, typecheck,
+production build and `git diff --check` passed. Initial migration-chain test failure
+was caused by a Prisma client generated from the root checkout's newer, uncommitted
+schema; regenerating from this checkout resolved it. One PowerShell stream-redirection
+run reported a nonzero shell status for npm's warning despite Node's 351/351 summary;
+the following `cmd /c` run exited zero with the same summary. No post-patch live result is claimed
+here. Remaining limits: signed-in customer-account UI, message delivery, billing
+approval, merchant-customized proxy paths and arbitrary theme/app combinations require
+separate controlled environments and cannot be certified by this one-store audit.
+
+### Release and installed-store follow-up observed on 2026-10-30
+
+- The first focused fix was pushed as `9fb9320`; [backend deployment
+  41049624415](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41049624415)
+  completed successfully. Shopify app version
+  `wishlist-original-audit-20261030-9fb9320` was released. The live preview then
+  revealed the nested card button described above.
+- The sibling-overlay update was pushed as `360ffde`; [backend deployment
+  41050099512](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41050099512)
+  completed successfully and Shopify released version
+  `wishlist-original-audit-20261030-360ffde`. A fresh preview still contained
+  reused nested card markup, prompting the `updateUI` repair.
+- The repair was pushed as `1aa3b46`; [backend deployment
+  41050351017](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41050351017)
+  completed successfully. Shopify CLI listed
+  `wishlist-original-audit-20261030-1aa3b46`
+  (`gid://shopify/Version/1188211949569`) as active. Shopify theme check emitted
+  an `OrphanedSnippet` warning for existing `wishlist-guest-capture.liquid`; it did
+  not block publication, and that dormant roadmap snippet was not changed.
+- After the final release, the installed collection filter preview showed 25 named
+  card hearts; DOM inspection found zero nested in product links. Clicking a card
+  heart changed its label/state to Remove/pressed, and the header badge rose to 1.
+  After removal and reopening the preview, all hearts read Add and the badge was 0.
+  The authenticated admin Annual tab showed Starter `$150 / year` and Pro
+  `$390 / year`; Monthly was restored afterward. These are verified-live checks on
+  this store, not blanket certification of all integrations or customer sessions.
+
+## 2026-10-30: reduce the admin loader critical path
+
+Problem: Shopify's Dev Dashboard showed a seven-day admin LCP of 2,652 ms,
+above its 2,500 ms good threshold. The parent admin loader called Shopify
+GraphQL to check billing, synchronized the plan, and counted quota usage
+before every admin page rendered. The pricing route independently checks
+live billing and quota, while the configured subscription webhook also
+synchronizes plan changes. These duplicate parent operations were a plausible
+contributor; the dashboard did not identify a single slow route.
+
+- **Admin frontend:** `app/routes/app.jsx` now reads the stored plan for
+  navigation, without a Shopify billing request or quota count in the parent.
+  The pricing route still checks live billing and shows quota. Other routes
+  still calculate any quota data they display. LCP improvement requires
+  measurement after release; it is not inferred from passing tests.
+- **Storefront and customer-account extension:** no files or behavior changed;
+  no extension release is needed for this backend/admin change.
+- **Backend:** subscription updates remain handled by
+  `app/routes/webhooks.app.subscriptions_update.jsx`. If that webhook is late
+  or missed, ordinary admin pages can briefly show the last stored plan until
+  the pricing page rechecks Shopify. Storefront/API quota enforcement remains.
+- **Database:** no schema or migration change. Ordinary admin loads perform
+  fewer plan/quota reads; no stored data was modified locally.
+- **External services:** no Shopify app configuration, webhook subscription,
+  payment setting, or other provider was changed.
+
+Exact affected files: `app/routes/app.jsx` and `WORK_LOG.md` (ownership table,
+billing guide, this dated entry). The current EC2 workflow still stops its old
+container before starting the new one, which can briefly return HTTP 502
+during deployment; this code change does not fix that infrastructure gap.
+The Oct 30 event that received two 502 responses succeeded on Shopify delivery
+attempt 3 after that deployment, as observed in the Dev Dashboard.
+
+Checks in the isolated checkout from remote `main`: locked dependency
+installation, Prisma client generation, full ESLint, TypeScript typecheck,
+production React Router build, and all 351 tests passed; `git diff --check`
+passed. The first test run had one migration-chain failure because the client
+had not yet been generated from this checkout's schema. After generating it,
+the full rerun passed with zero failures. No migration or extension deployment
+is required. This entry records local preparation only; the push, backend
+deployment, installed-store checks, and post-release LCP are recorded only
+after they are observed.
+
+## 2026-11-03: avoid unconfigured Klaviyo webhook warnings
+
+Problem: the Nov 3 read-only Wishlist Growth container audit found two
+`Klaviyo: Missing Private Key or Email` warnings. The product-update handler
+called Klaviyo when a stock/price alert was enabled even if the merchant had
+not saved a Klaviyo private key. It also fetched the customer email when both
+Klaviyo and Flow were unavailable.
+
+After: `app/routes/webhooks.products_update.jsx` calls Klaviyo only when a
+private key is configured. When neither provider is available, it updates the
+variant price/inventory baseline without a customer lookup. Flow events still
+run when Flow is enabled, even without a Klaviyo key. Exact changed files:
+`app/routes/webhooks.products_update.jsx`, `tests/product-webhooks.test.mjs`,
+and `WORK_LOG.md` (ownership table, behavior guide, this entry).
+
+- **Admin frontend:** no visible change; the existing alert and provider settings remain.
+- **Storefront:** no theme or signed proxy code changed.
+- **Customer-account extension:** no change; no extension deployment needed.
+- **Backend:** skips the unconfigured Klaviyo call and unnecessary email lookup;
+  configured Klaviyo and Flow event handling remain tested.
+- **Database:** no migration; saved product baselines continue to update.
+- **External services:** no Shopify, Klaviyo, or Flow configuration change.
+
+Checks actually run: `node --experimental-vm-modules --test
+tests/product-webhooks.test.mjs` passed all 29 tests, including new missing-key
+and Flow cases. Targeted ESLint, production React Router build, and
+`git diff --check` passed. The first test
+invocation without the repository's required VM flag failed in the test
+loader, before executing behavior, then passed with the flag. Commit
+`4b373d8` was pushed to `main` on Nov 3. The backend [deployment run
+41627951181](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41627951181)
+completed successfully for that commit. A live unauthenticated
+`GET /auth/login` returned HTTP 200 afterward. An installed-store price/stock
+event was not triggered, so live Klaviyo/Flow delivery is unverified. A
+`HEAD /auth/login` request returned HTTP 500 both during and after deployment;
+the normal GET works, but the HEAD response remains an unresolved route issue.
+This fix does not resolve the signed 401s from a store with no saved app
+session or guarantee Shopify will never have a transient connection timeout.
+
+Read-only [Nginx audit](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41626913921)
+found no Nginx error entries on Nov 2 at the three Shopify first-attempt
+timeouts. All 64 error entries since Nov 2 were on Nov 3 and belonged to
+`aisearchfilter.webvory.com`, a different app. The Nov 2 access log showed
+successful `/webhooks/products_update` responses near each window, but it
+cannot identify why Shopify's first connection attempts did not reach the app.
+
+## 2026-11-30: fix Analytics hydration, name remove buttons, and finish pull
+
+Problem: Analytics reload/refresh emitted React #418. Recent activity used
+environment-default date formatting during server rendering and browser
+hydration. A synthetic browser reproduction confirmed server text 12:15:00 AM
+and browser text 5:45:00 AM for the same instant. The same issue could affect
+the plan reset date. Wishlist card remove icons also had no accessible name.
+
+- **Admin frontend:** `app/routes/app.analytics.jsx` now renders deterministic
+  UTC dates initially, then changes to the merchant browser's local date/time
+  after hydration. Both recent activity and reset-date warnings use this path.
+  Existing analytics calculations are unchanged.
+- **Storefront:** `extensions/theme-extension/assets/wishlist.js` adds an escaped
+  product/variant-specific aria-label, explicit button type, and hides the
+  decorative SVG from assistive technology. Legacy variant_title and Default
+  Title snapshots are handled. Pointer removal still uses the same action.
+- **Customer-account extension:** no change.
+- **Backend/database/external services:** no new behavior, schema, provider or
+  credential changes are required for these two fixes. Publishing the backend
+  and Shopify theme extension are separate delivery paths.
+
+Git synchronization: the user's local `cfcbf4d` Extra Features commit and remote
+`e9617f0` had already entered a merge with five conflicted files. The initial
+build failed on an api.wishlist conflict marker. Resolved `WORK_LOG.md`,
+`app/routes/api.wishlist.jsx`, `app/routes/app.analytics.jsx`, `app/routes/app.jsx`
+and `tests/access-and-retention.test.mjs`, retaining the shared wishlist-action
+implementation and hidden roadmap routes, plus the remote pricing, customizer,
+heart-snippet and product-webhook fixes. Both sets of manual work history were
+retained; the generated push-history block was not manually rewritten.
+
+Additional checks/configuration: `.eslintrc.cjs` now excludes Shopify's generated
+POS declaration from ESLint, matching the existing customer-account declaration
+exception. These generated @ts-ignore directives previously failed lint; POS
+source code is still linted and typechecked. `tests/admin-markup.test.mjs` adds
+a regression comparing the initial Analytics markup in UTC, Asia/Kolkata and
+America/Los_Angeles, including a reset date near midnight.
+
+Checks actually observed: full suite 508 passed, zero failed/skipped; production
+build, typecheck, full npm lint, targeted lint and wishlist JS syntax check passed.
+The browser reproduction of the old formatting produced a text mismatch; the
+fixed actual component hydrated with zero recoverable errors or console
+warnings/errors, localized to 5:45 AM, and refreshed to 7:00 AM without errors.
+A synthetic card containing quotes and angle brackets exposed the correct named
+remove button in Chrome's accessibility tree; activating it reached the empty
+wishlist state. Temporary synthetic fixture/resolution scripts were removed.
+The existing SSR helper was temporarily adapted for the browser reproduction,
+then restored; no maintained helper behavior changed.
+
+Exact new fix files: `app/routes/app.analytics.jsx`,
+`extensions/theme-extension/assets/wishlist.js`, `tests/admin-markup.test.mjs`,
+`.eslintrc.cjs`, and `WORK_LOG.md`; merge-resolution files are listed above.
+File ownership is unchanged; the Analytics/storefront change tables and test
+file map were updated. No manual database migration was applied. These are
+local verification results; push, deployment and installed-store verification
+will be recorded only after observation. The chat/share overlap is outside
+this requested fix and remains unresolved.

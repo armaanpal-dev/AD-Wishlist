@@ -867,9 +867,11 @@
             `;
                     }
 
+                    const variantTitle = data.title || data.variant_title;
+                    const removeLabel = `Remove ${[data.product_title || "item", variantTitle !== "Default Title" && variantTitle].filter(Boolean).join(" — ")} from wishlist`;
                     return `
                         <div class="wishlist__item" data-variant-id="${item.variantId}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a')) window.location.href='/products/${encodeHandle(data.product_handle)}'">
-                            <button type="button" class="wishlist__remove-btn" aria-label="${escapeHtml(`Remove ${[data.product_title || "item", data.title !== "Default Title" && data.title].filter(Boolean).join(" — ")} from wishlist`)}" onclick="removeFromWishlist('${item.variantId}')" style="color: ${customConfig.wishlistPageRemoveIconColor}">
+                            <button type="button" class="wishlist__remove-btn" aria-label="${escapeHtml(removeLabel)}" onclick="removeFromWishlist('${item.variantId}')" style="color: ${customConfig.wishlistPageRemoveIconColor}">
                                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                             </button>
                             <div class="wishlist__image-wrapper">

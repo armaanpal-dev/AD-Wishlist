@@ -304,7 +304,7 @@ export default function Pricing() {
                   <div className="price-section">
                     <span className="price-symbol">$</span>
                     <span className="price-amount">{displayPrice}</span>
-                    <span className="price-period">/ month</span>
+                    <span className="price-period">/ {isAnnual && !isFree ? 'year' : 'month'}</span>
                   </div>
 
                   {/* Limit + Trial Info */}

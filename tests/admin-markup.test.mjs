@@ -55,6 +55,28 @@ test("baseline analytics has no roadmap revenue empty state", async () => {
   assert.doesNotMatch(html, /purchase events have no recorded amount/);
 });
 
+test("analytics initial dates match across server and browser time zones", async () => {
+  const originalTimeZone = process.env.TZ;
+  try {
+    const pages = [];
+    for (const timeZone of ["UTC", "Asia/Kolkata", "America/Los_Angeles"]) {
+      process.env.TZ = timeZone;
+      pages.push(await renderRoute("app.analytics", {
+        stats: { totalWishlists: 1, guestSessions: 0, conversion: 0 }, topProducts: [],
+        recentActivity: [{ id: "fixture-event", productId: "1234", eventType: "ADD", createdAt: "2026-11-30T00:15:00.000Z" }],
+        limitStatus: { used: 1500, type: "monthly", limit: 1500, isExceeded: true, planName: "Starter Monthly", resetDate: "2026-12-01T00:15:00.000Z" },
+      }));
+    }
+    assert.match(pages[0], /00:15:00 UTC/);
+    assert.match(pages[0], /2026-12-01/);
+    assert.equal(pages[1], pages[0]);
+    assert.equal(pages[2], pages[0]);
+  } finally {
+    if (originalTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimeZone;
+  }
+});
+
 test("baseline analytics hides roadmap reconciliation totals", async () => {
   const html = await renderRoute("app.analytics", {
     stats: { totalWishlists: 1, guestSessions: 0, conversion: 50 }, topProducts: [], recentActivity: [], limitStatus: { used: 2, type: "lifetime", limit: 500 },
