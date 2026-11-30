@@ -10,6 +10,7 @@ function Extension() {
   const [data, setData] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [refresh, setRefresh] = useState(0);
 
   const APP_URL = 'https://wishlistgrowth.webvory.com';
 
@@ -35,16 +36,15 @@ function Extension() {
         const json = await response.json();
         setData(json);
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unknown error';
         console.error(error);
-        setErrorMessage(message);
+        setErrorMessage('We could not load your wishlist. Please try again.');
       } finally {
         setLoading(false);
       }
     }
 
     fetchCustomData();
-  }, []);
+  }, [refresh]);
 
   const formatImageUrl = (url) => {
     if (!url) {
@@ -58,8 +58,6 @@ function Extension() {
     return `https://${shopDomain}/cdn/shop/${cleanUrl}`;
   };
 
-  if (data && data.isExceeded) return null;
-
   return (
     <s-stack direction="block" gap="base">
       <s-heading>From Your Wishlist</s-heading>
@@ -69,9 +67,12 @@ function Extension() {
 
       {errorMessage && (
         <s-banner tone="critical">
-          Failed to load data: {errorMessage}
+          {errorMessage}
+          <s-button onClick={() => setRefresh(value => value + 1)} disabled={loading}>Try again</s-button>
         </s-banner>
       )}
+
+      {data?.isExceeded && <s-banner>Your store has reached its wishlist save limit. Your existing saved items are still available.</s-banner>}
 
       {data && (
         <s-stack direction="inline" gap="base">
@@ -95,8 +96,11 @@ function Extension() {
                     <s-text line-clamp="1">
                       {item.variantItem?.product_title}
                     </s-text>
+                    {(item.variantItem?.variant_title || item.variantItem?.title) !== 'Default Title' && <s-text>{item.variantItem?.variant_title || item.variantItem?.title}</s-text>}
                     <s-text tone="neutral">
-                      ${(item.variantItem?.price / 100).toFixed(2)}
+                      {data.currency && Number.isFinite(item.variantItem?.price)
+                        ? `Saved price: ${new Intl.NumberFormat(undefined, { style: 'currency', currency: data.currency }).format(item.variantItem.price / 100)}`
+                        : 'View current price in store'}
                     </s-text>
                     <s-button 
                       variant="secondary" 
@@ -115,6 +119,7 @@ function Extension() {
           )}
         </s-stack>
       )}
+      {data?.shop && <s-button href={`https://${data.shop}/pages/wishlist`} target="_blank">View and manage wishlist</s-button>}
     </s-stack>
   );
 }

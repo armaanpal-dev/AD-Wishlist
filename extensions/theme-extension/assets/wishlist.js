@@ -422,7 +422,32 @@
     }
   }
 
-  async function fetchWishlist() {
+  function bindShareButton() {
+    const button = document.getElementById("wishlist-share-btn");
+    if (button) button.addEventListener("click", window.handleShare);
+    scheduleSharePosition();
+  }
+
+  let sharePositionPending = false;
+  function scheduleSharePosition() {
+    if (sharePositionPending) return;
+    sharePositionPending = true;
+    requestAnimationFrame(() => {
+      sharePositionPending = false;
+      if (document.querySelector("dialog[open]")) return;
+      const button = document.getElementById("wishlist-share-btn");
+      if (!button?.classList.contains("wishlist__share-floating-btn") || button.classList.contains("wishlist__share-in-header")) return;
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      // Other apps can occupy the same floating position. Keep sharing reachable
+      // in this page's header instead of covering or fighting their controls.
+      if (!hit || !button.contains(hit)) button.classList.add("wishlist__share-in-header");
+    });
+  }
+  window.addEventListener("resize", scheduleSharePosition);
+  new MutationObserver(scheduleSharePosition).observe(document.body, { childList: true, subtree: true });
+
+  async function fetchWishlist(importShared = true) {
     // Show skeleton loaders instantly based on localStorage count
     const container = document.getElementById("wishlist-grid-container");
     if (container) {
@@ -479,8 +504,7 @@
                     .join("")}
               </div>
            `;
-          const shareBtn = document.getElementById("wishlist-share-btn");
-          if (shareBtn) shareBtn.addEventListener("click", window.handleShare);
+          bindShareButton();
         }
       } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
     }
@@ -498,8 +522,11 @@
         fetch(
           `${APP_URL}/wishlist?customerId=${CUSTOMER_ID || ""}&sessionId=${sid || ""}`,
         )
-          .then((r) => r.json())
-          .catch(() => ({ items: [] })),
+          .then(async (response) => {
+            const result = await response.json();
+            if (!response.ok || result.error || !Array.isArray(result.items)) throw new Error("Wishlist could not be loaded");
+            return result;
+          }),
         fetchCustomization(),
       ]);
 
@@ -529,13 +556,13 @@
       setTimeout(triggerCurrencyApps, 500);
 
       // 4. Handle Shared Wishlist if present in URL
-      handleSharedWishlist();
+      if (importShared) handleSharedWishlist();
     } catch (err) {
       console.error("Wishlist Fetch Error:", err);
       const container = document.getElementById("wishlist-grid-container");
       if (container) {
         container.innerHTML =
-          '<p class="wishlist__empty-message">Error loading wishlist. Please try again.</p>';
+          '<div class="wishlist__empty-message" role="alert">We couldn\'t load your wishlist. Your saved items have not been removed. <button type="button" onclick="window.location.reload()">Try again</button></div>';
       }
     }
   }
@@ -548,24 +575,34 @@
       try {
         // 1. Fetch items of the shared wishlist
         const res = await fetch(
-          `${APP_URL}/wishlist?sharedId=${sharedId}`,
+          `${APP_URL}/wishlist?sharedId=${encodeURIComponent(sharedId)}`,
         );
         const data = await res.json();
+        if (!res.ok || data.error || !Array.isArray(data.items)) throw new Error("This shared wishlist could not be loaded. Please try again.");
 
         if (data.items && data.items.length > 0) {
           // 2. Bulk add them to the current user's wishlist
-          const imported = await fetch(`${APP_URL}/wishlist`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              customerId: CUSTOMER_ID,
-              sessionId: getSessionId(),
-              status: "bulk_add",
-              items: data.items,
-            }),
-          });
-
-          if (!imported.ok) throw new Error("Unable to import wishlist. Check your plan limit and try again.");
+          // The API accepts at most 100 variants per request. Retrying is safe:
+          // existing saved variants are deduplicated by the server.
+          for (let offset = 0; offset < data.items.length; offset += 100) {
+            try {
+              const imported = await fetch(`${APP_URL}/wishlist`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  customerId: CUSTOMER_ID,
+                  sessionId: getSessionId(),
+                  status: "bulk_add",
+                  items: data.items.slice(offset, offset + 100),
+                }),
+              });
+              const result = await imported.json();
+              if (!imported.ok || result.error) throw new Error("Import rejected");
+            } catch {
+              if (offset) await fetchWishlist(false);
+              throw new Error(offset ? "Some products may already be saved. Check your plan limit and reopen this link to finish importing." : "Unable to import wishlist. Check your plan limit and try again.");
+            }
+          }
 
           // 3. Clean up URL
           const newUrl = new URL(window.location.href);
@@ -574,6 +611,11 @@
 
           // 4. Refresh to show new items
           fetchWishlist();
+        } else {
+          const newUrl = new URL(window.location.href);
+          newUrl.searchParams.delete("shared_id");
+          window.history.replaceState({}, document.title, newUrl.toString());
+          alert("This shared wishlist is empty or no longer available.");
         }
       } catch (err) {
         console.error("Shared Wishlist Import Error:", err);
@@ -588,30 +630,40 @@
       return;
     }
 
-    const shareUrl = new URL(window.location.href);
+    const shareUrl = new URL(`${window.wishlistMarket?.root() || "/"}pages/wishlist`, window.location.origin);
     shareUrl.searchParams.set("shared_id", currentWishlistId);
-
-    if (navigator.share) {
-      navigator
-        .share({
-          title: customConfig.wishlistPageTitle || "My Wishlist",
-          text: "Check out my wishlist!",
-          url: shareUrl.toString(),
-        })
-        .catch((err) => {
-          if (err.name !== "AbortError") console.error("Share Error:", err);
-        });
-    } else {
-      navigator.clipboard
-        .writeText(shareUrl.toString())
-        .then(() => {
-          alert("Wishlist link copied to clipboard!");
-        })
-        .catch((err) => {
-          console.error("Clipboard Error:", err);
-          alert("Failed to copy link. Please copy it from the address bar.");
-        });
-    }
+    if (document.getElementById("wishlist-share-dialog")) return;
+    const opener = document.activeElement;
+    const dialog = document.createElement("dialog");
+    dialog.id = "wishlist-share-dialog";
+    dialog.className = "wishlist__share-dialog";
+    dialog.setAttribute("aria-labelledby", "wishlist-share-heading");
+    dialog.innerHTML = '<h2 id="wishlist-share-heading">Share your wishlist</h2><p>Anyone with this link can view and save these products.</p><label for="wishlist-share-link">Wishlist link</label><input id="wishlist-share-link" type="url" readonly><p role="status" aria-live="polite"></p><div class="wishlist__share-actions"><button type="button" data-copy>Copy link</button><button type="button" data-native>Share using your device</button><button type="button" data-close>Close</button></div>';
+    const input = dialog.querySelector("input");
+    input.value = shareUrl.href;
+    const status = dialog.querySelector('[role="status"]');
+    input.addEventListener("click", () => input.select());
+    dialog.querySelector("[data-copy]").addEventListener("click", async () => {
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+        await navigator.clipboard.writeText(shareUrl.href);
+        status.textContent = "Wishlist link copied.";
+      } catch {
+        input.focus(); input.select();
+        status.textContent = "Copy the selected link to share your wishlist.";
+      }
+    });
+    const native = dialog.querySelector("[data-native]");
+    native.hidden = typeof navigator.share !== "function";
+    native.addEventListener("click", async () => {
+      try { await navigator.share({ title: customConfig.wishlistPageTitle || "My Wishlist", text: "Check out my wishlist!", url: shareUrl.href }); }
+      catch (error) { if (error.name !== "AbortError") status.textContent = "Device sharing is unavailable. Use Copy link or copy the link above."; }
+    });
+    dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => { dialog.remove(); if (opener?.isConnected) opener.focus(); }, { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
+    input.focus(); input.select();
   };
 
   console.log("🔥 Wishlist JS Loaded - Version 3.0 (with price details)");
@@ -646,17 +698,11 @@
       observer.observe(document.body, { childList: true, subtree: true });
     }
 
-    const shareBtn = document.getElementById("wishlist-share-btn");
-    if (shareBtn) {
-      shareBtn.addEventListener("click", window.handleShare);
-    }
+    bindShareButton();
   });
 
   // Also try to attach immediately if DOM is already loaded
-  const shareBtn = document.getElementById("wishlist-share-btn");
-  if (shareBtn) {
-    shareBtn.addEventListener("click", window.handleShare);
-  }
+  bindShareButton();
 
   function formatPrice(priceInCents) {
     if (priceInCents == null || !Number.isFinite(priceInCents)) return '<span class="money price-item">Price unavailable</span>';
@@ -766,8 +812,7 @@
             </header>
             <div class="wishlist__empty-message" style="color: ${emptyTextColor};">${escapeHtml(emptyMsg)} <br><br> <a href="${escapeHtml(shopNowUrl)}" class="button button--primary" style="background-color: ${shopNowBg}; color: ${shopNowText}; border-color: ${shopNowBg};">${escapeHtml(shopNow)}</a></div>`;
 
-      const shareBtn = document.getElementById("wishlist-share-btn");
-      if (shareBtn) shareBtn.addEventListener("click", window.handleShare);
+      bindShareButton();
       return;
     }
 
@@ -893,8 +938,7 @@
             </div>
         `;
 
-    const shareBtn = document.getElementById("wishlist-share-btn");
-    if (shareBtn) shareBtn.addEventListener("click", window.handleShare);
+    bindShareButton();
   }
 
   window.removeFromWishlist = async (variantId) => {

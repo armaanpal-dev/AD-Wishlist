@@ -45,7 +45,7 @@ test("wishlist lock uses a parameterized shop key and bounded transaction", asyn
 });
 test("customer account action rejects mutations with authenticated CORS", async () => {
   const api = await load("app/routes/api.customer.profile.wishlist.jsx", {
-    [shopifyPath]: { authenticate: { public: { customerAccount: async () => ({ cors: response => response }) } } },
+    [shopifyPath]: { authenticate: { public: { customerAccount: async () => ({ cors: response => response }) } }, unauthenticated: { admin: () => assert.fail("Unexpected Admin API access") } },
     [dbPath]: { default: {} },
     [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit: () => assert.fail("Unexpected database read") },
   });

@@ -1,4 +1,4 @@
-import { authenticate } from "../shopify.server";
+import { authenticate, unauthenticated } from "../shopify.server";
 import db from "../db.server";
 import { checkPlanLimit } from "../utils/planLimit.server";
 
@@ -24,17 +24,27 @@ export async function loader({ request }) {
     }
 
     // 2. Fetch Wishlist and Check Plan Limit
-    const [wishlist, limitStatus] = await Promise.all([
+    const currencyPromise = (async () => {
+      try {
+        const { admin } = await unauthenticated.admin(shop);
+        const result = await (await admin.graphql('query CustomerWishlistCurrency { shop { currencyCode } }')).json();
+        const currency = result.data?.shop?.currencyCode;
+        return /^[A-Z]{3}$/.test(currency || '') ? currency : null;
+      } catch { return null; }
+    })();
+    const [wishlist, limitStatus, currency] = await Promise.all([
       db.wishlist.findFirst({
         where: { shop, customerId: customerId },
         include: { items: true }
       }),
-      checkPlanLimit(shop)
+      checkPlanLimit(shop),
+      currencyPromise,
     ]);
 
     const responseData = {
       shop,
       customerId,
+      currency,
       items: wishlist?.items || [],
       isExceeded: limitStatus.isExceeded
     };

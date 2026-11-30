@@ -1,6 +1,6 @@
 # Wishlist Growth: project guide and work log
 
-Guide and manual history last reviewed: 2026-10-30. Local timezone: Asia/Kolkata
+Guide and manual history last reviewed: 2026-11-30. Local timezone: Asia/Kolkata
 (IST, UTC+05:30). Automatic push records below have their own timestamps; they do not
 automatically mark the guide's explanations or a production release as verified.
 
@@ -102,7 +102,7 @@ separate delivery paths; see the deployment section before publishing.
 | SMS/push frequency and retry limits | `app/utils/channel-dispatch.server.js`, `app/utils/recovery.server.js` | ChannelDispatch reservations, shop lock, current provider/settings, customer/privacy scope | Apply channel_dispatch_limits migration; verify daily/customer caps, concurrent reservations and removal/re-save behavior |
 | SMS/push product price and stock alerts | `app/utils/product-alerts.server.js`, `app/routes/webhooks.products_update.jsx`, `app/utils/notification-copy.js` | ProductAlertJob, existing alert preferences, shared dispatch caps, internal alerts task and scheduler | Migrate product_channel_alerts; release worker/backend; test signed source ordering and current product/consent suppression |
 | Shopify POS and Hydrogen server access | `app/routes/app.connections.jsx`, `app/routes/api.pos-wishlist.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js` | `extensions/pos-wishlist`, `integrations/hydrogen`, shared `wishlist-actions.server.js`, signed staff/server identities | Migrate ecosystem_connections; publish POS extension, approve users, configure trusted backend and test actual stores/devices |
-| Exact Markets presentment prices | `extensions/theme-extension/assets/markets.js`, `wishlist.js`, `experience.js` | Locale-aware Shopify Ajax product/cart data; both Liquid blocks include the shared asset | Publish theme assets/blocks; verify exact variants across configured countries/currencies and failures |
+| Exact Markets presentment prices | `extensions/theme-extension/assets/markets.js`, `wishlist.js`, `experience.js` | Wishlist page loads markets.js before wishlist.js; locale-aware Shopify Ajax data resolves the exact saved variant | Publish theme assets/blocks; verify exact variants across configured countries/currencies and failures |
 | Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
 | Branded public sharing and custom domains | `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `app/utils/branding.server.js` | BrandPortal, DNS ownership proof, signed share-origin response, hosting guide | Apply branding_agency migration; configure actual CNAME/TXT and HTTPS routing; verify public/private/expired-host behavior |
 | Agency/reseller client records | `app/routes/app.agency.jsx`, `app/utils/agency.server.js` | AgencyClient, verified multi-store reporting/marketing access and separate fee-record permission | Release backend; verify proof expiry, scoped records/exports and external-fee bookkeeping; no automatic billing |
@@ -135,7 +135,7 @@ separate delivery paths; see the deployment section before publishing.
 | Product-page Add to Wishlist button | Same snippet | Selected-variant detection and `getCurrentlySelectedVariantId` | Extension release; change size/color before saving |
 | Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed wishlist page | Extension release; click the header icon and refresh after saving/removing |
 | What happens when a product heart is clicked | Same snippet's delegated click handler | `/api/wishlist` backend must accept the request | Extension release for browser behavior; backend release too if server behavior changes |
-| Wishlist page cards, price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | `renderWishlist`, `removeFromWishlist`, `handleShare`, `toggleCart`; remove buttons name the product and variant for assistive technology | Extension release; test accessible names, populated/empty lists, stock states, sharing, and cart actions |
+| Wishlist page cards, price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | Named removal, share dialog/manual-copy fallback, covered floating-share relocation, batched import and retryable loading errors; `wishlist.css` styles the controls | Extension release; test keyboard/mobile, overlay conflicts, import limits, request failure and cart actions |
 | Named/gift lists, privacy, channel sharing, comparison, recently viewed, cart save-for-later | `extensions/theme-extension/assets/experience.js`, `experience.css`, `app/routes/api.lists.jsx`, `app/utils/saved-lists.server.js` | SavedList/Entry relations, canonical wishlist merge and removal, experience preferences | Migrate; backend + extension releases; cross-customer/store isolation, link revocation, cart failure handling |
 | Purchase-aware registry quantities | `app/utils/gifts.server.js`, `experience.js`, `api.lists.jsx`, signed order handlers | GiftOrder/GiftPurchase, exact registry-entry/variant marker, privacy order IDs | Migrate/release; paid/refund/stale/conflicting states; concurrent checkouts are not reservations |
 | Optional product recommendations | `app/routes/api.recommendations.jsx`, `app/utils/recommendations.js`, `experience.js` | Opt-in Experience setting; Shopify related/complementary recommendations; aggregate threshold | Migrate/release backend/theme; sold-out exclusion, shop identity, no peer data exposure |
@@ -146,7 +146,7 @@ separate delivery paths; see the deployment section before publishing.
 | Toast text, empty-state text, button labels, ordinary appearance | First try **Admin -> Customization** | For defaults/code: `app.customization.jsx`, schema defaults, snippet, `wishlist.js`, and locale files | Existing settings need only Save; code changes may need both backend and extension releases |
 | Translations | `extensions/theme-extension/locales/*.json` | Snippet and JS translation lookups; custom labels can also come from saved settings | Extension release; change store language and verify visible text |
 | Retail/wholesale display rules, tags, guest price hiding | `wishlist.js` and the snippet | Saved `storeType`, `allowCustomer`, `hidePriceGuest` fields | Extension/backend releases as applicable; test guest, allowed, and disallowed customers |
-| Customer account wishlist block | `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Account API route, extension configuration, and locale files | Customer-account extension release; test a signed-in customer's profile |
+| Customer account wishlist block | `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Token-authenticated API, saved store-currency prices, quota notice without hiding saved items, retry and storefront management link; README/setup instructions in Customization | Backend + customer-account extension release; add block to Profile; test errors, quota, currency and navigation |
 | Store theme header/menu outside app-owned elements | The merchant's Shopify theme, not this app repository | The app injects hearts but does not own the whole theme | Use the theme editor or theme repository |
 | `[CFP-IS]` messages or Collection Filter Pro search UI | The **Collection Filter Pro / AI Smart Search Filter project** | `instantSearch.js` belongs to that other app | Changes here will not update that other app |
 | Store favicon | Shopify theme settings/theme code | `public/favicon.ico` here is the app server's file, not automatically the storefront favicon | Publish the relevant theme setting/change |
@@ -451,7 +451,7 @@ usually returns data or processes an event instead of drawing a screen.
 | `api.customization.jsx` | `/api/customization` | Read storefront appearance settings through signed proxy |
 | `api.plan-status.jsx` | `/api/plan-status` | Read usage/plan state through signed proxy |
 | `api.handle.wishlist.page.jsx` | `/api/handle/wishlist/page` | Read/provision the fixed wishlist page |
-| `api.customer.profile.wishlist.jsx` | `/api/customer/profile/wishlist` | Customer-account token-authenticated list read |
+| `api.customer.profile.wishlist.jsx` | `/api/customer/profile/wishlist` | Customer-account token-authenticated list read, quota state and optional store-currency lookup; currency lookup failure does not hide saved items |
 | `api.flow.check-wishlist.jsx` | `/api/flow/check-wishlist` | Authenticated Flow membership check |
 | `webhooks.products_update.jsx` | `products/update` | Refresh product baselines and trigger eligible stock/price notifications |
 | `webhooks.order_create.jsx` | `orders/create` | Record attributed wishlist purchases, with replay protection |
@@ -488,7 +488,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `extensions/customer-account-ui/tsconfig.json` | Checks extension source and excludes generated output |
 | `extensions/customer-account-ui/shopify.d.ts` | Shopify CLI-generated declarations; may be regenerated |
 | `extensions/customer-account-ui/locales/en.default.json`, `fr.json` | Customer-account extension translation resources |
-| `extensions/customer-account-ui/README.md` | Upstream extension-specific setup reference |
+| `extensions/customer-account-ui/README.md` | Profile block installation, authentication/display behavior, release and test checklist, plus upstream references |
 | `extensions/added-to-wishlist/` | Flow trigger definition for a saved item |
 | `extensions/wishlist-item-to-cart/` | Flow trigger definition for moving an item to cart |
 | `extensions/check-item-in-wishlist/` | Flow action definition pointing to the membership-check backend |
@@ -532,6 +532,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `report-schedules.test.mjs`, `gifts.test.mjs`, `guest-capture.test.mjs` | Schedule dispatch/auth/lifecycle, registry paid/refund uncertainty, native consent and per-shop opt-in capture |
 | `helpers/render-admin.mjs` | Shared actual-route SSR renderer for regression assertions and local preview |
 | `preview-roadmap.mjs` | Localhost-only synthetic UI/browser fixtures; never connects to real stores or providers |
+| `preview-core.mjs` | Localhost-only actual theme-asset fixture for sharing overlays, clipboard/device denials, exact prices, outages and imports over 100 variants; run `node tests/preview-core.mjs` |
 | `route-boundaries.test.mjs` | Route restrictions, privacy handlers, lock behavior, billing return URL |
 | `admin-markup.test.mjs` | Rendered admin modal headings, accessible labels, editor IDs, and Analytics initial-render consistency across time zones |
 | `work-log-updates.test.mjs` | Automatic history updates, preserved manual content, duplicate protection, safe formatting |
@@ -3593,3 +3594,137 @@ needed. Checks: both worktrees had no uncommitted files before removal; absolute
 removal targets were verified inside this workspace; branch/worktree listings
 confirmed only main remains as a local branch. Application tests are unnecessary
 for this Git/documentation-only cleanup. Existing historical entries are retained.
+
+## 2026-11-30: compare the product roadmap with the implementation
+
+Read the full [Wishlist Growth roadmap](https://docs.google.com/document/d/18EalVEeIo6iFH-YpdXfGjMhovsr6Ns4OK__T-_C2llY/edit?tab=t.0)
+through its authenticated Google Docs text export and compared it with current
+source and the browser journeys recorded above. The original document was not
+edited. Its Done labels are planning annotations, not release or delivery proof.
+
+The key distinction is implemented versus available: `app/utils/launch-mode.js`
+sets roadmapFeaturesEnabled to false; `access.server.js` rejects newer admin
+routes, the theme blocks omit newer experience assets, and `start-services.mjs`
+does not start the roadmap scheduler. Existing code should be reviewed, configured
+and released in stages before any decision to reimplement it.
+
+| Roadmap area | Existing implementation | Remaining work or limitation |
+| --- | --- | --- |
+| Core wishlist / Phase 1 | Product/catalog saves, variants, header count, wishlist page, cart, guest persistence and login merging; browser journeys passed | Independent-device verification remains separate from same-browser reload/tab checks |
+| Merchant experience / Phase 2 | Core customizer and theme blocks; newer launcher, drawer, sticky controls and custom CSS are coded | New experience is hidden; release, compatibility and mobile QA required |
+| Recovery / Phase 3 | Four timed stages, offers, guest email proof, Shopify/Klaviyo/Mailchimp/Omnisend support, SMS, push and product alerts | New scheduler and recovery surfaces disabled; verification store lacks Flow installation and Klaviyo credentials; live delivery is unverified |
+| Analytics / Phase 4 | Original engagement dashboard; hidden product/customer/inventory/option/collection/campaign reports, paid/refund reconciliation, historical customer spend, CSV/XLSX and scheduled report links | Event-count funnel is not a unique-shopper cohort funnel; platform-verified revenue, ad spend/ROI, incremental recovery and sales forecasting are not implemented by these reports |
+| Retargeting / Phase 5 | Seven segments and consent-scoped audience membership adapters for Meta, Google, TikTok and Pinterest | Hidden; requires authorized existing audiences and manually supplied tokens; no OAuth onboarding/refresh, ad creative/campaign creation or budget management |
+| Intent / Phase 6 | Co-save/tag recommendations, Shopify related/complementary suggestions, quality-gated experimental purchase model and save-demand trends | Not an autonomous AI marketing engine; no validated sales/inventory-needs forecasting, predicted revenue potential or model-driven campaign optimization |
+| Experience / Phase 7 | Named lists, cart save-for-later, drawer, recent products and comparison are coded | Hidden asset/API paths need staged activation and real-store verification |
+| Social / Phase 8 | Public/private named lists, channel share links, gift quantities/purchase reconciliation, creator collections and affiliate records are coded | Hidden; affiliate payouts are recorded manually, not automatically paid; original share button overlaps chat on the verification theme |
+| Enterprise | Roles/audit/retention, verified multi-store reporting, cross-store tracking links, agency records and branded shared pages | Hidden; agency fees do not bill/invoice, tracking links do not launch campaigns, and custom domains require separately provisioned TLS/routing |
+| Shopify integrations | Flow extensions/templates, Markets asset, customer-account extension, POS extension and Hydrogen server helper exist | Account block absent on tested Profile; POS/headless/Markets and external integrations need installed-environment verification |
+| Compliance | Scoped access, privacy export/erasure handlers, retention, audit and encrypted optional provider credentials | Presence of these controls does not establish complete GDPR/security compliance; operational verification remains necessary |
+
+Source evidence included `reports.js`, `segments.js`, `customer-value.server.js`,
+`revenue.server.js`, `recovery-schedule.js`, `recovery-offers.server.js`,
+`ad-providers.server.js`, `ad-sync.server.js`, `recommendations.js`,
+`intent-model.js`, `report-schedules.server.js`, `agency.server.js`,
+`branding.server.js`, the corresponding admin/API routes, `experience.js`, theme
+blocks, Prisma models and `integrations/white-label/README.md`.
+
+Suggested sequence based on dependencies: finish release/setup of the original
+app and notifications; activate existing recovery/reporting; validate audiences
+and consent before advertising; then implement ad campaign management and verified
+attribution, cohort/retention metrics and evaluated forecasting. Enterprise billing
+and automated payouts are additional scope beyond existing bookkeeping screens.
+
+Exact file changed by this assessment: `WORK_LOG.md` only. No admin, storefront,
+customer-account, backend, database or external-service behavior changed; no
+feature was enabled and no deployment, migration, commit or push was performed.
+File responsibilities are unchanged. Checks were document reading, source review,
+existing browser-evidence comparison and documentation formatting; application
+tests were not needed for this documentation-only assessment.
+
+## 2026-11-30: finish original wishlist core gaps
+
+Scope: complete the original wishlist experience while retaining the disabled
+roadmap features. Earlier installed-store checks covered save/remove, variants,
+cart/checkout handoff and guest/login merging. This change addresses the known
+sharing gaps and additional source defects found during the core review.
+
+- **Storefront:** Share opens an accessible dialog with a visible canonical link,
+  Copy link, optional device sharing and Close. Denied clipboard access selects
+  the link for manual copying; denied device sharing leaves copy controls usable.
+  Escape closes the dialog and restores focus. Generated URLs exclude unrelated
+  page query parameters. A covered floating Share control moves into the page
+  header instead of competing with chat/other overlays; configured placement is
+  retained when reachable. `wishlist.css` styles the dialog and header fallback.
+- **Storefront data/prices:** `wishlist_page.liquid` now loads `markets.js` before
+  `wishlist.js`. The latter depended on that helper but the original-app visibility
+  change had omitted it, leaving prices unavailable in the current source.
+  Requests resolve exact variants in current localized Ajax product/cart data.
+  Wishlist HTTP/JSON failures now show an explicit retryable error, rather than
+  appearing to be an empty list. Saved storage is not cleared on that failure.
+- **Sharing imports:** query values are encoded; read/write error responses are
+  checked. Empty/missing shares show a message and clear the import parameter.
+  Lists over 100 variants are imported in bounded batches. A later failed batch
+  refreshes the products already saved, explains the partial result and retains
+  the link for retry. Server deduplication prevents duplicated saves on retry.
+- **Customer-account extension:** reaching a store save limit no longer hides
+  existing items. The block shows a limit notice, variant labels, error retry and
+  a View and manage wishlist link. The API adds the store currency through a
+  shop-scoped Admin query; currency failure leaves the wishlist available. Saved
+  prices are labeled and formatted with that currency, replacing hardcoded USD.
+  Unknown currency asks the shopper to view the current price in store. The
+  extension's display name is now Wishlist Growth, preserving handle/UID/target.
+- **Admin frontend:** Customization now explains adding the customer-account
+  block to Profile separately from the storefront embed. The extension README
+  records setup, release requirements and verification steps.
+- **Backend:** customer-account authentication/CORS and signed storefront identity
+  rules remain enforced. A new regression reads the same signed-in customer's
+  wishlist with an independent device session and verifies that spoofed customer
+  query data cannot select another wishlist. The account action remains read-only.
+- **Database/external services:** no schema/data migration, provider credential,
+  subscription, payment, marketing setting or roadmap flag was changed. Backend
+  and Shopify extension releases are both required for the complete update.
+
+Exact affected files: `app/routes/api.customer.profile.wishlist.jsx`,
+`app/routes/app.customization.jsx`,
+`extensions/customer-account-ui/src/OrderStatusBlock.jsx`,
+`extensions/customer-account-ui/shopify.extension.toml`,
+`extensions/customer-account-ui/README.md`,
+`extensions/theme-extension/assets/wishlist.js`,
+`extensions/theme-extension/assets/wishlist.css`,
+`extensions/theme-extension/blocks/wishlist_page.liquid`,
+`tests/customer-and-privacy.test.mjs`, `tests/route-boundaries.test.mjs`,
+`tests/wishlist-failures.test.mjs`, new `tests/preview-core.mjs`, and `WORK_LOG.md`.
+The change tables and file map now describe these responsibilities.
+
+Observed checks: full suite **511 passed, zero failed/skipped**; production build,
+typecheck, full lint, final targeted asset/fixture lint, JS syntax and diff checks
+passed. Shopify app build passed, including customer-account/POS bundles and Theme
+Check; the existing orphaned guest-capture snippet warning remains because that
+roadmap capture UI is omitted from the original embed. Generated manifest files
+were removed, not committed. The initial full test run found an outdated mock
+missing the new unauthenticated Admin export; the read-only mutation test mock
+was corrected and still rejects any unexpected Admin access.
+
+Browser checks used the actual theme asset scripts in the order extracted from
+the Liquid block, served by the synthetic localhost-only `preview-core.mjs`
+backend: exact CAD 64.00 display from an underlying saved 49.00 snapshot; floating
+chat collision and reachable header fallback; copied canonical link; simulated
+device/clipboard denials; selected manual link, Escape and focus restoration;
+recipient import in an isolated browser context, reload and mobile 390px layout;
+load outage then recovery without lost items; rejected imports and missing shares;
+101-item import as 100+1 requests with 101 unique cards after reload; later-batch
+failure showing 100 saved items, followed by successful retry to 101 unique cards.
+These synthetic browser checks are not installed-store or independent physical
+device verification. The earlier live guest-login merge result remains separately
+recorded above.
+
+Release/configuration limitations observed: the current Shopify browser session
+is denied permission to open the verification store's customer-account settings,
+so its Profile block could not be installed/verified. A request for a permitted
+admin session is pending. GitHub deployment run 46358986508 has zero executed job
+steps; its check annotation again reports failed account payments/spending limit.
+No billing setting was changed. No new deployment or extension release has yet
+been observed. Complete the permitted Profile-block setup and publish backend
+and extensions before marking this core release verified live. Notifications and
+newer roadmap features are outside this original-wishlist scope.

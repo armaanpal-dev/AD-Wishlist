@@ -231,6 +231,53 @@
   filter: brightness(1.2);
 }
 
+/* Move a covered floating control into its own page header. */
+.wishlist__share-floating-btn.wishlist__share-in-header {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  bottom: auto;
+  left: auto;
+  width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+.wishlist__share-floating-btn.wishlist__share-in-header:hover {
+  transform: translateY(-50%) scale(1.05);
+}
+.wishlist__share-dialog {
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  background: #fff;
+  color: #202020;
+  font: inherit;
+}
+.wishlist__share-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.wishlist__share-dialog h2 { margin-top: 0; }
+.wishlist__share-dialog label { display: block; margin-bottom: 8px; }
+.wishlist__share-dialog input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #777;
+  border-radius: 4px;
+  font: inherit;
+}
+.wishlist__share-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.wishlist__share-actions button {
+  min-height: 44px;
+  padding: 10px 16px;
+  cursor: pointer;
+  font: inherit;
+}
+.wishlist__share-actions button[hidden] { display: none; }
+
 .wishlist__share-floating-btn svg {
   width: 24px;
   height: 24px;

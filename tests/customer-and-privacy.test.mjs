@@ -5,21 +5,23 @@ import { load, root } from "./helpers/modules.mjs";
 
 const dbPath = path.join(root, "app/db.server.js");
 const shopifyPath = path.join(root, "app/shopify.server.js");
-for (const mode of ["success", "empty", "missing customer", "uninstalled", "database failure"]) {
+for (const mode of ["success", "empty", "limit exceeded", "currency unavailable", "missing customer", "uninstalled", "database failure"]) {
   test(`customer account wishlist ${mode}`, async () => {
     const calls = [];
     const api = await load("app/routes/api.customer.profile.wishlist.jsx", {
-      [shopifyPath]: { authenticate: { public: { customerAccount: async () => ({ sessionToken: { dest: "https://a.myshopify.com", sub: mode === "missing customer" ? null : "gid://shopify/Customer/42" }, cors: response => { response.headers.set("X-Test-Cors", "applied"); return response; } }) } } },
+      [shopifyPath]: { authenticate: { public: { customerAccount: async () => ({ sessionToken: { dest: "https://a.myshopify.com", sub: mode === "missing customer" ? null : "gid://shopify/Customer/42" }, cors: response => { response.headers.set("X-Test-Cors", "applied"); return response; } }) } }, unauthenticated: { admin: async shop => { assert.equal(shop, "a.myshopify.com"); if (mode === "currency unavailable") throw new Error("Fixture lookup unavailable"); return { admin: { graphql: async () => ({ json: async () => ({ data: { shop: { currencyCode: "CAD" } } }) }) } }; } } },
       [dbPath]: { default: { session: { findFirst: async input => { calls.push(input); return mode === "uninstalled" ? null : {}; } }, wishlist: { findFirst: async input => { calls.push(input); if (mode === "database failure") throw new Error("secret database URL"); return mode === "empty" ? null : { items: [{ variantId: "22" }] }; } } } },
-      [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit: async () => ({ isExceeded: false }) },
+      [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit: async () => ({ isExceeded: mode === "limit exceeded" }) },
     });
     const response = await api.loader({ request: new Request("https://app.test?customerId=999&shop=b.myshopify.com") });
     assert.equal(response.headers.get("X-Test-Cors"), "applied");
     assert.equal(response.status, mode === "missing customer" ? 401 : mode === "uninstalled" ? 404 : mode === "database failure" ? 500 : 200);
-    if (mode === "success" || mode === "empty") {
+    if (["success", "empty", "limit exceeded", "currency unavailable"].includes(mode)) {
       assert.equal(response.headers.get("Cache-Control"), "private, no-store");
       const json = await response.json();
       assert.equal(json.customerId, "42");
+      assert.equal(json.currency, mode === "currency unavailable" ? null : "CAD");
+      assert.equal(json.isExceeded, mode === "limit exceeded");
       assert.equal(json.items.length, mode === "empty" ? 0 : 1);
       assert.equal(calls[1].where.shop, "a.myshopify.com");
       assert.equal(calls[1].where.customerId, "42");

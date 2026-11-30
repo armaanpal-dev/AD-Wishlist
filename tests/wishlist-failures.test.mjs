@@ -18,6 +18,19 @@ test("signed shop and guest identity override untrusted query IDs", async () => 
   assert.equal(result.shop, "a.myshopify.com");
   assert.equal(result.customerId, null);
 });
+
+test("a second signed-in device reads the same wishlist without a guest bearer", async () => {
+  const f = fixture();
+  const api = await load("app/routes/api.wishlist.jsx", f.mocks);
+  await api.action({ request: f.request({}) });
+  const originalId = f.state.wishlists[0].id;
+  const response = await api.loader({ request: new Request("https://app.test/api/wishlist?logged_in_customer_id=42&customerId=999&sessionId=guest_second_device_1234567890") });
+  assert.equal(response.data.wishlistId, originalId);
+  assert.equal(response.data.items.length, 1);
+  assert.equal(response.data.items[0].variantId, "22");
+  assert.equal(f.state.wishlists.length, 1);
+  assert.equal(f.state.wishlists[0].customerId, "42");
+});
 test("roadmap proxy endpoints are hidden while original proxy endpoints remain signed", async () => {
   let authenticated = 0;
   const api = await load("app/utils/storefront.server.js", { [path.join(root, "app/shopify.server.js")]: { authenticate: { public: { appProxy: async () => { authenticated++; return { session: { shop: "a.myshopify.com" }, admin: {} }; } } } } });
