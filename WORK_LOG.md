@@ -879,6 +879,90 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:be1fb40d227217a580e4d39b50c1b8cee99199cf -->
+### Push be1fb40: recorded 2026-11-30T11:08:36.440Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/be1fb40d227217a580e4d39b50c1b8cee99199cf).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/4b373d86dedc2fcdebf2a5a144ba17cdd2c930ae...be1fb40d227217a580e4d39b50c1b8cee99199cf).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [be1fb40](https://github.com/https-webvory-com/wishlist-growth-1/commit/be1fb40d227217a580e4d39b50c1b8cee99199cf) Merge remote fixes and verify Analytics hydration and wishlist labels
+- [cfcbf4d](https://github.com/https-webvory-com/wishlist-growth-1/commit/cfcbf4dca355317f908581d6233e848e01d548c6) Extra Features
+- [e9617f0](https://github.com/https-webvory-com/wishlist-growth-1/commit/e9617f03b311f8e5a7da1f0f48e5c6a61793407e) docs: record observed webhook fix release \[skip ci\]
+- [0855f4b](https://github.com/https-webvory-com/wishlist-growth-1/commit/0855f4b91bd36ce4a56d11e8b58b86d1cdc3b761) docs: record latest push in project guide
+
+Changed files:
+
+- Added: [.audit-nginx-20261103](<.audit-nginx-20261103>).
+- Changed: [.eslintrc.cjs](<.eslintrc.cjs>).
+- Added: [.fix-webhook-warnings-20261103](<.fix-webhook-warnings-20261103>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/routes/api.ad-consent.jsx](<app/routes/api.ad-consent.jsx>).
+- Added: [app/routes/api.branding.jsx](<app/routes/api.branding.jsx>).
+- Added: [app/routes/api.creator-earnings.jsx](<app/routes/api.creator-earnings.jsx>).
+- Added: [app/routes/api.guest-recovery.jsx](<app/routes/api.guest-recovery.jsx>).
+- Added: [app/routes/api.headless.jsx](<app/routes/api.headless.jsx>).
+- Changed: [app/routes/api.lists.jsx](<app/routes/api.lists.jsx>).
+- Added: [app/routes/api.pos-wishlist.jsx](<app/routes/api.pos-wishlist.jsx>).
+- Added: [app/routes/api.push-worker.jsx](<app/routes/api.push-worker.jsx>).
+- Added: [app/routes/api.push.jsx](<app/routes/api.push.jsx>).
+- Changed: [app/routes/api.wishlist.jsx](<app/routes/api.wishlist.jsx>).
+- Added: [app/routes/app.advertising.jsx](<app/routes/app.advertising.jsx>).
+- Added: [app/routes/app.agency.jsx](<app/routes/app.agency.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Added: [app/routes/app.branding.jsx](<app/routes/app.branding.jsx>).
+- Added: [app/routes/app.connections.jsx](<app/routes/app.connections.jsx>).
+- Added: [app/routes/app.creators.jsx](<app/routes/app.creators.jsx>).
+- Added: [app/routes/app.customer-value.jsx](<app/routes/app.customer-value.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Added: [app/routes/app.offers.jsx](<app/routes/app.offers.jsx>).
+- Changed: [app/routes/app.organization.jsx](<app/routes/app.organization.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Changed: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/app.template\_customize.jsx](<app/routes/app.template_customize.jsx>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Added: [app/routes/shared.$token.jsx](<app/routes/shared.$token.jsx>).
+- Changed: [app/routes/webhooks.order\_create.jsx](<app/routes/webhooks.order_create.jsx>).
+- Changed: [app/routes/webhooks.orders\_updated.jsx](<app/routes/webhooks.orders_updated.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Added: [app/utils/ad-erasure.server.js](<app/utils/ad-erasure.server.js>).
+- Added: [app/utils/ad-providers.js](<app/utils/ad-providers.js>).
+- Added: [app/utils/ad-providers.server.js](<app/utils/ad-providers.server.js>).
+- Added: [app/utils/ad-sync.server.js](<app/utils/ad-sync.server.js>).
+- Added: [app/utils/affiliates.server.js](<app/utils/affiliates.server.js>).
+- Added: [app/utils/agency.server.js](<app/utils/agency.server.js>).
+- Added: [app/utils/branding.server.js](<app/utils/branding.server.js>).
+- Added: [app/utils/browser-settings.server.js](<app/utils/browser-settings.server.js>).
+- Changed: [app/utils/campaigns.js](<app/utils/campaigns.js>).
+- Changed: [app/utils/campaigns.server.js](<app/utils/campaigns.server.js>).
+- Added: [app/utils/channel-dispatch.server.js](<app/utils/channel-dispatch.server.js>).
+- Added: [app/utils/credential-vault.server.js](<app/utils/credential-vault.server.js>).
+- Added: [app/utils/customer-value.server.js](<app/utils/customer-value.server.js>).
+- Changed: [app/utils/email.server.js](<app/utils/email.server.js>).
+- Changed: [app/utils/flow.server.js](<app/utils/flow.server.js>).
+- Added: [app/utils/guest-recovery.server.js](<app/utils/guest-recovery.server.js>).
+- Added: [app/utils/headless-auth.server.js](<app/utils/headless-auth.server.js>).
+- Added: [app/utils/notification-copy.js](<app/utils/notification-copy.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Added: [app/utils/product-alerts.server.js](<app/utils/product-alerts.server.js>).
+- Added: [app/utils/push-worker.js](<app/utils/push-worker.js>).
+- Added: [app/utils/push.server.js](<app/utils/push.server.js>).
+- Added: [app/utils/recovery-offers.server.js](<app/utils/recovery-offers.server.js>).
+- Added: [app/utils/recovery-providers.server.js](<app/utils/recovery-providers.server.js>).
+- Changed: [app/utils/recovery.server.js](<app/utils/recovery.server.js>).
+- Changed: [app/utils/reports.js](<app/utils/reports.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- 73 additional changed files; use the comparison link.
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:4b373d86dedc2fcdebf2a5a144ba17cdd2c930ae -->
 ### Push 4b373d8: recorded 2026-11-03T11:29:47.425Z
 
