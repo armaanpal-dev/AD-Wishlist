@@ -879,6 +879,31 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:d5ba17b2c39cec91942fbefd2178ec6853d7b223 -->
+### Push d5ba17b: recorded 2026-11-30T12:43:21.805Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/d5ba17b2c39cec91942fbefd2178ec6853d7b223).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/1bce99ec721670201d65dc826ee94c614939322f...d5ba17b2c39cec91942fbefd2178ec6853d7b223).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [d5ba17b](https://github.com/https-webvory-com/wishlist-growth-1/commit/d5ba17b2c39cec91942fbefd2178ec6853d7b223) Pin supported Shopify Admin API and verify public GraphQL schema
+
+Changed files:
+
+- Changed: [.graphqlrc.js](<.graphqlrc.js>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/shopify.server.js](<app/shopify.server.js>).
+- Added: [scripts/check-admin-schema.mjs](<scripts/check-admin-schema.mjs>).
+- Changed: [tests/ad-oauth-launch.test.mjs](<tests/ad-oauth-launch.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:1bce99ec721670201d65dc826ee94c614939322f -->
 ### Push 1bce99e: recorded 2026-11-30T12:39:07.435Z
 
