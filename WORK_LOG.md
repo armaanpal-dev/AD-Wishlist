@@ -879,6 +879,47 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:1699f193ec41117d573c1f4d258eed7bac957963 -->
+### Push 1699f19: recorded 2026-11-30T12:52:09.016Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/1699f193ec41117d573c1f4d258eed7bac957963).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/188e3a6e0a7b0947818acba529571177865337e6...1699f193ec41117d573c1f4d258eed7bac957963).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [1699f19](https://github.com/https-webvory-com/wishlist-growth-1/commit/1699f193ec41117d573c1f4d258eed7bac957963) Process complete sales forecasts in resumable background jobs
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.forecasts.jsx](<app/routes/app.forecasts.jsx>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Added: [app/utils/forecast-jobs.server.js](<app/utils/forecast-jobs.server.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Changed: [app/utils/sales-forecast.js](<app/utils/sales-forecast.js>).
+- Changed: [app/utils/sales-forecast.server.js](<app/utils/sales-forecast.server.js>).
+- Changed: [integrations/forecasting/README.md](<integrations/forecasting/README.md>).
+- Added: [prisma/migrations/20261130050000\_background\_forecasts/migration.sql](<prisma/migrations/20261130050000_background_forecasts/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/customer-and-privacy.test.mjs](<tests/customer-and-privacy.test.mjs>).
+- Changed: [tests/database-migrations.test.mjs](<tests/database-migrations.test.mjs>).
+- Added: [tests/forecast-jobs.test.mjs](<tests/forecast-jobs.test.mjs>).
+- Added: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Added: [tests/helpers/forecast-job-fixture.mjs](<tests/helpers/forecast-job-fixture.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Changed: [tests/internal-jobs.test.mjs](<tests/internal-jobs.test.mjs>).
+- Changed: [tests/preview-sales-forecast.mjs](<tests/preview-sales-forecast.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+- Changed: [tests/sales-forecast.test.mjs](<tests/sales-forecast.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:188e3a6e0a7b0947818acba529571177865337e6 -->
 ### Push 188e3a6: recorded 2026-11-30T12:51:30.310Z
 
