@@ -37,10 +37,10 @@ are separate. See the dated entries for evidence and known limitations.
 | --- | --- | --- |
 | Original wishlist core | Core fixes pushed; guest/account/share/import/mobile fault checks passed; account extension builds | Publish matching backend/theme/account extension; permitted Profile-block installation and independent physical-device verification |
 | Controlled activation | Exact-store allowlist, optional theme loader and scoped/cleanup worker implemented; default remains off | Publish, apply migrations, configure verification store and run installed-store journeys |
-| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; current overall suite has 614 passing tests | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
+| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; current overall suite has 632 passing tests | Release index migration; verify report and staff Flow delivery in installed store; platform ROI and causal recovery measurement remain missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
 | Retargeting | Segments and audience adapters exist; All four provider sign-ins implemented with local checks; Google/Pinterest/TikTok renewal and verified Meta expiry | Creative/campaign/budget management, authorized operator setup and platform delivery/ROI verification |
-| AI and forecasting | Recommendations, demand trends and quality-gated purchase model exist | Evaluated sales/inventory forecasting, predicted revenue potential and campaign optimization; sufficient real history for evaluation |
+| AI and forecasting | Recommendations, save-demand trends, purchase model and order-based sales/subtotal/stock forecasts with retrospective quality checks exist | Background history for larger shops, forward accuracy evaluation and campaign optimization; installed-store verification |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification, actual payout/invoice/billing integration and custom-domain routing/TLS |
 | Release operations | Core health and reporting commits pushed | GitHub Actions account billing blocks jobs before execution; Shopify CLI account lacks the app organization membership |
 
@@ -111,6 +111,7 @@ separate delivery paths; see the deployment section before publishing.
 | Team roles and current staff verification | `app/routes/app.team.jsx`, `app/utils/access.server.js`, `app/utils/roles.js`, `app/shopify.server.js` | TeamMember; operator-verified owner bootstrap; never use offline installer identity | Migrate/release; verify owner staff ID, last-owner protection and role boundaries |
 | Audit history and data retention | `app/routes/app.audit.jsx`, `app/routes/app.security.jsx`, `app/utils/retention.server.js` | AuditEntry/DataPolicy, parent activity timestamps, automatic jobs | Migrate/release; opt-in retention, preserve quota/financial events, test deletion boundaries |
 | Cross-store portfolio | `app/routes/app.organization.jsx`, `app/utils/workspace.server.js` | Same verified staff identity, reporting role, installed session and unexpired proof in each store | Migrate/release; authenticate each store; isolation and expiry |
+| Order-based sales, revenue potential and seven-day stock coverage | `app/routes/app.forecasts.jsx`, `app/utils/sales-forecast.js`, `app/utils/sales-forecast.server.js` | Explicit read-only Shopify history, temporal selection/holdout, currency separation, current tracked stock; `reports.read` | Backend release; no migration; complete 56-day order permissions, interactive bounds, forward evaluation; see `integrations/forecasting/README.md` |
 | Evaluated intent model and save-demand estimates | `app/routes/app.insights.jsx`, `app/utils/intent-model.js` | Bounded shop events, temporal holdout, baseline/quality gates | Backend release; cold starts, leakage and quality rejection; never label save estimates sales forecasts |
 | Scheduled report links and automatic jobs | `app/routes/app.report-schedules.jsx`, `app/utils/report-schedules.server.js`, `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | ReportSchedule, internal.jobs route, wishlist-report-ready Flow extension, Docker start command | Migrate/release backend/extensions; publish staff Flow workflow; verify actual delivery |
 | Mobile drawer, launcher, sticky controls, custom CSS | `app/routes/app.experience.jsx`, `extensions/theme-extension/assets/experience.js`, `experience.css` | New Customization fields and theme embed/page blocks | Migrate, release backend and theme extension; desktop/mobile browser checks |
@@ -430,6 +431,8 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/retention.server.js`, `app/routes/app.security.jsx`, `app.audit.jsx` | Bounded opt-in data cleanup, policy management and paginated administrative audit history |
 | `app/utils/workspace.server.js`, `app/routes/app.organization.jsx` | Read-only cross-store summaries with short-lived per-store verified proof |
 | `app/utils/recommendations.js`, `app/routes/api.recommendations.jsx` | Signed-shop aggregate saved-together/similarity suggestions with a minimum three-peer threshold |
+| `app/utils/sales-forecast.js`, `app/utils/sales-forecast.server.js`, `app/routes/app.forecasts.jsx` | Complete bounded Shopify history, evaluated next-week sales/subtotals and live tracked-stock coverage; admin navigation/roles own access |
+| `tests/sales-forecast.test.mjs`, `tests/preview-sales-forecast.mjs`, `integrations/forecasting/README.md` | Synthetic history/quality/permissions/render checks, local browser fixture and forecasting assumptions/setup |
 | `app/utils/intent-model.js`, `app/routes/app.insights.jsx` | Evaluated experimental logistic propensity model and backtested save-event demand estimates |
 | `app/utils/segments.js`, `app/routes/app.segments.jsx` | Seven explicit app-intent audience definitions and bounded, formula-safe ID exports |
 | `app/utils/gifts.server.js` | Paid registry quantity reconciliation, refund uncertainty and timestamp/replay guards |
@@ -4196,3 +4199,69 @@ failed with zero job steps; check 141753306481 explicitly reports failed GitHub
 account payments or spending limit. Push-history run 46391049371 also failed.
 No backend release, migration application, extension release or live provider
 connection is established by this push. Roadmap work remains active.
+
+
+## 2026-11-30: evaluated Shopify sales, subtotal potential and stock coverage
+
+Problem: Intent Insights estimated wishlist saves; the roadmap also needs actual
+sales/inventory forecasting and revenue potential. The new separate Sales and
+inventory forecasts page reads complete Shopify order history when staff choose
+Generate forecast, within the existing exact-store rollout and reports.read gates.
+It does not substitute wishlist events for store sales.
+
+Admin frontend: a permission-aware navigation link and read-only forecast screen
+show seven-day retained-unit estimates, retained-subtotal potential per currency,
+selected method, final holdout daily MAE and baseline error. Sparse histories and
+models that perform worse than baseline withhold estimates. Variant stock coverage
+shows current tracked inventory, backorder policy and a seven-day gap; missing or
+untracked stock remains unknown. Explanations identify stockouts, supplier lead
+times, incoming stock and location allocation as limitations. No inventory,
+replenishment order, advertising budget or charge is changed.
+
+Backend/external service: authenticated Shopify read-only queries fetch 56 complete
+UTC days of orders, current retained line quantities, order subtotal and current
+variant stock. Test/cancelled/unpaid/fully-refunded orders are excluded. Different
+currencies remain separate. Shopify subtotal is not cash collected or profit and
+can include tax. Current refunds/edits/payments revise historical observations;
+this is explicitly a retrospective check, not leakage-free point-in-time forward
+validation. Candidate weekly and trailing-mean models are selected before the
+untouched final seven-day holdout; worse holdout results suppress the estimate.
+
+Complete pagination, valid dates/amounts/quantities and store age are required.
+Interactive bounds are 500 orders, 50 lines per order and 200 variants; larger
+shops still need background processing. Missing/repeated cursors, duplicate
+orders, incomplete lines, missing permission and failed history requests do not
+produce partial predictions. Inventory failures alone preserve sales estimates
+with unknown coverage. No customer contact/address fields are requested, and raw
+orders are neither stored nor logged. Database: no schema or migration change.
+Storefront and customer-account extension: no behavior change. Existing rollout
+configuration remains unchanged. Existing order/product scopes are used.
+
+Also found and fixed an existing evaluation inconsistency: save-demand displayed
+a trailing 14-day forecast but reported backtest error from a 7-day method. It now
+evaluates the same 14-day method and ignores invalid event dates. A growing-series
+regression distinguishes the two methods (expected daily MAE 7.5).
+
+Exact affected files: app/routes/app.forecasts.jsx; app/routes/app.jsx;
+app/utils/sales-forecast.js; app/utils/sales-forecast.server.js; app/utils/roles.js;
+app/utils/intent-model.js; tests/sales-forecast.test.mjs;
+tests/preview-sales-forecast.mjs; tests/intent-model.test.mjs;
+integrations/forecasting/README.md; WORK_LOG.md. Guide tables/file map updated.
+
+Checks: 17 new forecasting tests passed, then 22 targeted sales/intent tests passed.
+The full suite passed 632 tests; lint, typecheck and production build passed.
+After quoting Shopify's date filters as required by its official grammar, the 17
+forecasting tests passed again. Synthetic browser navigation through Generate
+forecast used the actual loader/service/renderer with fake Shopify responses:
+56 orders produced USD 140 next-week subtotal, 14 units and a stock gap of 11.
+At 390px the document stayed 390px wide, tables scrolled within their containers,
+and the Generate button remained visible and 46px high. No real store/API history
+was read by this preview; no claim of live forecasting accuracy or release.
+
+Configuration/limitations: no new secret or migration. Publish the backend and
+activate only an authorized verification store before testing Shopify permission,
+API cost/latency and actual catalog behavior. The existing server API version pin
+still needs a supported-version review; newer Shopify documentation/schema is not
+proof of compatibility with an out-of-support pin. Background ingestion, forward
+forecast evaluation, campaign optimization and other roadmap items remain active.
+GitHub billing and Shopify organization membership still prevent release work.

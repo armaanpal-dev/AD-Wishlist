@@ -62,14 +62,14 @@ export function demandInsights(events, now = new Date()) {
   for (const row of events) {
     if (row.eventType !== "ADD") continue;
     const time = new Date(row.createdAt).getTime(), index = Math.floor((time - (end - 56 * DAY)) / DAY);
-    if (index < 0 || index >= 56) continue;
+    if (!Number.isFinite(index) || index < 0 || index >= 56) continue;
     const product = products.get(row.productId) || { productId: row.productId, days: Array(56).fill(0), lastSaved: 0 };
     product.days[index]++; product.lastSaved = Math.max(product.lastSaved, time); products.set(row.productId, product);
   }
   return [...products.values()].map(row => {
     const recent = row.days.slice(-14).reduce((a, b) => a + b, 0), prior = row.days.slice(-28, -14).reduce((a, b) => a + b, 0);
     let error = 0;
-    for (let i = 42; i < 56; i++) error += Math.abs(row.days[i] - row.days.slice(i - 7, i).reduce((a, b) => a + b, 0) / 7);
+    for (let i = 42; i < 56; i++) error += Math.abs(row.days[i] - row.days.slice(i - 14, i).reduce((a, b) => a + b, 0) / 14);
     return { productId: row.productId, recent, prior, growth: prior ? Math.round((recent - prior) / prior * 1000) / 10 : null, next7SaveEvents: Math.round(recent / 2 * 10) / 10, backtestDailyMAE: Math.round(error / 14 * 100) / 100, lastSaved: new Date(row.lastSaved).toISOString() };
   }).sort((a, b) => b.recent - a.recent || a.productId.localeCompare(b.productId));
 }

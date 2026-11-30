@@ -38,3 +38,10 @@ test("save-demand forecast uses complete UTC days and exposes holdout error", ()
   const result = demandInsights(rows, now)[0];
   assert.equal(result.recent, 28); assert.equal(result.prior, 28); assert.equal(result.growth, 0); assert.equal(result.next7SaveEvents, 14); assert.equal(result.backtestDailyMAE, 0);
 });
+
+test("save-demand error evaluates the same 14-day method displayed in the forecast", () => {
+  const end = Date.UTC(2026, 9, 27), rows = [];
+  for (let day = 0; day < 56; day++) for (let i = 0; i <= day; i++) rows.push(event(`trend-${day}-${i}`, "ADD", end - (56 - day) * DAY));
+  rows.push(event("invalid", "ADD", "invalid"));
+  assert.equal(demandInsights(rows, now)[0].backtestDailyMAE, 7.5);
+});
