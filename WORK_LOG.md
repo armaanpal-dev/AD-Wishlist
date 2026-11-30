@@ -879,6 +879,44 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:240070ad25b3548ed07a44b5acf24e738cc46ea7 -->
+### Push 240070a: recorded 2026-11-30T11:50:17.806Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/240070ad25b3548ed07a44b5acf24e738cc46ea7).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/78cfc3e9e858999fda1fc72fbf0dca75eb05a4c4...240070ad25b3548ed07a44b5acf24e738cc46ea7).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [240070a](https://github.com/https-webvory-com/wishlist-growth-1/commit/240070ad25b3548ed07a44b5acf24e738cc46ea7) Add owner conversion cohorts and wishlist activity retention
+- [8d5b0ef](https://github.com/https-webvory-com/wishlist-growth-1/commit/8d5b0ef248adc1f9dd970d0e1b72906a439bb5ba) Handle login HEAD probes without Shopify form parsing
+- [1bd6542](https://github.com/https-webvory-com/wishlist-growth-1/commit/1bd654259ee473140c8678f1460f954537222031) docs: record core verification and release blockers \[skip ci\]
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Changed: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Changed: [app/routes/auth.login/route.jsx](<app/routes/auth.login/route.jsx>).
+- Added: [app/utils/cohorts.js](<app/utils/cohorts.js>).
+- Changed: [app/utils/report-schedules.server.js](<app/utils/report-schedules.server.js>).
+- Changed: [app/utils/reports.js](<app/utils/reports.js>).
+- Added: [prisma/migrations/20261130010000\_cohort\_event\_window/migration.sql](<prisma/migrations/20261130010000_cohort_event_window/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/billing-and-pages.test.mjs](<tests/billing-and-pages.test.mjs>).
+- Added: [tests/cohorts.test.mjs](<tests/cohorts.test.mjs>).
+- Changed: [tests/preview-roadmap.mjs](<tests/preview-roadmap.mjs>).
+- Changed: [tests/report-schedules.test.mjs](<tests/report-schedules.test.mjs>).
+- Changed: [tests/reports.test.mjs](<tests/reports.test.mjs>).
+- Changed: [tests/smoke-start-services.mjs](<tests/smoke-start-services.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:78cfc3e9e858999fda1fc72fbf0dca75eb05a4c4 -->
 ### Push 78cfc3e: recorded 2026-11-30T11:38:14.079Z
 
