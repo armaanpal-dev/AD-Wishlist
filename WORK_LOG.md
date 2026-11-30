@@ -3571,3 +3571,25 @@ unperformed, and no Shopify extension version was published. Resolve the GitHub
 billing restriction and rerun deployment; the remove-button change additionally
 requires the Shopify theme-extension release before shoppers receive it. The
 automatic push-history block was not manually updated to compensate for its job.
+
+## 2026-11-30: remove obsolete local investigation branches
+
+Requested: remove the old local branches shown alongside main. Removed clean
+worktrees `.audit-nginx-20261103/` and `.fix-webhook-warnings-20261103/`, then
+deleted local branches `codex/wishlist-nginx-audit-20261103` and
+`codex/wishlist-webhook-warnings-20261103`. Pruned the two already-missing
+visibility/theme-release worktree registrations. Main remains at `47393e2`.
+The separate detached loader-release checkout outside this workspace was retained.
+No remote branch was deleted. The audit branch tip was `4aba0d3`; it contained
+audit/documentation commits outside main. The webhook branch matched main.
+
+The two nested worktrees had been committed as gitlink folder references in the
+Extra Features commit. Those obsolete references were removed from the local
+index after deleting the worktrees. Exact affected paths: `.audit-nginx-20261103`,
+`.fix-webhook-warnings-20261103`, and `WORK_LOG.md`. These cleanup changes are
+uncommitted and unpushed. No app frontend, storefront, customer-account, backend,
+database or external-service behavior changed; no configuration or migration is
+needed. Checks: both worktrees had no uncommitted files before removal; absolute
+removal targets were verified inside this workspace; branch/worktree listings
+confirmed only main remains as a local branch. Application tests are unnecessary
+for this Git/documentation-only cleanup. Existing historical entries are retained.
