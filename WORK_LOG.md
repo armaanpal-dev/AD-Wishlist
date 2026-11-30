@@ -879,6 +879,42 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:378deb659f784ae9e15d38bb25b79403f5be24c5 -->
+### Push 378deb6: recorded 2026-11-30T12:04:28.239Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/378deb659f784ae9e15d38bb25b79403f5be24c5).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/fb65e5497778d7876e1f494a468f74d4c68520f8...378deb659f784ae9e15d38bb25b79403f5be24c5).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [378deb6](https://github.com/https-webvory-com/wishlist-growth-1/commit/378deb659f784ae9e15d38bb25b79403f5be24c5) Add Pinterest OAuth and continuous grant renewal
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.advertising.jsx](<app/routes/app.advertising.jsx>).
+- Changed: [app/routes/oauth.advertising.google.callback.jsx](<app/routes/oauth.advertising.google.callback.jsx>).
+- Added: [app/routes/oauth.advertising.pinterest.callback.jsx](<app/routes/oauth.advertising.pinterest.callback.jsx>).
+- Added: [app/routes/oauth.advertising.pinterest.start.jsx](<app/routes/oauth.advertising.pinterest.start.jsx>).
+- Added: [app/utils/ad-oauth-providers.server.js](<app/utils/ad-oauth-providers.server.js>).
+- Changed: [app/utils/ad-oauth.server.js](<app/utils/ad-oauth.server.js>).
+- Added: [app/utils/oauth-response.server.js](<app/utils/oauth-response.server.js>).
+- Changed: [integrations/advertising/README.md](<integrations/advertising/README.md>).
+- Added: [prisma/migrations/20261130030000\_ad\_refresh\_expiry/migration.sql](<prisma/migrations/20261130030000_ad_refresh_expiry/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/helpers/oauth-fixture.mjs](<tests/helpers/oauth-fixture.mjs>).
+- Added: [tests/pinterest-oauth.test.mjs](<tests/pinterest-oauth.test.mjs>).
+- Changed: [tests/preview-ad-oauth.mjs](<tests/preview-ad-oauth.mjs>).
+- Changed: [tests/smoke-start-services.mjs](<tests/smoke-start-services.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:fb65e5497778d7876e1f494a468f74d4c68520f8 -->
 ### Push fb65e54: recorded 2026-11-30T12:03:46.188Z
 
