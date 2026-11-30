@@ -12,7 +12,13 @@ try {
   for (let i = 0; i < 120; i++) {
     try {
       const response = await fetch("http://127.0.0.1:4181/auth/login");
-      if (response.ok) { console.log(`Production login smoke: HTTP ${response.status}`); ready = true; break; }
+      if (response.ok) {
+        console.log(`Production login smoke: HTTP ${response.status}`);
+        const head = await fetch("http://127.0.0.1:4181/auth/login", { method: "HEAD" });
+        if (!head.ok) throw new Error(`Login HEAD returned ${head.status}`);
+        console.log(`Production login HEAD smoke: HTTP ${head.status}`);
+        ready = true; break;
+      }
     } catch { /* The spawned server may still be starting. */ }
     await new Promise(resolve => setTimeout(resolve, 250));
   }

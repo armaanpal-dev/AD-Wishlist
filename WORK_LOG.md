@@ -3739,3 +3739,32 @@ not started because recent account payments failed or the spending limit needs
 to be increased. No new backend deployment, Shopify extension release or installed
 Profile block verification was observed. The core code and local checks are
 complete; operational release and permitted-store verification remain outstanding.
+
+## 2026-11-30: full-roadmap continuation, core health probe
+
+The user authorized completing all remaining roadmap work, starting with core.
+Core publishing was checked again: GitHub's deployment jobs still did not start;
+Shopify CLI app-version discovery returned HTTP 403 because its current account
+is not a member of the app's organization. Correct organization login and Actions
+billing restoration were requested while independent implementation continues.
+No account billing, permissions or customer settings were changed.
+
+Fixed the previously recorded HEAD /auth/login failure. The loader now returns
+an empty login-error object for HEAD without passing a non-form health request
+into Shopify's login handler. GET/POST login behavior is unchanged. Exact files:
+`app/routes/auth.login/route.jsx`, `tests/billing-and-pages.test.mjs`,
+`tests/smoke-start-services.mjs`, and `WORK_LOG.md`. The existing login-route owner
+is unchanged; no frontend, storefront, account-extension, database or provider
+behavior changed. No migration or configuration is needed.
+
+Checks: 18 targeted billing/page tests passed; production build passed; the built
+server smoke returned HTTP 200 for both GET and HEAD /auth/login. The initial test
+mock used a .jsx path while the test loader resolves extensionless imports as .js;
+mocking the exact import specifier corrected the test harness. This verifies the
+local fix, not a production release. No deployment was performed for this step.
+
+Plugin discovery found optional Klaviyo and Windsor.ai connections for independent
+email/advertising verification; neither was confirmed connected. They do not
+replace provider credentials/consent configuration in the app. Implementation
+continues with reporting and operational readiness rather than treating the
+external release blockers as completion of the overall roadmap.

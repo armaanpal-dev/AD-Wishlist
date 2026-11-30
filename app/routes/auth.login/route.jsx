@@ -5,6 +5,8 @@ import { login } from "../../shopify.server";
 import { loginErrorMessage } from "./error.server";
 
 export const loader = async ({ request }) => {
+  // Health probes must not enter Shopify's form/OAuth handling for a HEAD request.
+  if (request.method === "HEAD") return { errors: {} };
   const errors = loginErrorMessage(await login(request));
 
   return { errors };

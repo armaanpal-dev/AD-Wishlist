@@ -7,6 +7,20 @@ const dbPath = path.join(root, "app/db.server.js");
 const shopifyPath = path.join(root, "app/shopify.server.js");
 const storefrontPath = path.join(root, "app/utils/storefront.server.js");
 const request = new Request("https://app.test", { method: "POST" });
+test("login HEAD health probes do not enter Shopify form handling", async () => {
+  let calls = 0;
+  const api = await load("app/routes/auth.login/route.jsx", {
+    [shopifyPath]: { login: async () => { calls++; return { shop: "missing" }; } },
+    "./error.server": { loginErrorMessage: errors => errors },
+    "@shopify/shopify-app-react-router/react": { AppProvider() {} },
+    react: { useState() {} },
+    "react-router": { Form() {}, useActionData() {}, useLoaderData() {} },
+  }, {}, { transform: source => source.slice(0, source.indexOf("export default function")) });
+  assert.deepEqual(Object.keys((await api.loader({ request: new Request("https://app.test/auth/login", { method: "HEAD" }) })).errors), []);
+  assert.equal(calls, 0);
+  assert.equal((await api.loader({ request: new Request("https://app.test/auth/login") })).errors.shop, "missing");
+  assert.equal(calls, 1);
+});
 for (const [name, result, expected] of [
   ["active subscription", { data: { currentAppInstallation: { activeSubscriptions: [{ id: "new", name: "Pro Monthly", currentPeriodEnd: "2026-11-20T00:00:00Z" }] } } }, "upsert"],
   ["cancelled subscription", { data: { currentAppInstallation: { activeSubscriptions: [] } } }, "updateMany"],
