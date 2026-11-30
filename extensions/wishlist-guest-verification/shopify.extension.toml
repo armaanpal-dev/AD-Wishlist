@@ -1,6 +1,7 @@
 [[extensions]]
 name = "Wishlist guest verification"
 handle = "wishlist-guest-verification"
+uid = "cb866db6-93f5-898b-ec70-4c3240d4c57f12e5da54"
 type = "flow_trigger"
 description = "A subscribed customer requested an email confirmation link for a guest wishlist."
 [settings]

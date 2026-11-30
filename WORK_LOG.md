@@ -42,7 +42,7 @@ are separate. See the dated entries for evidence and known limitations.
 | Retargeting | Segments and audience adapters exist; four provider sign-ins, Google/Pinterest/TikTok renewal, verified Meta expiry and paused campaign publication implemented; Meta controls pushed in 1e02839 and backend deployment succeeded | Asset selection/upload, optimization, other provider campaign APIs, authorized setup, Shopify release and installed-store/provider verification |
 | AI and forecasting | Recommendations, save-demand trends, purchase model and order-based sales/subtotal/stock forecasts and resumable background history with retrospective quality checks exist | Installed-store worker/load verification, forward accuracy evaluation and campaign optimization |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification, actual payout/invoice/billing integration and custom-domain routing/TLS |
-| Release operations | Backend deployment 46433729431 succeeded for 1e02839; public login HTTP 200 | Shopify CLI organization access still blocks new app version; previous GitHub billing blocker no longer prevents workflow execution |
+| Release operations | Backend deployment 46433729431 succeeded for 1e02839; public login HTTP 200; Shopify meta-controls-1e02839 released and independently listed active | Installed-store feature/provider verification remains; previous GitHub billing and Shopify organization-access blockers cleared for these observed releases |
 
 ## What this project is
 
@@ -5265,3 +5265,35 @@ No new Shopify version was created/released. The source URL used the pre-rebase
 local commit because that attempt preceded successful integration; it was never
 published as a version. The user is signing in again; retry awaits their readiness.
 This documentation update records observed results and changes no runtime behavior.
+
+## 2026-11-30: Shopify login repaired and new app version released
+
+After the user signed in again and requested a check, the CLI successfully accessed
+the Wishlist Growth organization. Deployment completed with exit code 0 and
+reported the new version released to users. A separate versions-list request
+confirmed meta-controls-1e02839 is active, created 2026-11-30 14:18:21 UTC.
+[Shopify version 1272366137345](https://dev.shopify.com/dashboard/128967090/apps/365766279169/versions/1272366137345)
+references code commit 1e028392e021cb428e1a2755b91e405eaa776230. Earlier 403
+organization errors no longer block this release. Restricted-network EACCES on
+initial commands was resolved by rerunning with approved network access.
+
+Checks observed: Shopify bundled customer-account and POS UI extensions, ran the
+theme check, bundled theme and Flow extensions, validated and released the version.
+No application code changed in this step; the previous 682-test result applies to
+the deployed code, rather than a newly repeated suite. Diff whitespace validation
+is used for the release-record/CLI metadata changes.
+
+Exact affected files: WORK_LOG.md;
+extensions/pos-wishlist/shopify.extension.toml;
+extensions/wishlist-guest-verification/shopify.extension.toml. Shopify inserted
+stable extension UIDs into the two TOMLs during deployment; retaining these maps
+future releases to the same POS and guest-verification Flow extensions. Existing
+file-map ownership remains correct. No private credentials are in these IDs.
+
+Admin frontend/backend/database: this Shopify release does not deploy the web
+server or apply database changes; backend success is recorded separately above.
+Storefront: theme extension version was published. Customer account: extension
+bundle was published. POS/Flow: corresponding extensions were included. Publishing
+does not prove a merchant installed/enabled each block, action or Flow. External
+services: Shopify release confirmed; no ad activation, charge or real message was
+triggered by this verification. Installed-store journeys remain unverified here.
