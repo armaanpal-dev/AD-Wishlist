@@ -879,6 +879,52 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:632838fd9feeb89c5100ef8b1a362ddab0ec9be5 -->
+### Push 632838f: recorded 2026-11-30T11:54:32.992Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/632838fd9feeb89c5100ef8b1a362ddab0ec9be5).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/240070ad25b3548ed07a44b5acf24e738cc46ea7...632838fd9feeb89c5100ef8b1a362ddab0ec9be5).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [632838f](https://github.com/https-webvory-com/wishlist-growth-1/commit/632838fd9feeb89c5100ef8b1a362ddab0ec9be5) Enable store-specific roadmap rollout and scoped background work
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.customization.jsx](<app/routes/api.customization.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Changed: [app/routes/internal.recovery.jsx](<app/routes/internal.recovery.jsx>).
+- Changed: [app/utils/access.server.js](<app/utils/access.server.js>).
+- Changed: [app/utils/ad-sync.server.js](<app/utils/ad-sync.server.js>).
+- Changed: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Added: [app/utils/rollout.server.js](<app/utils/rollout.server.js>).
+- Changed: [app/utils/storefront.server.js](<app/utils/storefront.server.js>).
+- Changed: [app/utils/wishlist-actions.server.js](<app/utils/wishlist-actions.server.js>).
+- Added: [extensions/theme-extension/assets/roadmap-loader.js](<extensions/theme-extension/assets/roadmap-loader.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_in\_products.liquid](<extensions/theme-extension/blocks/wishlist_in_products.liquid>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_page.liquid](<extensions/theme-extension/blocks/wishlist_page.liquid>).
+- Added: [extensions/theme-extension/snippets/wishlist-roadmap.liquid](<extensions/theme-extension/snippets/wishlist-roadmap.liquid>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [scripts/start-services.mjs](<scripts/start-services.mjs>).
+- Changed: [tests/access-and-retention.test.mjs](<tests/access-and-retention.test.mjs>).
+- Changed: [tests/ad-sync.test.mjs](<tests/ad-sync.test.mjs>).
+- Changed: [tests/internal-jobs.test.mjs](<tests/internal-jobs.test.mjs>).
+- Changed: [tests/preview-roadmap.mjs](<tests/preview-roadmap.mjs>).
+- Changed: [tests/recovery.test.mjs](<tests/recovery.test.mjs>).
+- Changed: [tests/report-schedules.test.mjs](<tests/report-schedules.test.mjs>).
+- Added: [tests/rollout.test.mjs](<tests/rollout.test.mjs>).
+- Changed: [tests/wishlist-failures.test.mjs](<tests/wishlist-failures.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:240070ad25b3548ed07a44b5acf24e738cc46ea7 -->
 ### Push 240070a: recorded 2026-11-30T11:50:17.806Z
 
