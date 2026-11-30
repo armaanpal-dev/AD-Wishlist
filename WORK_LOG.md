@@ -879,6 +879,37 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:1bce99ec721670201d65dc826ee94c614939322f -->
+### Push 1bce99e: recorded 2026-11-30T12:39:07.435Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/1bce99ec721670201d65dc826ee94c614939322f).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/ac54282df519b44061302c0a10162e2d6be6e0b6...1bce99ec721670201d65dc826ee94c614939322f).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [1bce99e](https://github.com/https-webvory-com/wishlist-growth-1/commit/1bce99ec721670201d65dc826ee94c614939322f) Add evaluated Shopify sales and inventory coverage forecasts
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/routes/app.forecasts.jsx](<app/routes/app.forecasts.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/utils/intent-model.js](<app/utils/intent-model.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Added: [app/utils/sales-forecast.js](<app/utils/sales-forecast.js>).
+- Added: [app/utils/sales-forecast.server.js](<app/utils/sales-forecast.server.js>).
+- Added: [integrations/forecasting/README.md](<integrations/forecasting/README.md>).
+- Changed: [tests/intent-model.test.mjs](<tests/intent-model.test.mjs>).
+- Added: [tests/preview-sales-forecast.mjs](<tests/preview-sales-forecast.mjs>).
+- Added: [tests/sales-forecast.test.mjs](<tests/sales-forecast.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:ac54282df519b44061302c0a10162e2d6be6e0b6 -->
 ### Push ac54282: recorded 2026-11-30T12:20:19.761Z
 
