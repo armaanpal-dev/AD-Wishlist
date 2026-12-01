@@ -892,6 +892,49 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:58934acaa8686de158615f8bb61a9a081503bcbb -->
+### Push 58934ac: recorded 2026-12-01T06:26:01.939Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/58934acaa8686de158615f8bb61a9a081503bcbb).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/7f8926777bee31577b5a7222cd34e69576f800bc...58934acaa8686de158615f8bb61a9a081503bcbb).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [58934ac](https://github.com/https-webvory-com/wishlist-growth-1/commit/58934acaa8686de158615f8bb61a9a081503bcbb) Add Meta image assets and reviewed campaign profit reports
+- [d14cd20](https://github.com/https-webvory-com/wishlist-growth-1/commit/d14cd206df101d93d9da15df68838aa201eeab8a) docs: record latest push in project guide
+
+Changed files:
+
+- Added: [.github/workflows/inspect-wishlist-release.yml](<.github/workflows/inspect-wishlist-release.yml>).
+- Changed: [README.md](<README.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.ad-campaigns.jsx](<app/routes/app.ad-campaigns.jsx>).
+- Added: [app/routes/app.campaign-profit.jsx](<app/routes/app.campaign-profit.jsx>).
+- Changed: [app/routes/app.campaigns.jsx](<app/routes/app.campaigns.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Added: [app/utils/campaign-profit.server.js](<app/utils/campaign-profit.server.js>).
+- Added: [app/utils/meta-campaign-assets.server.js](<app/utils/meta-campaign-assets.server.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Changed: [integrations/advertising/CAMPAIGNS.md](<integrations/advertising/CAMPAIGNS.md>).
+- Added: [prisma/migrations/20261201000000\_campaign\_cost\_reviews/migration.sql](<prisma/migrations/20261201000000_campaign_cost_reviews/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Added: [scripts/check-release-readiness.mjs](<scripts/check-release-readiness.mjs>).
+- Added: [tests/campaign-profit.test.mjs](<tests/campaign-profit.test.mjs>).
+- Changed: [tests/database-migrations.test.mjs](<tests/database-migrations.test.mjs>).
+- Changed: [tests/helpers/meta-campaign-fixture.mjs](<tests/helpers/meta-campaign-fixture.mjs>).
+- Added: [tests/meta-campaign-assets.test.mjs](<tests/meta-campaign-assets.test.mjs>).
+- Changed: [tests/meta-campaigns.test.mjs](<tests/meta-campaigns.test.mjs>).
+- Changed: [tests/preview-meta-campaigns.mjs](<tests/preview-meta-campaigns.mjs>).
+- Changed: [tests/preview-roadmap.mjs](<tests/preview-roadmap.mjs>).
+- Added: [tests/release-readiness.test.mjs](<tests/release-readiness.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:7f8926777bee31577b5a7222cd34e69576f800bc -->
 ### Push 7f89267: recorded 2026-11-30T14:19:32.141Z
 
