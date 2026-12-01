@@ -894,6 +894,31 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:7970a0b472a98ca06e958a3249b0d8aad620a4f8 -->
+### Push 7970a0b: recorded 2026-12-01T06:53:02.478Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/7970a0b472a98ca06e958a3249b0d8aad620a4f8).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/911eb2183da1ee2e3ed7678e9c80bf5ebcd9b97b...7970a0b472a98ca06e958a3249b0d8aad620a4f8).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [7970a0b](https://github.com/https-webvory-com/wishlist-growth-1/commit/7970a0b472a98ca06e958a3249b0d8aad620a4f8) Fix forecast queue audit metadata required by production schema
+- [e978dac](https://github.com/https-webvory-com/wishlist-growth-1/commit/e978dac527afc817ffccfcb9706b11ade258da8b) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/utils/forecast-jobs.server.js](<app/utils/forecast-jobs.server.js>).
+- Changed: [tests/forecast-jobs.test.mjs](<tests/forecast-jobs.test.mjs>).
+- Changed: [tests/helpers/forecast-job-fixture.mjs](<tests/helpers/forecast-job-fixture.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:911eb2183da1ee2e3ed7678e9c80bf5ebcd9b97b -->
 ### Push 911eb21: recorded 2026-12-01T06:35:47.641Z
 
