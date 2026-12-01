@@ -40,9 +40,9 @@ are separate. See the dated entries for evidence and known limitations.
 | Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedules; Meta ROAS snapshots; campaign contribution/ROI released with reviewed costs; Reports and profit empty state loaded in installed store | Verify reports against real paid/refund/cost evidence and staff Flow delivery; causal recovery measurement remains missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
 | Retargeting | Segments and audience adapters, four provider sign-ins, renewal/expiry, Meta lifecycle/reporting and image library/upload released | No advertising accounts connected in the selected store; provider setup/verification, optimization and other provider campaign APIs remain |
-| AI and forecasting | Recommendations, save-demand trends, purchase model and order-based sales/subtotal/stock forecasts and resumable background history with retrospective quality checks exist | Installed-store worker/load verification, forward accuracy evaluation and campaign optimization |
+| AI and forecasting | Recommendations, intent model and order-based forecasts exist; Dec 1 installed-store background job completed five orders after audited queue fix | Larger-store load and forward accuracy evaluation; campaign optimization; refresh-context fix awaiting release |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification; user excluded payout/invoice/billing and custom-domain integration from this Dec 1 continuation |
-| Release operations | Backend 46591657084 succeeded for 911eb21; migrations/rotation and worker independently inspected; selected-store activation succeeded; Profile block saved | Release locally reproduced forecast audit fix and recheck actual background job; provider/Flow/POS/device verification remains |
+| Release operations | Backend 46593889286 released the forecast audit fix; 706 CI tests passed; migrations/rotation/worker and selected-store activation verified; Profile block saved and exercised | Release forecast client-refresh fix; provider setup/delivery explicitly left pending by user; Flow/POS/device/load verification remains |
 
 ## What this project is
 
@@ -1955,8 +1955,8 @@ Maintainer follow-up: review the file lookup, architecture/behavior explanations
 | Item | Last verified state |
 | --- | --- |
 | Application backend | https://wishlistgrowth.webvory.com |
-| Production release | `7f8926777bee31577b5a7222cd34e69576f800bc`; Nov 30 release record/extension identifiers following Meta controls commit `1e02839` |
-| Production deployment | [Deploy Wishlist run 46437664767](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46437664767) completed successfully; status and SHA observed through GitHub API on Dec 1; public login HEAD 200 |
+| Production release | `7970a0b472a98ca06e958a3249b0d8aad620a4f8`; Dec 1 forecast queue audit fix, following released Meta images/profit and guarded verification activation |
+| Production deployment | [Deploy Wishlist run 46593889286](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46593889286); 706 CI tests passed; public login HEAD 200 and installed background queue/worker completed afterward |
 | Shopify app/extension version | `meta-controls-1e02839` was released and independently confirmed active on Nov 30; not rechecked on Dec 1 |
 | Deployment checks | GitHub reports successful validation, Docker build/push and EC2 deployment steps; public login HTTP 200, report URLs redirect unauthenticated requests to login, unauthenticated internal jobs HTTP 401 |
 | Primary verification store | `collection-filter-pro.myshopify.com` |
@@ -1964,8 +1964,8 @@ Maintainer follow-up: review the file lookup, architecture/behavior explanations
 | Latest user-journey checks | 2026-11-30: core wishlist, variant, cart/checkout handoff and admin persistence journeys exercised; sharing overlap, Analytics React #418 and unnamed remove buttons observed; see the dated browser-journey entry for gaps and cleanup |
 | Important unresolved issue | `dylandavids.myshopify.com` has no saved Shopify session or plan record; its storefront proxy returns HTTP 401 |
 | Log rotation | Deployed workflow specifies json-file max-size 10m/max-file 3; container runtime configuration not independently inspected |
-| Latest local-only features | Dec 1: Meta image library/upload, reviewed campaign contribution/ROI and read-only release prerequisite inspector; release outcomes recorded after observation |
-| Current launch visibility | Dec 1 installed-store signed customization response confirmed roadmapFeaturesEnabled=false. Chrome store access was restored on retry; original admin and guest wishlist save/reload/share/remove checks passed. Production worker/migration configuration awaits private inspection |
+| Latest local-only features | Dec 1 forecast status refresh/pagination now use client GET forms to preserve embedded authentication; release verification pending |
+| Current launch visibility | Dec 1 selected verification store enabled; signed customization confirmed roadmapFeaturesEnabled=true and released roadmap assets loaded. Migration ledger, worker process and log rotation independently verified; merchant messaging/advertising opt-in remains disabled |
 
 Production state and log sizes are point-in-time observations, not continuous monitoring.
 
@@ -2237,7 +2237,7 @@ the shop context, and the `DataRequest` record rather than assuming the empty st
 ## Open items and next checks
 
 - [ ] Restore/complete Dylan Davids app authentication, then verify its storefront endpoints.
-- [ ] Configure Docker log rotation; it remains unbounded in the audited container.
+- [x] Configure Docker log rotation: Dec 1 independent container inspection confirmed json-file max-size 10m/max-file 3; see run 46592174040.
 - [ ] Review whether successful product-update access logs need sampling or reduced verbosity.
 - [ ] Configure the storefront favicon in the theme/store settings.
 - [ ] Remove or disable the stale developer-preview session if it is no longer needed.
@@ -5659,3 +5659,34 @@ Still required: release/retry the forecast fix and observe worker completion;
 provider sign-in/setup and consented test delivery, Flow/POS/device/load journeys;
 other-provider campaign APIs, optimization, causal lift and forward accuracy work.
 Payout/invoice/billing/custom-domain integration remains excluded by the user.
+
+## 2026-12-01: forecast worker completed live; preserve embedded refresh context
+
+Observed commit 7970a0b472a98ca06e958a3249b0d8aad620a4f8 pushed and backend run
+[46593889286](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46593889286)
+completed successfully. Its CI log reports 706 tests passed, zero failures; lint,
+typecheck and image/deployment health steps passed. Public login HEAD returned
+200 afterward. In the selected installed store, Generate in background now queued
+a job, and the real scheduled worker completed it with five orders processed.
+This verifies the queue/audit fix and a small-store worker journey, not load or
+future forecast accuracy. Test wishlist records were removed; signed Profile
+returned to its empty state. The user explicitly requested leaving provider setup
+pending; no provider credentials, message delivery or advertising spend is required
+for this continuation. Payout/invoice/billing/custom-domain work stays excluded.
+
+New observed issue: clicking the ordinary Refresh status anchor reloaded the
+embedded app without its authenticated client context and showed the login form.
+Reloading the parent Shopify Admin page restored access and showed the completed
+job. The local frontend fix replaces status refresh and forecast first/next-page
+anchors with React Router GET forms, retaining client navigation/authenticated
+fetch handling. The generated job and its data do not change.
+
+Affected files: app/routes/app.forecasts.jsx; WORK_LOG.md. Existing ownership/file
+map remains correct. Admin frontend: refresh/pagination stay within the client.
+Storefront, customer-account extension, backend forecasting rules, database and
+external providers: no behavior change. No migration, credentials or Shopify
+extension release is needed; publish the backend/admin bundle. Checks observed:
+31 forecast/scheduler/route tests passed; lint, typecheck and production build
+passed. The previous 706-test CI result applies to the deployed audit fix; it does
+not yet verify this new frontend change. Live refresh verification remains pending
+until the new bundle is released.
