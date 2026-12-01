@@ -93,7 +93,7 @@ separate delivery paths; see the deployment section before publishing.
 
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
-| Admin navigation/sidebar links | `app/routes/app.jsx` | Its `s-app-nav` section defines the app links; Shopify renders the surrounding sidebar | Backend release; visit every link |
+| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; client links within the active category; Plans & billing under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` | Parent reads stored plan; pricing checks Shopify live; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
 | Pricing page layout, tabs, buttons, banners | `app/routes/app._index.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
@@ -447,6 +447,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/campaigns.server.js`, `campaigns.js`, `app/routes/app.campaigns.jsx`, `api.campaign.jsx` | Source-label configuration, registered campaign links, seven-day consent-gated owner proofs and assisted-purchase reports |
 | `extensions/theme-extension/assets/campaign.js` | Browser Shopify analytics+marketing permission checks, bounded-wait proof retrieval and consent withdrawal revocation; never sets consent |
 | `app/utils/access.server.js`, `roles.js`, `app/routes/app.team.jsx` | Verified-current-staff role enforcement and protected owner/admin management |
+| `app/utils/admin-navigation.js` | Seven-category admin navigation catalogue, existing role/plan/rollout visibility, active category and sidebar destination selection; does not grant server access |
 | `app/utils/launch-mode.js` | Original-app route allowlist and current roadmap visibility setting |
 | `app/utils/retention.server.js`, `app/routes/app.security.jsx`, `app.audit.jsx` | Bounded opt-in data cleanup, policy management and paginated administrative audit history |
 | `app/utils/workspace.server.js`, `app/routes/app.organization.jsx` | Read-only cross-store summaries with short-lived per-store verified proof |
@@ -500,7 +501,7 @@ usually returns data or processes an event instead of drawing a screen.
 | `auth.login/route.jsx` | `/auth/login` | Store login form and authentication start |
 | `auth.login/error.server.jsx` | Used by login route | Converts login errors into display messages |
 | `auth.$.jsx` | `/auth/*` | Shopify authentication callback/subpaths and required response headers |
-| `app.jsx` | `/app` layout | Authenticated shared wrapper, navigation, subscription sync, nested pages |
+| `app.jsx` | `/app` layout | Authenticated wrapper, seven sidebar categories and client page links within the selected category; stored plan lookup and nested pages |
 | `app._index.jsx` | `/app` | Pricing screen, plan selection, subscription approval, Free-plan selection |
 | `app.cancel.jsx` | `/app/cancel` | Explicit POST cancellation; GET does not cancel |
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
@@ -535,6 +536,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | --- | --- |
 | `app/styles/pricing.css` | Pricing admin screen styles |
 | `app/styles/analytics.css` | Analytics and customer admin screen styles |
+| `app/styles/admin-navigation.css` | Responsive category page links, active/focus states and 44px touch targets in the shared admin layout |
 | `app/styles/settings.css` | Integration and email-template admin screen styles |
 | `extensions/theme-extension/shopify.extension.toml` | Registers the theme app extension |
 | `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet; roadmap assets are currently omitted |
@@ -594,6 +596,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `recommendations.test.mjs`, `intent-model.test.mjs`, `segments.test.mjs` | Aggregate suppression, experimental model gates/leakage and explicit audience membership |
 | `report-schedules.test.mjs`, `gifts.test.mjs`, `guest-capture.test.mjs` | Schedule dispatch/auth/lifecycle, registry paid/refund uncertainty, native consent and per-shop opt-in capture |
 | `helpers/render-admin.mjs` | Shared actual-route SSR renderer for regression assertions and local preview |
+| `admin-navigation.test.mjs` | All existing destinations remain reachable, permission-safe category entry points, roadmap/plan filtering, direct-page matching and rendered accessible category navigation |
 | `preview-roadmap.mjs` | Localhost-only synthetic UI/browser fixtures; never connects to real stores or providers |
 | `preview-core.mjs` | Localhost-only actual theme-asset fixture for sharing overlays, clipboard/device denials, exact prices, outages and imports over 100 variants; run `node tests/preview-core.mjs` |
 | `route-boundaries.test.mjs` | Route restrictions, privacy handlers, lock behavior, billing return URL |
@@ -5774,3 +5777,65 @@ not been reconciled against real campaign cost/paid/refund evidence in this stor
 Payout/invoice/billing integration and custom-domain work are excluded as requested.
 This continuation closes the recorded implementation/release/activation/account/
 forecast milestones; it does not mark the entire original roadmap complete.
+
+## 2026-12-01: group admin navigation into seven categories
+
+Request/problem: the sidebar listed almost every individual screen, forcing staff
+to scan a long menu and use Shopify's View more overflow. Before, 29 destinations
+were separate navigation links. After, the shared admin layout defines seven
+category links, with the relevant individual pages shown inside the selected view.
+
+Categories and destinations:
+
+- Overview: Dashboard, Intent insights and Sales forecasts.
+- Reports: Wishlist reports, Collections, Campaign attribution, Profit & ROI,
+  Customer value and Scheduled reports.
+- Customers: Customers, Creator collections and Data requests.
+- Marketing: Recovery, Recovery offers, Segments, Ad audiences, Ad campaigns and
+  Email templates.
+- Storefront: Appearance, Experience and Branding.
+- Workspace: Stores, Agency and Team.
+- Settings: Integrations, POS & Hydrogen, Data retention, Audit history and
+  Plans & billing.
+
+Admin frontend: only permitted categories/pages appear. Categories with no
+available pages are omitted, so restricted staff or stores with rollout disabled
+can see fewer than seven. Existing role/plan/rollout visibility is preserved,
+including always-available pricing and the unconfigured Team setup entry. Sidebar
+entry points select an accessible page, never a forbidden first page. Direct URLs
+remain valid and select their category; the active sidebar destination follows
+the selected page. Client page links preserve embedded navigation and identify
+the current page with aria-current. Page links wrap at narrow widths and have
+44px touch targets and visible keyboard focus. The app-name home destination
+remains /app; Plans & billing is available under Settings.
+
+Shopify does not support nested app-sidebar navigation, so categories use flat
+sidebar links plus in-page links, following the
+[App nav reference](https://shopify.dev/docs/api/app-home/latest/app-bridge-web-components/app-nav).
+Shopify controls any sidebar overflow presentation. This change defines seven
+visible category entries plus its hidden rel=home configuration entry; it does
+not replace Shopify's own surrounding navigation UI.
+
+Backend: existing authentication, authorization and plan-loader behavior remain.
+Database: no migration/data changes. Storefront: no change. Customer-account
+extension: no change. External providers/Flow/worker/merchant opt-in: no change.
+Only the backend/admin bundle requires release; no Shopify extension release or
+environment change is required. No advertising/provider setup is performed.
+
+Exact affected files: app/routes/app.jsx; app/utils/admin-navigation.js;
+app/styles/admin-navigation.css; tests/admin-navigation.test.mjs;
+tests/helpers/render-admin.mjs; WORK_LOG.md. Ownership tables/file map updated.
+The shared test renderer now supplies location/layout hooks and preserves Link
+attributes so actual-layout rendering can check aria-current and categories.
+
+Checks observed: five focused navigation checks passed; full suite 711 passed,
+zero failures. Lint, typecheck and production build passed. Local synthetic browser
+checks rendered all seven categories at 1280px and 390px with no horizontal
+overflow, correct current-page text and page-link touch heights at least 44px.
+Clicking Intent insights navigated to that page and updated its current-page label.
+The temporary local preview uses actual admin-layout markup with synthetic context,
+not Shopify's sidebar renderer or real authentication. Connected Chrome returned a
+remote-debugging connection error, so installed-store rendering was not verified
+in this local milestone. No commit/push/deployment is established by these local
+checks; record release results separately after observation. No secrets, private
+environment values or customer data were added to documentation or fixtures.
