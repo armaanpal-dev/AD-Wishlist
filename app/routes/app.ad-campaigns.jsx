@@ -7,6 +7,7 @@ import { createMetaCampaignDraft, publishMetaCampaignDraft, reconcileMetaCampaig
 import { roadmapForShop } from "../utils/rollout.server";
 import { controlMetaCampaign } from "../utils/meta-campaign-controls.server";
 import { MetaCampaignError } from "../utils/meta-campaign-api.server";
+import { readMetaCampaignForm, listMetaCampaignImages, uploadMetaCampaignImage } from "../utils/meta-campaign-assets.server";
 import { META_CURRENCIES, displayMetaBudget } from "../utils/meta-campaigns";
 import styles from "../styles/settings.css?url";
 import campaignStyles from "../styles/ad-campaigns.css?url";
@@ -19,10 +20,13 @@ export async function loader({ request }) {
   return { drafts, rolloutEnabled: roadmapForShop(session.shop), canManage: canRole(access?.role || "legacy", "marketing.manage"), ready: Boolean(adOAuthReady("meta") && connection?.authMode === "meta_oauth" && connection.apiVersion === adOAuthConfig("meta")?.apiVersion && !connection.eraseRequestedAt), connection };
 }
 export async function action({ request }) {
-  const context = await authenticate.admin(request), form = await request.formData();
+  const context = await authenticate.admin(request);
   try {
+    const form = await readMetaCampaignForm(request);
     const id = String(form.get("id") || ""), intent = form.get("intent");
     if (!roadmapForShop(context.session.shop) && !["pause", "refresh"].includes(intent)) throw new Response("Only status refresh and pause are available while campaign rollout is disabled.", { status: 404 });
+    if (intent === "listImages") return await listMetaCampaignImages(context, form);
+    if (intent === "uploadImage") return await uploadMetaCampaignImage(context, form);
     if (intent === "create") { await createMetaCampaignDraft(context, form); return { success: true }; }
     if (!/^[\w-]{1,128}$/.test(id)) throw new Response("Choose an ad draft.", { status: 400 });
     if (["activate", "pause", "budget", "refresh"].includes(intent)) return await controlMetaCampaign(context, id, intent, form);
@@ -33,14 +37,25 @@ export async function action({ request }) {
 }
 export default function AdCampaigns() {
   const { drafts, canManage, ready, connection, rolloutEnabled = true } = useLoaderData(), result = useActionData();
+  const assets = result?.assets && result.assets.accountId === connection?.accountId ? result.assets : null;
+  const uploadedImage = result?.uploadedImage && result.uploadedImage.accountId === connection?.accountId ? result.uploadedImage : null;
   return <s-page heading="Advertising campaigns"><div className="settings-dashboard-container ad-campaign-manager"><div className="settings-header"><h1 className="settings-title">Advertising campaigns</h1><p className="settings-subtitle">Prepare Meta retargeting campaigns with creative, budgets and a scheduled end.</p></div>
     {result?.success && <s-banner tone="success">Ad draft saved or publication completed. Review its current status below.</s-banner>}{result?.error && <s-banner tone="critical">{result.error}</s-banner>}
+    {uploadedImage && <s-banner tone="success">{result.assetMessage}</s-banner>}
     <s-banner tone="info">Publication creates the campaign, ad set and ad paused. Activating is a separate confirmed action that authorizes Meta spending. Daily budgets are averages governed by Meta, not hard daily invoice caps. The campaign spending limit and end date provide additional controls. Meta enforces account eligibility, minimum budgets, asset rights and review. Publication success does not establish matching, delivery, conversions or ROI.</s-banner>
-    <p>Uses the existing connected customer audience and requests audience expansion off. Only an approved Meta sign-in can publish. Images must already exist in that ad account. The ad links to this store&apos;s wishlist with an app campaign-tracking link, subject to normal analytics/marketing consent and attribution limits.</p>
+    <p>Uses the existing connected customer audience and requests audience expansion off. Only an approved Meta sign-in can publish. Choose an image from the connected account or upload a PNG or JPEG below. The ad links to this store&apos;s wishlist with an app campaign-tracking link, subject to normal analytics/marketing consent and attribution limits.</p>
     {!ready && <s-banner tone="warning">Configure Meta sign-in and connect an authorized account on Advertising audiences before creating or publishing drafts.</s-banner>}
     {connection && <p>Connected account: {connection.accountId}. Existing audience: {connection.audienceId}.</p>}
+    {canManage && ready && rolloutEnabled && <s-section heading="Meta image library">
+      <Form method="post"><input type="hidden" name="intent" value="listImages" /><input type="hidden" name="accountId" value={connection.accountId} /><button type="submit" className="premium-action-btn secondary">Load account images</button>
+        {assets?.after && <button type="submit" className="premium-action-btn secondary" name="after" value={assets.after}>Next image page</button>}
+      </Form>
+      {assets && <><p>{assets.images.length} images on this page. Choose a listed image in the draft&apos;s image field below. Previously loaded pages are replaced.</p>{!assets.images.length && <p>No images found on this page.</p>}<ul>{assets.images.map(image => <li key={image.hash}>{image.name} — {image.hash}</li>)}</ul></>}
+      <Form method="post" encType="multipart/form-data"><input type="hidden" name="intent" value="uploadImage" /><input type="hidden" name="accountId" value={connection.accountId} /><label className="input-label" htmlFor="ad-image-upload">Upload a PNG or JPEG (maximum 4 MiB)</label><input className="premium-settings-input" id="ad-image-upload" name="image" type="file" accept="image/png,image/jpeg" required /><p><label><input type="checkbox" name="confirmImageRights" required /> I have permission to upload this image to the connected Meta account.</label></p><button type="submit" className="premium-action-btn">Upload image to Meta</button><p>Upload creates an account library asset. Creating a draft, publishing and authorizing spending are separate actions. If an upload outcome is uncertain, load the library before retrying.</p></Form>
+    </s-section>}
     {canManage && ready && rolloutEnabled && <s-section heading="Create a Meta draft"><Form method="post"><input type="hidden" name="intent" value="create" />
-      {[["name", "Campaign name", 80], ["pageId", "Facebook Page ID", 32], ["imageHash", "Existing ad-account image hash", 32], ["headline", "Creative headline", 80], ["message", "Creative message", 1000], ["country", "Target country (two-letter code)", 2], ["dailyBudget", "Average daily budget in account currency", 12], ["spendCap", "Campaign spending limit in account currency", 12]].map(([name, label, length]) => <div className="premium-field-wrapper" key={name}><label className="input-label" htmlFor={`ad-${name}`}>{label}</label><input className="premium-settings-input" id={`ad-${name}`} name={name} required maxLength={length} /></div>)}
+      <div className="premium-field-wrapper"><label className="input-label" htmlFor="ad-imageHash">Account image (choose a loaded image or enter its hash)</label><input className="premium-settings-input" id="ad-imageHash" name="imageHash" list="ad-account-images" key={uploadedImage?.hash || "manual"} defaultValue={uploadedImage?.hash || ""} maxLength={32} required /><datalist id="ad-account-images">{assets?.images.map(image => <option key={image.hash} value={image.hash}>{image.name}</option>)}</datalist></div>
+      {[["name", "Campaign name", 80], ["pageId", "Facebook Page ID", 32], ["headline", "Creative headline", 80], ["message", "Creative message", 1000], ["country", "Target country (two-letter code)", 2], ["dailyBudget", "Average daily budget in account currency", 12], ["spendCap", "Campaign spending limit in account currency", 12]].map(([name, label, length]) => <div className="premium-field-wrapper" key={name}><label className="input-label" htmlFor={`ad-${name}`}>{label}</label><input className="premium-settings-input" id={`ad-${name}`} name={name} required maxLength={length} /></div>)}
       <div className="premium-field-wrapper"><label className="input-label" htmlFor="ad-currency">Ad account currency (verified before publication)</label><select className="premium-settings-input" id="ad-currency" name="currency" defaultValue="USD">{META_CURRENCIES.map(currency => <option key={currency}>{currency}</option>)}</select></div>
       {["startAt", "endAt"].map(name => <div className="premium-field-wrapper" key={name}><label className="input-label" htmlFor={`ad-${name}`}>{name === "startAt" ? "Start time in UTC (at least ten minutes ahead)" : "End time in UTC (within 30 days of start)"}</label><input className="premium-settings-input" id={`ad-${name}`} type="datetime-local" name={name} required /></div>)}
       <p><label><input type="checkbox" name="terms" required /> I control the Page and image, have rights and customer-data permissions for this audience, and this ad needs no special advertising category.</label></p><button type="submit" className="premium-action-btn">Save local ad draft</button>

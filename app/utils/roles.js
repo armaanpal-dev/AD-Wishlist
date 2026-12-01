@@ -13,6 +13,7 @@ export function permissionForPath(path, method = "GET") {
   if (path === "/app" || path === "/app/") return method === "GET" ? "pricing.read" : "billing.manage";
   if (/^\/app\/ad-campaigns(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/campaigns(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
+  if (/^\/app\/campaign-profit(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/advertising(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/agency(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/creators(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";

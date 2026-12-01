@@ -94,6 +94,11 @@ test("complete PostgreSQL migration chain preserves exact revenue, uniqueness an
   assert.equal((await db.query('SELECT count(*)::int AS count FROM "AffiliateEarning"')).rows[0].count, 0);
   assert.equal((await db.query('SELECT "creatorId", "amount"::text, "reference" FROM "AffiliatePayout"')).rows[0].creatorId, null);
   assert.equal((await db.query('SELECT "amount"::text FROM "AffiliatePayout"')).rows[0].amount, "0.010001");
+  await db.exec(`INSERT INTO "CampaignCostReview" ("id","campaignId","shop","currency","windowStart","windowEnd","investment","goodsCosts","otherCosts","sourceFingerprint","updatedAt") VALUES ('cost1','c1','fixture.myshopify.com','USD','2026-11-01','2026-12-01',0.300003,1,0,'fixture',NOW());`);
+  assert.equal((await db.query('SELECT "investment"::text FROM "CampaignCostReview"')).rows[0].investment, "0.300003");
+  await assert.rejects(db.exec(`INSERT INTO "CampaignCostReview" ("id","campaignId","shop","currency","windowStart","windowEnd","investment","goodsCosts","otherCosts","sourceFingerprint","updatedAt") VALUES ('cost2','c1','fixture.myshopify.com','USD','2026-11-01','2026-12-01',1,0,0,'fixture',NOW())`), /unique/);
+  await assert.rejects(db.exec(`UPDATE "CampaignCostReview" SET "investment"=-1 WHERE "id"='cost1'`), /check/);
   await db.exec(`DELETE FROM "Campaign" WHERE "id"='c1'`);
+  assert.equal((await db.query('SELECT count(*)::int AS count FROM "CampaignCostReview"')).rows[0].count, 0);
   assert.equal((await db.query('SELECT "campaignId" FROM "Analytics"')).rows[0].campaignId, null);
 });

@@ -55,6 +55,7 @@ export async function metaCampaignFixture() {
   const api = await load("app/utils/ad-campaigns.server.js", { ...mocks }, globals);
   const controls = await load("app/utils/meta-campaign-controls.server.js", { ...mocks }, globals);
   const stops = await load("app/utils/meta-campaign-stops.server.js", { ...mocks }, globals);
+  const assets = await load("app/utils/meta-campaign-assets.server.js", { ...mocks }, globals);
   const transport = async (url, options) => {
     const target = new URL(url), edge = target.pathname.split("/").at(-1), write = options.method === "POST";
     const body = write ? Object.fromEntries(new URLSearchParams(options.body)) : Object.fromEntries(target.searchParams);
@@ -78,6 +79,7 @@ export async function metaCampaignFixture() {
       if (state.failControl === "timeout" && body.status === "ACTIVE") throw new Error("Synthetic status reply lost");
       return Response.json({ success: true });
     }
+    if (edge === "adimages" && body.bytes) return Response.json({ images: { bytes: { hash: "a".repeat(32) } } });
     const step = { campaigns: "campaign", adsets: "adset", adcreatives: "creative", ads: "ad" }[edge];
     if (!step) throw new Error("Fixture does not allow arbitrary provider writes");
     if (state.failStep === step && state.failMode === "reject") return Response.json({ error: { code: 100, message: "private upstream diagnostic" } }, { status: 400 });
@@ -87,5 +89,5 @@ export async function metaCampaignFixture() {
     if (state.failStep === step && state.failMode === "timeout") throw new Error("Synthetic timeout after creation");
     return Response.json({ id });
   };
-  return { api, controls, stops, db, config, context, state, transport, now: () => clock, advance: ms => { clock = new Date(clock.getTime() + ms); }, create: () => api.createMetaCampaignDraft(context, campaignForm(), clock), publish: id => api.publishMetaCampaignDraft(context, id, clock, transport) };
+  return { api, controls, stops, assets, db, config, context, state, transport, now: () => clock, advance: ms => { clock = new Date(clock.getTime() + ms); }, create: () => api.createMetaCampaignDraft(context, campaignForm(), clock), publish: id => api.publishMetaCampaignDraft(context, id, clock, transport) };
 }

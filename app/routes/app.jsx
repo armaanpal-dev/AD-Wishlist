@@ -47,6 +47,7 @@ export default function App() {
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/reports">Reports</s-link>}
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/collection-reports">Collection reports</s-link>}
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/campaigns">Campaign attribution</s-link>}
+        {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/campaign-profit">Campaign profit</s-link>}
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/customer-value">Customer value</s-link>}
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/creators">Creator collections</s-link>}
         {roadmapFeaturesEnabled && hasPlan && allowed("reports.read") && <s-link href="/app/insights">Intent insights</s-link>}

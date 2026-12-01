@@ -272,6 +272,24 @@ PRISMA_CLIENT_ENGINE_TYPE=binary
 
 This forces Prisma to use the binary engine mode, which runs the query engine as a separate process and can work via emulation on Windows ARM64.
 
+## Inspect release prerequisites
+
+Inside the configured application environment, run:
+
+```sh
+node scripts/check-release-readiness.mjs --shop collection-filter-pro.myshopify.com
+```
+
+This read-only command compares local migrations with the database migration ledger,
+checks the exact store's saved installation/scopes and rollout/worker configuration,
+and reports non-secret recovery/advertising status flags. It does not run jobs,
+apply migrations, change settings, contact advertising providers or print credentials.
+Missing/failed prerequisites return a nonzero exit code. A passing configuration
+result still requires installed-store, provider and device verification; the output
+always reports `liveVerified: false`. Run it privately on the configured server;
+do not paste environment files or credentials into reports. See [WORK_LOG.md](WORK_LOG.md)
+for the latest observed releases and remaining work.
+
 ## Resources
 
 React Router:

@@ -12,6 +12,7 @@ const route = await load("app/routes/app.ad-campaigns.jsx", {
   [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => f.context } },
   [path.join(root, "app/utils/rollout.server.js")]: { roadmapForShop: () => f.state.rollout },
   [path.join(root, "app/utils/meta-campaign-controls.server.js")]: { controlMetaCampaign: (context, id, intent, form) => f.controls.controlMetaCampaign(context, id, intent, form, f.now(), f.transport) },
+  [path.join(root, "app/utils/meta-campaign-assets.server.js")]: { ...f.assets, listMetaCampaignImages: (context, form) => f.assets.listMetaCampaignImages(context, form, f.now(), f.transport), uploadMetaCampaignImage: (context, form) => f.assets.uploadMetaCampaignImage(context, form, f.now(), f.transport) },
   [path.join(root, "app/utils/ad-oauth.server.js")]: { adOAuthReady: () => true, adOAuthConfig: () => f.config },
   [path.join(root, "app/utils/ad-campaigns.server.js")]: { ...f.api, publishMetaCampaignDraft: (context, id) => f.api.publishMetaCampaignDraft(context, id, f.now(), f.transport), reconcileMetaCampaignDraft: (context, id, remoteId) => f.api.reconcileMetaCampaignDraft(context, id, remoteId, f.now(), f.transport) },
 }, {}, { transform: source => source.slice(0, source.indexOf("export default function")) });
@@ -20,8 +21,9 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost:4195");
     if (["/settings.css", "/analytics.css", "/ad-campaigns.css"].includes(url.pathname)) { res.setHeader("Content-Type", "text/css"); return res.end(await readFile(path.join(root, "app/styles", url.pathname.slice(1)))); }
     if (url.pathname === "/fixture-state") { res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ statuses: f.state.drafts.map(row => row.status), writes: f.state.calls.filter(row => row.write).length, activeWrites: f.state.calls.filter(row => row.write && row.body.status === "ACTIVE").length })); }
-    let body = ""; if (req.method === "POST") for await (const chunk of req) body += chunk;
-    const request = new Request(url, { method: req.method, ...(req.method === "POST" ? { body: new URLSearchParams(body) } : {}) });
+    const chunks = []; let size = 0;
+    if (req.method === "POST") for await (const chunk of req) { size += chunk.length; if (size > 5 * 1024 * 1024) throw new Response("Synthetic request too large", { status: 413 }); chunks.push(chunk); }
+    const request = new Request(url, { method: req.method, ...(req.method === "POST" ? { body: Buffer.concat(chunks), headers: { "Content-Type": req.headers["content-type"] || "application/x-www-form-urlencoded" } } : {}) });
     const actionData = req.method === "POST" ? await route.action({ request }) : null;
     const data = await route.loader({ request: new Request(url) });
     res.setHeader("Content-Type", "text/html; charset=utf-8");

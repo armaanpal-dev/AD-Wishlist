@@ -7,12 +7,16 @@ import { root } from "./helpers/modules.mjs";
 import { summarizeReports } from "../app/utils/reports.js";
 import { summarizeCohorts } from "../app/utils/cohorts.js";
 import { summarizeCustomerValue } from "../app/utils/customer-value.server.js";
+import { campaignProfit } from "../app/utils/campaign-profit.server.js";
+const profitEvents = [{ id: "synthetic-purchase", orderId: "1", variantId: "22", currency: "USD", quantity: 1, netRevenue: "100.000001", refundedRevenue: "0", financialStatus: "paid" }];
+const profitCosts = { currency: "USD", investment: "20", goodsCosts: "30", otherCosts: "10", revision: 1, reviewedAt: "2026-12-01T00:00:00Z", sourceFingerprint: campaignProfit(profitEvents, "USD").fingerprint };
 const fixtureItems = [1, 2].map(i => ({ id: `item${i}`, wishlistId: "fixture-owner", productId: String(i), variantId: String(i + 10), variantItem: { product_title: i === 1 ? 'Silk Dress <script>alert("x")</script>' : "Evening Dress", product_handle: `dress-${i}`, variant_title: i === 1 ? "Red / Small" : "Blue / Medium", price: i * 2500, available: true } }));
 let lists = [];
 let sequence = 0;
 const adminBase = '<style>body{margin:0;background:#f1f1f1;font-family:Arial,sans-serif;color:#303030}main{max-width:1200px;margin:32px auto;padding:24px}s-page,s-section{display:block} s-section{background:white;border:1px solid #ddd;border-radius:12px;padding:20px;margin:20px 0}s-button{display:inline-block;padding:10px 16px;border:1px solid #aaa;border-radius:8px;background:white}s-banner{display:block;padding:16px;background:#eaf4ff;border-radius:8px;margin:16px 0}nav{padding:20px;background:white;display:flex;gap:20px}</style>';
 const pages = {};
 for (const [route, data] of [
+  ["app.campaign-profit", { campaigns: [{ id: "campaign1", name: "Synthetic campaign" }], campaignId: "campaign1", currency: "USD", days: 30, from: "2026-11-01T00:00:00Z", asOf: "2026-12-01T00:00:00Z", reviews: [], canManage: true, report: { campaign: { id: "campaign1", name: "Synthetic campaign" }, costs: profitCosts, result: campaignProfit(profitEvents, "USD", profitCosts) } }],
   ["app.analytics", { stats: { totalWishlists: 5, guestSessions: 1, conversion: 25 }, topProducts: [], recentActivity: [], limitStatus: { used: 4, type: "lifetime", limit: 500 }, revenue: { totals: [{ currency: "USD", amount: "18.000000" }], unpricedPurchases: 0, reconciled: [{ currency: "USD", amount: "9.000000" }], unreconciledPurchases: 1 } }],
   ["app.reports", { ...summarizeReports([], [{ variantId: "11", productId: "1", title: "Silk Dress", count: 8, inventory: 0 }], 30), days: 30, cohorts: summarizeCohorts([
     { wishlistId: "fixture-one", variantId: "11", eventType: "ADD", createdAt: "2026-11-01T12:00:00Z" },

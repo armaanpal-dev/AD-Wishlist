@@ -1,6 +1,6 @@
 # Wishlist Growth: project guide and work log
 
-Guide and manual history last reviewed: 2026-11-30. Local timezone: Asia/Kolkata
+Guide and manual history last reviewed: 2026-12-01. Local timezone: Asia/Kolkata
 (IST, UTC+05:30). Automatic push records below have their own timestamps; they do not
 automatically mark the guide's explanations or a production release as verified.
 
@@ -30,19 +30,19 @@ customer personal information to this file.
 
 ## Roadmap completion status
 
-Last observed locally: 2026-11-30. Implementation, publishing and live verification
+Last observed locally: 2026-12-01. Implementation, publishing and live verification
 are separate. See the dated entries for evidence and known limitations.
 
 | Area | Code and local checks | Still required |
 | --- | --- | --- |
 | Original wishlist core | Core fixes pushed; guest/account/share/import/mobile fault checks passed; account extension builds | Publish matching backend/theme/account extension; permitted Profile-block installation and independent physical-device verification |
 | Controlled activation | Exact-store allowlist, optional theme loader and scoped/cleanup worker implemented; default remains off | Publish, apply migrations, configure verification store and run installed-store journeys |
-| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedule support added; local Meta spend/conversion/ROAS snapshots added; current overall suite has 682 passing tests | Release migrations; verify reports and staff Flow delivery in installed store; profit ROI and causal recovery measurement remain missing |
+| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedules; released Meta ROAS snapshots; Dec 1 local campaign contribution/ROI with reviewed costs, refund-aware source fingerprints and exports | Release cost-review migration/backend; verify reports and staff Flow delivery in installed store; causal recovery measurement remains missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
-| Retargeting | Segments and audience adapters exist; four provider sign-ins, Google/Pinterest/TikTok renewal, verified Meta expiry and paused campaign publication implemented; Meta controls pushed in 1e02839 and backend deployment succeeded | Asset selection/upload, optimization, other provider campaign APIs, authorized setup, Shopify release and installed-store/provider verification |
+| Retargeting | Segments and audience adapters, four provider sign-ins, renewal/expiry and Meta publication/lifecycle/reporting implemented; Meta controls released; account image selection/upload added locally on Dec 1 | Publish image controls; optimization, other provider campaign APIs, authorized setup and installed-store/provider verification |
 | AI and forecasting | Recommendations, save-demand trends, purchase model and order-based sales/subtotal/stock forecasts and resumable background history with retrospective quality checks exist | Installed-store worker/load verification, forward accuracy evaluation and campaign optimization |
-| Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification, actual payout/invoice/billing integration and custom-domain routing/TLS |
-| Release operations | Backend deployment 46433729431 succeeded for 1e02839; public login HTTP 200; Shopify meta-controls-1e02839 released and independently listed active | Installed-store feature/provider verification remains; previous GitHub billing and Shopify organization-access blockers cleared for these observed releases |
+| Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification; user excluded payout/invoice/billing and custom-domain integration from this Dec 1 continuation |
+| Release operations | Latest observed backend deployment 46437664767 succeeded for 7f89267; Dec 1 public login HEAD 200; Shopify meta-controls-1e02839 previously confirmed active; local read-only prerequisite inspector added | Run inspector inside configured server environment; reconnect Shopify browser and unlock verification storefront; installed-store feature/provider verification remains |
 
 ## What this project is
 
@@ -107,6 +107,7 @@ separate delivery paths; see the deployment section before publishing.
 | Current collection revenue/conversion reports | `app/routes/app.collection-reports.jsx`, `app/utils/collection-reports.server.js` | Authenticated Shopify product collection membership, exact report amounts, bounded pagination and incomplete export blocking | Backend release; Shopify read_products, overlapping/deleted products, current-vs-historical membership, mobile table scrolling |
 | Historical customer value and repeat purchasing | `app/routes/app.customer-value.jsx`, `app/utils/customer-value.server.js` | Live Shopify amountSpent/numberOfOrders, shop-scoped wishlist owners and recorded paid values | Backend release, no migration; read_customers, exact currency arithmetic, unavailable values, protected keyset pagination, page-only exports |
 | Campaign links and assisted-purchase attribution | `app/routes/app.campaigns.jsx`, `api.campaign.jsx`, `app/utils/campaigns.server.js`, `campaigns.js` | Campaign/Touch models, campaign.js theme asset, cart markers, signed order create/reconciliation, consent and privacy | Migrate/release backend/theme; eligible browser consent, exact owner/shop/date checks, refunds, missing/mixed proof, source-label disclosure |
+| Reviewed campaign costs, observed contribution and ROI | `app/routes/app.campaign-profit.jsx`, `app/utils/campaign-profit.server.js` | CampaignCostReview, exact UTC/currency selection, current purchase fingerprint/revision, CSV/XLSX and recent reviewed periods; marketing writes and reporting reads | Apply campaign_cost_reviews migration and release backend; verify stale refunds, privacy changes, cost completeness and separate currency windows; not causal lift |
 | Audience definitions and sample/export limits | `app/routes/app.segments.jsx`, `app/utils/segments.js` | Current item counts, 90-day app events, role/audit wrapper; membership is not consent | Backend release; paid/unknown outcomes, UTC days, shop isolation, truncated-export rejection |
 | Team roles and current staff verification | `app/routes/app.team.jsx`, `app/utils/access.server.js`, `app/utils/roles.js`, `app/shopify.server.js` | TeamMember; operator-verified owner bootstrap; never use offline installer identity | Migrate/release; verify owner staff ID, last-owner protection and role boundaries |
 | Audit history and data retention | `app/routes/app.audit.jsx`, `app/routes/app.security.jsx`, `app/utils/retention.server.js` | AuditEntry/DataPolicy, parent activity timestamps, automatic jobs | Migrate/release; opt-in retention, preserve quota/financial events, test deletion boundaries |
@@ -125,6 +126,8 @@ separate delivery paths; see the deployment section before publishing.
 | Exact Markets presentment prices | `extensions/theme-extension/assets/markets.js`, `wishlist.js`, `experience.js` | Wishlist page loads markets.js before wishlist.js; locale-aware Shopify Ajax data resolves the exact saved variant | Publish theme assets/blocks; verify exact variants across configured countries/currencies and failures |
 | Four-provider audience sign-in and access lifecycle | `app/utils/ad-oauth.server.js`, `app/utils/ad-oauth-providers.server.js`, `app/utils/ad-oauth-business.server.js`, `app/utils/ad-oauth-launch.server.js`, `app/utils/ad-oauth-launch.js`, provider OAuth routes, `app/routes/app.advertising.jsx` | Same-origin authenticated POST, browser-bound state/roles, provider-specific exchange, encrypted renewal and Meta expiry | Apply google_ad_oauth, ad_refresh_expiry and meta_oauth_version migrations; follow `integrations/advertising/README.md`; configure provider clients and upstream log redaction before live verification |
 | Meta creative, publication, lifecycle and reports | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js`, `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js` | Explicit spending/budget confirmation, revision checks, pause-first budget updates, provider report snapshots; `app/styles/ad-campaigns.css` | Apply meta_campaign_drafts and meta_campaign_controls migrations; configure approved Meta/Page assets; release and verify provider; see `integrations/advertising/CAMPAIGNS.md` |
+| Choose or upload Meta campaign images | `app/utils/meta-campaign-assets.server.js`, `app/routes/app.ad-campaigns.jsx` | Exact connected-account library pages, rights-confirmed PNG/JPEG uploads, streamed body limit, identifier-only audit; `tests/meta-campaign-assets.test.mjs` | Backend release only, no migration; verify real Meta permissions/upload and library results before claiming provider compatibility |
+| Inspect release prerequisites without running jobs | `scripts/check-release-readiness.mjs` | Migration ledger, exact-store offline session/scopes, rollout/worker configuration and non-secret integration flags; `tests/release-readiness.test.mjs` | Run with `--shop` inside configured app environment; output never establishes live provider/device behavior |
 | Stop Meta campaigns after rollback or uninstall | `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js`, `app/utils/ad-campaign-guard.server.js` | `app/utils/privacy.server.js`, `app/utils/access.server.js`, `app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs` | Verify stop-only worker, credential expiry/operator review and connection-change restrictions; no live stop was performed |
 | Request log privacy | `scripts/private-request-logs.mjs`, `scripts/start-services.mjs`, package start command | Morgan URL token omits all query strings; routes/status/timing remain logged | Backend release; built smoke verifies actual callback logs omit synthetic code; upstream logging requires operator configuration |
 | Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
@@ -407,6 +410,11 @@ the uninstall handler deletes the store's saved app records.
 | `app/routes/api.pos-wishlist.jsx`, `extensions/pos-wishlist/` | Verified POS token/approved authenticated-user access, bounded customer wishlist read and native cart addition with same-customer check |
 | `extensions/theme-extension/assets/markets.js` | Shared exact localized-variant pricing, presentment currency, bounded fetches and unavailable-state formatting |
 | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js` | Local creative/budget/schedule drafts, paused Meta publication state machine and verified uncertain-object attachment |
+| `app/utils/meta-campaign-assets.server.js`, `tests/meta-campaign-assets.test.mjs` | Account image library/pagination and bounded rights-confirmed image uploads; role/plan/rollout/account, malformed/uncertain response and body-limit regression checks |
+| `app/routes/app.campaign-profit.jsx`, `app/utils/campaign-profit.server.js`, `tests/campaign-profit.test.mjs` | Current-window merchant cost review, exact contribution/ROI, changed-purchase invalidation, exports, role and source/revision guards |
+| `prisma/migrations/20261201000000_campaign_cost_reviews/migration.sql` | Additive campaign-owned cost receipts, decimal amounts, unique period/currency, nonnegative/window checks and cascade cleanup |
+| `scripts/check-release-readiness.mjs`, `tests/release-readiness.test.mjs` | Read-only deployment prerequisite inspection; no credential/customer values, provider calls, migrations or job execution |
+| `.github/workflows/inspect-wishlist-release.yml` | Manually dispatched read-only check in the deployed container for the designated verification store, including log rotation and worker-process observation |
 | `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Currency offsets, input validation, linked paused payloads, fixed-host token/proof transport and account/audience/image verification |
 | `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
 | `app/utils/ad-campaign-guard.server.js`, `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js` | Connection protection, encrypted stop-job capture and bounded stop-only cleanup after uninstall/rollback |
@@ -620,6 +628,7 @@ comes from the private runtime `DATABASE_URL`, not from this guide.
 | `Creator` / `AffiliateEarning` / `AffiliatePayout` | Approved signed-customer public collections, frozen-rate commission records and immutable recorded external payment amounts | Creator/admin APIs, signed order reconciliation, privacy erasure; creator deletion removes earnings and anonymizes retained payment association/reference |
 | `GiftOrder` / `GiftPurchase` | Order timestamp/fingerprint and entry-level retained paid quantities; unknown states remain null | Signed order handlers, aggregate registry API, requested-order privacy export/redaction and shop deletion |
 | `Campaign` / `CampaignTouch` | Merchant source label/public link, active flag, wishlist-owned random seven-day proof and revocation timestamp | Campaign screen, signed proxy, consent-aware cart markers; owner merge and privacy cleanup; Analytics.campaignId preserves refund-aware assisted attribution |
+| `CampaignCostReview` | Merchant-entered investment/goods/other costs for one campaign, currency and exact reporting period, source digest and revision | Campaign profit report; changed/unknown purchase data blocks ROI/export, campaign deletion cascades reviews; no customer or payment data stored |
 | `Settings` | Integration preferences/credentials and email branding/navigation settings | Settings/template screens, event delivery, privacy cleanup |
 | `Plan` | Selected/synchronized plan, subscription ID/status/period end | Pricing/layout/subscription handler, usage checks |
 | `Customization` | Storefront appearance, labels, layout, toast/display settings | Customizer load/save, appearance API, frontend renderers |
@@ -1849,17 +1858,17 @@ Maintainer follow-up: review the file lookup, architecture/behavior explanations
 | Item | Last verified state |
 | --- | --- |
 | Application backend | https://wishlistgrowth.webvory.com |
-| Production release | `0f5fe7d3fe57e93492b668e86297ca6a4442196d` (`Reduce admin loader billing work`), pushed to `main` 2026-10-30; isolated from the local roadmap work |
-| Production deployment | [Deploy Wishlist run 41059112034](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/41059112034) completed successfully 2026-10-30 13:00:15 UTC; installed Pricing and Analytics pages loaded afterward |
-| Shopify app/extension version | No extension release was needed for `0f5fe7d`; the previously observed active app version was `wishlist-original-audit-20261030-1aa3b46`. Current extension status was not rechecked during this backend release |
+| Production release | `7f8926777bee31577b5a7222cd34e69576f800bc`; Nov 30 release record/extension identifiers following Meta controls commit `1e02839` |
+| Production deployment | [Deploy Wishlist run 46437664767](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46437664767) completed successfully; status and SHA observed through GitHub API on Dec 1; public login HEAD 200 |
+| Shopify app/extension version | `meta-controls-1e02839` was released and independently confirmed active on Nov 30; not rechecked on Dec 1 |
 | Deployment checks | GitHub reports successful validation, Docker build/push and EC2 deployment steps; public login HTTP 200, report URLs redirect unauthenticated requests to login, unauthenticated internal jobs HTTP 401 |
 | Primary verification store | `collection-filter-pro.myshopify.com` |
 | Customer data requests page | Loads successfully; displays `No customer data requests.` for the verification store |
 | Latest user-journey checks | 2026-11-30: core wishlist, variant, cart/checkout handoff and admin persistence journeys exercised; sharing overlap, Analytics React #418 and unnamed remove buttons observed; see the dated browser-journey entry for gaps and cleanup |
 | Important unresolved issue | `dylandavids.myshopify.com` has no saved Shopify session or plan record; its storefront proxy returns HTTP 401 |
 | Log rotation | Deployed workflow specifies json-file max-size 10m/max-file 3; container runtime configuration not independently inspected |
-| Latest local-only features | Customer Value, optional Mailchimp/Omnisend/SMS/browser push recovery with shared attempt caps, cross-store campaign links, stock-review suggestions, automatic recovery offers, creator earnings/manual payment records and private settings responses; added after deployed commit 749516e; 448 tests passed locally with lint/typecheck/build; not published |
-| Current local launch visibility | Original admin and core wishlist presentation only; newer roadmap navigation, admin routes, storefront assets and scheduler are hidden locally as of 2026-10-30. No release or installed-store verification for this change |
+| Latest local-only features | Dec 1: Meta image library/upload, reviewed campaign contribution/ROI and read-only release prerequisite inspector; release outcomes recorded after observation |
+| Current launch visibility | Dec 1 installed-store signed customization response confirmed roadmapFeaturesEnabled=false. Chrome store access was restored on retry; original admin and guest wishlist save/reload/share/remove checks passed. Production worker/migration configuration awaits private inspection |
 
 Production state and log sizes are point-in-time observations, not continuous monitoring.
 
@@ -5321,3 +5330,115 @@ bundle was published. POS/Flow: corresponding extensions were included. Publishi
 does not prove a merchant installed/enabled each block, action or Flow. External
 services: Shopify release confirmed; no ad activation, charge or real message was
 triggered by this verification. Installed-store journeys remain unverified here.
+
+## 2026-12-01: roadmap continuation, image assets and reviewed campaign profit
+
+Request: complete remaining roadmap work. The user selected
+collection-filter-pro.myshopify.com for verification and excluded payout/invoice/
+billing integrations and custom-domain integration from this continuation. This
+resumes implementation after the previous pause; it does not mark the whole
+roadmap complete.
+
+Problem/before: Meta creative required a manually located existing image hash;
+there was no account library/upload control. Reporting offered attributed values
+and platform ROAS, without a reviewed campaign-cost/contribution calculation.
+Database migrations/worker configuration also lacked a private read-only check.
+
+Admin frontend: marketing managers can explicitly load 50 account images per
+page, select a library hash or upload a rights-confirmed PNG/JPEG up to 4 MiB.
+The image action is tied to the displayed connected account and never creates or
+activates a campaign. A missing/uncertain upload receipt directs library inspection
+before retry. No provider calls occur automatically when opening the page.
+
+Campaign profit is a separate reporting screen linked from navigation/attribution.
+It freezes an exact UTC reporting period and separates currencies. Managers review
+campaign investment, product/fulfillment costs and other allocated expenses; zero
+requires an explicit completeness confirmation. Analysts can read/export but not
+change costs. Contribution equals observed paid item value after refunds minus
+the three cost categories; ROI divides contribution by reviewed investment, with
+zero investment producing unavailable ROI. BigInt arithmetic preserves six-place
+money and signed losses; percentage display rounds to two decimal places.
+This is observed link-assisted contribution with merchant-entered costs, not
+incremental recovery, causal lift, audited profit or automatic provider cost import.
+The formula follows the investment/cost separation in
+[Shopify's ROI calculator](https://www.shopify.com/tools/roi-calculator).
+
+Backend: existing role/plan/exact-store rollout/native OAuth gates protect image
+actions. The campaign form stream is bounded before multipart parsing, including
+absent/false length headers. Image bytes/types/signatures are checked; Meta remains
+responsible for decoding/eligibility. Provider paging URLs are never followed and
+response URLs are not rendered. Only asset account/hash identifiers are audited.
+Cost review rechecks shop ownership, exact period, current purchase digest and cost
+revision under the shop lock. Unknown financial/currency values or over 10,000
+purchase records block review. Refunds, delayed orders, privacy erasure and other
+changed purchase fields invalidate existing reviews until rechecked. CSV/XLSX
+exports reject stale/incomplete reviews. Recent reviewed periods remain linked.
+
+Database: additive 20261201000000_campaign_cost_reviews stores campaign-owned
+currency/window cost receipts, source digest and revision; decimal costs cannot
+be negative, periods must be ordered, duplicate period/currency rows are rejected,
+and campaign deletion cascades receipts. No customer identity or payment details
+are added. Apply migration and regenerate Prisma before releasing this screen.
+Local Prisma generation and PostgreSQL migration-chain checks passed; no production
+migration application is established by those local checks.
+
+Storefront and customer-account extension: no new behavior or bundle changes.
+External services: upload uses the existing encrypted Meta token and fixed Graph
+host/account endpoint; no new permissions or credentials are configured. Real Meta
+asset acceptance/delivery is unverified. No charge, marketing message, consent or
+provider configuration was changed by the synthetic checks.
+
+Operations: scripts/check-release-readiness.mjs reads the migration ledger,
+exact-store offline session/scopes and non-secret integration/rollout/worker flags.
+It never executes migrations/jobs/provider calls or outputs credentials. Configuration
+success is explicitly separate from live verification. The manual
+inspect-wishlist-release workflow runs it in the existing deployed container and
+checks container log rotation and presence of the scheduled-worker process. It
+does not edit production settings. Local execution failed safely because DATABASE_URL
+is not configured; no production database inspection is claimed yet.
+
+Exact affected files: app/routes/app.ad-campaigns.jsx;
+app/utils/meta-campaign-assets.server.js; app/routes/app.campaign-profit.jsx;
+app/utils/campaign-profit.server.js; app/routes/app.campaigns.jsx;
+app/routes/app.jsx; app/utils/roles.js; prisma/schema.prisma;
+prisma/migrations/20261201000000_campaign_cost_reviews/migration.sql;
+scripts/check-release-readiness.mjs;
+.github/workflows/inspect-wishlist-release.yml;
+tests/meta-campaign-assets.test.mjs; tests/meta-campaigns.test.mjs;
+tests/helpers/meta-campaign-fixture.mjs; tests/preview-meta-campaigns.mjs;
+tests/campaign-profit.test.mjs; tests/database-migrations.test.mjs;
+tests/release-readiness.test.mjs; tests/preview-roadmap.mjs;
+integrations/advertising/CAMPAIGNS.md; README.md; WORK_LOG.md.
+Ownership tables/file map updated; generated push history preserved.
+
+Checks observed: full suite 701 passed, zero failures. Lint, typecheck, production
+build and Prisma generation passed. Built-server smoke observed login GET/HEAD 200,
+four invalid OAuth callbacks 400 and redacted callback queries. Its intentionally
+synthetic database credentials produce the expected SDK session warning; this is
+not a production database check. Synthetic browser loaded account images, uploaded
+one PNG, selected the returned hash, and recorded one image write with zero campaign/
+activation writes. Asset and profit screens stayed 390px wide in a 390px browser.
+Profit fixture displayed exact contribution 40.000001 from value 100.000001 and
+reviewed costs 60.000000. These tests do not establish every bug is fixed.
+
+Live observations before any new release: latest existing backend run
+[46437664767](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46437664767)
+succeeded for 7f8926777bee31577b5a7222cd34e69576f800bc; public login HEAD returned
+200 on Dec 1. The first Chrome connection timed out, and the fallback browser had
+no store login/password access. After the user requested a retry, connected Chrome
+worked. Installed Pricing and Analytics loaded; no billing change was submitted.
+Guest collection heart save changed the header count to one; wishlist reload
+displayed the exact saved variant and price; the labelled share dialog opened and
+closed. Named removal restored the empty wishlist/count zero, cleaning up the test
+item. No checkout/order was submitted. Initial wishlist navigation recorded transient
+500 responses for customization and plan-status; subsequent explicit requests and
+collection/save/remove navigation returned 200 with no wishlist request failures.
+The initial 500 cause remains unverified and is not marked fixed. Signed
+customization response confirmed roadmapFeaturesEnabled=false for this store.
+
+Remaining: publish this local work/migration and run the private inspector; controlled
+store activation and installed roadmap/provider/Flow/account/POS/device journeys;
+other-provider campaign APIs, campaign optimization, causal measurement and forward
+forecast accuracy evaluation. Excluded payout/invoice/domain work stays excluded.
+No new commit, push, deployment, production migration or rollout-setting change is
+established by this implementation entry; record subsequent outcomes separately.

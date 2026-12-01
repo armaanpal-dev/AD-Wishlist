@@ -97,6 +97,7 @@ test("route requires paused confirmation and catches asynchronous reconciliation
     [path.join(root, "app/utils/ad-oauth.server.js")]: { adOAuthReady: () => true, adOAuthConfig: () => f.config },
     [path.join(root, "app/utils/rollout.server.js")]: { roadmapForShop: () => true },
     [path.join(root, "app/utils/meta-campaign-controls.server.js")]: { controlMetaCampaign() {} },
+    [path.join(root, "app/utils/meta-campaign-assets.server.js")]: { ...f.assets },
     [path.join(root, "app/utils/ad-campaigns.server.js")]: { createMetaCampaignDraft() {}, publishMetaCampaignDraft: async () => { calls++; return { success: true }; }, reconcileMetaCampaignDraft: async () => { throw new Response("No matching object", { status: 409 }); } },
   }, {}, { transform: source => source.slice(0, source.indexOf("export default function")) });
   const send = values => route.action({ request: new Request("https://app.test/app/ad-campaigns", { method: "POST", body: new URLSearchParams({ id: row.id, ...values }) }) });

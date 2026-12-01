@@ -138,8 +138,27 @@ model Campaign {
   touches CampaignTouch[]
   analytics Analytics[]
   creator Creator?
+  costReviews CampaignCostReview[]
   @@index([shop, createdAt])
   @@unique([shop, operationId])
+}
+
+model CampaignCostReview {
+  id String @id @default(cuid())
+  campaignId String
+  shop String
+  currency String
+  windowStart DateTime
+  windowEnd DateTime
+  investment Decimal @db.Decimal(20,6)
+  goodsCosts Decimal @db.Decimal(20,6)
+  otherCosts Decimal @db.Decimal(20,6)
+  sourceFingerprint String
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  @@unique([campaignId, currency, windowStart, windowEnd])
+  @@index([shop, windowEnd])
 }
 
 model CampaignTouch {

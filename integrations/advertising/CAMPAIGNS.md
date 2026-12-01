@@ -3,9 +3,10 @@
 The first provider path is Meta paused publication at `/app/ad-campaigns`. This is
 separate from the audience membership screen and existing link-attribution reports.
 Separate controls now support explicit activation, pause, budget updates that leave
-the campaign paused, and cached Meta spend/conversion/ROAS reports. Image upload/
-library selection, optimization and campaign APIs for the other three providers
-remain roadmap work. Campaign management and live provider verification remain incomplete.
+the campaign paused, and cached Meta spend/conversion/ROAS reports. Account image
+selection and PNG/JPEG upload are implemented locally on Dec 1; they require a
+backend release and real provider verification. Optimization and campaign APIs for
+the other three providers remain roadmap work. Live campaign verification remains incomplete.
 
 Apply `20261130060000_meta_campaign_drafts`, regenerate Prisma Client and release
 the backend. New AdCampaignDraft rows hold public creative configuration, the
@@ -25,7 +26,7 @@ automatically assign business assets or add a new permission grant. Reconciliati
 of an uncertain object is a read/attach recovery action and still requires the
 marketing role. No operator credentials or new permissions were configured here.
 
-The merchant supplies copy, an existing Page ID and account image hash, a target
+The merchant supplies copy, an existing Page ID and selected account image hash, a target
 country, average daily budget, campaign spending limit and explicit UTC schedule.
 Start must be at least ten minutes ahead, with an end within 30 days. Rights,
 customer-data terms and absence of a special advertising category must be confirmed.
@@ -64,7 +65,11 @@ personal data into ad copy. Credentials and provider error bodies never enter th
 UI or audit log. HTTP infrastructure must omit Authorization headers, request
 bodies and outbound proof queries from logs.
 
-## Local lifecycle and reporting change (not released)
+## Lifecycle and reporting controls
+
+Backend and Shopify release observations for these controls are recorded in the
+Nov 30 entries of WORK_LOG.md. The following describes implementation behavior;
+installed-store and real-provider verification remain outstanding.
 
 Apply `20261130070000_meta_campaign_controls` and regenerate Prisma Client before
 releasing these controls. It adds draft control revisions, pending operations,
@@ -104,6 +109,29 @@ used a fake provider only. No real activation, charge, release or migration was
 performed during those checks. The user subsequently requested push and Shopify
 release; observed release results are recorded separately in WORK_LOG.md.
 
+## Account image selection and upload (local, Dec 1)
+
+Marketing managers with an eligible plan, enabled store rollout and native Meta
+connection can load account library images, page through at most 50 per request,
+and choose an image hash in the draft form. Only opaque cursors are reused; provider
+paging URLs are never followed. Asset reads are explicit form actions, not automatic
+provider requests on page load. Image names are escaped text and provider image URLs
+are not rendered or stored.
+
+Uploads require asset-rights confirmation, PNG/JPEG type/signature and at most
+4 MiB of content. The whole streamed campaign form is capped at 4 MiB plus 64 KiB
+before multipart parsing, even with no Content-Length header. Meta receives base64
+bytes at the connected account's adimages endpoint. No campaign is created by an
+upload. Only account/hash identifiers enter the audit record; filename, bytes and
+provider response URLs are not saved locally. A lost/malformed provider reply or
+failed local receipt instructs the merchant to inspect the library before retrying.
+Provider decoding/review remains authoritative; signature checking does not prove
+an image is valid or eligible. Uploaded assets remain merchant-owned in Meta.
+
+No migration, Shopify extension release or new environment setting is required.
+Release the backend and verify real account permissions, library paging and upload
+acceptance before calling this live-compatible. Local tests use synthetic transport.
+
 Run `node --experimental-vm-modules tests/preview-meta-campaigns.mjs` and open
 `http://localhost:4195/app/ad-campaigns` for the synthetic merchant journey. It
 executes real route/service logic against fake Shopify authentication, in-memory
@@ -113,6 +141,8 @@ rejection/resumption, lost replies/saves, reconciliation, interrupted leases,
 changed account/audience/image/status, asynchronous route errors and labelled UI.
 
 Primary references:
+
+- [Meta account image library and upload parameters in the official SDK](https://github.com/facebook/facebook-php-business-sdk/blob/main/src/FacebookAds/Object/AdAccount.php)
 
 - [Meta campaign creation](https://developers.facebook.com/docs/marketing-api/reference/adcampaigngroup/)
 - [Meta ad-set fields and budget rules](https://developers.facebook.com/docs/graph-api/reference/ad-campaign/)
