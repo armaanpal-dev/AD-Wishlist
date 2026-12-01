@@ -894,6 +894,29 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:e9d8b42ad8cced50b04ca55bf45e1ed81e861c00 -->
+### Push e9d8b42: recorded 2026-12-01T07:08:04.769Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/e9d8b42ad8cced50b04ca55bf45e1ed81e861c00).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/7970a0b472a98ca06e958a3249b0d8aad620a4f8...e9d8b42ad8cced50b04ca55bf45e1ed81e861c00).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [e9d8b42](https://github.com/https-webvory-com/wishlist-growth-1/commit/e9d8b42ad8cced50b04ca55bf45e1ed81e861c00) Keep forecast refresh and paging in authenticated app navigation
+- [59730df](https://github.com/https-webvory-com/wishlist-growth-1/commit/59730df65e3423ddf0c1ffa89ddddecba3cc3d01) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.forecasts.jsx](<app/routes/app.forecasts.jsx>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:7970a0b472a98ca06e958a3249b0d8aad620a4f8 -->
 ### Push 7970a0b: recorded 2026-12-01T06:53:02.478Z
 
