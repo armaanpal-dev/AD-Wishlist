@@ -128,6 +128,7 @@ separate delivery paths; see the deployment section before publishing.
 | Meta creative, publication, lifecycle and reports | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js`, `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js` | Explicit spending/budget confirmation, revision checks, pause-first budget updates, provider report snapshots; `app/styles/ad-campaigns.css` | Apply meta_campaign_drafts and meta_campaign_controls migrations; configure approved Meta/Page assets; release and verify provider; see `integrations/advertising/CAMPAIGNS.md` |
 | Choose or upload Meta campaign images | `app/utils/meta-campaign-assets.server.js`, `app/routes/app.ad-campaigns.jsx` | Exact connected-account library pages, rights-confirmed PNG/JPEG uploads, streamed body limit, identifier-only audit; `tests/meta-campaign-assets.test.mjs` | Backend release only, no migration; verify real Meta permissions/upload and library results before claiming provider compatibility |
 | Inspect release prerequisites without running jobs | `scripts/check-release-readiness.mjs` | Migration ledger, exact-store offline session/scopes, rollout/worker configuration and non-secret integration flags; `tests/release-readiness.test.mjs` | Run with `--shop` inside configured app environment; output never establishes live provider/device behavior |
+| Activate the designated verification store | `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py` | Fixed store only; migration/installation and inactive-automation preflight; preserve other stores/settings; private atomic env update and container rollback; serialized with backend deploy | Deploy helpers first, then dispatch activation; recovery/guest messaging, reports, retention, audience sync and unresolved campaigns must be off before activation; inspect live result afterward |
 | Stop Meta campaigns after rollback or uninstall | `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js`, `app/utils/ad-campaign-guard.server.js` | `app/utils/privacy.server.js`, `app/utils/access.server.js`, `app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs` | Verify stop-only worker, credential expiry/operator review and connection-change restrictions; no live stop was performed |
 | Request log privacy | `scripts/private-request-logs.mjs`, `scripts/start-services.mjs`, package start command | Morgan URL token omits all query strings; routes/status/timing remain logged | Backend release; built smoke verifies actual callback logs omit synthetic code; upstream logging requires operator configuration |
 | Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
@@ -415,6 +416,7 @@ the uninstall handler deletes the store's saved app records.
 | `prisma/migrations/20261201000000_campaign_cost_reviews/migration.sql` | Additive campaign-owned cost receipts, decimal amounts, unique period/currency, nonnegative/window checks and cascade cleanup |
 | `scripts/check-release-readiness.mjs`, `tests/release-readiness.test.mjs` | Read-only deployment prerequisite inspection; no credential/customer values, provider calls, migrations or job execution |
 | `.github/workflows/inspect-wishlist-release.yml` | Manually dispatched read-only check in the deployed container for the designated verification store, including log rotation and worker-process observation |
+| `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py`, `tests/verification-activation.test.mjs` | Fixed-store activation, blocked-automation/migration checks, private env preservation and rollback; Python helper runs on server, tests cover allowlist preservation and other-store worker protections |
 | `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Currency offsets, input validation, linked paused payloads, fixed-host token/proof transport and account/audience/image verification |
 | `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
 | `app/utils/ad-campaign-guard.server.js`, `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js` | Connection protection, encrypted stop-job capture and bounded stop-only cleanup after uninstall/rollback |
@@ -5485,3 +5487,62 @@ other-provider campaign APIs, campaign optimization, causal measurement and forw
 forecast accuracy evaluation. Excluded payout/invoice/domain work stays excluded.
 No new commit, push, deployment, production migration or rollout-setting change is
 established by this implementation entry; record subsequent outcomes separately.
+
+## 2026-12-01: image/profit release observed; verification activation prepared
+
+Commit 58934acaa8686de158615f8bb61a9a081503bcbb was pushed after integrating a
+generated documentation commit without conflicts/force-push. Backend run
+[46590376967](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46590376967)
+completed successfully, including validation, image publication and EC2 health
+check. Public login HEAD returned 200 afterward. No Shopify bundle changed, so no
+new Shopify extension release was required for these backend/admin features.
+
+Independent read-only server inspection
+[46590780046](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46590780046)
+confirmed no pending/failed migrations, a saved offline installation, stored order
+scope and configured Docker json-file rotation (10m, three files). Recovery and
+guest recovery were disabled, Flow was not configured, and none of the four ad
+providers had a stored connection. Exact-store rollout was disabled and no
+scheduled worker process was observed. The diagnostic workflow intentionally
+returned nonzero because these prerequisites were disabled; it is separate from
+the successful backend deployment. Provider token validity/delivery and forecast
+execution remain unverified.
+
+The user restored customer sign-in. Account Profile loaded but no wishlist block
+was visible before installation. Direct admin settings navigation opened a fresh
+login; using the already-authorized admin tab's Settings links successfully opened
+Customer accounts and the checkout/account editor. No credentials were recorded.
+Profile-block installation will be recorded only after saving and verification.
+
+Next implementation prepares fixed-store activation without enrolling customer
+communications. A read-only preflight requires applied migrations, an installation
+and stored order scope; it rejects enabled recovery/guest recovery, retention,
+report schedules/audience sync, pending stop cleanup or unresolved/active Meta
+publication. The server Python helper preserves unrelated env content and exact
+existing stores, rejects duplicate/invalid rollout settings and refuses to enable
+a previously disabled worker for other stores. Atomic replacement preserves file
+ownership/mode; temporary env backups use ignored .env.* names and private modes.
+No private file content is printed. A serialized manual workflow runs preflight,
+retains the previous container for rollback, updates only rollout/worker settings,
+starts the same deployed image, checks HTTP/readiness and restores previous env/
+container on failure. Deployment and activation share a concurrency group.
+
+Effects: admin/storefront roadmap features become available only after an observed
+successful activation of the selected store; customer-account extension has no
+code change. Backend worker can start for the approved scope; merchant recovery,
+report-delivery, retention and ad opt-ins are not enabled. Database: no migration
+or merchant data mutation by these new helpers. External services: no message,
+advertising activation or charge is performed by the preflight/env helper.
+Health checks cannot establish installed feature/provider correctness.
+
+Exact affected files for activation preparation:
+.github/workflows/activate-wishlist-verification.yml;
+.github/workflows/docker-image.yml; scripts/check-verification-activation.mjs;
+scripts/verification-rollout-env.py; tests/verification-activation.test.mjs;
+WORK_LOG.md. Checks observed: two targeted activation tests passed, including
+enabled-automation rejection, exact store scoping, preserved settings, idempotence,
+duplicate/malformed flags and protection against enabling other stores' workers.
+Workflow YAML/dispatch/concurrency validation and lint passed. No new application
+behavior changed since the earlier passing 701-test/typecheck/build milestone.
+The activation helpers themselves have not yet been deployed or run against
+production in this preparation entry; subsequent results remain to be recorded.

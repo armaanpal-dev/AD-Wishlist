@@ -1,5 +1,9 @@
 name: Deploy Wishlist
 
+concurrency:
+  group: wishlist-production
+  cancel-in-progress: false
+
 on:
   push:
     branches:
