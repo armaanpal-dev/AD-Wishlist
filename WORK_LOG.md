@@ -897,6 +897,33 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:4039793f073afd9317e74900b18f79bc9d8657ea -->
+### Push 4039793: recorded 2026-12-01T07:31:37.065Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/4039793f073afd9317e74900b18f79bc9d8657ea).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/6ab1d4d47b733211dccfa1492d9ec3a2e48770e2...4039793f073afd9317e74900b18f79bc9d8657ea).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [4039793](https://github.com/https-webvory-com/wishlist-growth-1/commit/4039793f073afd9317e74900b18f79bc9d8657ea) Group admin navigation into seven permission-aware categories
+- [7262bbf](https://github.com/https-webvory-com/wishlist-growth-1/commit/7262bbf0487be13648c7ee3424d4a4e38964db71) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Added: [app/styles/admin-navigation.css](<app/styles/admin-navigation.css>).
+- Added: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Added: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:6ab1d4d47b733211dccfa1492d9ec3a2e48770e2 -->
 ### Push 6ab1d4d: recorded 2026-12-01T07:15:27.100Z
 
