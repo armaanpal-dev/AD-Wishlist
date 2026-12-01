@@ -2030,8 +2030,8 @@ Maintainer follow-up: review the file lookup, architecture/behavior explanations
 | Item | Last verified state |
 | --- | --- |
 | Application backend | https://wishlistgrowth.webvory.com |
-| Production release | `e9d8b42ad8cced50b04ca55bf45e1ed81e861c00`; Dec 1 authenticated forecast refresh/paging, following released audit fix, Meta images/profit and verification activation |
-| Production deployment | [Deploy Wishlist run 46595879062](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46595879062) succeeded; 706 CI tests passed; live Refresh status preserved the completed five-order job without login/error |
+| Production release | `4039793f073afd9317e74900b18f79bc9d8657ea`; Dec 1 seven-category admin navigation, following released forecast, Meta images/profit and verification activation |
+| Production deployment | [Deploy Wishlist run 46599057562](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46599057562) succeeded; 711 CI tests passed; seven sidebar categories and report-page navigation verified in the installed store |
 | Shopify app/extension version | `meta-controls-1e02839` was released and independently confirmed active on Nov 30; not rechecked on Dec 1 |
 | Deployment checks | GitHub reports successful validation, Docker build/push and EC2 deployment steps; public login HTTP 200, report URLs redirect unauthenticated requests to login, unauthenticated internal jobs HTTP 401 |
 | Primary verification store | `collection-filter-pro.myshopify.com` |
@@ -5866,3 +5866,30 @@ remote-debugging connection error, so installed-store rendering was not verified
 in this local milestone. No commit/push/deployment is established by these local
 checks; record release results separately after observation. No secrets, private
 environment values or customer data were added to documentation or fixtures.
+
+## 2026-12-01: seven-category navigation release verified in Shopify
+
+Commit 4039793f073afd9317e74900b18f79bc9d8657ea was pushed after integrating
+generated push-history documentation without conflicts or force-push. Backend run
+[46599057562](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46599057562)
+completed successfully; its CI log reports 711 tests, 711 passing and zero failed.
+Validation, container publication and deployment succeeded. Public login HEAD
+returned HTTP 200 afterward. No database migration or Shopify extension/config
+release was needed for this admin navigation change.
+
+Connected Chrome subsequently reconnected. Reloaded the installed app's forecast
+page in the designated verification store and observed exactly seven category
+links: Overview, Reports, Customers, Marketing, Storefront, Workspace and Settings.
+No View more overflow was present. Overview showed Dashboard, Intent insights and
+Sales forecasts inside the view. Clicked Reports and observed all six report-page
+links, then clicked Profit & ROI: the profit screen loaded, Reports stayed the
+selected category and its sidebar destination tracked the current profit URL.
+No login form or Application Error appeared during those checks. These installed
+checks supersede the local milestone's unavailable-Chrome limitation; restricted
+role variants and mobile widths retain the targeted/local browser evidence above.
+
+This is a documentation-only result record; exact affected file: WORK_LOG.md.
+No additional runtime behavior, credentials, billing, worker or rollout changes.
+Formatting/content checks apply without repeating application tests. The temporary
+local navigation preview was stopped. Existing provider setup remains deferred,
+and excluded billing/payout/domain integrations are unaffected by this change.
