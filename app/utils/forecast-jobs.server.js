@@ -32,7 +32,7 @@ export async function queueForecast(shop, actor, now = new Date()) {
     const { start, end } = forecastWindow(now);
     const values = { runKey: randomUUID(), status: "queued", windowStart: start, windowEnd: end, requestedAt: now, nextAttemptAt: now, completedAt: null, lockedUntil: null, lockToken: null, failures: 0, orders: 0, excludedOrders: 0, unassignedUnits: 0, message: null, state: initialState() };
     const job = await tx.forecastJob.upsert({ where: { shop }, create: { shop, ...values }, update: values });
-    await tx.auditEntry.create({ data: { shop, actor: actor || "shop-admin", action: "forecast_requested", target: "forecasts" } });
+    await tx.auditEntry.create({ data: { shop, actor: actor || "shop-admin", action: "forecast_requested", target: "forecasts", details: {} } });
     return job;
   });
 }

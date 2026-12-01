@@ -2,6 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { forecastFixture } from "./helpers/forecast-job-fixture.mjs";
 
+test("forecast queue creates an audit receipt satisfying the real Prisma required fields", async () => {
+  const f = await forecastFixture();
+  const job = await f.api.queueForecast(f.shop, "42", f.now());
+  assert.equal(job.status, "queued"); assert.equal(f.state.audits.length, 1);
+  assert.equal(f.state.audits[0].action, "forecast_requested"); assert.deepEqual(Object.keys(f.state.audits[0].details), []);
+});
+
+test("forecast audit write failure rolls back the queued job", async () => {
+  const f = await forecastFixture(); f.state.failAudit = true;
+  await assert.rejects(f.api.queueForecast(f.shop, "42", f.now()), /Synthetic audit write failure/);
+  assert.equal(f.state.jobs.length, 0); assert.equal(f.state.audits.length, 0);
+});
+
 test("background forecasts resume beyond interactive order/variant limits and paginate completed results", async () => {
   const f = await forecastFixture(560);
   for (let i = 0; i < 220; i++) f.rows[i].lines = [{ id: `gid://shopify/LineItem/${i + 1}`, currentQuantity: 2, variant: { id: `gid://shopify/ProductVariant/${100 + i}` } }];

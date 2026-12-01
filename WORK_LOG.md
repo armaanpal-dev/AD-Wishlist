@@ -35,14 +35,14 @@ are separate. See the dated entries for evidence and known limitations.
 
 | Area | Code and local checks | Still required |
 | --- | --- | --- |
-| Original wishlist core | Core fixes pushed; guest/account/share/import/mobile fault checks passed; account extension builds | Publish matching backend/theme/account extension; permitted Profile-block installation and independent physical-device verification |
-| Controlled activation | Exact-store allowlist, optional theme loader and scoped/cleanup worker implemented; default remains off | Publish, apply migrations, configure verification store and run installed-store journeys |
-| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedules; released Meta ROAS snapshots; Dec 1 local campaign contribution/ROI with reviewed costs, refund-aware source fingerprints and exports | Release cost-review migration/backend; verify reports and staff Flow delivery in installed store; causal recovery measurement remains missing |
+| Original wishlist core | Core fixes released; Dec 1 guest save/reload/share/remove and signed account Profile variant/price checks passed; Profile block installed and saved | Independent physical-device checks and remaining quota/error/cart/billing journeys |
+| Controlled activation | Selected verification store activated in run 46592080978; migrations and worker process independently verified in run 46592174040 | Complete installed roadmap/provider journeys; other stores remain operator-controlled |
+| Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedules; Meta ROAS snapshots; campaign contribution/ROI released with reviewed costs; Reports and profit empty state loaded in installed store | Verify reports against real paid/refund/cost evidence and staff Flow delivery; causal recovery measurement remains missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
-| Retargeting | Segments and audience adapters, four provider sign-ins, renewal/expiry and Meta publication/lifecycle/reporting implemented; Meta controls released; account image selection/upload added locally on Dec 1 | Publish image controls; optimization, other provider campaign APIs, authorized setup and installed-store/provider verification |
+| Retargeting | Segments and audience adapters, four provider sign-ins, renewal/expiry, Meta lifecycle/reporting and image library/upload released | No advertising accounts connected in the selected store; provider setup/verification, optimization and other provider campaign APIs remain |
 | AI and forecasting | Recommendations, save-demand trends, purchase model and order-based sales/subtotal/stock forecasts and resumable background history with retrospective quality checks exist | Installed-store worker/load verification, forward accuracy evaluation and campaign optimization |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification; user excluded payout/invoice/billing and custom-domain integration from this Dec 1 continuation |
-| Release operations | Latest observed backend deployment 46437664767 succeeded for 7f89267; Dec 1 public login HEAD 200; Shopify meta-controls-1e02839 previously confirmed active; local read-only prerequisite inspector added | Run inspector inside configured server environment; reconnect Shopify browser and unlock verification storefront; installed-store feature/provider verification remains |
+| Release operations | Backend 46591657084 succeeded for 911eb21; migrations/rotation and worker independently inspected; selected-store activation succeeded; Profile block saved | Release locally reproduced forecast audit fix and recheck actual background job; provider/Flow/POS/device verification remains |
 
 ## What this project is
 
@@ -5573,3 +5573,64 @@ Workflow YAML/dispatch/concurrency validation and lint passed. No new applicatio
 behavior changed since the earlier passing 701-test/typecheck/build milestone.
 The activation helpers themselves have not yet been deployed or run against
 production in this preparation entry; subsequent results remain to be recorded.
+
+## 2026-12-01: controlled store activation, Profile installation and forecast queue fix
+
+Activation helpers were pushed in 911eb2183da1ee2e3ed7678e9c80bf5ebcd9b97b.
+[Backend release 46591657084](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46591657084)
+completed successfully. The read-only pre-activation run
+[46590780046](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46590780046)
+reported expected failure because rollout/worker configuration was off; it still
+independently confirmed all migrations applied with no failed migration, the saved
+installation/order scope, recovery/guest recovery off, no ad connections, and
+Docker json-file rotation at 10m/3. It was not a backend deployment failure.
+
+[Activation run 46592080978](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46592080978)
+passed its database/automation preflight, updated the private runtime allowlist for
+the designated store and restarted the same deployed image successfully.
+[Independent inspection 46592174040](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46592174040)
+passed afterward: migration prerequisites and store/worker configuration passed;
+the scheduled worker process was observed and log rotation remained 10m/3. No
+recovery, guest email, report delivery, retention or advertising opt-in was enabled.
+A stopped previous container remains available for operator rollback. No private
+environment contents were recorded in this document.
+
+Installed-store observations: Pricing, Reports (including unique-owner cohorts)
+and the new Campaign profit empty state loaded. Shopify's View more navigation
+exposes the remaining roadmap links. Signed storefront configuration returned
+roadmapFeaturesEnabled=true and the matching released experience/campaign assets
+loaded successfully. These observations do not verify every screen/action.
+
+Customer-account extension: staff editor access worked through the existing
+Shopify Admin session. Added Wishlist Growth to the active Profile configuration
+and saved; Save became disabled. Editor simulation displayed a loading error, but
+the real signed-in customer's Profile API returned 200 and rendered correctly.
+Saved the same variant on the storefront and reloaded Profile: product, variant
+and saved price matched. Removed the test item afterward; no order was submitted.
+No customer details, session tokens or private account data are retained here.
+Physical-device/quota/failure/cart checks remain separate.
+
+Forecast investigation: the first real Generate in background POST returned HTTP
+500 and left no job. Local reproduction with schema-aware audit validation found
+queueForecast omitted the required AuditEntry.details JSON field. The old fixture
+accepted every audit payload and hid this error. Backend fix adds an empty details
+object; the fixture now derives required fields from generated Prisma metadata and
+rolls audit records back together with job state. New regression checks first
+failed with Missing required AuditEntry.details, then passed after the fix. An
+injected audit failure also rolls back the queued job. The 14 forecast/scheduler
+checks passed; lint, typecheck and production build passed.
+This is a local reproduction/fix until a new deployment and actual job
+retry establish the live result.
+
+Exact affected source/check files: app/utils/forecast-jobs.server.js;
+tests/helpers/forecast-job-fixture.mjs; tests/forecast-jobs.test.mjs; WORK_LOG.md.
+Admin frontend: successful generation can now queue instead of a database-validation
+500. Backend: required audit metadata is persisted atomically. Database: no schema
+change or migration. Storefront/customer-account bundle/external providers: no
+change from this code fix. Existing ownership/file map remains correct. The Profile
+installation above is a merchant configuration change, not an extension release.
+
+Still required: release/retry the forecast fix and observe worker completion;
+provider sign-in/setup and consented test delivery, Flow/POS/device/load journeys;
+other-provider campaign APIs, optimization, causal lift and forward accuracy work.
+Payout/invoice/billing/custom-domain integration remains excluded by the user.

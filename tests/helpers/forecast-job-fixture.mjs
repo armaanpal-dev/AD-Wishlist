@@ -1,6 +1,7 @@
 import path from "node:path";
 import { load, root } from "./modules.mjs";
 import { forecastWindow } from "../../app/utils/sales-forecast.js";
+import { Prisma } from "@prisma/client";
 
 export async function forecastFixture(count = 56) {
   let clock = new Date("2026-11-30T12:00:00Z");
@@ -10,7 +11,7 @@ export async function forecastFixture(count = 56) {
   }
   const shop = "fixture.myshopify.com", window = forecastWindow(clock);
   const rows = Array.from({ length: count }, (_, index) => ({ id: `gid://shopify/Order/${index + 1}`, createdAt: new Date(window.start.getTime() + Math.floor(index * 56 / count) * 86400000).toISOString(), updatedAt: clock.toISOString(), test: false, cancelledAt: null, displayFinancialStatus: "PAID", currentSubtotalPriceSet: { shopMoney: { amount: "20", currencyCode: "USD" } } }));
-  const state = { jobs: [], series: [], seen: [], calls: [], failWrite: false };
+  const state = { jobs: [], series: [], seen: [], audits: [], calls: [], failWrite: false, failAudit: false };
   const match = (row, where) => Object.entries(where).every(([key, value]) => {
     if (key === "OR") return value.some(clause => match(row, clause));
     if (value && typeof value === "object" && !(value instanceof Date)) return Object.entries(value).every(([op, limit]) => op === "in" ? limit.includes(row[key]) : op === "lte" ? row[key] <= limit : op === "gt" ? row[key] > limit : false);
@@ -35,12 +36,17 @@ export async function forecastFixture(count = 56) {
       create: async ({ data }) => { if (state.seen.some(row => row.jobId === data.jobId && row.orderId === data.orderId)) throw new Error("Unique order"); state.seen.push({ ...data }); },
       deleteMany: async ({ where }) => { state.seen = state.seen.filter(row => !match(row, where)); },
     },
-    auditEntry: { create: async () => {} },
+    auditEntry: { create: async ({ data }) => {
+      const required = Prisma.dmmf.datamodel.models.find(model => model.name === "AuditEntry").fields.filter(field => field.kind !== "object" && field.isRequired && !field.hasDefaultValue && !field.isUpdatedAt);
+      for (const field of required) if (data[field.name] == null) throw new Error(`Missing required AuditEntry.${field.name}`);
+      if (state.failAudit) throw new Error("Synthetic audit write failure");
+      state.audits.push(structuredClone(data));
+    } },
   };
   let queue = Promise.resolve();
   const lock = (_shop, operation) => {
     const task = queue.then(async () => {
-      const saved = structuredClone({ jobs: state.jobs, series: state.series, seen: state.seen });
+      const saved = structuredClone({ jobs: state.jobs, series: state.series, seen: state.seen, audits: state.audits });
       try { return await operation(db); } catch (error) { Object.assign(state, saved); throw error; }
     }); queue = task.catch(() => {}); return task;
   };
