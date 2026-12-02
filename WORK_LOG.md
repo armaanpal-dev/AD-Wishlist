@@ -2197,16 +2197,16 @@ Maintainer follow-up: review the file lookup, architecture/behavior explanations
 | Item | Last verified state |
 | --- | --- |
 | Application backend | https://wishlistgrowth.webvory.com |
-| Production release | `f5cde01a9602596b67b31fb5beee93029d6193c4`; Dec 2 export resource routes, following campaign review, authenticated downloads and internal navigation fixes in e5daa3f |
-| Production deployment | [Deploy Wishlist run 46818221867](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46818221867) succeeded; 725 CI tests passed; cohort CSV/XLSX resource responses and workspace reset verified in the installed store |
-| Shopify app/extension version | `meta-controls-1e02839` was released and independently confirmed active on Nov 30; not rechecked on Dec 1 |
+| Production release | `b715aa0b96a14632cd00e6b09827116fc7ab4ee9`; Dec 2 deep audit fixes for navigation, export guards, scheduled report links, usage wording and storefront removal recovery |
+| Production deployment | [Deploy Wishlist run 46826810344](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46826810344) succeeded, including validation, Docker build/push and EC2 deployment; 736 local tests passed; post-release cohort CSV/XLSX and scheduled report copy checked in the installed store |
+| Shopify app/extension version | `deep-audit-b715aa0` released Dec 2 and independently confirmed active by versions-list; new removal failure alert and successful retry verified on the installed storefront |
 | Deployment checks | GitHub reports successful validation, Docker build/push and EC2 deployment steps; public login HTTP 200, report URLs redirect unauthenticated requests to login, unauthenticated internal jobs HTTP 401 |
 | Primary verification store | `collection-filter-pro.myshopify.com` |
 | Customer data requests page | Loads successfully; displays `No customer data requests.` for the verification store |
 | Latest user-journey checks | Dec 2: wishlist variant/price/cart, named-list public/private link revocation and cleanup; live workspace reset plus cohort CSV/XLSX after release. Earlier Dec 1 real Profile/forecast checks remain recorded; provider/device/financial gaps remain |
 | Important unresolved issue | `dylandavids.myshopify.com` has no saved Shopify session or plan record; its storefront proxy returns HTTP 401 |
 | Log rotation | Dec 1 independent container inspection confirmed json-file max-size 10m/max-file 3; see run 46592174040 |
-| Latest local-only features | None from this continuation; code released in runs 46815100540 and 46818221867. Campaign review retains synthetic evidence because no Meta account/draft is connected in the verification store |
+| Latest local-only features | None from the deep audit; backend run 46826810344 and Shopify version deep-audit-b715aa0 released. Campaign review retains synthetic evidence because no Meta account/draft is connected in the verification store |
 | Current launch visibility | Dec 1 selected verification store enabled; signed customization confirmed roadmapFeaturesEnabled=true and released roadmap assets loaded. Migration ledger, worker process and log rotation independently verified; merchant messaging/advertising opt-in remains disabled |
 
 Production state and log sizes are point-in-time observations, not continuous monitoring.
@@ -6366,3 +6366,47 @@ Only local changes/checks are established in this preparation entry; commit/push
 backend release, Shopify active version and new live behavior will be recorded
 after observation. Temporary test wishlist variants, cart/locale and any remaining
 verification state must be checked/restored before closing this audit.
+
+### Observed release and installed-store follow-up
+
+Runtime commit b715aa0b96a14632cd00e6b09827116fc7ab4ee9 was pushed. Backend
+[Deploy Wishlist run 46826810344](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46826810344)
+completed successfully; validation, image build/push and EC2 deployment steps each
+reported success. The separate push-documentation run 46826810307 also succeeded.
+Shopify CLI released [deep-audit-b715aa0](https://dev.shopify.com/dashboard/128967090/apps/365766279169/versions/1275485159425),
+and a subsequent versions-list independently marked it active. No new account login,
+database migration or environment change was needed.
+
+After these releases, the installed verification storefront loaded the updated
+remove function. A test-tab-only injected remove 503 produced exactly one request,
+the localized "Couldn't remove this item. Please try again." message with role=alert,
+two preserved cards/cache entries and an enabled retry control. Original fetch was
+restored before real retries; both temporary variants then removed successfully,
+leaving zero cards/cache entries and no error alert. This is observed live behavior,
+distinct from the synthetic VM/mobile tests above.
+
+The cart began empty. Adding the saved size-2 variant added exactly that variant at
+quantity one; removing only that test cart line restored the empty cart while both
+wishlist entries remained intact. The two wishlist entries were subsequently removed
+as described above. Restored the shopper's original India market; a fresh reload
+confirmed country IN, currency INR, cart count zero and wishlist cache count zero.
+The temporary CSS custom property was absent. Original experience settings had
+already been restored and independently checked before release. Removed only the two
+task-generated account/POS manifest files and stopped the local preview server.
+
+Post-backend-release installed-admin checks: cohort CSV and Excel download requests
+both returned HTTP 200; Scheduled Reports rendered the corrected protected-report
+instructions; Analytics rendered without an application error. Earlier collection
+and campaign CSV/Excel checks and all 29 screen renders occurred before this runtime
+release and are not represented as repeated afterward. Conditional quota/restart
+controls retain actual-router regression evidence because the live store did not
+meet their display conditions.
+
+Remaining limits: this round had no signed-in test-customer Profile access, physical
+POS/device, trusted Hydrogen host or published Flow delivery. External-provider
+delivery remains deferred; real paid/refund and advertising effects were not exercised.
+The existing missing-session store and unfinished roadmap/provider work remain open.
+This audit fixes the reproduced issues; it does not establish that every possible
+feature condition is bug-free. This follow-up changes documentation only; checks are
+content/link review and git diff --check, with the 736-test runtime result retained
+above rather than represented as rerun for prose.
