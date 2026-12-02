@@ -5,8 +5,9 @@ separate from the audience membership screen and existing link-attribution repor
 Separate controls now support explicit activation, pause, budget updates that leave
 the campaign paused, and cached Meta spend/conversion/ROAS reports. Account image
 selection and PNG/JPEG upload are implemented locally on Dec 1; they require a
-backend release and real provider verification. Optimization and campaign APIs for
-the other three providers remain roadmap work. Live campaign verification remains incomplete.
+backend release and real provider verification. A merchant-target traffic-cost review
+is implemented locally on Dec 2. Automatic optimization and campaign APIs for the other
+three providers remain roadmap work. Live campaign verification remains incomplete.
 
 Apply `20261130060000_meta_campaign_drafts`, regenerate Prisma Client and release
 the backend. New AdCampaignDraft rows hold public creative configuration, the
@@ -131,6 +132,27 @@ an image is valid or eligible. Uploaded assets remain merchant-owned in Meta.
 No migration, Shopify extension release or new environment setting is required.
 Release the backend and verify real account permissions, library paging and upload
 acceptance before calling this live-compatible. Local tests use synthetic transport.
+
+## Merchant-target traffic review (local, Dec 2)
+
+The campaign screen can compare a cached Meta report with a merchant-entered maximum
+cost per reported click in that campaign's currency. It displays CPC, CTR and CPM and
+compares exact unrounded values. Reported clicks can include clicks other than
+destination link clicks; this is traffic-cost guidance and does not infer profitability,
+incremental recovery or the effect of changing a budget. Overlapping purchase/ROAS rows
+are never combined into a recommendation.
+
+The review requires report/status reads from the last 24 hours after the latest control
+change, matching currency/report settings/budgets, current report dates and schedule,
+complete publication and no unresolved controls. At least 100 clicks, 1,000 impressions
+and positive spend are application review thresholds, not statistical significance.
+Missing/stale/low-sample data withholds advice. The GET form reads only this store's
+loaded draft snapshots and performs no provider call or write. Budget changes still
+use the existing confirmed controls, leave the campaign paused and require separate
+authorization to resume spending. No migration or provider configuration is added.
+
+Run the preview with `--review` to seed a populated, fresh synthetic report. It exercises
+the real review loader and form against fake transport and performs no real Meta calls.
 
 Run `node --experimental-vm-modules tests/preview-meta-campaigns.mjs` and open
 `http://localhost:4195/app/ad-campaigns` for the synthetic merchant journey. It

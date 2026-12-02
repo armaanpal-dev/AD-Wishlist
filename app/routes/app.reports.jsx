@@ -1,3 +1,4 @@
+import { AdminDownload } from "../components/AdminDownload";
 import { Form, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -42,14 +43,14 @@ export default function Reports() {
           <p>{report.cohorts.unlinkedEvents} unlinked events excluded. {report.cohorts.unknownFinancialEvents} matched purchase events have unknown financial outcomes and are excluded from paid-purchase counts.</p>
           <h3>Wishlist activity retention</h3><p>A return means recorded wishlist activity on the stated UTC day after the first save. Only owners whose complete target day has elapsed are eligible. This does not measure all visits to the store.</p>
           <div className="table-responsive"><table className="luxury-table"><thead><tr><th>Day after first save</th><th>Eligible owners</th><th>Active owners</th><th>Activity retention</th></tr></thead><tbody>{report.cohorts.retention.map(row => <tr key={row.day}><td>{row.day}</td><td>{row.eligible}</td><td>{row.active}</td><td>{row.rate == null ? "Not yet available" : `${row.rate}%`}</td></tr>)}</tbody></table></div>
-          <p><a href={downloadUrl("cohorts")}>Export cohort CSV</a> · <a href={downloadUrl("cohorts", "xlsx")}>Export cohort Excel</a></p>
+          <p><AdminDownload href={downloadUrl("cohorts")}>Export cohort CSV</AdminDownload> · <AdminDownload href={downloadUrl("cohorts", "xlsx")}>Export cohort Excel</AdminDownload></p>
         </>}
       </s-section>}
       <s-section heading="Size, color, and variant options"><p>Uses option names and values supplied by Shopify. Demand counts current saved variants, not purchased units or forecasts. {report.unclassifiedDemand || 0} saved variants have no classified option data; older records are not inferred from product titles.</p></s-section>
       <s-section heading="Restock review suggestions"><p>Saved-demand coverage gap compares current saved variants with the last recorded stock snapshot. It is a review signal, not a purchase order or predicted sales quantity. Negative stock is treated as zero available stock; unknown stock never produces a quantity recommendation. Check live inventory, conversion, outstanding orders and supplier lead times before replenishing.</p></s-section>
       {["products", "customers", "inventory", "options"].map(type => {
         const [head, ...rows] = reportRows(report, type);
-        return <div className="table-card" key={type}><div className="card-title-bar"><h2 className="panel-title">{type === "products" ? "Product performance" : type === "customers" ? "Customer intent segments" : type === "options" ? "Variant option demand" : "Inventory demand"}</h2><a className="quick-link-btn" href={downloadUrl(type)} download>Export CSV</a><a className="quick-link-btn" href={downloadUrl(type, "xlsx")} download>Export Excel</a></div><div className="table-responsive"><table className="luxury-table"><thead><tr>{head.map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>{rows.slice(0, 100).map((row, i) => <tr key={i}>{row.map((value, j) => <td key={j}>{String(value ?? "Unknown")}</td>)}</tr>)}</tbody></table></div>{!rows.length && <div className="empty-state">No activity in this period.</div>}{rows.length > 100 && <p>Showing the first 100 rows. Export a report for all rows.</p>}</div>;
+        return <div className="table-card" key={type}><div className="card-title-bar"><h2 className="panel-title">{type === "products" ? "Product performance" : type === "customers" ? "Customer intent segments" : type === "options" ? "Variant option demand" : "Inventory demand"}</h2><AdminDownload className="quick-link-btn" href={downloadUrl(type)}>Export CSV</AdminDownload><AdminDownload className="quick-link-btn" href={downloadUrl(type, "xlsx")}>Export Excel</AdminDownload></div><div className="table-responsive"><table className="luxury-table"><thead><tr>{head.map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>{rows.slice(0, 100).map((row, i) => <tr key={i}>{row.map((value, j) => <td key={j}>{String(value ?? "Unknown")}</td>)}</tr>)}</tbody></table></div>{!rows.length && <div className="empty-state">No activity in this period.</div>}{rows.length > 100 && <p>Showing the first 100 rows. Export a report for all rows.</p>}</div>;
       })}
     </div>
   </s-page>;

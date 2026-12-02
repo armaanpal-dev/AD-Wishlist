@@ -1,4 +1,4 @@
-import { Form, useLoaderData } from "react-router";
+import { Form, Link, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import styles from "../styles/analytics.css?url";
@@ -15,6 +15,6 @@ export default function Audit() {
   return <s-page heading="Audit History"><div className="analytics-dashboard"><div className="dashboard-header"><h1 className="dashboard-title">Activity Audit</h1><p className="dashboard-subtitle">Review administrative access and changes.</p></div><s-banner tone="info">Request attempts and denials are recorded without request bodies, keys, or customer exports. An attempt does not prove an operation succeeded. Policy and role changes have separate completed records.</s-banner>
     <Form method="get"><label htmlFor="audit-action">Action filter</label> <input id="audit-action" name="action" defaultValue={action} placeholder="Leave blank for all actions" /><s-button type="submit">Filter</s-button></Form>
     <div className="table-card"><div className="table-responsive"><table className="luxury-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Resource</th><th>Details</th></tr></thead><tbody>{entries.map(row => <tr key={row.id}><td>{new Date(row.createdAt).toISOString()}</td><td>{row.actor}</td><td>{row.action}</td><td>{row.target}</td><td>{JSON.stringify(row.details)}</td></tr>)}</tbody></table></div>{!entries.length && <div className="empty-state">No audit records match these filters.</div>}</div>
-    <p>{page > 1 && <a href={`?page=${page - 1}&action=${encodeURIComponent(action)}`}>Previous</a>} {hasNext && <a href={`?page=${page + 1}&action=${encodeURIComponent(action)}`}>Next</a>}</p>
+    <p>{page > 1 && <Link to={`?page=${page - 1}&action=${encodeURIComponent(action)}`}>Previous</Link>} {hasNext && <Link to={`?page=${page + 1}&action=${encodeURIComponent(action)}`}>Next</Link>}</p>
   </div></s-page>;
 }

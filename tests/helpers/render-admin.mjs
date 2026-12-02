@@ -4,12 +4,13 @@ import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import PropTypes from "prop-types";
+import { Link as RouterLink, StaticRouter } from "react-router";
 import { load, root } from "./modules.mjs";
 
-export async function renderAdmin(route, data, actionData = null) {
+export async function renderAdmin(route, data, actionData = null, { clientLinks = false } = {}) {
   const api = await load(`app/routes/${route}.jsx`, {
     react: React, "react/jsx-runtime": jsx, "prop-types": { default: PropTypes },
-    "react-router": { redirect() {}, useRouteError: () => null, useLoaderData: () => data, useActionData: () => actionData, useLocation: () => ({ pathname: data.pathname || "/app" }), Outlet: () => null, useNavigation: () => ({ state: "idle" }), Form: props => React.createElement("form", props), useSubmit: () => () => {}, Link: ({ to, children, ...props }) => React.createElement("a", { ...props, href: to }, children), useRevalidator: () => ({ revalidate() {} }) },
+    "react-router": { redirect() {}, useRouteError: () => null, useLoaderData: () => data, useActionData: () => actionData, useLocation: () => ({ pathname: data.pathname || "/app" }), Outlet: () => null, useNavigation: () => ({ state: "idle" }), Form: props => React.createElement("form", props), useSubmit: () => () => {}, Link: clientLinks ? RouterLink : ({ to, children, ...props }) => React.createElement("a", { ...props, href: to }, children), useRevalidator: () => ({ revalidate() {} }) },
     "@shopify/shopify-app-react-router/react": { AppProvider: ({ children }) => React.createElement(React.Fragment, null, children) },
     "@shopify/app-bridge-react": { useAppBridge: () => ({ toast: { show() {} } }) },
     [path.join(root, "app/shopify.server.js")]: { authenticate: {}, unauthenticated: {} },
@@ -19,5 +20,6 @@ export async function renderAdmin(route, data, actionData = null) {
     "../styles/admin-navigation.css?url": { default: "admin-navigation.css" },
     "@shopify/shopify-app-react-router/server": { boundary: { headers: () => ({}) } },
   }, {}, { transform: (source, filename) => filename.endsWith(".jsx") ? ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText : source });
-  return renderToStaticMarkup(React.createElement(api.default));
+  const element = React.createElement(api.default);
+  return renderToStaticMarkup(clientLinks ? React.createElement(StaticRouter, { location: `/app/${route.slice(4)}` }, element) : element);
 }

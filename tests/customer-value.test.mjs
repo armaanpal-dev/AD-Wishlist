@@ -58,7 +58,7 @@ test("customer value exports require authentication and reject incomplete Shopif
   let incomplete = false, authenticated = 0;
   const report = summarizeCustomerValue([owner("w1", "42")], [node("42", "12.300001", "2")], []);
   const api = await load("app/routes/app.customer-value.jsx", {
-    "react-router": { useLoaderData() {} }, "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment: Symbol.for("react.fragment") },
+    "react-router": { Link() {}, useLoaderData() {} }, "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment: Symbol.for("react.fragment") },
     "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => { authenticated++; return { session: { shop: "a.myshopify.com" }, admin: {} }; } } },
     [path.join(root, "app/db.server.js")]: { default: {} },

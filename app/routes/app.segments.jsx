@@ -1,3 +1,4 @@
+import { AdminDownload } from "../components/AdminDownload";
 import { Form, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -27,7 +28,7 @@ export default function Segments() {
     <s-banner tone="info">Segments use current saved products and the last 90 days of app activity. High intent means three saved products or a saved product with a cart event. VIP means at least three observed retained paid events; repeat means activity on two UTC days. These are app signals, not customer lifetime value or marketing consent. No advertising account is synchronized by this page.</s-banner>
     {truncated && <s-banner tone="warning">This bounded sample is incomplete. Counts may be partial and exports are disabled.</s-banner>}
     <Form method="get"><label htmlFor="audience-segment">Audience</label> <select id="audience-segment" name="segment" defaultValue={segment}>{SEGMENTS.map(key => <option key={key} value={key}>{key} ({counts[key]})</option>)}</select> <s-button type="submit">Apply</s-button></Form>
-    <p>{total} matching wishlists. Showing up to 100. {!truncated && <a href={`?segment=${segment}&download=csv`}>Export CSV</a>}</p>
+    <p>{total} matching wishlists. Showing up to 100. {!truncated && <AdminDownload href={`?segment=${segment}&download=csv`}>Export CSV</AdminDownload>}</p>
     <div className="table-card"><div className="table-responsive"><table className="luxury-table"><thead><tr><th>Wishlist</th><th>Shopify customer ID</th><th>Saved</th><th>Cart events</th><th>Retained paid events</th><th>Active days</th></tr></thead><tbody>{rows.map(row => <tr key={row.wishlistId}><td>{row.wishlistId}</td><td>{row.customerId || "Guest"}</td><td>{row.saved}</td><td>{row.carts}</td><td>{row.paidEvents}</td><td>{row.activeDays}</td></tr>)}</tbody></table></div>{!rows.length && <div className="empty-state">No wishlists match this audience.</div>}</div>
   </div></s-page>;
 }

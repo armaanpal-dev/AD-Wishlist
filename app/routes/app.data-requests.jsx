@@ -1,4 +1,5 @@
-import { useLoaderData, Link } from "react-router";
+import { AdminDownload } from "../components/AdminDownload";
+import { useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 
@@ -24,7 +25,7 @@ export default function DataRequests() {
     <s-section>
       <p>Download each requested export and deliver it to the customer through your verified support process.</p>
       {requests.length === 0 ? <p>No customer data requests.</p> : <ul>{requests.map(record => <li key={record.id}>
-        Customer {record.customerId}: <Link reloadDocument to={`?id=${record.id}`}>Download request {record.requestId}</Link>
+        Customer {record.customerId}: <AdminDownload href={`?id=${record.id}`}>Download request {record.requestId}</AdminDownload>
       </li>)}</ul>}
     </s-section>
   </s-page>;

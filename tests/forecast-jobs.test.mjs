@@ -40,6 +40,29 @@ test("large line-item orders commit pages once and subtotal once across worker r
   assert.equal(f.state.series.find(row => row.kind === "currency").days.reduce((a, b) => a + b), 20);
 });
 
+test("larger synthetic catalog resumes 1,120 orders and traverses every page of 2,240 variants without gaps", async () => {
+  const f = await forecastFixture(1120);
+  for (let i = 0; i < f.rows.length; i++) f.rows[i].lines = [1, 2].map((quantity, part) => ({
+    id: `gid://shopify/LineItem/${i * 2 + part + 1}`, currentQuantity: quantity,
+    variant: { id: `gid://shopify/ProductVariant/${i * 2 + part + 1}` },
+  }));
+  await f.api.queueForecast(f.shop, "42", f.now());
+  await f.run({ maxSteps: 11 });
+  assert.equal(f.state.jobs[0].status, "running"); assert.ok(f.state.jobs[0].orders < 1120);
+  await f.finish(); assert.equal(f.state.jobs[0].orders, 1120); assert.equal(f.state.seen.length, 0);
+  assert.equal(f.state.series.filter(row => row.kind === "variant").reduce((sum, row) => sum + row.days.reduce((total, count) => total + count, 0), 0), 3360);
+  const variants = new Set(); let after = "", pages = 0;
+  do {
+    const report = await f.api.loadBackgroundForecast(f.shop, f.admin, new URLSearchParams(after ? { after } : {}), f.now());
+    assert.equal(report.available, true); assert.equal(report.revenue[0].next7, 2800);
+    for (const row of report.variants) { assert.ok(!variants.has(row.id), "A variant must appear on exactly one page"); variants.add(row.id); }
+    after = report.hasNext ? report.next : ""; pages++;
+    assert.ok(pages <= 45, "Pagination must finish at the expected catalog size");
+  } while (after);
+  assert.equal(pages, 45); assert.equal(variants.size, 2240);
+  for (let i = 1; i <= 2240; i++) assert.ok(variants.has(`gid://shopify/ProductVariant/${i}`));
+});
+
 test("failed atomic page write retries from its old cursor without duplicated aggregates", async () => {
   const f = await forecastFixture(1); await f.api.queueForecast(f.shop, "42", f.now());
   await f.run({ maxSteps: 1 }); f.state.failWrite = true;

@@ -6,6 +6,17 @@ import { metaCampaignFixture } from "./helpers/meta-campaign-fixture.mjs";
 import { renderAdmin } from "./helpers/render-admin.mjs";
 import { load, root } from "./helpers/modules.mjs";
 const f = await metaCampaignFixture();
+// Optional populated review journey, still entirely synthetic and read-only to Meta.
+if (process.argv.includes("--review")) {
+  const row = await f.create(); await f.publish(row.id);
+  const clock = new Date(); f.advance(clock.getTime() - f.now().getTime());
+  f.state.drafts[0].config.startAt = new Date(clock.getTime() - 86400000).toISOString();
+  f.state.drafts[0].config.endAt = new Date(clock.getTime() + 7 * 86400000).toISOString();
+  const reportTransport = (url, options) => new URL(url).pathname.endsWith("/insights")
+    ? Promise.resolve(Response.json({ data: [{ account_currency: "USD", spend: "75.000001", impressions: "3000", clicks: "150", date_start: new Date(clock.getTime() - 29 * 86400000).toISOString().slice(0, 10), date_stop: new Date(clock.getTime() - 86400000).toISOString().slice(0, 10) }] }))
+    : f.transport(url, options);
+  await f.controls.controlMetaCampaign(f.context, row.id, "refresh", new URLSearchParams(), f.now(), reportTransport);
+}
 const route = await load("app/routes/app.ad-campaigns.jsx", {
   "react-router": { Form() {}, useActionData() {}, useLoaderData() {} }, "../styles/settings.css?url": { default: "settings.css" }, "../styles/ad-campaigns.css?url": { default: "ad-campaigns.css" }, "../styles/analytics.css?url": { default: "analytics.css" },
   [path.join(root, "app/db.server.js")]: { default: f.db },

@@ -78,7 +78,7 @@ test("profit loader rejects overlarge/unknown purchase data and never selects cu
 async function routeFixture() {
   const f = fixture(), context = { session: { shop }, access: { role: "marketing", staffId: "42" } };
   const route = await load("app/routes/app.campaign-profit.jsx", {
-    "react-router": { Form() {}, useActionData() {}, useLoaderData() {} }, "../styles/settings.css?url": { default: "settings.css" }, "../styles/analytics.css?url": { default: "analytics.css" },
+    "react-router": { Form() {}, Link() {}, useActionData() {}, useLoaderData() {} }, "../styles/settings.css?url": { default: "settings.css" }, "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/db.server.js")]: { default: f.client },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => context } },
     [path.join(root, "app/utils/wishlist-store.server.js")]: { withWishlistLock: async (_shop, operation) => { f.state.locks++; return operation(f.client); } },

@@ -1,6 +1,6 @@
 # Wishlist Growth: project guide and work log
 
-Guide and manual history last reviewed: 2026-12-01. Local timezone: Asia/Kolkata
+Guide and manual history last reviewed: 2026-12-02. Local timezone: Asia/Kolkata
 (IST, UTC+05:30). Automatic push records below have their own timestamps; they do not
 automatically mark the guide's explanations or a production release as verified.
 
@@ -30,7 +30,7 @@ customer personal information to this file.
 
 ## Roadmap completion status
 
-Last observed locally: 2026-12-01. Implementation, publishing and live verification
+Last observed locally: 2026-12-02. Implementation, publishing and live verification
 are separate. See the dated entries for evidence and known limitations.
 
 | Area | Code and local checks | Still required |
@@ -127,6 +127,9 @@ separate delivery paths; see the deployment section before publishing.
 | Four-provider audience sign-in and access lifecycle | `app/utils/ad-oauth.server.js`, `app/utils/ad-oauth-providers.server.js`, `app/utils/ad-oauth-business.server.js`, `app/utils/ad-oauth-launch.server.js`, `app/utils/ad-oauth-launch.js`, provider OAuth routes, `app/routes/app.advertising.jsx` | Same-origin authenticated POST, browser-bound state/roles, provider-specific exchange, encrypted renewal and Meta expiry | Apply google_ad_oauth, ad_refresh_expiry and meta_oauth_version migrations; follow `integrations/advertising/README.md`; configure provider clients and upstream log redaction before live verification |
 | Meta creative, publication, lifecycle and reports | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js`, `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js` | Explicit spending/budget confirmation, revision checks, pause-first budget updates, provider report snapshots; `app/styles/ad-campaigns.css` | Apply meta_campaign_drafts and meta_campaign_controls migrations; configure approved Meta/Page assets; release and verify provider; see `integrations/advertising/CAMPAIGNS.md` |
 | Choose or upload Meta campaign images | `app/utils/meta-campaign-assets.server.js`, `app/routes/app.ad-campaigns.jsx` | Exact connected-account library pages, rights-confirmed PNG/JPEG uploads, streamed body limit, identifier-only audit; `tests/meta-campaign-assets.test.mjs` | Backend release only, no migration; verify real Meta permissions/upload and library results before claiming provider compatibility |
+| Review Meta traffic cost against a merchant target | `app/utils/campaign-review.js`, `app/routes/app.ad-campaigns.jsx` | Cached report/status freshness, exact cost-per-click comparison, CTR/CPM, minimum samples and unresolved-control checks; `tests/campaign-review.test.mjs` | Backend/admin release only; no migration/provider writes; not an automatic bidder, purchase profitability or causal lift |
+| Download admin CSV, Excel or privacy JSON without losing authentication | `app/components/AdminDownload.js`, `app/utils/admin-download.js` | Reports, collections, customer value, campaign reports/profit, segments, agency and data requests; `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Backend/admin release only; authenticated same-origin fetch, validated attachment/type, 25 MiB limit, 45-second timeout and visible retry errors; verify installed downloads |
+| Preserve embedded authentication during roadmap page navigation | Internal `Link` controls in `app.organization.jsx`, `app.agency.jsx`, `app.campaigns.jsx`, `app.campaign-profit.jsx`, `app.customer-value.jsx`, `app.audit.jsx` | `tests/admin-client-navigation.test.mjs`, `tests/helpers/render-admin.mjs`; downloads use their separate authenticated fetch component | Backend/admin release; test same-page workspace reset, saved report periods and customer/audit pagination inside Shopify |
 | Inspect release prerequisites without running jobs | `scripts/check-release-readiness.mjs` | Migration ledger, exact-store offline session/scopes, rollout/worker configuration and non-secret integration flags; `tests/release-readiness.test.mjs` | Run with `--shop` inside configured app environment; output never establishes live provider/device behavior |
 | Activate the designated verification store | `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py` | Fixed store only; migration/installation and inactive-automation preflight; preserve other stores/settings; private atomic env update and container rollback; serialized with backend deploy | Deploy helpers first, then dispatch activation; recovery/guest messaging, reports, retention, audience sync and unresolved campaigns must be off before activation; inspect live result afterward |
 | Stop Meta campaigns after rollback or uninstall | `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js`, `app/utils/ad-campaign-guard.server.js` | `app/utils/privacy.server.js`, `app/utils/access.server.js`, `app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs` | Verify stop-only worker, credential expiry/operator review and connection-change restrictions; no live stop was performed |
@@ -419,6 +422,9 @@ the uninstall handler deletes the store's saved app records.
 | `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py`, `tests/verification-activation.test.mjs` | Fixed-store activation, blocked-automation/migration checks, private env preservation and rollback; Python helper runs on server, tests cover allowlist preservation and other-store worker protections |
 | `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Currency offsets, input validation, linked paused payloads, fixed-host token/proof transport and account/audience/image verification |
 | `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
+| `app/utils/campaign-review.js`, `tests/campaign-review.test.mjs` | Exact merchant-target traffic cost review; fresh matching cached reports/status, sample thresholds and incomplete-operation/currency/schedule guards; no provider call or automatic budget changes |
+| `app/components/AdminDownload.js`, `app/utils/admin-download.js`, `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Reusable authenticated admin downloads, attachment/type/size checks, bounded fetch, blob cleanup, visible failures and a synthetic browser verification server |
+| `tests/admin-client-navigation.test.mjs`, `tests/helpers/render-admin.mjs` | Real React Router link rendering for roadmap navigation and preserved report/cursor/filter destinations; download controls remain outside router navigation |
 | `app/utils/ad-campaign-guard.server.js`, `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js` | Connection protection, encrypted stop-job capture and bounded stop-only cleanup after uninstall/rollback |
 | `prisma/migrations/20261130070000_meta_campaign_controls/migration.sql`, `tests/meta-campaign-controls.test.mjs` | Lifecycle/report metadata, stop queue and synthetic control/cleanup/security regression tests |
 | `prisma/migrations/20261130060000_meta_campaign_drafts/migration.sql` | Shop-scoped local ad publication configuration, remote IDs, pending step and lease metadata |
@@ -2060,8 +2066,8 @@ Maintainer follow-up: review the file lookup, architecture/behavior explanations
 | Customer data requests page | Loads successfully; displays `No customer data requests.` for the verification store |
 | Latest user-journey checks | 2026-11-30: core wishlist, variant, cart/checkout handoff and admin persistence journeys exercised; sharing overlap, Analytics React #418 and unnamed remove buttons observed; see the dated browser-journey entry for gaps and cleanup |
 | Important unresolved issue | `dylandavids.myshopify.com` has no saved Shopify session or plan record; its storefront proxy returns HTTP 401 |
-| Log rotation | Deployed workflow specifies json-file max-size 10m/max-file 3; container runtime configuration not independently inspected |
-| Latest local-only features | None from this continuation; Meta images/profit, inspection/activation helpers and forecast audit/refresh fixes were pushed and released. Documentation-only result updates do not change runtime behavior |
+| Log rotation | Dec 1 independent container inspection confirmed json-file max-size 10m/max-file 3; see run 46592174040 |
+| Latest local-only features | Dec 2 merchant-target campaign review, authenticated admin downloads and internal navigation fixes; local checks recorded below; release and installed verification remain separate |
 | Current launch visibility | Dec 1 selected verification store enabled; signed customization confirmed roadmapFeaturesEnabled=true and released roadmap assets loaded. Migration ledger, worker process and log rotation independently verified; merchant messaging/advertising opt-in remains disabled |
 
 Production state and log sizes are point-in-time observations, not continuous monitoring.
@@ -5915,3 +5921,99 @@ No additional runtime behavior, credentials, billing, worker or rollout changes.
 Formatting/content checks apply without repeating application tests. The temporary
 local navigation preview was stopped. Existing provider setup remains deferred,
 and excluded billing/payout/domain integrations are unaffected by this change.
+
+## 2026-12-02: roadmap verification, authenticated exports and campaign performance review
+
+Request: complete the remaining work while retaining the previously deferred provider
+setup and excluded payout/invoice/billing/custom-domain integrations. Read the existing
+guide and original linked roadmap. This entry records local changes and installed
+observations of the previously released app; it does not claim the roadmap is complete.
+
+Problems observed in the installed verification store: clicking Start another campaign
+in the multi-store workspace replaced the embedded view with Log in. Reloading the
+Shopify Admin parent restored access. Clicking Export cohort CSV reproduced the same
+login view instead of a file. Ordinary document navigation does not carry the current
+embedded request token. These are reproducible failures, not assumptions from unit tests.
+
+Admin frontend: internal page/history/pagination links now use React Router in the
+workspace, agency, campaign attribution, campaign profit, customer value and audit
+screens. Exports in reports/cohorts, collections, customer value, campaign attribution,
+campaign profit, segments, agency and customer data requests now use a shared
+AdminDownload component. It fetches the same app URL through the session-aware browser
+fetch, checks status, attachment filename and CSV/XLSX/JSON type, and saves a blob file.
+Login HTML, redirects, forbidden responses, malformed filenames and files above 25 MiB
+are rejected; streamed overflow cancels the reader. A 45-second timeout and inline
+error allow retry. Temporary links and blob URLs are cleaned up. Download responses and
+customer contents are never printed or added to fixtures/documentation.
+
+Campaign performance review is a separate GET-only control on Advertising campaigns.
+The merchant enters a maximum cost per reported click in the selected campaign's
+currency. Exact integer arithmetic compares unrounded spend/clicks against that target;
+CTR, CPC and CPM are displayed separately from purchase/ROAS rows. Review requires
+matching report settings/currency, status and report reads within 24 hours after the
+latest control change, current reporting dates/schedule, matching budgets, complete
+publication and no unresolved controls. At least 100 clicks, 1,000 impressions and
+positive spend are app review thresholds, not proof of statistical significance.
+Low samples, missing values and stale data withhold advice. No provider request,
+automatic activation or budget write occurs. Existing confirmed pause/budget/spending
+controls still apply. This is traffic-cost guidance, not a learned optimizer,
+profitability prediction or causal revenue measurement.
+
+Storefront: no code change. With the user unlocking the password page, the released
+wishlist saved the chosen test variant, survived navigation and showed its matching
+price. Wishlist-to-cart returned the same variant, quantity one and USD 279.99 with
+the existing purchase-attribution marker. The cart was initially empty. Temporary list
+checks and final cleanup are recorded separately after observation.
+Customer-account extension: no code/configuration change in this continuation.
+Backend: existing authentication, roles, report calculations and export endpoints are
+unchanged; the campaign loader computes a bounded review from this shop's already
+loaded drafts. Database: no migration/schema change. Browser checks create ordinary
+wishlist/list/cart activity; historical analytics/quota events are retained.
+External services: no credentials, provider enrollment, message, ad delivery, charge,
+Flow installation, stock adjustment or retention cleanup is performed by this change.
+
+Installed admin observations: Reports, Scheduled Reports, Recovery, Ad Campaigns,
+Multi-store Workspace, Team, Integrations, POS/Hydrogen, Audit and Retention pages
+loaded. No report schedules or ad drafts/connections were present. Recovery, guest
+recovery, Flow preferences, POS/headless and retention controls were disabled; headless
+had no saved server key. Team explicitly requires operator-verified owner setup before
+role enforcement. These observations do not establish provider/device/role correctness.
+
+Checks observed before the final timeout addition: 722 tests passed, zero failures,
+including complete PostgreSQL migration-chain regression, download transport/UI errors,
+real client-router link rendering, campaign review and existing feature tests. Lint,
+typecheck (including account and POS extensions) and production build passed with
+explicit exit code zero. The larger synthetic forecast test processed 1,120 orders,
+2,240 variants, 3,360 retained units and all 45 result pages without gaps/duplicates;
+this is an in-memory capacity/cursor check, not production database/API load or future
+forecast accuracy. After the timeout addition, all five targeted download checks and lint passed.
+Synthetic browser checks: campaign review at 1280px and 390px had no horizontal
+overflow; target changes updated advice and invalid zero input produced a visible
+message with unchanged synthetic provider-write count and zero activation writes.
+Actual CSV/XLSX/JSON browser downloads succeeded against a synthetic session bridge;
+HTML-login/403 fixtures showed errors without navigation or private diagnostics.
+
+Exact affected files: app/routes/app.ad-campaigns.jsx; app/routes/app.organization.jsx;
+app/routes/app.agency.jsx; app/routes/app.audit.jsx; app/routes/app.campaigns.jsx;
+app/routes/app.campaign-profit.jsx; app/routes/app.customer-value.jsx;
+app/routes/app.collection-reports.jsx; app/routes/app.reports.jsx;
+app/routes/app.segments.jsx; app/routes/app.data-requests.jsx;
+app/utils/campaign-review.js; app/utils/admin-download.js;
+app/components/AdminDownload.js; tests/admin-client-navigation.test.mjs;
+tests/admin-download.test.mjs; tests/campaign-review.test.mjs;
+tests/campaign-profit.test.mjs; tests/customer-value.test.mjs;
+tests/forecast-jobs.test.mjs; tests/helpers/modules.mjs;
+tests/helpers/render-admin.mjs; tests/preview-meta-campaigns.mjs;
+tests/preview-admin-download.mjs; integrations/advertising/CAMPAIGNS.md; WORK_LOG.md.
+Guide ownership/file maps updated. The latest generated push-history commit was
+fast-forwarded without changing its generated block by hand. Local ignored logs and
+synthetic downloaded files are verification artifacts, not committed customer exports.
+
+Release needs: backend/admin bundle only; no database migration, Shopify extension
+release, environment change or new credentials. Commit/push/deployment and installed
+verification of the new code must be recorded only after observing each result.
+Still pending: provider setup/delivery remains explicitly deferred; verified owner
+bootstrap and restricted-role journeys; Flow/POS/physical-device journeys; real
+paid/refund/campaign-cost reconciliation; forward accuracy and production load;
+other-provider campaign APIs, automatic campaign optimization and causal measurement.
+Excluded payout/invoice/billing/custom-domain integrations remain excluded.

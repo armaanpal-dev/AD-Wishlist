@@ -9,6 +9,7 @@ import { controlMetaCampaign } from "../utils/meta-campaign-controls.server";
 import { MetaCampaignError } from "../utils/meta-campaign-api.server";
 import { readMetaCampaignForm, listMetaCampaignImages, uploadMetaCampaignImage } from "../utils/meta-campaign-assets.server";
 import { META_CURRENCIES, displayMetaBudget } from "../utils/meta-campaigns";
+import { reviewCampaign } from "../utils/campaign-review";
 import styles from "../styles/settings.css?url";
 import campaignStyles from "../styles/ad-campaigns.css?url";
 import analytics from "../styles/analytics.css?url";
@@ -17,7 +18,10 @@ export async function loader({ request }) {
   const { session, access } = await authenticate.admin(request);
   const drafts = await db.adCampaignDraft.findMany({ where: { shop: session.shop }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100 });
   const connection = await db.adConnection.findUnique({ where: { shop_provider: { shop: session.shop, provider: "meta" } }, select: { accountId: true, audienceId: true, authMode: true, apiVersion: true, eraseRequestedAt: true } });
-  return { drafts, rolloutEnabled: roadmapForShop(session.shop), canManage: canRole(access?.role || "legacy", "marketing.manage"), ready: Boolean(adOAuthReady("meta") && connection?.authMode === "meta_oauth" && connection.apiVersion === adOAuthConfig("meta")?.apiVersion && !connection.eraseRequestedAt), connection };
+  const query = new URL(request.url).searchParams, reviewId = query.get("reviewDraft") || "", targetCpc = query.get("targetCpc") || "";
+  const selected = drafts.find(draft => draft.id === reviewId);
+  const review = reviewId ? { id: reviewId, targetCpc: targetCpc.slice(0, 32), ...(selected ? reviewCampaign(selected, targetCpc) : { available: false, reason: "Choose a campaign from this store's saved drafts." }) } : null;
+  return { drafts, review, rolloutEnabled: roadmapForShop(session.shop), canManage: canRole(access?.role || "legacy", "marketing.manage"), ready: Boolean(adOAuthReady("meta") && connection?.authMode === "meta_oauth" && connection.apiVersion === adOAuthConfig("meta")?.apiVersion && !connection.eraseRequestedAt), connection };
 }
 export async function action({ request }) {
   const context = await authenticate.admin(request);
@@ -36,7 +40,7 @@ export async function action({ request }) {
   } catch (error) { if (error instanceof Response) return { error: await error.text() }; if (error instanceof MetaCampaignError) return { error: error.message }; throw error; }
 }
 export default function AdCampaigns() {
-  const { drafts, canManage, ready, connection, rolloutEnabled = true } = useLoaderData(), result = useActionData();
+  const { drafts, review, canManage, ready, connection, rolloutEnabled = true } = useLoaderData(), result = useActionData();
   const assets = result?.assets && result.assets.accountId === connection?.accountId ? result.assets : null;
   const uploadedImage = result?.uploadedImage && result.uploadedImage.accountId === connection?.accountId ? result.uploadedImage : null;
   return <s-page heading="Advertising campaigns"><div className="settings-dashboard-container ad-campaign-manager"><div className="settings-header"><h1 className="settings-title">Advertising campaigns</h1><p className="settings-subtitle">Prepare Meta retargeting campaigns with creative, budgets and a scheduled end.</p></div>
@@ -60,6 +64,12 @@ export default function AdCampaigns() {
       {["startAt", "endAt"].map(name => <div className="premium-field-wrapper" key={name}><label className="input-label" htmlFor={`ad-${name}`}>{name === "startAt" ? "Start time in UTC (at least ten minutes ahead)" : "End time in UTC (within 30 days of start)"}</label><input className="premium-settings-input" id={`ad-${name}`} type="datetime-local" name={name} required /></div>)}
       <p><label><input type="checkbox" name="terms" required /> I control the Page and image, have rights and customer-data permissions for this audience, and this ad needs no special advertising category.</label></p><button type="submit" className="premium-action-btn">Save local ad draft</button>
     </Form></s-section>}
+    {!!drafts.length && <s-section heading="Campaign performance review">
+      <p>Compare reported traffic cost with your own target. This review uses reported clicks, which can include clicks other than destination link clicks. It does not measure purchase profitability or predict the result of a budget change. It makes no changes to Meta.</p>
+      <Form method="get"><label htmlFor="review-draft">Campaign and account currency</label><select className="premium-settings-input" id="review-draft" name="reviewDraft" defaultValue={review?.id || drafts[0].id}>{drafts.map(draft => <option key={draft.id} value={draft.id}>{draft.config.name} ({draft.config.currency})</option>)}</select><label htmlFor="review-target">Maximum cost per reported click in the selected campaign currency</label><input className="premium-settings-input" id="review-target" name="targetCpc" inputMode="decimal" maxLength={21} defaultValue={review?.targetCpc || ""} required /><button type="submit" className="premium-action-btn secondary">Review cached performance</button></Form>
+      {review && <div role="status"><p>{review.reason}</p>{review.cpc != null && <p>Reported cost per click: {review.currency} {review.cpc}. Click-through rate: {review.ctr ?? "Unavailable"}%. Cost per 1,000 impressions: {review.currency} {review.cpm ?? "Unavailable"}. Reported clicks: {review.clicks}; impressions: {review.impressions}; spend: {review.currency} {review.spend}.</p>}{review.asOf && <p>Report read at {review.asOf}; account reporting dates {review.start} to {review.end}. Target cost per click: {review.currency} {review.targetCpc}.</p>}</div>}
+      <p>Requires a status/report refresh within 24 hours and at least 100 clicks, 1,000 impressions and positive spend. These review thresholds do not establish statistical significance. Any budget adjustment still requires the confirmed controls below and leaves the campaign paused.</p>
+    </s-section>}
     <s-section heading="Saved drafts">{!drafts.length && <div className="empty-state">No ad drafts yet.</div>}{drafts.map(draft => <s-section key={draft.id} heading={draft.config.name}>
       <p>Status: {draft.status}. Account {draft.accountId}; audience {draft.audienceId}; country {draft.config.country}. Average daily budget: {draft.config.currency} {displayMetaBudget(draft.config.dailyBudget, draft.config.currency)}. Campaign spending limit: {draft.config.currency} {displayMetaBudget(draft.config.spendCap, draft.config.currency)}.</p><p>UTC schedule: {draft.config.startAt} to {draft.config.endAt}.</p><p><strong>{draft.config.headline}</strong></p><p>{draft.config.message}</p><p>Facebook Page: {draft.config.pageId}; image hash: {draft.config.imageHash}.</p><a href={draft.linkUrl} target="_blank" rel="noreferrer">Preview wishlist destination</a>
       {!rolloutEnabled && <p>Campaign rollout is disabled. Existing campaigns can still be inspected and paused; creation, activation and budget changes are disabled.</p>}
