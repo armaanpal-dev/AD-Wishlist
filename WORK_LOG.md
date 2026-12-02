@@ -907,6 +907,59 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:b715aa0b96a14632cd00e6b09827116fc7ab4ee9 -->
+### Push b715aa0: recorded 2026-12-02T06:43:02.989Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/b715aa0b96a14632cd00e6b09827116fc7ab4ee9).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/f5cde01a9602596b67b31fb5beee93029d6193c4...b715aa0b96a14632cd00e6b09827116fc7ab4ee9).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [b715aa0](https://github.com/https-webvory-com/wishlist-growth-1/commit/b715aa0b96a14632cd00e6b09827116fc7ab4ee9) Fix navigation, exports and removal recovery found in feature audit
+- [aa17b5a](https://github.com/https-webvory-com/wishlist-growth-1/commit/aa17b5a61a936bc39949cebb9859f8ce06c0f5e0) docs: record verified export release and remaining roadmap \[skip ci\]
+- [550fbde](https://github.com/https-webvory-com/wishlist-growth-1/commit/550fbde064de0d6c39f1af8cb7a182bdcb8151fe) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.agency.download.jsx](<app/routes/app.agency.download.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.campaign-profit.download.jsx](<app/routes/app.campaign-profit.download.jsx>).
+- Changed: [app/routes/app.campaigns.download.jsx](<app/routes/app.campaigns.download.jsx>).
+- Changed: [app/routes/app.collection-reports.download.jsx](<app/routes/app.collection-reports.download.jsx>).
+- Changed: [app/routes/app.creators.jsx](<app/routes/app.creators.jsx>).
+- Changed: [app/routes/app.customer-value.download.jsx](<app/routes/app.customer-value.download.jsx>).
+- Changed: [app/routes/app.data-requests.download.jsx](<app/routes/app.data-requests.download.jsx>).
+- Changed: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Changed: [app/routes/app.reports.download.jsx](<app/routes/app.reports.download.jsx>).
+- Changed: [app/routes/app.segments.download.jsx](<app/routes/app.segments.download.jsx>).
+- Added: [app/utils/admin-export.server.js](<app/utils/admin-export.server.js>).
+- Changed: [app/utils/report-schedules.server.js](<app/utils/report-schedules.server.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_page.liquid](<extensions/theme-extension/blocks/wishlist_page.liquid>).
+- Changed: [extensions/theme-extension/locales/de.json](<extensions/theme-extension/locales/de.json>).
+- Changed: [extensions/theme-extension/locales/en.default.json](<extensions/theme-extension/locales/en.default.json>).
+- Changed: [extensions/theme-extension/locales/es.json](<extensions/theme-extension/locales/es.json>).
+- Changed: [extensions/theme-extension/locales/fr.json](<extensions/theme-extension/locales/fr.json>).
+- Changed: [extensions/theme-extension/locales/it.json](<extensions/theme-extension/locales/it.json>).
+- Changed: [extensions/theme-extension/locales/pt.json](<extensions/theme-extension/locales/pt.json>).
+- Changed: [tests/access-and-retention.test.mjs](<tests/access-and-retention.test.mjs>).
+- Changed: [tests/admin-client-navigation.test.mjs](<tests/admin-client-navigation.test.mjs>).
+- Changed: [tests/admin-download-routes.test.mjs](<tests/admin-download-routes.test.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/creator-access.test.mjs](<tests/creator-access.test.mjs>).
+- Changed: [tests/preview-core.mjs](<tests/preview-core.mjs>).
+- Changed: [tests/report-schedules.test.mjs](<tests/report-schedules.test.mjs>).
+- Added: [tests/storefront-removal.test.mjs](<tests/storefront-removal.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:f5cde01a9602596b67b31fb5beee93029d6193c4 -->
 ### Push f5cde01: recorded 2026-12-02T05:35:39.315Z
 
