@@ -29,7 +29,7 @@ for (const [role, intent, status] of [["analyst", "create", 403], ["marketing", 
   const writes = [], payments = [];
   const tx = { savedList: { findFirst: async query => { assert.equal(query.where.wishlist.shop, "a.myshopify.com"); assert.equal(query.where.visibility, "public"); return { id: "list1", wishlist: { customerId: "99" } }; } }, creator: { count: async () => 0, create: async ({ data }) => writes.push(data) }, campaign: { count: async () => 0, create: async ({ data }) => { writes.push(data); return { id: "campaign1" }; } }, auditEntry: { create: async () => {} } };
   const api = await load("app/routes/app.creators.jsx", {
-    "react-router": { Form() {}, useActionData() {}, useLoaderData() {} }, "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment: Symbol.for("react.fragment") }, "../styles/analytics.css?url": { default: "analytics.css" }, "../styles/settings.css?url": { default: "settings.css" },
+    "react-router": { Form() {}, Link() {}, useActionData() {}, useLoaderData() {} }, "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment: Symbol.for("react.fragment") }, "../styles/analytics.css?url": { default: "analytics.css" }, "../styles/settings.css?url": { default: "settings.css" },
     [path.join(root, "app/db.server.js")]: { default: {} },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ session: { shop: "a.myshopify.com" }, access: { role, staffId: "42" } }) } },
     [path.join(root, "app/utils/wishlist-store.server.js")]: { withWishlistLock: async (shop, fn) => { assert.equal(shop, "a.myshopify.com"); return fn(tx); } },

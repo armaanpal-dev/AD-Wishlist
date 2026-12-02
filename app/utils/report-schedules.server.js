@@ -28,7 +28,9 @@ export async function runReportSchedules(shop, now = new Date()) {
     const interval = schedule.intervalDays * 86400000;
     const slot = new Date(schedule.nextRunAt.getTime() + Math.floor((now - schedule.nextRunAt) / interval) * interval);
     const route = schedule.report === "collections" ? "/app/collection-reports" : schedule.report === "campaigns" ? "/app/campaigns" : "/app/reports";
-    const link = new URL(route, base); link.search = new URLSearchParams({ shop, days: String(schedule.days), download: schedule.report, format: schedule.format, asOf: slot.toISOString() }).toString();
+    // Email links open the protected report page. Its authenticated controls fetch
+    // attachments from resource routes; a page GET with download= renders invalid UI.
+    const link = new URL(route, base); link.search = new URLSearchParams({ shop, days: String(schedule.days), report: schedule.report, format: schedule.format, asOf: slot.toISOString() }).toString();
     try {
       const accepted = await triggerShopifyFlowEvent(admin, "wishlist-report-ready", { reportType: schedule.report, format: schedule.format, periodDays: String(schedule.days), asOf: slot.toISOString(), reportUrl: link.href, jobId: `${schedule.id}:${slot.toISOString()}` });
       if (!accepted) throw new Error("Report dispatch rejected");

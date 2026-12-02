@@ -19,6 +19,36 @@ function handler(page, module, pageLoader = () => { throw new Error("Resource re
   }, "test");
 }
 
+test("resource URLs reject page data without an attachment and never cache privacy-list metadata", async () => {
+  for (const page of pages) {
+    const module = await load(`app/routes/app.${page}.download.jsx`, { [path.join(root, `app/routes/app.${page}.jsx`)]: { loader: async () => ({ requests: [{ requestId: "synthetic-export-id" }] }) } });
+    const response = await handler(page, module)(new Request(`https://app.test/app/${page}/download`));
+    assert.equal(response.status, 400, page);
+    assert.match(response.headers.get("Cache-Control"), /private.*no-store/);
+    assert.doesNotMatch(await response.text(), /synthetic-export-id/);
+  }
+});
+
+test("the actual privacy export loader rejects a missing export ID at its resource URL", async () => {
+  let authenticated = 0;
+  const route = await load("app/routes/app.data-requests.jsx", {
+    "react-router": { useLoaderData() {} },
+    [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => { authenticated++; return { session: { shop: "fixture.myshopify.com" } }; } } },
+    [path.join(root, "app/db.server.js")]: { default: { dataRequest: {
+      findMany: async ({ where }) => { assert.equal(where.shop, "fixture.myshopify.com"); return [{ id: "synthetic", requestId: "synthetic-export-id" }]; },
+      findFirst: async ({ where }) => { assert.equal(where.shop, "fixture.myshopify.com"); return where.id === "synthetic" ? { requestId: "synthetic-export-id", data: { synthetic: true } } : null; },
+    } } },
+  }, {}, { transform: (source, filename) => filename.endsWith("app.data-requests.jsx") ? source.slice(0, source.indexOf("export default function")) : source });
+  const module = await load("app/routes/app.data-requests.download.jsx", { [path.join(root, "app/routes/app.data-requests.jsx")]: { loader: route.loader } });
+  const serve = handler("data-requests", module);
+  const missing = await serve(new Request("https://app.test/app/data-requests/download"));
+  assert.equal(missing.status, 400); assert.match(missing.headers.get("Cache-Control"), /private.*no-store/); assert.doesNotMatch(await missing.text(), /synthetic-export-id/);
+  const valid = await serve(new Request("https://app.test/app/data-requests/download?id=synthetic"));
+  assert.equal(valid.status, 200); assert.match(valid.headers.get("Cache-Control"), /private.*no-store/); assert.deepEqual(await valid.json(), { synthetic: true });
+  const foreign = await serve(new Request("https://app.test/app/data-requests/download?id=foreign"));
+  assert.equal(foreign.status, 404); assert.equal(authenticated, 3);
+});
+
 test("the framework returns every download as a resource attachment without rendering a page", async () => {
   for (const page of pages) {
     let calls = 0;
@@ -62,7 +92,7 @@ test("download resources preserve shop roles and keep original privacy exports a
   for (const page of pages) for (const role of ["analyst", "support"]) {
     const client = { teamMember: { count: async () => 1, findUnique: async () => ({ role }) }, auditEntry: { create: async () => {} } };
     const environment = { APP_ROADMAP_SHOPS: "fixture.myshopify.com" };
-    const loader = async ({ request }) => { await auth.authorizeAdminContext(context, request, client, environment); return new Response("synthetic"); };
+    const loader = async ({ request }) => { await auth.authorizeAdminContext(context, request, client, environment); return new Response("synthetic", { headers: { "Content-Disposition": 'attachment; filename="synthetic.csv"' } }); };
     const module = await load(`app/routes/app.${page}.download.jsx`, { [path.join(root, `app/routes/app.${page}.jsx`)]: { loader } });
     const serve = handler(page, module);
     const response = await serve(new Request(`https://app.test/app/${page}/download?download=1&shop=foreign.myshopify.com`));

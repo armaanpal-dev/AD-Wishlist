@@ -11,6 +11,7 @@ const fixtureItem = { id: "fixture-item", wishlistId: "source-wishlist", product
 const lists = new Map([[sourceSession, { id: "source-wishlist", items: [fixtureItem] }]]);
 lists.set("guest_large_fixture_1234567890", { id: "large-wishlist", items: Array.from({ length: 101 }, (_, i) => ({ ...fixtureItem, id: `large-${i}`, variantId: String(11 + i), wishlistId: "large-wishlist", variantItem: { ...fixtureItem.variantItem, title: `Size ${i}` } })) });
 const importSizes = [];
+let removalAttempts = 0;
 let cart = [];
 const server = createServer(async (req, res) => {
   try {
@@ -30,6 +31,11 @@ const server = createServer(async (req, res) => {
       if (req.method === "POST") {
         let raw = ""; for await (const chunk of req) raw += chunk;
         const body = JSON.parse(raw);
+        if (ref.searchParams.get("fail") === "remove-once" && body.status === "remove") {
+          removalAttempts++;
+          await new Promise(resolve => setTimeout(resolve, 250));
+          if (removalAttempts === 1) return json({ error: "Synthetic removal outage" }, 503);
+        }
         if (body.status === "bulk_add") {
           importSizes.push(body.items.length);
           if (body.items.length > 100) return json({ error: "Fixture request too large" }, 400);

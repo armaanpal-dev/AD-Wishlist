@@ -1,2 +1,3 @@
-// Component-free resource route preserves the loader's attachment response.
-export { loader } from "./app.reports.jsx";
+import { loader as pageLoader } from "./app.reports.jsx";
+import { adminExportLoader } from "../utils/admin-export.server";
+export const loader = adminExportLoader(pageLoader);

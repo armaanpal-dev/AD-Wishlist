@@ -15,6 +15,7 @@
     "added_btn_label": "Added to Cart",
     "empty_message": "Your wishlist is empty.",
     "shop_now": "Shop Now",
-    "sold_out": "Sold out"
+    "sold_out": "Sold out",
+    "remove_error": "Couldn't remove this item. Please try again."
   }
 }

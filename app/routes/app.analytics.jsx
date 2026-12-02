@@ -112,8 +112,8 @@ export default function Analytics() {
       )
     },
     {
-      label: "Lifetime Actions",
-      value: `${limitStatus.used} / ${limitStatus.type === 'lifetime' ? limitStatus.limit : 'Monthly'}`,
+      label: limitStatus.type === "lifetime" ? "Lifetime Actions" : "Current-cycle Actions",
+      value: `${limitStatus.used} / ${limitStatus.limit}`,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
@@ -173,13 +173,13 @@ export default function Analytics() {
               </s-text>
             )}
 
-            <s-button
+            <Link
               slot="secondary-actions"
-              variant="secondary"
-              onClick={() => window.location.href = "/app"}
+              className="quick-link-btn"
+              to="/app"
             >
               Upgrade Plan
-            </s-button>
+            </Link>
           </s-banner>
         </s-section>
       )}

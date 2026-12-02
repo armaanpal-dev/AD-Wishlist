@@ -89,6 +89,14 @@ test("email template code has an accessible name and field id", async () => {
   assert.match(html, /<textarea[^>]*id="email-template-html"[^>]*aria-label="Selected email template HTML"/);
 });
 
+test("analytics usage names the actual quota window and shows its numeric allowance", async () => {
+  const data = { stats: { totalWishlists: 0, guestSessions: 0, conversion: 0 }, topProducts: [], recentActivity: [], revenue: null, roadmapFeaturesEnabled: false };
+  const monthly = await renderRoute("app.analytics", { ...data, limitStatus: { used: 20, type: "monthly", limit: 1500 } });
+  assert.match(monthly, /Current-cycle Actions/); assert.match(monthly, /20 \/ 1500/); assert.doesNotMatch(monthly, /Lifetime Actions|20 \/ Monthly/);
+  const lifetime = await renderRoute("app.analytics", { ...data, limitStatus: { used: 20, type: "lifetime", limit: 500 } });
+  assert.match(lifetime, /Lifetime Actions/); assert.match(lifetime, /20 \/ 500/);
+});
+
 test("baseline analytics hides roadmap revenue totals", async () => {
   const html = await renderRoute("app.analytics", {
     stats: { totalWishlists: 1, guestSessions: 0, conversion: 50 },
@@ -156,7 +164,7 @@ test("team, retention and schedule forms retain the settings layout and labelled
   const security = await renderRoute("app.security", { policy: {} });
   assert.match(security, /for="retention-guestDays"/); assert.match(security, /ADD and PURCHASE records remain/);
   const schedules = await renderRoute("app.report-schedules", { schedules: [], flowEnabled: false, nextDefault: "2026-10-28T12:00" });
-  assert.match(schedules, /for="schedule-first"/); assert.match(schedules, /No report schedules yet/); assert.match(schedules, /Downloads require Shopify authentication/);
+  assert.match(schedules, /for="schedule-first"/); assert.match(schedules, /No report schedules yet/); assert.match(schedules, /Shopify authentication and app permissions are required/); assert.match(schedules, /choose Export CSV or Export Excel/);
 });
 
 test("audit, workspace and insights render honest empty states using dashboard tables", async () => {

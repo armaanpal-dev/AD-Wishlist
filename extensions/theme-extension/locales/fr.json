@@ -15,6 +15,7 @@
     "added_btn_label": "Ajouté au panier",
     "empty_message": "Votre liste de souhaits est vide.",
     "shop_now": "Acheter",
-    "sold_out": "Épuisé"
+    "sold_out": "Épuisé",
+    "remove_error": "Impossible de retirer cet article. Veuillez réessayer."
   }
 }

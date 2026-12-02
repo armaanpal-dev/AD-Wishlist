@@ -129,7 +129,7 @@ separate delivery paths; see the deployment section before publishing.
 | Choose or upload Meta campaign images | `app/utils/meta-campaign-assets.server.js`, `app/routes/app.ad-campaigns.jsx` | Exact connected-account library pages, rights-confirmed PNG/JPEG uploads, streamed body limit, identifier-only audit; `tests/meta-campaign-assets.test.mjs` | Backend release only, no migration; verify real Meta permissions/upload and library results before claiming provider compatibility |
 | Review Meta traffic cost against a merchant target | `app/utils/campaign-review.js`, `app/routes/app.ad-campaigns.jsx` | Cached report/status freshness, exact cost-per-click comparison, CTR/CPM, minimum samples and unresolved-control checks; `tests/campaign-review.test.mjs` | Backend/admin release only; no migration/provider writes; not an automatic bidder, purchase profitability or causal lift |
 | Download admin CSV, Excel or privacy JSON without losing authentication | `app/components/AdminDownload.js`, `app/utils/admin-download.js`, eight `app/routes/app.*.download.jsx` resource routes | Reports, collections, customer value, campaign reports/profit, segments, agency and data requests; `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Backend/admin release only; authenticated same-origin fetch, validated attachment/type, 25 MiB limit, 45-second timeout and visible retry errors; verify installed downloads |
-| Preserve embedded authentication during roadmap page navigation | Internal `Link` controls in `app.organization.jsx`, `app.agency.jsx`, `app.campaigns.jsx`, `app.campaign-profit.jsx`, `app.customer-value.jsx`, `app.audit.jsx` | `tests/admin-client-navigation.test.mjs`, `tests/helpers/render-admin.mjs`; downloads use their separate authenticated fetch component | Backend/admin release; test same-page workspace reset, saved report periods and customer/audit pagination inside Shopify |
+| Preserve embedded authentication during roadmap page navigation | Internal `Link` controls in `app.analytics.jsx`, `app.creators.jsx`, `app.organization.jsx`, `app.agency.jsx`, `app.campaigns.jsx`, `app.campaign-profit.jsx`, `app.customer-value.jsx`, `app.audit.jsx` | `tests/admin-client-navigation.test.mjs`, `tests/helpers/render-admin.mjs`; downloads use their separate authenticated fetch component | Backend/admin release; test same-page workspace reset, saved report periods and customer/audit pagination inside Shopify |
 | Inspect release prerequisites without running jobs | `scripts/check-release-readiness.mjs` | Migration ledger, exact-store offline session/scopes, rollout/worker configuration and non-secret integration flags; `tests/release-readiness.test.mjs` | Run with `--shop` inside configured app environment; output never establishes live provider/device behavior |
 | Activate the designated verification store | `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py` | Fixed store only; migration/installation and inactive-automation preflight; preserve other stores/settings; private atomic env update and container rollback; serialized with backend deploy | Deploy helpers first, then dispatch activation; recovery/guest messaging, reports, retention, audience sync and unresolved campaigns must be off before activation; inspect live result afterward |
 | Stop Meta campaigns after rollback or uninstall | `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js`, `app/utils/ad-campaign-guard.server.js` | `app/utils/privacy.server.js`, `app/utils/access.server.js`, `app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs` | Verify stop-only worker, credential expiry/operator review and connection-change restrictions; no live stop was performed |
@@ -166,7 +166,7 @@ separate delivery paths; see the deployment section before publishing.
 | Product-page Add to Wishlist button | Same snippet | Selected-variant detection and `getCurrentlySelectedVariantId` | Extension release; change size/color before saving |
 | Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed wishlist page | Extension release; click the header icon and refresh after saving/removing |
 | What happens when a product heart is clicked | Same snippet's delegated click handler | `/api/wishlist` backend must accept the request | Extension release for browser behavior; backend release too if server behavior changes |
-| Wishlist page cards, price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | Named removal, share dialog/manual-copy fallback, covered floating-share relocation, batched import and retryable loading errors; `wishlist.css` styles the controls | Extension release; test keyboard/mobile, overlay conflicts, import limits, request failure and cart actions |
+| Wishlist page cards, price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | Named removal with retry alerts/in-flight guarding, share dialog/manual-copy fallback, covered floating-share relocation, batched import and retryable loading errors; `wishlist.css` styles the controls | Extension release; test keyboard/mobile, overlay conflicts, import limits, request failure and cart actions |
 | Named/gift lists, privacy, channel sharing, comparison, recently viewed, cart save-for-later | `extensions/theme-extension/assets/experience.js`, `experience.css`, `app/routes/api.lists.jsx`, `app/utils/saved-lists.server.js` | SavedList/Entry relations, canonical wishlist merge and removal, experience preferences | Migrate; backend + extension releases; cross-customer/store isolation, link revocation, cart failure handling |
 | Purchase-aware registry quantities | `app/utils/gifts.server.js`, `experience.js`, `api.lists.jsx`, signed order handlers | GiftOrder/GiftPurchase, exact registry-entry/variant marker, privacy order IDs | Migrate/release; paid/refund/stale/conflicting states; concurrent checkouts are not reservations |
 | Optional product recommendations | `app/routes/api.recommendations.jsx`, `app/utils/recommendations.js`, `experience.js` | Opt-in Experience setting; Shopify related/complementary recommendations; aggregate threshold | Migrate/release backend/theme; sold-out exclusion, shop identity, no peer data exposure |
@@ -425,7 +425,9 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/campaign-review.js`, `tests/campaign-review.test.mjs` | Exact merchant-target traffic cost review; fresh matching cached reports/status, sample thresholds and incomplete-operation/currency/schedule guards; no provider call or automatic budget changes |
 | `app/components/AdminDownload.js`, `app/utils/admin-download.js`, `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Reusable authenticated admin downloads, allowlisted resource endpoints, attachment/type/size checks, bounded fetch, blob cleanup, visible failures and a synthetic browser verification server |
 | `app/routes/app.reports.download.jsx`, `app.collection-reports.download.jsx`, `app.customer-value.download.jsx`, `app.campaigns.download.jsx`, `app.campaign-profit.download.jsx`, `app.segments.download.jsx`, `app.agency.download.jsx`, `app.data-requests.download.jsx` | Component-free file endpoints delegating to their existing authenticated, shop/role-scoped page loaders; privacy exports remain in the original-app rollout |
-| `tests/admin-download-routes.test.mjs` | Real React Router request-handler integration verifies all eight resource routes, CSV/XLSX payloads, skipped parent rendering, role isolation and rollout-off privacy access |
+| `tests/admin-download-routes.test.mjs` | Real React Router request-handler integration verifies file-only resource responses, missing privacy IDs, all eight aliases, CSV/XLSX payloads, role isolation and rollout-off privacy access |
+| `app/utils/admin-export.server.js` | Shared resource-loader guard: preserve source authentication, reject ordinary page objects and missing attachments with HTTP 400/private no-store |
+| `tests/storefront-removal.test.mjs`, `tests/preview-core.mjs` | Full storefront-script failure/duplicate/retry/localization regressions and a synthetic browser fixture with a one-time removal outage |
 | `tests/admin-client-navigation.test.mjs`, `tests/helpers/render-admin.mjs` | Real React Router link rendering for roadmap navigation and preserved report/cursor/filter destinations; download controls remain outside router navigation |
 | `app/utils/ad-campaign-guard.server.js`, `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js` | Connection protection, encrypted stop-job capture and bounded stop-only cleanup after uninstall/rollback |
 | `prisma/migrations/20261130070000_meta_campaign_controls/migration.sql`, `tests/meta-campaign-controls.test.mjs` | Lifecycle/report metadata, stop queue and synthetic control/cleanup/security regression tests |
@@ -6218,3 +6220,96 @@ Other-provider campaign APIs, automatic campaign optimization and causal recover
 measurement remain unfinished implementation work. Payout/invoice/billing/custom-domain
 integration stays excluded. This completes the recorded release, export/navigation
 fixes and available browser checks; it does not mark the full original roadmap done.
+
+## 2026-12-02: deep feature audit and regression fixes
+
+Request: deeply test every feature and fix reproducible problems. Read the guide
+and checked the clean tracked baseline; unrelated local files were not included.
+Baseline coverage run: all 725 tests passed. Instrumented loaded modules reported
+84.55% lines, 76.71% branches and 80.92% functions. This is not coverage of all
+production conditions or proof that every feature is bug-free.
+
+Observed feature matrix for this audit:
+
+| Area | Checks actually observed | Limits |
+| --- | --- | --- |
+| Admin screens/navigation | All 29 screens across seven categories loaded in the installed store; checked for login/Application Error/Unexpected Server Error; checked console had no errors | Read/render checks do not prove every form or restricted role |
+| Reports/exports | Existing live cohort exports plus collection and campaign CSV/XLSX resource requests returned 200; framework tests cover all eight export families and real CSV/XLSX/privacy JSON loaders | No real privacy request generated; paid/refund/cost evidence and staff delivery remain separate |
+| Roles/privacy/security | Actual framework client .data navigation normalized paths and enforced analyst/support permissions; source-scoped export resources, missing IDs, rollout-off privacy access, tenant/permission/deletion regressions | Owner bootstrap is not configured, so restricted-role tests use synthetic identities |
+| Recovery/offers/email/SMS/push | Existing suite checked consent, suppression, purchases/removal, schedule stages, retries, quotas, provider outages, ambiguous sends and optional-scope guards | Provider setup/delivery remains deferred; no communication or opt-in was enabled |
+| Advertising/campaigns/creator/enterprise | All screens loaded; regression checks cover OAuth/state/roles, audience deletion, paused publication, lifecycle/budget/asset errors, cost freshness, multi-store proofs, creator/gift reconciliation | No connected ad account; no ad spend, payout/invoice/billing/domain integration performed |
+| Forecasts/AI/inventory | Forecast, scheduler, holdout/rejection/cold-start/recommendation tests and the larger synthetic catalog pagination check passed in the full suite | No forward-accuracy claim or production-scale benchmark |
+| Storefront | Live guest save failure injection rolled back state; selected two sizes independently; exact USD prices rendered; fresh guest bearer read stayed separate; mobile width checked; removal 503 reproduced | Injected failures are explicitly synthetic; physical devices and signed-in Profile need test-customer access |
+| Appearance/experience | Changed only an inert CSS custom property, saved and observed in signed config and computed storefront style; restored original empty CSS and confirmed all five experience flags stayed false | No marketing/recommendation opt-in changed |
+| Customer account/POS/Hydrogen/Flow | Account quota/error/shop identity, POS approved-user/cart, headless HMAC/replay and Flow/provider contracts passed synthetically; both UI extensions typechecked and bundled | Actual customer Profile, POS device, trusted Hydrogen host and published Flow delivery still require their environments |
+| Database/runtime | Complete PostgreSQL migration-chain/precision/constraint/cleanup regression passed; worker/job auth tests passed; production build and Shopify theme check/bundles passed | No schema migration or direct production database commands |
+
+Reproduced fixes and behavior:
+
+1. Conditional admin navigation: the Analytics exhausted-quota Upgrade Plan control
+   used window.location and the creator payment-record reset used a document anchor.
+   Both now use client-router links. Actual-router rendering regressions failed
+   before the fix and passed afterward. No billing charge or payout logic changed.
+   Analytics now labels paid usage as Current-cycle Actions and shows the numeric
+   allowance rather than presenting a monthly count as lifetime usage.
+2. Export resource URLs without export parameters returned ordinary loader objects
+   as JSON. In particular, the privacy-list response bypassed its document no-store
+   header. New adminExportLoader delegates authentication/shop/role checks to the
+   existing source loader, then rejects non-file results with 400/private no-store.
+   Valid attachments and source error statuses keep their behavior. Actual framework
+   tests cover missing privacy ID, valid JSON export and unknown ID, plus all eight
+   resource families. No public or cross-store data exposure is claimed.
+3. Scheduled report URLs still passed download= to a document page, reproducing the
+   page-versus-resource export mismatch addressed earlier. New dispatch links open
+   the protected report page with report type, shop, days, format and exact asOf.
+   Staff then use the authenticated CSV/Excel controls. All seven report types are
+   tested; no Flow workflow or actual staff message was enabled.
+4. Live removal failure: injected a 503 only for the test tab's wishlist remove
+   request. The card/cache survived but there was no visible error. The storefront
+   now announces a generic localized retry alert, disables/marks the remove control
+   busy and suppresses another request for that variant while pending. Failure
+   restores the control; retry clears the alert and removes the card/cache only
+   after success. Error text uses textContent, not HTML or private server details.
+   The Liquid block passes the new translation with JSON encoding; all six locales
+   include it. Full-script VM regressions first failed, then passed. A real
+   synthetic browser at 390px showed one preserved card, the alert and an enabled
+   retry after 503; retry produced the empty state/cache and removed the alert.
+
+Effects by layer: admin frontend gains correct conditional links and usage wording;
+backend adds file-response guards and corrects scheduled report link destinations.
+Storefront theme gains removal retry/accessibility behavior and translations.
+Customer-account/POS source and database schema are unchanged. External service
+behavior is unchanged apart from future scheduled report URLs; no provider, staff
+message, discount, paid approval, retention cleanup or custom domain was activated.
+
+Final local checks observed: 736 tests passed, zero failures; lint, typecheck and
+production build passed. Shopify app build passed theme check and bundled both
+account/POS extensions. The default CLI account initially returned organization
+HTTP 403. A read-only check with the existing app-specific session matched the
+Wishlist Growth app/configuration and its organization, so release can proceed
+without a new login. Versions-list independently showed meta-controls-1e02839 active
+before this release. No account addresses, credentials or auth state are added to project documentation or fixtures.
+
+Exact affected files: app/routes/app.analytics.jsx; app/routes/app.creators.jsx;
+app/routes/app.report-schedules.jsx; app/routes/app.reports.download.jsx;
+app/routes/app.collection-reports.download.jsx; app/routes/app.customer-value.download.jsx;
+app/routes/app.campaigns.download.jsx; app/routes/app.campaign-profit.download.jsx;
+app/routes/app.segments.download.jsx; app/routes/app.agency.download.jsx;
+app/routes/app.data-requests.download.jsx; app/utils/admin-export.server.js;
+app/utils/report-schedules.server.js; extensions/theme-extension/assets/wishlist.js;
+extensions/theme-extension/assets/wishlist.css;
+extensions/theme-extension/blocks/wishlist_page.liquid;
+extensions/theme-extension/locales/en.default.json; extensions/theme-extension/locales/de.json;
+extensions/theme-extension/locales/es.json; extensions/theme-extension/locales/fr.json;
+extensions/theme-extension/locales/it.json; extensions/theme-extension/locales/pt.json;
+tests/access-and-retention.test.mjs; tests/admin-client-navigation.test.mjs;
+tests/admin-download-routes.test.mjs; tests/admin-markup.test.mjs;
+tests/creator-access.test.mjs; tests/report-schedules.test.mjs;
+tests/storefront-removal.test.mjs; tests/preview-core.mjs; WORK_LOG.md.
+
+Release needs: backend/admin deployment plus a Shopify extension version for the
+changed theme assets/block/locales. No migration or environment change is required.
+Only local changes/checks are established in this preparation entry; commit/push,
+backend release, Shopify active version and new live behavior will be recorded
+after observation. Temporary test wishlist variants, cart/locale and any remaining
+verification state must be checked/restored before closing this audit.

@@ -50,6 +50,7 @@
 
   let currentCartIds = [];
   let currentWishlistId = null;
+  const pendingRemovals = new Set();
   let customConfig = {
     wishlistPageTitle: "My Wishlist",
     wishlistPageTitleAlignment: "center",
@@ -942,9 +943,16 @@
   }
 
   window.removeFromWishlist = async (variantId) => {
+    const removalKey = String(variantId);
+    if (pendingRemovals.has(removalKey)) return;
+    pendingRemovals.add(removalKey);
     const itemEl = document.querySelector(
       `.wishlist__item[data-variant-id="${variantId}"]`,
     );
+    const removeButton = itemEl?.querySelector(".wishlist__remove-btn");
+    const container = document.getElementById("wishlist-grid-container");
+    container?.querySelector(".wishlist__action-error")?.remove();
+    if (removeButton) { removeButton.disabled = true; removeButton.setAttribute("aria-busy", "true"); }
     if (itemEl) itemEl.style.opacity = "0.5";
 
     try {
@@ -1041,6 +1049,17 @@
     } catch (err) {
       console.error("Remove Error:", err);
       if (itemEl) itemEl.style.opacity = "1";
+      if (container) {
+        const error = document.createElement("p");
+        error.className = "wishlist__action-error";
+        error.setAttribute("role", "alert");
+        const translated = window.wishlist_translations?.remove_error;
+        error.textContent = typeof translated === "string" && !translated.includes("translation missing") ? translated : "Couldn't remove this item. Please try again.";
+        container.prepend(error);
+      }
+    } finally {
+      pendingRemovals.delete(removalKey);
+      if (removeButton?.isConnected) { removeButton.disabled = false; removeButton.removeAttribute("aria-busy"); }
     }
   };
 

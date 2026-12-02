@@ -15,6 +15,7 @@
     "added_btn_label": "Aggiunto al carrello",
     "empty_message": "La tua lista desideri è vuota.",
     "shop_now": "Acquista Ora",
-    "sold_out": "Esaurito"
+    "sold_out": "Esaurito",
+    "remove_error": "Impossibile rimuovere questo articolo. Riprova."
   }
 }

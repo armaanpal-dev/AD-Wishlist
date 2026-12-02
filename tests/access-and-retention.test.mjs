@@ -3,6 +3,7 @@ import test from "node:test";
 import { canRole, permissionForPath } from "../app/utils/roles.js";
 import { load, root } from "./helpers/modules.mjs";
 import path from "node:path";
+import { createRequestHandler } from "react-router";
 
 async function accessModule() { return load("app/utils/access.server.js", { [path.join(root, "app/db.server.js")]: { default: {} } }); }
 const context = { session: { shop: "a.myshopify.com", isOnline: false, userId: "999" }, sessionToken: { sub: "42" } };
@@ -44,6 +45,27 @@ test("store-specific rollout opens authenticated routes while preserving role re
   await assert.rejects(api.authorizeAdminContext(context, request, db, { APP_ROADMAP_SHOPS: "spoof.myshopify.com" }), error => error.status === 404);
   db.teamMember = { count: async () => 1, findUnique: async () => ({ role: "support" }) };
   await assert.rejects(api.authorizeAdminContext(context, request, db, environment), error => error.status === 403);
+});
+
+test("real client data navigation normalizes route URLs and preserves analyst/support permissions", async () => {
+  const api = await accessModule();
+  for (const role of ["analyst", "support"]) for (const page of ["reports", "customers"]) {
+    let loaderPath;
+    const client = { teamMember: { count: async () => 1, findUnique: async () => ({ role }) }, auditEntry: { create: async () => {} } };
+    const loader = async ({ request }) => {
+      loaderPath = new URL(request.url).pathname;
+      await api.authorizeAdminContext(context, request, client, { APP_ROADMAP_SHOPS: context.session.shop });
+      return { available: true };
+    };
+    const serve = createRequestHandler({ future: {}, ssr: true, routeDiscovery: { mode: "initial", manifestPath: "/__manifest" }, entry: { module: { default: () => new Response("HTML") } }, routes: {
+      root: { id: "root", path: "", module: { default: () => null } },
+      app: { id: "app", parentId: "root", path: "app", module: { default: () => null } },
+      page: { id: "page", parentId: "app", path: page, module: { loader, default: () => null } },
+    } }, "test");
+    const response = await serve(new Request(`https://app.test/app/${page}.data?shop=foreign.myshopify.com`));
+    assert.equal(loaderPath, `/app/${page}`);
+    assert.equal(response.status, (role === "analyst") === (page === "reports") ? 200 : 403, `${role}: ${page}`);
+  }
 });
 for (const path of ["/app/settings", "/APP/SETTINGS", "/%61pp/settings", "/app/%73ettings", "/app//settings"]) test(`role checks cannot be bypassed through path spelling: ${path}`, async () => {
   const api = await accessModule(); const audits = [];
