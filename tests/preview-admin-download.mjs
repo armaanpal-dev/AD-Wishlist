@@ -16,6 +16,7 @@ const server = createServer((req, res) => {
   if (url.pathname === "/fixture.js") { res.setHeader("Content-Type", "text/javascript"); return res.end(bundle.outputFiles[0].contents); }
   const format = url.searchParams.get("download");
   if (format) {
+    if (url.pathname !== "/app/reports/download") { res.setHeader("Content-Type", "text/html"); return res.end("<h1>Page routes render documents</h1>"); }
     if (req.headers["x-synthetic-session"] !== "fixture" || format === "forbidden") { res.statusCode = 403; return res.end("Synthetic private diagnostic"); }
     if (format === "html") { res.setHeader("Content-Type", "text/html"); return res.end("<h1>Log in</h1>"); }
     const type = { csv: "text/csv", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", json: "application/json" }[format];

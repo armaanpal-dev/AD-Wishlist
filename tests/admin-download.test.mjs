@@ -9,7 +9,7 @@ const headers = { "Content-Type": "text/csv; charset=utf-8", "Content-Dispositio
 test("admin exports use the session-aware fetch and preserve the exact report query and bytes", async () => {
   let call;
   const file = await fetchAdminDownload("?download=cohorts&asOf=2026-12-02T00%3A00%3A00Z", { baseUrl, fetchImpl: async (...args) => { call = args; return new Response("header\n1", { headers }); } });
-  assert.equal(new URL(call[0]).origin, "https://app.test"); assert.equal(new URL(call[0]).searchParams.get("asOf"), "2026-12-02T00:00:00Z");
+  assert.equal(new URL(call[0]).origin, "https://app.test"); assert.equal(new URL(call[0]).pathname, "/app/reports/download"); assert.equal(new URL(call[0]).searchParams.get("asOf"), "2026-12-02T00:00:00Z");
   assert.equal(call[1].credentials, "same-origin"); assert.equal(call[1].redirect, "error");
   assert.equal(file.filename, "wishlist-cohorts-30d.csv"); assert.equal(await file.blob.text(), "header\n1");
   for (const [type, extension] of [["application/json", "json"], ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"]]) {
@@ -20,7 +20,7 @@ test("admin exports use the session-aware fetch and preserve the exact report qu
 
 test("exports reject foreign URLs, login pages, failed responses and unsafe or mismatched filenames", async () => {
   let calls = 0;
-  for (const href of ["https://other.test/app/reports", "//other.test/app/reports", "javascript:alert(1)", "/auth/login", "https://user:password@app.test/app/reports"]) {
+  for (const href of ["https://other.test/app/reports", "//other.test/app/reports", "javascript:alert(1)", "/auth/login", "/app/team", "https://user:password@app.test/app/reports"]) {
     await assert.rejects(fetchAdminDownload(href, { baseUrl, fetchImpl: () => { calls++; } }));
   }
   assert.equal(calls, 0);

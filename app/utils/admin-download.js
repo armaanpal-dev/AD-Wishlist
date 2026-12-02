@@ -1,5 +1,6 @@
 /* global globalThis */
 const MAX_BYTES = 25 * 1024 * 1024;
+const exportPages = new Set(["reports", "collection-reports", "customer-value", "campaigns", "campaign-profit", "segments", "agency", "data-requests"].map(page => `/app/${page}`));
 const extensions = new Map([
   ["text/csv", "csv"],
   ["application/json", "json"],
@@ -11,7 +12,11 @@ const fail = () => { throw new Error("Download unavailable. Refresh the app and 
 // document link cannot send it and can save a login page in place of an export.
 export async function fetchAdminDownload(href, { fetchImpl = globalThis.fetch, baseUrl = globalThis.location.href } = {}) {
   const base = new URL(baseUrl), url = new URL(href, base);
-  if (url.origin !== base.origin || !/^\/app(?:\/|$)/.test(url.pathname) || url.username || url.password) fail();
+  const page = url.pathname.replace(/\/$/, "");
+  if (url.origin !== base.origin || !exportPages.has(page) || url.username || url.password) fail();
+  // Page routes render documents even when their loaders return attachments.
+  // The matching component-free resource route returns the file response intact.
+  url.pathname = `${page}/download`;
   const response = await fetchImpl(url.href, { credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(45000), headers: { Accept: [...extensions.keys()].join(", ") } });
   if (response.status !== 200 || response.redirected) fail();
   const type = (response.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
