@@ -905,6 +905,41 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:f5cde01a9602596b67b31fb5beee93029d6193c4 -->
+### Push f5cde01: recorded 2026-12-02T05:35:39.315Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/f5cde01a9602596b67b31fb5beee93029d6193c4).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/e5daa3f1ad43397f1fb14f73b0fec4bad3eb9785...f5cde01a9602596b67b31fb5beee93029d6193c4).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [f5cde01](https://github.com/https-webvory-com/wishlist-growth-1/commit/f5cde01a9602596b67b31fb5beee93029d6193c4) Serve authenticated exports through dedicated resource routes
+- [ff1fc03](https://github.com/https-webvory-com/wishlist-growth-1/commit/ff1fc03cf05f86bcc1afef275301b1bd7e1fc129) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/routes/app.agency.download.jsx](<app/routes/app.agency.download.jsx>).
+- Added: [app/routes/app.campaign-profit.download.jsx](<app/routes/app.campaign-profit.download.jsx>).
+- Added: [app/routes/app.campaigns.download.jsx](<app/routes/app.campaigns.download.jsx>).
+- Added: [app/routes/app.collection-reports.download.jsx](<app/routes/app.collection-reports.download.jsx>).
+- Added: [app/routes/app.customer-value.download.jsx](<app/routes/app.customer-value.download.jsx>).
+- Added: [app/routes/app.data-requests.download.jsx](<app/routes/app.data-requests.download.jsx>).
+- Added: [app/routes/app.reports.download.jsx](<app/routes/app.reports.download.jsx>).
+- Added: [app/routes/app.segments.download.jsx](<app/routes/app.segments.download.jsx>).
+- Changed: [app/utils/admin-download.js](<app/utils/admin-download.js>).
+- Changed: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Added: [tests/admin-download-routes.test.mjs](<tests/admin-download-routes.test.mjs>).
+- Changed: [tests/admin-download.test.mjs](<tests/admin-download.test.mjs>).
+- Changed: [tests/preview-admin-download.mjs](<tests/preview-admin-download.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:e5daa3f1ad43397f1fb14f73b0fec4bad3eb9785 -->
 ### Push e5daa3f: recorded 2026-12-02T05:10:13.576Z
 
