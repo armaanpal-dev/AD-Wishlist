@@ -903,6 +903,53 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:e5daa3f1ad43397f1fb14f73b0fec4bad3eb9785 -->
+### Push e5daa3f: recorded 2026-12-02T05:10:13.576Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/e5daa3f1ad43397f1fb14f73b0fec4bad3eb9785).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/a0857066b14a143c1d2d7f9b7161dea18e5a5bb1...e5daa3f1ad43397f1fb14f73b0fec4bad3eb9785).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [e5daa3f](https://github.com/https-webvory-com/wishlist-growth-1/commit/e5daa3f1ad43397f1fb14f73b0fec4bad3eb9785) Preserve embedded navigation and authenticated exports; add campaign review
+- [bfa8e21](https://github.com/https-webvory-com/wishlist-growth-1/commit/bfa8e21cba4508185df5202b4853f5d00c0cc36f) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/components/AdminDownload.js](<app/components/AdminDownload.js>).
+- Changed: [app/routes/app.ad-campaigns.jsx](<app/routes/app.ad-campaigns.jsx>).
+- Changed: [app/routes/app.agency.jsx](<app/routes/app.agency.jsx>).
+- Changed: [app/routes/app.audit.jsx](<app/routes/app.audit.jsx>).
+- Changed: [app/routes/app.campaign-profit.jsx](<app/routes/app.campaign-profit.jsx>).
+- Changed: [app/routes/app.campaigns.jsx](<app/routes/app.campaigns.jsx>).
+- Changed: [app/routes/app.collection-reports.jsx](<app/routes/app.collection-reports.jsx>).
+- Changed: [app/routes/app.customer-value.jsx](<app/routes/app.customer-value.jsx>).
+- Changed: [app/routes/app.data-requests.jsx](<app/routes/app.data-requests.jsx>).
+- Changed: [app/routes/app.organization.jsx](<app/routes/app.organization.jsx>).
+- Changed: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Changed: [app/routes/app.segments.jsx](<app/routes/app.segments.jsx>).
+- Added: [app/utils/admin-download.js](<app/utils/admin-download.js>).
+- Added: [app/utils/campaign-review.js](<app/utils/campaign-review.js>).
+- Changed: [integrations/advertising/CAMPAIGNS.md](<integrations/advertising/CAMPAIGNS.md>).
+- Added: [tests/admin-client-navigation.test.mjs](<tests/admin-client-navigation.test.mjs>).
+- Added: [tests/admin-download.test.mjs](<tests/admin-download.test.mjs>).
+- Changed: [tests/campaign-profit.test.mjs](<tests/campaign-profit.test.mjs>).
+- Added: [tests/campaign-review.test.mjs](<tests/campaign-review.test.mjs>).
+- Changed: [tests/customer-value.test.mjs](<tests/customer-value.test.mjs>).
+- Changed: [tests/forecast-jobs.test.mjs](<tests/forecast-jobs.test.mjs>).
+- Changed: [tests/helpers/modules.mjs](<tests/helpers/modules.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Added: [tests/preview-admin-download.mjs](<tests/preview-admin-download.mjs>).
+- Changed: [tests/preview-meta-campaigns.mjs](<tests/preview-meta-campaigns.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:a0857066b14a143c1d2d7f9b7161dea18e5a5bb1 -->
 ### Push a085706: recorded 2026-12-01T07:38:39.656Z
 
