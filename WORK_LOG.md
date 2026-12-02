@@ -39,10 +39,10 @@ are separate. See the dated entries for evidence and known limitations.
 | Controlled activation | Selected verification store activated in run 46592080978; migrations and worker process independently verified in run 46592174040 | Complete installed roadmap/provider journeys; other stores remain operator-controlled |
 | Reporting | Owner cohorts/drop-off/retention, CSV/XLSX and schedules; Meta ROAS snapshots; campaign contribution/ROI released with reviewed costs; Reports and profit empty state loaded in installed store | Verify reports against real paid/refund/cost evidence and staff Flow delivery; causal recovery measurement remains missing |
 | Recovery and storefront experience | Four-stage scheduling, consent/offer/provider adapters, lists/drawer/comparison/guest capture exist and are locally tested | Provider/Flow setup, explicit merchant opt-in and actual email/SMS/push/device verification |
-| Retargeting | Segments and audience adapters, four provider sign-ins, renewal/expiry, Meta lifecycle/reporting and image library/upload released | No advertising accounts connected in the selected store; provider setup/verification, optimization and other provider campaign APIs remain |
-| AI and forecasting | Recommendations, intent model and order-based forecasts exist; Dec 1 installed-store background job completed five orders; queue audit and authenticated refresh fixes released and checked live | Larger-store load and forward accuracy evaluation; campaign optimization |
+| Retargeting | Segments/adapters, four provider sign-ins, Meta lifecycle/reporting/images and Dec 2 merchant-target traffic review released; review checked synthetically | No advertising accounts connected in the selected store; provider verification, automatic optimization and other-provider campaign APIs remain |
+| AI and forecasting | Recommendations/intent/order forecasts exist; Dec 1 real worker completed five orders; Dec 2 synthetic 1,120-order/2,240-variant/45-page check passed | Production-scale load and forward accuracy evaluation; automatic campaign optimization |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification; user excluded payout/invoice/billing and custom-domain integration from this Dec 1 continuation |
-| Release operations | Backend 46595879062 released authenticated forecast refresh; 706 CI tests passed; migrations/rotation/worker, selected-store activation, Profile block and forecast completion/refresh verified | Provider setup deferred by user; remaining Flow/POS/device/load checks and unfinished campaign/measurement features |
+| Release operations | Backend 46818221867 released the export-resource correction; 725 CI tests passed; Dec 2 CSV/XLSX and workspace reset checked live; earlier activation/Profile/forecast milestones retained | Provider setup deferred; verified-owner, Flow/POS/device/production-load checks and unfinished campaign/measurement features |
 
 ## What this project is
 
@@ -2142,16 +2142,16 @@ Maintainer follow-up: review the file lookup, architecture/behavior explanations
 | Item | Last verified state |
 | --- | --- |
 | Application backend | https://wishlistgrowth.webvory.com |
-| Production release | `4039793f073afd9317e74900b18f79bc9d8657ea`; Dec 1 seven-category admin navigation, following released forecast, Meta images/profit and verification activation |
-| Production deployment | [Deploy Wishlist run 46599057562](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46599057562) succeeded; 711 CI tests passed; seven sidebar categories and report-page navigation verified in the installed store |
+| Production release | `f5cde01a9602596b67b31fb5beee93029d6193c4`; Dec 2 export resource routes, following campaign review, authenticated downloads and internal navigation fixes in e5daa3f |
+| Production deployment | [Deploy Wishlist run 46818221867](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46818221867) succeeded; 725 CI tests passed; cohort CSV/XLSX resource responses and workspace reset verified in the installed store |
 | Shopify app/extension version | `meta-controls-1e02839` was released and independently confirmed active on Nov 30; not rechecked on Dec 1 |
 | Deployment checks | GitHub reports successful validation, Docker build/push and EC2 deployment steps; public login HTTP 200, report URLs redirect unauthenticated requests to login, unauthenticated internal jobs HTTP 401 |
 | Primary verification store | `collection-filter-pro.myshopify.com` |
 | Customer data requests page | Loads successfully; displays `No customer data requests.` for the verification store |
-| Latest user-journey checks | 2026-11-30: core wishlist, variant, cart/checkout handoff and admin persistence journeys exercised; sharing overlap, Analytics React #418 and unnamed remove buttons observed; see the dated browser-journey entry for gaps and cleanup |
+| Latest user-journey checks | Dec 2: wishlist variant/price/cart, named-list public/private link revocation and cleanup; live workspace reset plus cohort CSV/XLSX after release. Earlier Dec 1 real Profile/forecast checks remain recorded; provider/device/financial gaps remain |
 | Important unresolved issue | `dylandavids.myshopify.com` has no saved Shopify session or plan record; its storefront proxy returns HTTP 401 |
 | Log rotation | Dec 1 independent container inspection confirmed json-file max-size 10m/max-file 3; see run 46592174040 |
-| Latest local-only features | Dec 2 dedicated export-resource correction pending; campaign review/navigation and authenticated-fetch control deployed in run 46815100540; export HTTP 500 discovered live and addressed in the new correction below |
+| Latest local-only features | None from this continuation; code released in runs 46815100540 and 46818221867. Campaign review retains synthetic evidence because no Meta account/draft is connected in the verification store |
 | Current launch visibility | Dec 1 selected verification store enabled; signed customization confirmed roadmapFeaturesEnabled=true and released roadmap assets loaded. Migration ledger, worker process and log rotation independently verified; merchant messaging/advertising opt-in remains disabled |
 
 Production state and log sizes are point-in-time observations, not continuous monitoring.
@@ -6174,3 +6174,47 @@ Final local correction checks observed: 725 tests passed, zero failures; lint,
 typecheck and production build each returned exit code zero. Resource route files
 were included in the successful framework build. No further executable changes were
 made after these checks. Diff formatting and documented file references passed.
+
+## 2026-12-02: export-resource release and installed verification completed
+
+Commit f5cde01a9602596b67b31fb5beee93029d6193c4 was pushed. Backend run
+[46818221867](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/46818221867)
+completed successfully. Job 143245096162 succeeded; its validation log reports
+725 tests, 725 passing and zero failed. Lint/typecheck, image build/publication and
+EC2 deployment succeeded. Generated history commit 550fbde was integrated by
+fast-forward without editing the generated block manually.
+
+Installed verification after the successful release: reloaded the Shopify Admin
+parent and opened Reports, then clicked Export cohort CSV and Export cohort Excel.
+Both requests reached /app/reports/download and returned HTTP 200. CSV response:
+text/csv, attachment wishlist-cohorts-30d.csv, private/no-store; its cohort definition
+was present. Excel response: the XLSX media type, attachment wishlist-cohorts-30d.xlsx,
+private/no-store. Reports stayed visible, both controls returned to their ordinary
+labels, and no Download unavailable, Log in or Application Error appeared. The HTTP
+500 from the first release is therefore resolved for these observed paths. Full
+framework regressions cover all eight aliases; other live export families and a
+real requested customer privacy JSON remain separate checks.
+
+The workspace Start another campaign path had already been rechecked live after
+the first release and stayed authenticated. Storefront list/public/private and
+wishlist/cart checks plus zero-item cleanup were confirmed in the preceding entry.
+Campaign traffic review is deployed but retains synthetic verification because the
+store has no approved Meta connection or ad drafts; no provider setup was enabled.
+No synthetic preview processes were found during cleanup after the tool restart.
+
+This final entry changes documentation only: WORK_LOG.md. Current status, file map,
+feature ownership and release records now distinguish released code, unit/framework
+checks and installed observations. No new admin/storefront/account/backend/database
+or external-service behavior is changed by this result record. Link/file-reference,
+generated-history preservation and diff formatting checks passed. No application
+checks are repeated for this documentation-only update. The documentation commit
+uses [skip ci] to avoid deploying unchanged application code.
+
+Remaining work is explicit: provider sign-in/setup and consented delivery remain
+deferred by the user; owner bootstrap and restricted-role verification need the
+operator-verified owner; Flow/POS/physical devices, real paid/refund/campaign-cost
+reconciliation, production-scale load and future forecast accuracy remain unverified.
+Other-provider campaign APIs, automatic campaign optimization and causal recovery
+measurement remain unfinished implementation work. Payout/invoice/billing/custom-domain
+integration stays excluded. This completes the recorded release, export/navigation
+fixes and available browser checks; it does not mark the full original roadmap done.
