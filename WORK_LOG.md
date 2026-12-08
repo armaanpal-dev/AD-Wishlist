@@ -943,6 +943,34 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:4b38a498eb529f3d561f729f44a8173705c41acd -->
+### Push 4b38a49: recorded 2026-12-08T12:03:59.134Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/4b38a498eb529f3d561f729f44a8173705c41acd).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/885fe2f9912a60c257a0e1abccef8a35270c4b23...4b38a498eb529f3d561f729f44a8173705c41acd).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [4b38a49](https://github.com/armaanpal-dev/AD-Wishlist/commit/4b38a498eb529f3d561f729f44a8173705c41acd) Remove the previous app's stores from AD Wishlist
+- [3f11b67](https://github.com/armaanpal-dev/AD-Wishlist/commit/3f11b67a3015b460121d22858748ac21120b97d4) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [README.md](<README.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/utils/planLimit.server.js](<app/utils/planLimit.server.js>).
+- Deleted: scripts/check-verification-activation.mjs (file no longer exists).
+- Deleted: scripts/verification-rollout-env.py (file no longer exists).
+- Changed: [tests/rules-and-plans.test.mjs](<tests/rules-and-plans.test.mjs>).
+- Deleted: tests/verification-activation.test.mjs (file no longer exists).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:885fe2f9912a60c257a0e1abccef8a35270c4b23 -->
 ### Push 885fe2f: recorded 2026-12-08T11:57:28.233Z
 
