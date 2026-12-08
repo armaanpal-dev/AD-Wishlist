@@ -944,6 +944,62 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:33b10b0e041a7ae2c606d51f030a4d30d51ea7e0 -->
+### Push 33b10b0: recorded 2026-12-08T11:45:55.652Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/33b10b0e041a7ae2c606d51f030a4d30d51ea7e0).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/b715aa0b96a14632cd00e6b09827116fc7ab4ee9...33b10b0e041a7ae2c606d51f030a4d30d51ea7e0).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [33b10b0](https://github.com/armaanpal-dev/AD-Wishlist/commit/33b10b0e041a7ae2c606d51f030a4d30d51ea7e0) Move the app to AD Wishlist with Railway hosting
+- [006d825](https://github.com/armaanpal-dev/AD-Wishlist/commit/006d82548bb502027cdf9e6f7d299b24811cb23d) docs: record deep audit releases and live verification \[skip ci\]
+- [40abd64](https://github.com/armaanpal-dev/AD-Wishlist/commit/40abd64a60d1f4391e3e3f0370dcae55e568b1ce) docs: record latest push in project guide
+
+Changed files:
+
+- Deleted: .github/workflows/activate-wishlist-verification.yml (file no longer exists).
+- Added: [.github/workflows/ci.yml](<.github/workflows/ci.yml>).
+- Deleted: .github/workflows/docker-image.yml (file no longer exists).
+- Deleted: .github/workflows/inspect-wishlist-release.yml (file no longer exists).
+- Changed: [README.md](<README.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/billingPlanText/planDetails.js](<app/billingPlanText/planDetails.js>).
+- Changed: [app/routes/app.\_index.jsx](<app/routes/app._index.jsx>).
+- Changed: [app/routes/app.branding.jsx](<app/routes/app.branding.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Deleted: app/routes/privacy.jsx (file no longer exists).
+- Changed: [app/utils/branding.server.js](<app/utils/branding.server.js>).
+- Changed: [app/utils/brevo-config.server.js](<app/utils/brevo-config.server.js>).
+- Changed: [app/utils/email.server.js](<app/utils/email.server.js>).
+- Changed: [app/utils/oauth-response.server.js](<app/utils/oauth-response.server.js>).
+- Changed: [app/utils/report-schedules.server.js](<app/utils/report-schedules.server.js>).
+- Changed: [extensions/customer-account-ui/README.md](<extensions/customer-account-ui/README.md>).
+- Changed: [extensions/customer-account-ui/shopify.extension.toml](<extensions/customer-account-ui/shopify.extension.toml>).
+- Changed: [extensions/customer-account-ui/src/OrderStatusBlock.jsx](<extensions/customer-account-ui/src/OrderStatusBlock.jsx>).
+- Changed: [extensions/pos-wishlist/src/CustomerWishlist.jsx](<extensions/pos-wishlist/src/CustomerWishlist.jsx>).
+- Changed: [integrations/white-label/README.md](<integrations/white-label/README.md>).
+- Added: [prisma/migrations/20261208000000\_ad\_wishlist\_sender\_default/migration.sql](<prisma/migrations/20261208000000_ad_wishlist_sender_default/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Added: [railway.json](<railway.json>).
+- Changed: [shopify.app.toml](<shopify.app.toml>).
+- Deleted: shopify.app.wishlist-growth-stagging.toml (file no longer exists).
+- Changed: [tests/ad-oauth.test.mjs](<tests/ad-oauth.test.mjs>).
+- Changed: [tests/branding-agency.test.mjs](<tests/branding-agency.test.mjs>).
+- Changed: [tests/business-ad-oauth.test.mjs](<tests/business-ad-oauth.test.mjs>).
+- Changed: [tests/database-migrations.test.mjs](<tests/database-migrations.test.mjs>).
+- Changed: [tests/pinterest-oauth.test.mjs](<tests/pinterest-oauth.test.mjs>).
+- Changed: [tests/report-schedules.test.mjs](<tests/report-schedules.test.mjs>).
+- Changed: [tests/route-boundaries.test.mjs](<tests/route-boundaries.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:b715aa0b96a14632cd00e6b09827116fc7ab4ee9 -->
 ### Push b715aa0: recorded 2026-12-02T06:43:02.989Z
 
