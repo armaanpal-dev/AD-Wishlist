@@ -98,7 +98,7 @@ separate delivery paths; see the deployment section before publishing.
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
 | Pricing page layout, tabs, buttons, banners | `app/routes/app._index.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
-| Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
+| Plan prices and free-trial length | `PLAN_PRICES` and `TRIAL_DAYS` in `app/billingPlanText/planDetails.js` (the only place they are set since 2026-12-08) | Read by `app/shopify.server.js` (billing config), `app/billingPlanText/text.js` (pricing page) and `app/routes/app._index.jsx` (subscription request); `tests/pricing.test.mjs` checks they match | Backend release; update the Partner Dashboard listing prices; test using Shopify test billing |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
 | Analytics page layout, cards and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
 | Enable a store for roadmap features or roll it back | `app/utils/launch-mode.js`, `app/utils/rollout.server.js`, `extensions/theme-extension/assets/roadmap-loader.js` | Authenticated shop allowlist, admin/proxy access, recovery enrollment and scoped worker; `wishlist-roadmap.liquid` loads storefront assets once | Set `APP_ROADMAP_SHOPS` only after migrations/backend/extension release and provider checks; keep cleanup worker for pending audience erasure |
@@ -281,24 +281,26 @@ page, customer account block, and different viewport sizes too.
 
 ### Plans, usage, and billing
 
-Pricing text is in `text.js`; Shopify charge details are in `planDetails.js` and
-`shopify.server.js`; limits are in `planLimits.js`; counting/enforcement is server-side.
+Prices and the trial length are set once in `planDetails.js` (`PLAN_PRICES`,
+`TRIAL_DAYS`). `shopify.server.js` and the pricing text in `text.js` read them. Limits
+are in `planLimits.js`; counting/enforcement is server-side.
 
 Current source settings, not a promise that these prices/limits will never change:
 
 | Plan | Displayed charge | Action allowance |
 | --- | --- | --- |
-| Free | USD 0 | 500 ADD events over the store's lifetime |
-| Starter Monthly | USD 15 per billing interval | 1,500 ADD events per usage period |
-| Starter Annual | USD 150 per year | 1,500 ADD events per month |
-| Pro Monthly | USD 39 per billing interval | Marketed as unlimited; implementation uses a high numeric cap |
-| Pro Annual | USD 390 per year | Marketed as unlimited; implementation uses a high numeric cap |
+| Free | USD 0 | 49 ADD events per calendar month (UTC), resetting on the 1st |
+| Starter Monthly | USD 21 per 30 days, 3-day free trial | 1,500 ADD events per usage period |
+| Starter Annual | USD 210 per year, 3-day free trial | 1,500 ADD events per month |
+| Pro Monthly | USD 49 per 30 days, 3-day free trial | Marketed as unlimited; implementation uses a high numeric cap |
+| Pro Annual | USD 490 per year, 3-day free trial | Marketed as unlimited; implementation uses a high numeric cap |
 | Custom Free / explicit VIP overrides | Special configuration | Check `planLimits.js` and `planLimit.server.js`; do not assume ordinary paid billing |
 
 Usage counts additions recorded in analytics, not merely the number of items currently
 in a list. Removing an item does not undo a previous ADD event. Paid access also affects
-integration settings. The current implementation uses 30-day monthly billing windows,
-or the current UTC month for annual-plan monthly quotas.
+integration settings. Paid monthly plans use Shopify's 30-day billing window. Free and
+annual-plan monthly quotas use the current UTC calendar month, so a store whose paid
+plan was cancelled is never held to its old billing date.
 
 Shopify collects subscription approval and charges; the local `Plan` table is synchronized
 by the subscription webhook and a live check on the pricing page. Other admin pages read
@@ -390,7 +392,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/constants/emailTemplates.js` | Email HTML templates shown in the editor |
 | `app/billingPlanText/planNames.js` | Exact internal plan-name constants |
 | `app/billingPlanText/text.js` | Displayed plan descriptions, prices, and feature lists |
-| `app/billingPlanText/planDetails.js` | Recurring charge details and billing return URL |
+| `app/billingPlanText/planDetails.js` | The only definition of plan prices (`PLAN_PRICES`) and trial length (`TRIAL_DAYS`); recurring charge details and billing return URL |
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
 | `app/utils/billing.server.js` | Reads the explicit test-billing switch |
 | `app/utils/planLimit.server.js` | Resolves plan/overrides, counts actions, and enforces integration eligibility |
@@ -578,6 +580,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | --- | --- |
 | `review-fixes.test.mjs` | Original security, merging, quota, privacy, billing, and stock regressions |
 | `rules-and-plans.test.mjs` | Invalid input, import boundaries, stock rules, plans, prices, and usage limits |
+| `pricing.test.mjs` | Prices and the trial length match across the pricing page, Shopify billing config and subscription request; no file hardcodes its own copy |
 | `wishlist-failures.test.mjs` | Authentication failure, malformed requests, Shopify/database failures, mocked rollback, quota contention |
 | `integrations.test.mjs` | Flow and Klaviyo success/failure response handling |
 | `billing-and-pages.test.mjs` | Subscription synchronization/cancellation and wishlist-page provisioning |
@@ -707,8 +710,10 @@ current schema together; an old migration's name alone is not the current table 
 
 ### D. Change the charge or quota
 
-Change actual prices in `planDetails.js` and `shopify.server.js`, update displayed prices
-in `text.js`, and change allowances in `planLimits.js` when appropriate. Review usage
+Change prices or the trial length only in `PLAN_PRICES`/`TRIAL_DAYS` in
+`planDetails.js`; Shopify billing and the pricing page follow automatically. Change
+allowances in `planLimits.js` and the matching limit text in `text.js` when appropriate.
+Then update the prices on the Partner Dashboard app listing to match. Review usage
 counting in `planLimit.server.js`. Test using test billing before any live charge flow.
 Existing approved subscriptions may need separate Shopify handling; changing source
 prices is not proof that existing subscriptions were changed.
@@ -6926,3 +6931,55 @@ three places that must match: `app/billingPlanText/text.js` (pricing page),
 `app/shopify.server.js` (billing configuration) and
 `app/billingPlanText/planDetails.js` (subscription request). The user will provide
 new prices along with the subdomain and development store.
+
+## 2026-12-08: set AD Wishlist prices, Free plan and 3-day trial
+
+Request: the user set new pricing: Starter $21 and Pro $49 per month, a Free plan with
+49 wishlist saves, and a 3-day free trial. Asked about the two open details, the user
+chose yearly plans at 10 times the monthly price ($210 and $490, so two months free)
+and a Free limit of 49 saves **every month** rather than 49 in total.
+
+Before: Starter $15/month or $150/year, Pro $39/month or $390/year, 7-day trial, and a
+Free plan of 500 saves over the store's lifetime. The prices were typed separately in
+three files (`text.js`, `shopify.server.js`, `planDetails.js`) and the trial in two
+(`shopify.server.js`, `app._index.jsx`), so they could drift apart.
+
+After (state: changed locally at the time of writing; the push is recorded only
+after it is observed):
+- Billing/backend: `app/billingPlanText/planDetails.js` now holds the only copy of the
+  prices (`PLAN_PRICES`: 21, 210, 49, 490 USD) and the trial (`TRIAL_DAYS` = 3).
+  `app/shopify.server.js` (billing config) and `app/routes/app._index.jsx`
+  (subscription request) read them.
+- Free plan: `app/billingPlanText/planLimits.js` sets Free to 49 per month.
+  `app/utils/planLimit.server.js` counts Free from the 1st of the current UTC month and
+  reports the 1st of next month as the reset date. A store whose paid plan was cancelled
+  is also counted this way, ignoring the old subscription date that could otherwise have
+  kept it locked. Paid monthly plans still follow Shopify's 30-day cycle; annual plans
+  still use the calendar month. The "lifetime" limit type remains supported but no
+  plan uses it.
+- Admin frontend: the pricing page (`app/billingPlanText/text.js`) shows $21/$210,
+  $49/$490, "3-day free trial" and "49 wishlist actions per month" for Free. The Free
+  "limit reached" banners on the pricing page (`app._index.jsx`) and Analytics
+  (`app.analytics.jsx`) now say the monthly limit is used and show the reset date,
+  instead of calling it a lifetime limit.
+- Storefront, customer-account extension, database and external services: no code
+  change. When a Free store reaches 49 saves in a month, new saves are refused until the
+  1st (existing behavior with the new number). No migration is needed. AD Wishlist has
+  no existing subscriptions, so no charge needs to be moved.
+
+Tests: new `tests/pricing.test.mjs` loads the billing config, subscription details,
+pricing-page data and limits and checks they all show the new prices, USD, 3-day
+trial and 49/month Free plan. It also checks that `shopify.server.js` and
+`app._index.jsx` contain no typed-in price or trial. `tests/rules-and-plans.test.mjs` has
+a new test proving Free resets on the 1st even after a cancelled subscription, and its
+quota table and billing-price table use the new values. `tests/review-fixes.test.mjs`
+and `tests/wishlist-failures.test.mjs` were moved from the old 500 limit to 49. The new
+tests and the updated quota table were run against the previous code first and failed
+(8 failures); the other expectations were updated after the change.
+
+Checks run: `npm test` 738 passed, 0 failed; `npm run lint` passed;
+`npm run typecheck` passed; `npm run build` passed. Not run: a real test-billing
+approval on a development store, which needs the deployed app.
+
+Needed outside the code: the pricing on the AD Wishlist app listing in the Partner
+Dashboard must be set to the same plans, prices and trial before App Store review.

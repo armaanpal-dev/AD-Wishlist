@@ -1,4 +1,7 @@
 import { STARTER_MONTHLY, PRO_MONTHLY, STARTER_ANNUAL, PRO_ANNUAL } from "./planNames";
+import { PLAN_PRICES, TRIAL_DAYS } from "./planDetails";
+
+const trialText = `${TRIAL_DAYS}-day free trial`;
 
 export let planData = [
   {
@@ -8,7 +11,7 @@ export let planData = [
     name: "Free",
     action: "Current Plan",
     url: "#",
-    limit: "500 lifetime wishlist actions",
+    limit: "49 wishlist actions per month",
     features: [
       "Wishlist on Product Page, Collections & Cart",
       "Wishlist in Customer Accounts",
@@ -18,15 +21,15 @@ export let planData = [
   {
     title: "Starter",
     description: "Personalized re-engagement tools",
-    price: "15",
-    annualPrice: "150",
+    price: String(PLAN_PRICES[STARTER_MONTHLY]),
+    annualPrice: String(PLAN_PRICES[STARTER_ANNUAL]),
     name: STARTER_MONTHLY,
     annualName: STARTER_ANNUAL,
     action: "Upgrade",
     url: "/app/pricing",
     limit: "1500 wishlist actions per month",
     badge: "Best Match",
-    trialDays: "7-day free trial",
+    trialDays: trialText,
     features: [
       "Automated Wishlist Reminders",
       "Price Drops & Low Stock Alerts",
@@ -37,14 +40,14 @@ export let planData = [
   {
     title: "Pro",
     description: "Fully featured for maximum engagement",
-    price: "39",
-    annualPrice: "390",
+    price: String(PLAN_PRICES[PRO_MONTHLY]),
+    annualPrice: String(PLAN_PRICES[PRO_ANNUAL]),
     name: PRO_MONTHLY,
     annualName: PRO_ANNUAL,
     action: "Upgrade",
     url: "/app/pricing",
     limit: "Unlimited wishlist actions",
-    trialDays: "7-day free trial",
+    trialDays: trialText,
     features: [
       "Highly configurable wishlist",
       "Advanced engagement tools",

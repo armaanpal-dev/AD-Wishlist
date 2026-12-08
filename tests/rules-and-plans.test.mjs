@@ -24,11 +24,11 @@ for (const [before, after, expected] of [[6, 5, ["low_stock"]], [5, 1, []], [0, 
 }
 
 for (const [planName, status, used, expectedName, limit, exceeded] of [
-  ["Free", "ACTIVE", 499, "Free", 500, false], ["Free", "ACTIVE", 500, "Free", 500, true],
+  ["Free", "ACTIVE", 48, "Free", 49, false], ["Free", "ACTIVE", 49, "Free", 49, true],
   ["Starter Monthly", "ACTIVE", 1500, "Starter Monthly", 1500, true],
   ["Pro Annual", "ACTIVE", 99, "Pro Annual", 9999999, false],
-  ["Starter Monthly", "CANCELLED", 0, "Free", 500, false],
-  ["constructor", "ACTIVE", 0, "Free", 500, false], ["toString", "ACTIVE", 0, "Free", 500, false],
+  ["Starter Monthly", "CANCELLED", 0, "Free", 49, false],
+  ["constructor", "ACTIVE", 0, "Free", 49, false], ["toString", "ACTIVE", 0, "Free", 49, false],
 ]) {
   test(`quota ${planName}/${status}/${used}`, async () => {
     let query;
@@ -43,6 +43,15 @@ for (const [planName, status, used, expectedName, limit, exceeded] of [
     assert.equal(query.where.eventType, "ADD");
   });
 }
+test("Free counts saves from the 1st of the current month, even after a cancelled subscription", async () => {
+  let query;
+  const db = { plan: { findUnique: async () => ({ planName: "Starter Monthly", status: "CANCELLED", currentPeriodEnd: new Date("2025-01-15T00:00:00Z") }) }, analytics: { count: async input => { query = input; return 49; } } };
+  const api = await load("app/utils/planLimit.server.js", { [path.join(root, "app/db.server.js")]: { default: db } });
+  const result = await api.checkPlanLimit("a.myshopify.com"), now = new Date();
+  assert.equal(result.planName, "Free"); assert.equal(result.limit, 49); assert.equal(result.type, "monthly"); assert.equal(result.isExceeded, true);
+  assert.equal(new Date(query.where.createdAt.gte).toISOString(), new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString());
+  assert.equal(new Date(result.resetDate).toISOString(), new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString());
+});
 test("VIP lookup is case insensitive and does not query the database", async () => {
   const api = await load("app/utils/planLimit.server.js", { [path.join(root, "app/db.server.js")]: { default: {} } });
   const result = await api.checkPlanLimit("Partner-Store.myshopify.com", {}, ["partner-store.myshopify.com"]);
@@ -72,7 +81,7 @@ for (const name of ["constructor", "toString", "Unknown", "Free"]) {
     assert.throws(() => api.getPlanDetails(name));
   });
 }
-for (const [name, price, interval] of [["Starter Monthly", 15, "EVERY_30_DAYS"], ["Starter Annual", 150, "ANNUAL"], ["Pro Monthly", 39, "EVERY_30_DAYS"], ["Pro Annual", 390, "ANNUAL"]]) {
+for (const [name, price, interval] of [["Starter Monthly", 21, "EVERY_30_DAYS"], ["Starter Annual", 210, "ANNUAL"], ["Pro Monthly", 49, "EVERY_30_DAYS"], ["Pro Annual", 490, "ANNUAL"]]) {
   test(`billing price ${name}`, async () => {
     const api = await load("app/billingPlanText/planDetails.js");
     const result = api.getPlanDetails(name);

@@ -78,7 +78,7 @@ test("analytics failure rolls back the new wishlist and saved item", async () =>
   assert.equal(f.state.items.length, 0);
 });
 test("two additions competing for the last quota slot save only one", async () => {
-  const f = fixture({ used: 499 });
+  const f = fixture({ used: 48 });
   let id = 21;
   const original = f.admin.graphql;
   f.admin.graphql = async (...args) => {
@@ -101,7 +101,7 @@ test("guest saves ignore spoofed customer IDs and retain their guest session", a
   assert.equal(f.state.wishlists[0].sessionId, "guest_12345678901234567890");
 });
 test("removal stays available after the quota is exhausted", async () => {
-  const f = fixture({ used: 500 });
+  const f = fixture({ used: 49 });
   f.state.wishlists.push({ id: "mine", shop: "a.myshopify.com", customerId: "42", sessionId: null });
   f.state.items.push({ id: "i1", wishlistId: "mine", productId: "11", variantId: "22" });
   const api = await load("app/routes/api.wishlist.jsx", f.mocks);

@@ -3,7 +3,7 @@ import { isTestBilling } from "../utils/billing.server";
 import { useLoaderData, useFetcher } from "react-router";
 import { authenticate } from "../shopify.server";
 import { planData } from "../billingPlanText/text";
-import { getPlanDetails, getBillingReturnUrl } from "../billingPlanText/planDetails";
+import { getPlanDetails, getBillingReturnUrl, TRIAL_DAYS } from "../billingPlanText/planDetails";
 import { APP_SUBSCRIPTION_CREATE } from "../graphQl/mutations";
 import { useState, useEffect, useRef } from "react";
 import db from "../db.server";
@@ -123,7 +123,7 @@ export const action = async ({ request }) => {
       name: planName,
       returnUrl,
       test: isTestBilling(),
-      trialDays: 7,
+      trialDays: TRIAL_DAYS,
       lineItems: [
         { plan: { appRecurringPricingDetails: getPlanDetails(planName) } },
       ],
@@ -219,7 +219,7 @@ export default function Pricing() {
           >
             {limitStatus.planName === "Free" ? (
               <s-text>
-                You&#39;ve reached the lifetime limit of <b>{limitStatus.limit}</b> actions. Upgrade now to reactivate the wishlist on your storefront.
+                You&#39;ve used this month&#39;s Free plan limit of <b>{limitStatus.limit}</b> wishlist actions. Upgrade now to reactivate the wishlist on your storefront, or saving resumes on <b>{new Date(limitStatus.resetDate).toLocaleDateString()}</b>.
               </s-text>
             ) : (
               <s-text>

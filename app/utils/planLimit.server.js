@@ -46,9 +46,10 @@ export async function checkPlanLimit(shop, client = db, fullAccessStores = FULL_
   
   let usageCount = 0;
   let lastResetDate = null;
+  let nextResetDate = plan?.currentPeriodEnd || null;
 
   if (limitConfig.type === "lifetime") {
-    // Free Plan: Count all ADD events ever
+    // Lifetime limit: count all ADD events ever
     usageCount = await client.analytics.count({
       where: { 
         shop, 
@@ -56,9 +57,11 @@ export async function checkPlanLimit(shop, client = db, fullAccessStores = FULL_
       }
     });
   } else {
-    // Paid Plans: Count ADD events in current billing cycle
-    // If we don't have a currentPeriodEnd, fallback to start of current month
-    if (plan?.currentPeriodEnd && !planName.includes("Annual")) {
+    // Monthly limit: count ADD events in the current cycle. Paid monthly plans use
+    // Shopify's billing cycle. Free (including a store whose paid plan was cancelled)
+    // and annual plans use the calendar month in UTC, so an old subscription date
+    // can never keep a store locked.
+    if (plan?.currentPeriodEnd && planName !== "Free" && !planName.includes("Annual")) {
       // Shopify's currentPeriodEnd is the NEXT billing date.
       // Monthly subscriptions use Shopify's 30-day interval.
       const resetDate = new Date(plan.currentPeriodEnd);
@@ -69,6 +72,7 @@ export async function checkPlanLimit(shop, client = db, fullAccessStores = FULL_
       fallbackDate.setUTCDate(1);
       fallbackDate.setUTCHours(0, 0, 0, 0);
       lastResetDate = fallbackDate;
+      if (planName === "Free") nextResetDate = new Date(Date.UTC(fallbackDate.getUTCFullYear(), fallbackDate.getUTCMonth() + 1, 1));
     }
 
     usageCount = await client.analytics.count({
@@ -89,7 +93,7 @@ export async function checkPlanLimit(shop, client = db, fullAccessStores = FULL_
     remaining: Math.max(0, limitConfig.limit - usageCount),
     isExceeded,
     type: limitConfig.type,
-    resetDate: plan?.currentPeriodEnd || null,
+    resetDate: nextResetDate,
   };
 }
 

@@ -163,8 +163,8 @@ export default function Analytics() {
           >
             {limitStatus.planName === "Free" ? (
               <s-text>
-                You&#39;ve reached the lifetime limit of <b>{limitStatus.limit}</b> wishlist actions for the Free plan.
-                Wishlist additions on your store are currently paused.
+                You&#39;ve used this month&#39;s Free plan limit of <b>{limitStatus.limit}</b> wishlist actions.
+                Wishlist additions on your store are paused until <b>{formatDate(limitStatus.resetDate, true)}</b> or until you upgrade.
               </s-text>
             ) : (
               <s-text>

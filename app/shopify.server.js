@@ -10,6 +10,7 @@ import prisma from "./db.server";
 import { authorizeAdminContext } from "./utils/access.server";
 
 import { STARTER_MONTHLY, STARTER_ANNUAL, PRO_MONTHLY, PRO_ANNUAL } from "./billingPlanText/planNames";
+import { PLAN_PRICES, TRIAL_DAYS } from "./billingPlanText/planDetails";
 export { STARTER_MONTHLY, STARTER_ANNUAL, PRO_MONTHLY, PRO_ANNUAL };
 
 const shopify = shopifyApp({
@@ -26,42 +27,42 @@ const shopify = shopifyApp({
     [STARTER_MONTHLY]: {
       lineItems: [
         {
-          amount: 15.00,
+          amount: PLAN_PRICES[STARTER_MONTHLY],
           currencyCode: 'USD',
           interval: BillingInterval.Every30Days,
         },
       ],
-      trialDays: 7,
+      trialDays: TRIAL_DAYS,
     },
     [STARTER_ANNUAL]: {
       lineItems: [
         {
-          amount: 150.00,
+          amount: PLAN_PRICES[STARTER_ANNUAL],
           currencyCode: 'USD',
           interval: BillingInterval.Annual,
         },
       ],
-      trialDays: 7,
+      trialDays: TRIAL_DAYS,
     },
     [PRO_MONTHLY]: {
       lineItems: [
         {
-          amount: 39.00,
+          amount: PLAN_PRICES[PRO_MONTHLY],
           currencyCode: 'USD',
           interval: BillingInterval.Every30Days,
         },
       ],
-      trialDays: 7,
+      trialDays: TRIAL_DAYS,
     },
     [PRO_ANNUAL]: {
       lineItems: [
         {
-          amount: 390.00,
+          amount: PLAN_PRICES[PRO_ANNUAL],
           currencyCode: 'USD',
           interval: BillingInterval.Annual,
         },
       ],
-      trialDays: 7,
+      trialDays: TRIAL_DAYS,
     },
   },
 

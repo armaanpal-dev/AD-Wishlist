@@ -46,7 +46,7 @@ test("concurrent duplicate additions produce one item and one ADD event", async 
 });
 test("plan limits block single and bulk additions without partial writes", async () => {
   for (const body of [{}, { status: "bulk_add", items: [{ productId: "11", variantId: "22" }] }]) {
-    const f = fixture({ used: 500 });
+    const f = fixture({ used: 49 });
     const api = await load("app/routes/api.wishlist.jsx", f.mocks);
     const response = await api.action({ request: f.request(body) });
     assert.equal(response.status, 403);
@@ -159,7 +159,7 @@ test("paid usage windows use 30 days and annual quotas use the current UTC month
   assert.equal(where.createdAt.gte.toISOString(), new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString());
   const unknown = await api.checkPlanLimit("a.myshopify.com", client("Unknown Plan"));
   assert.equal(unknown.planName, "Free");
-  assert.equal(where.createdAt, undefined);
+  assert.equal(where.createdAt.gte.toISOString(), new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString(), "Free resets on the 1st, ignoring the old billing date");
 });
 
 test("removing a missing item does not create an empty wishlist or analytics", async () => {
