@@ -2,7 +2,7 @@
 
 Use `wishlist.server.mjs` on your trusted storefront server. Never import it into a
 browser bundle. Publish the app backend and migrations first. An app owner/admin
-enables the connection and generates a key under POS & Hydrogen. Store that key as
+enables the connection and generates a key under Settings > Hydrogen. Store that key as
 `WISHLIST_SERVER_KEY` in your Hydrogen server secret storage, alongside a server-only
 `WISHLIST_APP_URL` and canonical `WISHLIST_SHOP`. Rotation invalidates the old key.
 The app server also needs its persistent credential encryption key.

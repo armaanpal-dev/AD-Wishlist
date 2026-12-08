@@ -35,6 +35,7 @@ test("complete PostgreSQL migration chain preserves exact revenue, uniqueness an
     if (!columns.some(row => row.table_name === (model.dbName || model.name) && row.column_name === (field.dbName || field.name))) missing.push(`${model.name}.${field.name}`);
   }
   assert.deepEqual(missing, [], "Migration chain must produce every runtime Prisma column");
+  assert.deepEqual(columns.filter(row => row.table_name === "Settings" && ["posEnabled", "posUserIds"].includes(row.column_name)), [], "removed POS access columns are dropped");
   await db.exec(`INSERT INTO "ForecastJob" ("id","shop","runKey","windowStart","windowEnd","state") VALUES ('forecast1','forecast.myshopify.com','generation1','2026-10-05','2026-11-30','{}');
     INSERT INTO "ForecastSeries" ("id","jobId","kind","key","days") VALUES ('series1','forecast1','variant','gid://shopify/ProductVariant/22','[2,3]');
     INSERT INTO "ForecastOrderSeen" ("jobId","orderId") VALUES ('forecast1','gid://shopify/Order/1');`);

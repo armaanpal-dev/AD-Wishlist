@@ -222,8 +222,8 @@ test("browser recovery explains explicit opt-in, consent expiry and unsupported 
 });
 
 test("ecosystem connections preserve dashboard style and explain trusted customer identity", async () => {
-  const html = await renderRoute("app.connections", { shop: "a.myshopify.com", posUsers: "12", headlessEnabled: false, posEnabled: false });
-  assert.match(html, /class="settings-dashboard-container"/); assert.match(html, /htmlFor="pos-users"|for="pos-users"/); assert.match(html, /verified Shopify customer-account session/); assert.match(html, /not the staff member currently using a PIN/);
+  const html = await renderRoute("app.connections", { shop: "a.myshopify.com", headlessEnabled: false });
+  assert.match(html, /class="settings-dashboard-container"/); assert.match(html, /verified Shopify customer-account session/); assert.doesNotMatch(html, /POS|pos-users/);
 });
 
 test("advertising UI distinguishes membership acceptance and hides credential forms from analysts", async () => {

@@ -266,8 +266,6 @@ model Settings {
   twilioTokenEncrypted String?
   headlessEnabled Boolean @default(false)
   headlessKeyEncrypted String?
-  posEnabled Boolean @default(false)
-  posUserIds Json @default("[]")
   recoveryOfferEnabled Boolean @default(false)
   recoveryOfferPercent Int @default(10)
   recoveryOfferLifetimeHours Int @default(24)

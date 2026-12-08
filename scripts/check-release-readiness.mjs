@@ -39,7 +39,7 @@ export async function releaseReadiness({ client, shop, migrations, environment =
   const rollout = roadmapEnabledForShop(shop, environment);
   add("store_rollout", rollout ? "pass" : "blocked", rollout ? "Exact store is allowlisted." : "Roadmap features are disabled for this store.");
   add("worker_configuration", rollout && environment.APP_JOBS_DISABLED !== "true" ? "pass" : "blocked", "Configuration check only; process health and actual job completion remain unverified.");
-  add("installed_journeys", "unknown", "Requires Shopify login, enabled theme/account/POS blocks, test customers and device/provider checks. This command cannot verify them.");
+  add("installed_journeys", "unknown", "Requires Shopify login, enabled theme/account blocks, test customers and device/provider checks. This command cannot verify them.");
   return { shop, asOf: now.toISOString(), configurationReady: checks.every(check => !["blocked", "unknown"].includes(check.state) || check.name === "installed_journeys"), liveVerified: false, checks };
 }
 

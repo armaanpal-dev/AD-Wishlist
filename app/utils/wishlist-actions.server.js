@@ -79,7 +79,7 @@ async function fetchVariants(admin, inputs) {
   });
 }
 
-// Internal service entry for separately authenticated POS/headless routes.
+// Internal service entry for the separately authenticated headless route.
 // HTTP storefront requests still always pass through the signed proxy above.
 export async function wishlistAction(request, { shop, customerId, admin }) {
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });

@@ -20,7 +20,7 @@
     "prisma": "prisma",
     "graphql-codegen": "graphql-codegen",
     "vite": "vite",
-    "typecheck": "react-router typegen && tsc --noEmit && tsc --noEmit -p extensions/customer-account-ui && tsc --noEmit -p extensions/pos-wishlist"
+    "typecheck": "react-router typegen && tsc --noEmit && tsc --noEmit -p extensions/customer-account-ui"
   },
   "type": "module",
   "engines": {

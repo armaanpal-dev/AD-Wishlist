@@ -42,7 +42,7 @@ are separate. See the dated entries for evidence and known limitations.
 | Retargeting | Segments/adapters, four provider sign-ins, Meta lifecycle/reporting/images and Dec 2 merchant-target traffic review released; review checked synthetically | No advertising accounts connected in the selected store; provider verification, automatic optimization and other-provider campaign APIs remain |
 | AI and forecasting | Recommendations/intent/order forecasts exist; Dec 1 real worker completed five orders; Dec 2 synthetic 1,120-order/2,240-variant/45-page check passed | Production-scale load and forward accuracy evaluation; automatic campaign optimization |
 | Social and enterprise | Lists/registries/creator bookkeeping, roles/audit/retention/multi-store/branding/agency records exist | Installed-store verification; user excluded payout/invoice/billing and custom-domain integration from this Dec 1 continuation |
-| Release operations | Backend 46818221867 released the export-resource correction; 725 CI tests passed; Dec 2 CSV/XLSX and workspace reset checked live; earlier activation/Profile/forecast milestones retained | Provider setup deferred; verified-owner, Flow/POS/device/production-load checks and unfinished campaign/measurement features |
+| Release operations | Backend 46818221867 released the export-resource correction; 725 CI tests passed; Dec 2 CSV/XLSX and workspace reset checked live; earlier activation/Profile/forecast milestones retained | Provider setup deferred; verified-owner, Flow/device/production-load checks and unfinished campaign/measurement features (POS was removed on 2026-12-08) |
 
 ## What this project is
 
@@ -122,7 +122,7 @@ separate delivery paths; see the deployment section before publishing.
 | Optional browser push recovery | `app/utils/push.server.js`, `app/utils/push-worker.js`, `app/routes/api.push.jsx`, `app/routes/api.push-worker.jsx`, `app/routes/app.recovery.jsx` | Existing experience drawer, signed customer, encrypted PushSubscription, consent withdrawal and expiry | Apply browser_push migration; configure VAPID/server encryption keys; release backend/theme; verify proxy worker and browser/device delivery |
 | SMS/push frequency and retry limits | `app/utils/channel-dispatch.server.js`, `app/utils/recovery.server.js` | ChannelDispatch reservations, shop lock, current provider/settings, customer/privacy scope | Apply channel_dispatch_limits migration; verify daily/customer caps, concurrent reservations and removal/re-save behavior |
 | SMS/push product price and stock alerts | `app/utils/product-alerts.server.js`, `app/routes/webhooks.products_update.jsx`, `app/utils/notification-copy.js` | ProductAlertJob, existing alert preferences, shared dispatch caps, internal alerts task and scheduler | Migrate product_channel_alerts; release worker/backend; test signed source ordering and current product/consent suppression |
-| Shopify POS and Hydrogen server access | `app/routes/app.connections.jsx`, `app/routes/api.pos-wishlist.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js` | `extensions/pos-wishlist`, `integrations/hydrogen`, shared `wishlist-actions.server.js`, signed staff/server identities | Migrate ecosystem_connections; publish POS extension, approve users, configure trusted backend and test actual stores/devices |
+| Hydrogen (headless online store) server access | `app/routes/app.connections.jsx` (Settings > Hydrogen), `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js` | `integrations/hydrogen`, shared `wishlist-actions.server.js`, signed server identity | Configure the trusted Hydrogen backend and test a real headless store. The Shopify POS extension was removed on 2026-12-08; AD Wishlist serves the online store only |
 | Exact Markets presentment prices | `extensions/theme-extension/assets/markets.js`, `wishlist.js`, `experience.js` | Wishlist page loads markets.js before wishlist.js; locale-aware Shopify Ajax data resolves the exact saved variant | Publish theme assets/blocks; verify exact variants across configured countries/currencies and failures |
 | Four-provider audience sign-in and access lifecycle | `app/utils/ad-oauth.server.js`, `app/utils/ad-oauth-providers.server.js`, `app/utils/ad-oauth-business.server.js`, `app/utils/ad-oauth-launch.server.js`, `app/utils/ad-oauth-launch.js`, provider OAuth routes, `app/routes/app.advertising.jsx` | Same-origin authenticated POST, browser-bound state/roles, provider-specific exchange, encrypted renewal and Meta expiry | Apply google_ad_oauth, ad_refresh_expiry and meta_oauth_version migrations; follow `integrations/advertising/README.md`; configure provider clients and upstream log redaction before live verification |
 | Meta creative, publication, lifecycle and reports | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js`, `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js` | Explicit spending/budget confirmation, revision checks, pause-first budget updates, provider report snapshots; `app/styles/ad-campaigns.css` | Apply meta_campaign_drafts and meta_campaign_controls migrations; configure approved Meta/Page assets; release and verify provider; see `integrations/advertising/CAMPAIGNS.md` |
@@ -205,7 +205,7 @@ separate delivery paths; see the deployment section before publishing.
 | Add/rename/remove a database field or table | `prisma/schema.prisma` | Create a **new** migration; update every reader/writer and affected UI | Migration + backend release; back up first and test against staging data |
 | Connect to a different database | Runtime `DATABASE_URL` and `app/db.server.js` | Deployment environment, not a hardcoded password in source | Environment/deployment change; verify intended database before migrating |
 | App permissions, proxy mapping, webhook subscriptions | `shopify.app.toml` | Backend handlers, server configuration | `shopify app deploy`; reauthorize when Shopify asks |
-| Which Shopify app this code belongs to, or its public address (domain) | `shopify.app.toml` (`client_id`, `application_url`, `redirect_urls`); `APP_URL` in `extensions/customer-account-ui/src/OrderStatusBlock.jsx`; `APP` in `extensions/pos-wishlist/src/CustomerWishlist.jsx` | Railway variables `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`; the DNS record for the subdomain | All addresses must match exactly; redeploy Railway, then `shopify app deploy` |
+| Which Shopify app this code belongs to, or its public address (domain) | `shopify.app.toml` (`client_id`, `application_url`, `redirect_urls`); `APP_URL` in `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Railway variables `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`; the DNS record for the subdomain | All addresses must match exactly; redeploy Railway, then `shopify app deploy` |
 | Which API version the server uses | `app/shopify.server.js`, `.graphqlrc.js`, `scripts/check-admin-schema.mjs` | TOML webhook version, queries/mutations, customer-account extension's own version | Backend/config/extension releases as applicable; verify against each API |
 | Build/runtime, deployment, or startup failures | `Dockerfile`, `railway.json`, `package.json`, `.github/workflows/ci.yml` | Dependency lockfile, Prisma migration output, Railway build/deploy logs | CI + Docker build + Railway healthcheck + installed-store verification |
 | Server log volume | `app/shopify.server.js`, runtime request logger, repeated handlers | Docker logging settings in deployment workflow / server configuration | Measure first; changing JS logging alone does not set disk rotation limits |
@@ -410,9 +410,8 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/channel-dispatch.server.js` | Shop-locked shared SMS/push attempt caps, owned queue validation, stable reservation and atomic terminal marker |
 | `app/utils/browser-settings.server.js` | Positive list of settings fields permitted in admin browser responses; provider secrets and future unknown columns excluded |
 | `app/utils/product-alerts.server.js`, `app/utils/notification-copy.js` | Timestamped product alert enqueue, bounded processing, live price/inventory and consent recheck, SMS/push copy |
-| `app/utils/wishlist-actions.server.js` | Shared authoritative variant/quota/merge/mutation and integration logic for signed theme, POS and trusted server routes |
+| `app/utils/wishlist-actions.server.js` | Shared authoritative variant/quota/merge/mutation and integration logic for signed theme and trusted headless server routes |
 | `app/routes/app.connections.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js`, `integrations/hydrogen/` | Owner/admin connection configuration and encrypted server key; HMAC/replay-limited trusted Hydrogen server adapter/setup |
-| `app/routes/api.pos-wishlist.jsx`, `extensions/pos-wishlist/` | Verified POS token/approved authenticated-user access, bounded customer wishlist read and native cart addition with same-customer check |
 | `extensions/theme-extension/assets/markets.js` | Shared exact localized-variant pricing, presentment currency, bounded fetches and unavailable-state formatting |
 | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js` | Local creative/budget/schedule drafts, paused Meta publication state machine and verified uncertain-object attachment |
 | `app/utils/meta-campaign-assets.server.js`, `tests/meta-campaign-assets.test.mjs` | Account image library/pagination and bounded rights-confirmed image uploads; role/plan/rollout/account, malformed/uncertain response and body-limit regression checks |
@@ -6760,3 +6759,55 @@ in a test fixture. No `.env` or key file was ever committed. `npm test`: 737 pas
 Open at the time of this entry: the new repository was observed as **public**, and
 the GitHub account signed in on this computer had read-only access to it. The push
 and its result are recorded only after they are observed.
+
+## 2026-12-08: remove the Shopify POS add-on (online store only)
+
+Request: the user decided AD Wishlist will only work with the Shopify online store
+and does not want Shopify POS (the in-person point-of-sale app).
+
+Before: the code included a POS UI extension (`extensions/pos-wishlist`) that let
+approved staff open a customer in Shopify POS, view that customer's online wishlist
+and add saved items to the POS cart. It was served by `app/routes/api.pos-wishlist.jsx`
+and switched on from the admin page Settings > "POS & Hydrogen"
+(`app/routes/app.connections.jsx`), which stored `posEnabled` and `posUserIds` on
+`Settings`.
+
+After (state: changed locally at the time of writing; the push is recorded only
+after it is observed):
+- Admin frontend: the menu item is now "Hydrogen". The Connections page keeps only the
+  Hydrogen (headless online store) section. A form post with the old `pos` intent is
+  rejected with HTTP 400 and writes nothing.
+- POS: `extensions/pos-wishlist/` and `app/routes/api.pos-wishlist.jsx` were deleted,
+  so `/api/pos-wishlist` no longer exists. `shopify app deploy` will not upload a POS
+  extension. AD Wishlist never deployed one, so nothing has to be removed in Shopify.
+- Storefront theme extension, customer-account extension, Flow triggers and the
+  Hydrogen connection: no behavior change.
+- Backend: the comment in `app/utils/wishlist-actions.server.js` and the
+  release-readiness text in `scripts/check-release-readiness.mjs` no longer mention POS.
+- Database: new migration
+  `prisma/migrations/20261208010000_remove_pos_access/migration.sql` drops
+  `Settings.posEnabled` and `Settings.posUserIds`. These columns were also removed from
+  `prisma/schema.prisma`. The AD Wishlist database is new and has no POS data. The
+  migration runs automatically at container start through `prisma migrate deploy`.
+- Build: `package.json` typecheck no longer checks the POS extension. The POS workspace
+  entries were removed from `package-lock.json`, and `.eslintrc.cjs` no longer ignores
+  its generated declaration file. `integrations/hydrogen/README.md` points to
+  Settings > Hydrogen.
+- Domain placeholder: only `shopify.app.toml` (two places) and `APP_URL` in
+  `extensions/customer-account-ui/src/OrderStatusBlock.jsx` still need the subdomain.
+
+Tests: `tests/ecosystem-connections.test.mjs` replaced the two POS tests with one test
+proving the Connections page loads and selects only Hydrogen fields and rejects the old
+POS action without a database write. This test failed against the previous
+`app.connections.jsx` and passes now. `tests/admin-markup.test.mjs` checks that the
+page shows no POS text. `tests/preview-roadmap.mjs` dropped the POS fixture fields.
+`tests/database-migrations.test.mjs` checks that the migration chain drops both columns.
+
+Checks run: `npm test` 736 passed, 0 failed (two POS tests removed, one added);
+`npm run lint` passed; `npm run typecheck` passed; `npm run build` passed;
+`prisma validate` (dummy `DATABASE_URL`) reported the schema valid; `prisma generate`
+succeeded; `npm install --package-lock-only` left the edited lockfile unchanged.
+Not run: a migration against Supabase, `shopify app deploy` or an install.
+
+The guide tables above (ownership table, domain row and file map) were updated. Older
+dated entries still describe POS as it existed at the time and are kept as history.
