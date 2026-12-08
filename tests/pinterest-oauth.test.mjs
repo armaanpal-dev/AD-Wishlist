@@ -110,5 +110,5 @@ test("Pinterest routes reauthenticate at entry, clear only their own cookie, and
   const returned = await callback.loader({ request });
   assert.equal(returned.status, 303); assert.equal(new URL(returned.headers.get("Location")).searchParams.get("shop"), shop);
   assert.match(returned.headers.get("Set-Cookie"), /^__Host-wg_pinterest_ad_oauth=;.*Max-Age=0/);
-  const replay = await callback.loader({ request }); assert.equal(replay.status, 400); assert.match(await replay.text(), /Return to Wishlist Growth advertising/);
+  const replay = await callback.loader({ request }); assert.equal(replay.status, 400); assert.match(await replay.text(), /Return to AD Wishlist advertising/);
 });

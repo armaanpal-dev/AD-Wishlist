@@ -273,7 +273,7 @@ model Settings {
   recoveryOfferLifetimeHours Int @default(24)
   recoveryOfferDailyCap Int @default(10)
   emailSender        String   @default("")
-  emailSenderName    String   @default("Wishlist Growth")
+  emailSenderName    String   @default("AD Wishlist")
   emailLogoUrl                String   @default("")
   emailSocialFacebook         String   @default("")
   emailSocialInstagram        String   @default("")

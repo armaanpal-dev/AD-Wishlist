@@ -1,0 +1,38 @@
+name: Check AD Wishlist
+
+# Validation only. Railway deploys the app itself from this repository; turn on
+# "Wait for CI" in the Railway service settings so a failing check blocks a deploy.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Use the production Node runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Generate database client
+        run: npx prisma generate
+
+      - name: Lint, typecheck and test
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test

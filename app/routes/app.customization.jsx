@@ -441,7 +441,7 @@ export default function Customization() {
           <strong>Manual Setup (Alternative):</strong> Go to <strong>Online Store &gt; Themes</strong>, click <strong>Customize</strong> on your live theme. Then navigate to the <strong>App Embeds</strong> icon on the left sidebar to find and enable &quot;Wishlist Auto-Inject&quot;.
         </div>
         <div className="setup-alternative-note">
-          <strong>Customer account wishlist:</strong> In Shopify&apos;s checkout and customer account editor, open the <strong>Profile</strong> page, add the <strong>Wishlist Growth</strong> app block, and save. The storefront app embed does not add this account block automatically.
+          <strong>Customer account wishlist:</strong> In Shopify&apos;s checkout and customer account editor, open the <strong>Profile</strong> page, add the <strong>AD Wishlist</strong> app block, and save. The storefront app embed does not add this account block automatically.
         </div>
       </div>
 

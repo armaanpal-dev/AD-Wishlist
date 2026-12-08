@@ -131,5 +131,5 @@ for (const [provider, title] of [["meta", "Meta"], ["tiktok", "TikTok"]]) test(`
   const request = f.request({ url: response.headers.get("Location"), cookie: response.headers.get("Set-Cookie") });
   const completed = await callback.loader({ request }); assert.equal(completed.status, 303); assert.equal(new URL(completed.headers.get("Location")).searchParams.get("shop"), shop);
   assert.match(completed.headers.get("Set-Cookie"), new RegExp(`^__Host-wg_${provider}_ad_oauth=;.*Max-Age=0`));
-  const replay = await callback.loader({ request }); assert.equal(replay.status, 400); assert.match(await replay.text(), /Return to Wishlist Growth advertising/);
+  const replay = await callback.loader({ request }); assert.equal(replay.status, 400); assert.match(await replay.text(), /Return to AD Wishlist advertising/);
 });

@@ -17,7 +17,7 @@ export async function loader({ request }) {
   const { session } = await authenticate.admin(request);
   const [saved, jobs] = await Promise.all([db.settings.findUnique({ where: { shop: session.shop } }), db.recoveryJob.groupBy({ by: ["status"], where: { shop: session.shop }, _count: { _all: true } })]);
   const settings = resolveEmailSettings(saved, session.shop);
-  return { guestRecoveryEnabled: Boolean(settings?.guestRecoveryEnabled), enabled: settings?.recoveryEnabled || false, connected: Boolean(settings?.klaviyoPrivateKey), brevoConnected: Boolean(settings?.brevoApiKey), mailchimpConnected: mailchimpConfigured(settings?.mailchimpApiKey, settings?.mailchimpAudienceId), mailchimpAudienceId: settings?.mailchimpAudienceId || "", omnisendConnected: omnisendConfigured(settings?.omnisendApiKey), smsConnected: smsConfigured(settings), smsVaultReady: credentialVaultReady(), pushReady: Boolean(pushKeys()), provider: settings?.recoveryProvider || "shopify", sender: settings?.emailSender || "", senderName: settings?.emailSenderName || "Wishlist Growth", jobs };
+  return { guestRecoveryEnabled: Boolean(settings?.guestRecoveryEnabled), enabled: settings?.recoveryEnabled || false, connected: Boolean(settings?.klaviyoPrivateKey), brevoConnected: Boolean(settings?.brevoApiKey), mailchimpConnected: mailchimpConfigured(settings?.mailchimpApiKey, settings?.mailchimpAudienceId), mailchimpAudienceId: settings?.mailchimpAudienceId || "", omnisendConnected: omnisendConfigured(settings?.omnisendApiKey), smsConnected: smsConfigured(settings), smsVaultReady: credentialVaultReady(), pushReady: Boolean(pushKeys()), provider: settings?.recoveryProvider || "shopify", sender: settings?.emailSender || "", senderName: settings?.emailSenderName || "AD Wishlist", jobs };
 }
 export async function action({ request }) {
   const { session } = await authenticate.admin(request);
@@ -60,7 +60,7 @@ export async function action({ request }) {
   const key = String(form.get("brevoApiKey") || "").trim();
   if (key.length > 512) return { error: "Invalid API key." };
   const sender = String(form.get("sender") || "").trim();
-  const senderName = String(form.get("senderName") || "Wishlist Growth").trim();
+  const senderName = String(form.get("senderName") || "AD Wishlist").trim();
   if (senderName.length > 100 || (sender && !validEmail(sender))) return { error: "Enter a valid sender email and a name of at most 100 characters." };
   if (enabled && provider === "klaviyo" && !settings?.klaviyoPrivateKey) return { error: "Connect Klaviyo in Settings before enabling recovery." };
   if (enabled && provider === "brevo" && (!(key || settings?.brevoApiKey) || !validEmail(sender))) return { error: "Add a Brevo API key and verified sender email before enabling recovery." };
@@ -87,7 +87,7 @@ export default function Recovery() {
     {["mailchimp", "omnisend"].includes(selectedProvider) && <><p><label><input type="checkbox" name="clearProviderKey" /> Remove this provider key (disable reminders first)</label></p><p>Events accepted by a provider do not prove delivery. Retries can duplicate automation events; use jobId in your workflow controls. No customer is automatically subscribed.</p></>}
     {selectedProvider === "brevo" && <><div className="premium-field-wrapper"><label className="input-label" htmlFor="brevo-key">Brevo API key</label><input className="premium-settings-input" id="brevo-key" name="brevoApiKey" type="password" autoComplete="new-password" placeholder={brevoConnected ? "Saved - leave blank to keep" : "Enter API key"} /></div>
     <div className="premium-field-wrapper"><label className="input-label" htmlFor="recovery-sender">Verified sender email</label><input className="premium-settings-input" id="recovery-sender" name="sender" type="email" defaultValue={sender || ""} /></div>
-    <div className="premium-field-wrapper"><label className="input-label" htmlFor="recovery-sender-name">Sender name</label><input className="premium-settings-input" id="recovery-sender-name" name="senderName" maxLength={100} defaultValue={senderName || "Wishlist Growth"} /></div>
+    <div className="premium-field-wrapper"><label className="input-label" htmlFor="recovery-sender-name">Sender name</label><input className="premium-settings-input" id="recovery-sender-name" name="senderName" maxLength={100} defaultValue={senderName || "AD Wishlist"} /></div>
     <p><a href="https://app.brevo.com/" target="_blank" rel="noreferrer">Create or open your Brevo account</a> and verify your sender before enabling direct emails.</p></>}
     {selectedProvider === "klaviyo" && <p>{connected ? "Klaviyo connected." : "Connect Klaviyo in Settings."} Configure Wishlist Reminder and Abandoned Wishlist Alert flows, using recoveryHours for each stage.</p>}
     <p><label><input type="checkbox" name="guestRecoveryEnabled" defaultChecked={guestRecoveryEnabled || false} /> Enable confirmed guest email recovery</label></p><label><input type="checkbox" name="enabled" defaultChecked={enabled} /> Enable reminders for new customer saves</label><p><s-button type="submit" variant="primary" disabled={navigation.state !== "idle"}>Save settings</s-button></p></Form></div></s-section>

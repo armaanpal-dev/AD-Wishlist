@@ -16,8 +16,8 @@ export async function verifyPortalDomain(row, dns = new Resolver({ timeout: 1500
   const target = cnameTarget();
   if (!target || !row.domain || !row.challenge || !validPortalDomain(row.domain) || row.domain === target) return false;
   try {
-    const [txt, cname] = await Promise.all([dns.resolveTxt(`_wishlist-growth.${row.domain}`), dns.resolveCname(row.domain)]);
-    return txt.some(parts => parts.join("") === `wishlist-growth=${row.challenge}`) && cname.some(host => host.toLowerCase().replace(/\.$/, "") === target);
+    const [txt, cname] = await Promise.all([dns.resolveTxt(`_ad-wishlist.${row.domain}`), dns.resolveCname(row.domain)]);
+    return txt.some(parts => parts.join("") === `ad-wishlist=${row.challenge}`) && cname.some(host => host.toLowerCase().replace(/\.$/, "") === target);
   } catch { return false; }
 }
 export function activePortal(row, now = new Date()) { return Boolean(row?.enabled && row.domain && validPortalDomain(row.domain) && row.verifiedUntil && new Date(row.verifiedUntil) > now); }

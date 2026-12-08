@@ -2,7 +2,8 @@ import '@shopify/ui-extensions/preact';
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import { addSavedItemToPos } from './cart.mjs';
-const APP = 'https://wishlistgrowth.webvory.com';
+// Must match application_url in shopify.app.toml (UI extensions cannot read server env vars).
+const APP = 'https://wishlist.YOUR-DOMAIN.com';
 export default async () => { render(<Wishlist />, document.body); };
 function Wishlist() {
   const [items, setItems] = useState([]), [wishlistId, setWishlistId] = useState(''), [message, setMessage] = useState('Load the selected customer’s wishlist.'), [busy, setBusy] = useState(false);

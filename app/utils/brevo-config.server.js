@@ -10,6 +10,6 @@ export function resolveEmailSettings(settings, shop, environment = env) {
   if (environment.BREVO_SHOP !== shop) return result;
   result.brevoApiKey ||= environment.BREVO_API_KEY;
   result.emailSender ||= environment.BREVO_SENDER_EMAIL;
-  result.emailSenderName = settings?.emailSender ? (result.emailSenderName || "Wishlist Growth") : environment.BREVO_SENDER_NAME || result.emailSenderName || "Wishlist Growth";
+  result.emailSenderName = settings?.emailSender ? (result.emailSenderName || "AD Wishlist") : environment.BREVO_SENDER_NAME || result.emailSenderName || "AD Wishlist";
   return result;
 }

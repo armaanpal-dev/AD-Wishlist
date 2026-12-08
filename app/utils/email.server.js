@@ -9,7 +9,7 @@ export async function sendBrevoEmail(settings, { to, subject, text, uniqueId }, 
       method: "POST",
       signal: AbortSignal.timeout(15000),
       headers: { "api-key": settings.brevoApiKey, "Content-Type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ sender: { email: settings.emailSender, name: settings.emailSenderName || "Wishlist Growth" }, to: [{ email: to }], subject, textContent: text, ...(uniqueId ? { headers: { IdempotencyKey: uniqueId } } : {}) }),
+      body: JSON.stringify({ sender: { email: settings.emailSender, name: settings.emailSenderName || "AD Wishlist" }, to: [{ email: to }], subject, textContent: text, ...(uniqueId ? { headers: { IdempotencyKey: uniqueId } } : {}) }),
     });
     // Never log provider response bodies, recipient email, or credentials.
     return response.ok;

@@ -51,7 +51,8 @@ test("customer account action rejects mutations with authenticated CORS", async 
   });
   assert.equal((await api.action({ request: new Request("https://app.test", { method: "POST" }) })).status, 405);
 });
-test("billing return URL points to the requesting shop admin", async () => {
+test("billing return URL points to the requesting shop admin and configured app", async () => {
   const api = await load("app/billingPlanText/planDetails.js");
-  assert.equal(api.getBillingReturnUrl("example-store.myshopify.com"), "https://admin.shopify.com/store/example-store/apps/wishlist-growth-new/app");
+  assert.equal(api.getBillingReturnUrl("example-store.myshopify.com", "fixture-client-id"), "https://admin.shopify.com/store/example-store/apps/fixture-client-id/app");
+  assert.throws(() => api.getBillingReturnUrl("example-store.myshopify.com", ""), /SHOPIFY_API_KEY/);
 });

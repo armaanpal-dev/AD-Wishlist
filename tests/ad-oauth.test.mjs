@@ -98,7 +98,7 @@ test("Google callback redirects without codes on success and gives a safe return
   assert.equal(response.status, 303); assert.equal(response.headers.get("Location"), `https://app.test/app/advertising?shop=${shop}`);
   assert.match(response.headers.get("Set-Cookie"), /Max-Age=0/);
   const replay = await route.loader({ request }); const text = await replay.text();
-  assert.equal(replay.status, 400); assert.match(text, /Return to Wishlist Growth advertising/); assert.doesNotMatch(text, /synthetic-code|state=/);
+  assert.equal(replay.status, 400); assert.match(text, /Return to AD Wishlist advertising/); assert.doesNotMatch(text, /synthetic-code|state=/);
   assert.match(replay.headers.get("Content-Security-Policy"), /default-src 'none'/);
 });
 

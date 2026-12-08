@@ -12,7 +12,8 @@ function Extension() {
   const [loading, setLoading] = useState(false);
   const [refresh, setRefresh] = useState(0);
 
-  const APP_URL = 'https://wishlistgrowth.webvory.com';
+  // Must match application_url in shopify.app.toml (UI extensions cannot read server env vars).
+  const APP_URL = 'https://wishlist.YOUR-DOMAIN.com';
 
   useEffect(() => {
     async function fetchCustomData() {

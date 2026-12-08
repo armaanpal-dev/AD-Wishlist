@@ -14,7 +14,7 @@ test("domain activation requires matching ownership TXT, CNAME and unexpired pro
   const previous = process.env.WHITELABEL_CNAME_TARGET; process.env.WHITELABEL_CNAME_TARGET = "routing.brand.com";
   try {
     const row = { domain: "share.brand.com", challenge: "fixture-public-dns-proof", enabled: true, verifiedUntil: new Date("2026-10-28") };
-    const dns = { resolveTxt: async host => { assert.equal(host, "_wishlist-growth.share.brand.com"); return [["wishlist-growth=fixture-public-dns-proof"]]; }, resolveCname: async () => ["routing.brand.com."] };
+    const dns = { resolveTxt: async host => { assert.equal(host, "_ad-wishlist.share.brand.com"); return [["ad-wishlist=fixture-public-dns-proof"]]; }, resolveCname: async () => ["routing.brand.com."] };
     assert.equal(await verifyPortalDomain(row, dns), true);
     assert.equal(await verifyPortalDomain(row, { ...dns, resolveCname: async () => ["foreign.brand.com"] }), false);
     assert.equal(await verifyPortalDomain({ ...row, challenge: "wrong" }, dns), false);

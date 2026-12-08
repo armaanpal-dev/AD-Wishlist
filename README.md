@@ -1,4 +1,4 @@
-# Wishlist Growth
+# AD Wishlist
 
 Shopify wishlist app with guest/customer merging, sharing, storefront customization,
 customer account display, analytics, paid plans, Klaviyo events, and Shopify Flow alerts.

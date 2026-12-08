@@ -7,7 +7,7 @@ remain Shopify authenticated surfaces. Shared pages send buyers to the store for
 current prices, gift-registry cart controls and checkout. Creator disclosures remain.
 
 The app operator configures `WHITELABEL_CNAME_TARGET` as the platform's public routing
-hostname. Each merchant configures its own CNAME and a `_wishlist-growth` TXT record
+hostname. Each merchant configures its own CNAME and a `_ad-wishlist` TXT record
 using the challenge shown in the app. Both records must match before verification.
 Proof expires after seven days, and changing the domain revokes the previous proof.
 Never treat DNS ownership as proof that TLS/hosting is already configured.

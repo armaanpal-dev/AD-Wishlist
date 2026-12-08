@@ -18,7 +18,8 @@ export async function runReportSchedules(shop, now = new Date()) {
   const settings = await db.settings.findUnique({ where: { shop } });
   if (!settings?.shopifyFlowEnabled || !(await hasIntegrationAccess(shop))) return { disabled: true, accepted: 0, failed: 0 };
   await db.reportSchedule.updateMany({ where: { shop, enabled: true, attempts: { gte: 5 }, lockedUntil: { lte: now } }, data: { enabled: false, lockedUntil: null, lastStatus: "failed" } });
-  const base = new URL(env.SHOPIFY_APP_URL || "https://wishlistgrowth.webvory.com");
+  if (!env.SHOPIFY_APP_URL) throw new Error("SHOPIFY_APP_URL must be set to build scheduled report links.");
+  const base = new URL(env.SHOPIFY_APP_URL);
   const eligible = { shop, enabled: true, nextRunAt: { lte: now }, attempts: { lt: 5 }, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] };
   const schedules = await db.reportSchedule.findMany({ where: eligible, orderBy: { nextRunAt: "asc" }, take: 20 });
   const { admin } = await unauthenticated.admin(shop); const result = { accepted: 0, failed: 0 };

@@ -1,10 +1,10 @@
 # Customer account UI Extension
 
-## Wishlist Growth setup and behavior
+## AD Wishlist setup and behavior
 
 This extension targets the customer account Profile page. Publishing the extension
 does not add the block to a store automatically. In Shopify's checkout and customer
-account editor, open Profile, add the Wishlist Growth app block and save. A staff
+account editor, open Profile, add the AD Wishlist app block and save. A staff
 account with permission to edit these pages must complete this step.
 
 Release the backend and extension together. The block authenticates reads with a

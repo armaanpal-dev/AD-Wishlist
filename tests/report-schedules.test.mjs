@@ -5,6 +5,8 @@ import { load, root } from "./helpers/modules.mjs";
 import { validJobAuthorization } from "../app/utils/job-auth.server.js";
 import { serviceEnvironment, startServices } from "../scripts/start-services.mjs";
 
+process.env.SHOPIFY_APP_URL = "https://app.test";
+
 async function setup(mode = "accepted", report = "products") {
   const calls = [], updates = [];
   const schedule = { id: "schedule1", nextRunAt: new Date("2026-10-20T12:00:00Z"), intervalDays: 1, days: 30, report, format: "xlsx", attempts: 0 };
@@ -34,11 +36,17 @@ for (const mode of ["accepted", "rejected", "disabled", "lease lost"]) test(`sch
   if (mode === "lease lost") { assert.equal(f.calls.length, 0); assert.equal(f.updates.length, 0); return; }
   assert.equal(f.calls[0].handle, "wishlist-report-ready");
   const url = new URL(f.calls[0].payload.reportUrl);
+  assert.equal(url.origin, "https://app.test");
   assert.equal(url.searchParams.get("shop"), "a.myshopify.com"); assert.equal(url.searchParams.get("asOf"), "2026-10-27T12:00:00.000Z"); assert.ok(!url.searchParams.has("token"));
   assert.equal(f.calls[0].payload.jobId, "schedule1:2026-10-27T12:00:00.000Z");
   assert.equal(f.updates[0].lastStatus, mode === "accepted" ? "accepted" : "failed");
   if (mode === "accepted") { assert.equal(result.accepted, 1); assert.equal(f.updates[0].nextRunAt.toISOString(), "2026-10-28T12:00:00.000Z"); }
   else assert.equal(result.failed, 1);
+});
+test("scheduled reports refuse to build links without the configured app URL", async () => {
+  const f = await setup(); const saved = process.env.SHOPIFY_APP_URL; delete process.env.SHOPIFY_APP_URL;
+  try { await assert.rejects(f.api.runReportSchedules("a.myshopify.com", new Date("2026-10-27T12:30:00Z")), /SHOPIFY_APP_URL/); assert.equal(f.calls.length, 0); }
+  finally { process.env.SHOPIFY_APP_URL = saved; }
 });
 test("job authentication rejects byte-length mismatches without throwing", () => {
   assert.equal(validJobAuthorization("Bearer " + "x".repeat(40), "x".repeat(40)), true);

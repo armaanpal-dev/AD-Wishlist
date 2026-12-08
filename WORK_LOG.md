@@ -1,4 +1,4 @@
-# Wishlist Growth: project guide and work log
+# AD Wishlist (formerly Wishlist Growth): project guide and work log
 
 Guide and manual history last reviewed: 2026-12-02. Local timezone: Asia/Kolkata
 (IST, UTC+05:30). Automatic push records below have their own timestamps; they do not
@@ -131,7 +131,7 @@ separate delivery paths; see the deployment section before publishing.
 | Download admin CSV, Excel or privacy JSON without losing authentication | `app/components/AdminDownload.js`, `app/utils/admin-download.js`, eight `app/routes/app.*.download.jsx` resource routes | Reports, collections, customer value, campaign reports/profit, segments, agency and data requests; `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Backend/admin release only; authenticated same-origin fetch, validated attachment/type, 25 MiB limit, 45-second timeout and visible retry errors; verify installed downloads |
 | Preserve embedded authentication during roadmap page navigation | Internal `Link` controls in `app.analytics.jsx`, `app.creators.jsx`, `app.organization.jsx`, `app.agency.jsx`, `app.campaigns.jsx`, `app.campaign-profit.jsx`, `app.customer-value.jsx`, `app.audit.jsx` | `tests/admin-client-navigation.test.mjs`, `tests/helpers/render-admin.mjs`; downloads use their separate authenticated fetch component | Backend/admin release; test same-page workspace reset, saved report periods and customer/audit pagination inside Shopify |
 | Inspect release prerequisites without running jobs | `scripts/check-release-readiness.mjs` | Migration ledger, exact-store offline session/scopes, rollout/worker configuration and non-secret integration flags; `tests/release-readiness.test.mjs` | Run with `--shop` inside configured app environment; output never establishes live provider/device behavior |
-| Activate the designated verification store | `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py` | Fixed store only; migration/installation and inactive-automation preflight; preserve other stores/settings; private atomic env update and container rollback; serialized with backend deploy | Deploy helpers first, then dispatch activation; recovery/guest messaging, reports, retention, audience sync and unresolved campaigns must be off before activation; inspect live result afterward |
+| Activate the designated verification store | `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py` | Fixed store from the previous app only; migration/installation and inactive-automation preflight; preserve other stores/settings | The EC2 dispatch workflow was removed on 2026-12-08 when hosting moved to Railway; on Railway set `APP_ROADMAP_SHOPS` in the service variables instead, and adapt or remove these scripts before relying on them |
 | Stop Meta campaigns after rollback or uninstall | `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js`, `app/utils/ad-campaign-guard.server.js` | `app/utils/privacy.server.js`, `app/utils/access.server.js`, `app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs` | Verify stop-only worker, credential expiry/operator review and connection-change restrictions; no live stop was performed |
 | Request log privacy | `scripts/private-request-logs.mjs`, `scripts/start-services.mjs`, package start command | Morgan URL token omits all query strings; routes/status/timing remain logged | Backend release; built smoke verifies actual callback logs omit synthetic code; upstream logging requires operator configuration |
 | Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
@@ -155,7 +155,7 @@ separate delivery paths; see the deployment section before publishing.
 | Email HTML structure/content | `app/constants/emailTemplates.js` | Flow `.flow` templates and customer metafields used for actual delivery | Backend release plus update the installed Flow/email setup when needed; send a test email |
 | Customer data requests page or export links | `app/routes/app.data-requests.jsx` | `webhooks.customers.data_request.jsx` creates records; `privacy.server.js` gathers the data | Backend release; use a test privacy request and download its export |
 | Login page or login error wording | `app/routes/auth.login/route.jsx`, `app/routes/auth.login/error.server.jsx` | `app/shopify.server.js` owns Shopify authentication setup | Backend release; test a valid store and an invalid store name |
-| App's privacy policy page | `app/routes/privacy.jsx` | Ensure wording matches what the app actually stores and does | Backend release; open `/privacy` |
+| App's privacy policy page | Hosted on the owner's own website (not in this code since 2026-12-08); its link is set in the Partner Dashboard app listing | Ensure wording matches what the app actually stores and does | Update the website page; no app release needed |
 | App-wide HTML/head tags, fonts, or metadata | `app/root.jsx` | Page-level metadata may also be exported by an individual route | Backend release; inspect several admin pages |
 
 ### Change what shoppers see on the website
@@ -204,9 +204,10 @@ separate delivery paths; see the deployment section before publishing.
 | Customer/shop deletion or uninstall cleanup | `privacy.server.js`, redaction/uninstall webhook routes | Related database tables and deletion order | Backend release; disposable test data only |
 | Add/rename/remove a database field or table | `prisma/schema.prisma` | Create a **new** migration; update every reader/writer and affected UI | Migration + backend release; back up first and test against staging data |
 | Connect to a different database | Runtime `DATABASE_URL` and `app/db.server.js` | Deployment environment, not a hardcoded password in source | Environment/deployment change; verify intended database before migrating |
-| App permissions, proxy mapping, webhook subscriptions | `shopify.app.toml` | Separate staging TOML, backend handlers, server configuration | `shopify app deploy`; reauthorize when Shopify asks |
+| App permissions, proxy mapping, webhook subscriptions | `shopify.app.toml` | Backend handlers, server configuration | `shopify app deploy`; reauthorize when Shopify asks |
+| Which Shopify app this code belongs to, or its public address (domain) | `shopify.app.toml` (`client_id`, `application_url`, `redirect_urls`); `APP_URL` in `extensions/customer-account-ui/src/OrderStatusBlock.jsx`; `APP` in `extensions/pos-wishlist/src/CustomerWishlist.jsx` | Railway variables `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`; the DNS record for the subdomain | All addresses must match exactly; redeploy Railway, then `shopify app deploy` |
 | Which API version the server uses | `app/shopify.server.js`, `.graphqlrc.js`, `scripts/check-admin-schema.mjs` | TOML webhook version, queries/mutations, customer-account extension's own version | Backend/config/extension releases as applicable; verify against each API |
-| Build/runtime, deployment, or startup failures | `Dockerfile`, `package.json`, `.github/workflows/docker-image.yml` | Dependency lockfile, Prisma migration output, EC2 startup logs | CI + Docker build + HTTP startup + installed-store verification |
+| Build/runtime, deployment, or startup failures | `Dockerfile`, `railway.json`, `package.json`, `.github/workflows/ci.yml` | Dependency lockfile, Prisma migration output, Railway build/deploy logs | CI + Docker build + Railway healthcheck + installed-store verification |
 | Server log volume | `app/shopify.server.js`, runtime request logger, repeated handlers | Docker logging settings in deployment workflow / server configuration | Measure first; changing JS logging alone does not set disk rotation limits |
 
 ### One route can contain both frontend and backend
@@ -358,11 +359,11 @@ the uninstall handler deletes the store's saved app records.
 | `package-lock.json` | Exact resolved package versions; commit it when dependencies change |
 | `Dockerfile` | Builds the production container, prunes development packages, and starts setup/server |
 | `.dockerignore` | Keeps local/generated files and credentials out of the Docker build context |
-| `.github/workflows/docker-image.yml` | Validates a push to `main`, builds/publishes the container, deploys EC2, checks HTTP startup |
+| `.github/workflows/ci.yml` | Runs lint, typecheck and tests on pushes to `main` and on pull requests; it does not deploy |
+| `railway.json` | Railway build/deploy settings: build from `Dockerfile`, wait for `/auth/login` to answer before switching traffic, restart on crash |
 | `.github/workflows/update-work-log.yml` | Records branch pushes in the automatic history section and commits the update to that same branch |
 | `scripts/update-work-log.mjs` | Generates the factual push entry; does not invent feature explanations or test results |
-| `shopify.app.toml` | Main Shopify app URL, permissions, app proxy, and webhook subscriptions |
-| `shopify.app.wishlist-growth-stagging.toml` | Separate staging app configuration; select it deliberately, not by assuming its values match production |
+| `shopify.app.toml` | Links this code to the AD Wishlist Shopify app (`client_id`); app URL, permissions, app proxy, and webhook subscriptions |
 | `shopify.web.toml` | Commands Shopify CLI runs for local server development |
 | `vite.config.js` | Development server/bundler configuration, hosts, and hot reload |
 | `tsconfig.json` | Root typecheck configuration |
@@ -416,10 +417,10 @@ the uninstall handler deletes the store's saved app records.
 | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js` | Local creative/budget/schedule drafts, paused Meta publication state machine and verified uncertain-object attachment |
 | `app/utils/meta-campaign-assets.server.js`, `tests/meta-campaign-assets.test.mjs` | Account image library/pagination and bounded rights-confirmed image uploads; role/plan/rollout/account, malformed/uncertain response and body-limit regression checks |
 | `app/routes/app.campaign-profit.jsx`, `app/utils/campaign-profit.server.js`, `tests/campaign-profit.test.mjs` | Current-window merchant cost review, exact contribution/ROI, changed-purchase invalidation, exports, role and source/revision guards |
+| `prisma/migrations/20261208000000_ad_wishlist_sender_default/migration.sql` | New `Settings` rows default the email sender name to "AD Wishlist"; existing rows keep their saved value |
 | `prisma/migrations/20261201000000_campaign_cost_reviews/migration.sql` | Additive campaign-owned cost receipts, decimal amounts, unique period/currency, nonnegative/window checks and cascade cleanup |
 | `scripts/check-release-readiness.mjs`, `tests/release-readiness.test.mjs` | Read-only deployment prerequisite inspection; no credential/customer values, provider calls, migrations or job execution |
-| `.github/workflows/inspect-wishlist-release.yml` | Manually dispatched read-only check in the deployed container for the designated verification store, including log rotation and worker-process observation |
-| `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py`, `tests/verification-activation.test.mjs` | Fixed-store activation, blocked-automation/migration checks, private env preservation and rollback; Python helper runs on server, tests cover allowlist preservation and other-store worker protections |
+| `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py`, `tests/verification-activation.test.mjs` | Fixed-store activation checks and env-file helper from the previous app's EC2 setup (its dispatch workflow was removed 2026-12-08); tests cover allowlist preservation and other-store worker protections |
 | `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Currency offsets, input validation, linked paused payloads, fixed-host token/proof transport and account/audience/image verification |
 | `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
 | `app/utils/campaign-review.js`, `tests/campaign-review.test.mjs` | Exact merchant-target traffic cost review; fresh matching cached reports/status, sample thresholds and incomplete-operation/currency/schedule guards; no provider call or automatic budget changes |
@@ -520,7 +521,6 @@ usually returns data or processes an event instead of drawing a screen.
 | `app.settings.jsx` | `/app/settings` | Klaviyo/Flow preferences and integration settings |
 | `app.template_customize.jsx` | `/app/template_customize` | Email HTML preview/copy and branding/navigation settings |
 | `app.data-requests.jsx` | `/app/data-requests` | Lists the shop's privacy exports; `?id=...` downloads a record |
-| `privacy.jsx` | `/privacy` | Public privacy policy page |
 | `api.wishlist.jsx` | `/api/wishlist` | Read/shared-read, add, remove, cart event, bulk import, merge, metadata sync |
 | `api.customization.jsx` | `/api/customization` | Read storefront appearance settings through signed proxy |
 | `api.plan-status.jsx` | `/api/plan-status` | Read usage/plan state through signed proxy |
@@ -726,6 +726,38 @@ prices is not proof that existing subscriptions were changed.
 
 ## Setup, testing, and deployment
 
+### One app installed on multiple stores
+
+Product requirement confirmed Dec 2: this is one Shopify app serving multiple
+stores. Each store installs and authorizes the same app separately. Store installs
+share the app client ID, backend deployment and database; they do not share Shopify
+access tokens, customer data, merchant settings or provider connections. Creating
+a separate app/backend/database is for a separate app identity, not ordinary
+onboarding of another store to this app.
+
+The backend uses AppDistribution.AppStore in app/shopify.server.js. Multiple
+unrelated production merchants require public distribution and Shopify review;
+custom distribution supports one store or stores within the same Plus organization.
+See [Shopify distribution](https://shopify.dev/docs/apps/launch/distribution).
+Source configuration alone does not prove that the dashboard distribution or
+App Store review has been completed; neither was checked in this audit.
+
+Shop identity comes from authenticated Shopify context. Wishlist customer/guest
+uniqueness includes shop, and wishlist writes lock per shop. Signed storefront
+requests require that shop's installed session. Customer Profile derives shop and
+customer from its token. Staff exports use the authenticated shop, not a supplied
+shop query parameter. Cross-store workspace access requires verified membership
+and an installation in each target store. Uninstall/privacy cleanup is scoped to
+the affected store. A shared database therefore requires preserving these filters
+in every new query, job and integration.
+
+Each additional store needs installation authorization, its own theme setup and
+merchant provider/consent settings. Newer features also require the operator's
+existing exact-domain rollout configuration described below. Installation alone
+does not activate those features or marketing. Existing legacy plan exceptions
+remain in app/utils/planLimit.server.js; this requirement review did not change
+billing or grants. These exceptions are not a list of stores allowed to install.
+
 ### Enable roadmap features for a verification store
 
 The default is the original wishlist experience. After applying the complete
@@ -779,8 +811,9 @@ need technical review even when this guide identifies the correct file.
 
 `npm run setup` generates the Prisma client and applies pending migrations. It is not a
 harmless preview command when `DATABASE_URL` points to production.
-`shopify.app.wishlist-growth-stagging.toml` is separate; verify its app URL/scopes rather
-than assuming that choosing the filename makes every setting safe for testing.
+The previous staging configuration was removed on 2026-12-08. For local development,
+create a separate development app in the Partner Dashboard and link it with
+`npm run config:link` instead of pointing `shopify app dev` at the production app.
 
 ### Repeatable checks before publishing
 
@@ -812,22 +845,26 @@ not prove every screen, external service, or production condition works.
 
 | Path | What it publishes | How |
 | --- | --- | --- |
-| Backend/admin/database | Server routes, admin screens, server-side rules, pending migrations | Push intended source changes to `main`; GitHub's Deploy Wishlist workflow builds and deploys EC2 |
+| Backend/admin/database | Server routes, admin screens, server-side rules, pending migrations | Push intended source changes to `main` of the repository connected to Railway; Railway builds the `Dockerfile` and deploys |
 | Shopify configuration and extensions | Theme extension assets, customer account extension, Flow definitions/templates, permissions, webhook subscriptions, proxy mapping | Run `shopify app deploy` for the intended app configuration; verify the selected app/store |
 
-The backend workflow validates Node 22 dependencies, generates Prisma, runs checks,
-builds the Docker image, pushes it to ECR (the image registry), and connects to EC2
-(the server) to replace the container. Container startup runs setup/migrations, then
-starts the app. The workflow waits for the local HTTP login endpoint to respond. The
-current replacement stops the old container first and can briefly return HTTP 502.
-An overlap deployment needs a second healthy container and an atomic Nginx or load
-balancer switch, followed by draining the old container. Confirm the actual server
-proxy configuration before changing that workflow; the EC2 host serves other apps.
+Since 2026-12-08 the backend runs on Railway with a Supabase PostgreSQL database
+(previously AWS ECR/EC2; that workflow was removed). Railway builds the `Dockerfile`
+using `railway.json`. Container startup runs `prisma generate` and `prisma migrate
+deploy`, then starts the web server and, when enabled, the scheduled-jobs worker.
+Railway switches traffic only after `/auth/login` answers. A failed migration
+or crash therefore leaves the previous deployment serving. `.github/workflows/ci.yml`
+runs lint, typecheck and tests on GitHub. Enable "Wait for CI" in the Railway
+service settings so a failing check blocks the deploy.
 
-GitHub deployment credentials are stored as repository secrets. A teammate needs
-authorized repository/server access to operate these; their values do not belong in a guide.
-The application container is `wishlist-growth`; the host checkout used by deployment is
-`/home/ubuntu/wishlist/wishlist-growth-1`. Other apps may share the server and Nginx.
+Private values live only in Railway service variables, never in source or this guide:
+`SHOPIFY_API_KEY` (app Client ID), `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`, `SCOPES`
+(same list as `shopify.app.toml`), `DATABASE_URL` (Supabase session-pooler connection
+string), `RECOVERY_CRON_SECRET` (32+ characters), `RECOVERY_CREDENTIAL_KEY` (32 random
+bytes, base64), and optional `APP_ROADMAP_SHOPS`, `SHOPIFY_BILLING_TEST` and
+`WEB_PUSH_*`. Do not set `HOST` on Railway. Railway supplies `PORT`.
+Turn off Supabase's Data API, or enable row-level security on every table.
+Otherwise the public API can expose stored Shopify sessions.
 
 **A green test run, green Docker build, and green deployment are three different facts.**
 After deployment, reload the live page, verify the expected new asset/behavior, and repeat
@@ -6410,3 +6447,260 @@ This audit fixes the reproduced issues; it does not establish that every possibl
 feature condition is bug-free. This follow-up changes documentation only; checks are
 content/link review and git diff --check, with the 736-test runtime result retained
 above rather than represented as rerun for prose.
+
+## 2026-12-02: confirm one-app multiple-store architecture
+
+User clarified that the app will run on multiple stores. Reviewed the current
+authentication/bootstrap, shop-scoped wishlist schema/locking, signed storefront
+identity, account-token tests, privacy/uninstall cleanup, workspace access and
+store rollout. Existing code supports one shared app installation model; no
+runtime/configuration/migration change was made. Clarified the multi-store
+installation guide above, including the distinction from a separate app identity.
+File responsibilities are unchanged; the existing maps still apply.
+
+Ran the eight existing suites access-and-retention, admin-download-routes,
+customer-and-privacy, workspace, workspace-campaigns, sms, rollout and
+wishlist-failures using node --experimental-vm-modules --test: 69 tests passed,
+zero failures. They exercise authenticated shop isolation, untrusted customer/shop
+IDs, scoped exports/privacy, tenant-bound credentials and authorized workspace
+targets. These are synthetic checks, not two-store installed verification.
+
+Effects: documentation explains shared backend/database and separate per-store
+authorization, settings and integrations. Admin/storefront/account/backend/database
+and external services have no behavior change. Exact-domain rollout and existing
+legacy plan exceptions are retained. No store was installed, no feature activated,
+no provider connected and no new release was needed or performed in this review.
+Dashboard public-distribution/review status and simultaneous live two-store checks
+remain unverified. Changed file: WORK_LOG.md. Documentation validated with
+git diff --check and content review; no credentials or private settings recorded.
+
+## 2026-12-02: check main and deployment after missing-change report
+
+User reported that changes were not visible in the app. Fetched origin/main and
+observed local main and origin/main both at 006d825, with zero commits ahead or
+behind. The difference from runtime commit b715aa0 to HEAD contains WORK_LOG.md
+only. No tracked application changes are waiting locally; the existing uncommitted
+multi-store documentation and untracked local .claude/settings.local.json remain.
+This investigation preserves those files and adds only this WORK_LOG.md entry.
+
+Independently queried GitHub run 46826810344: runtime commit b715aa0 completed
+validation, container build/publication and EC2 deployment successfully at
+2026-12-02 06:46 UTC (12:16 IST). Current public /auth/login HEAD returned HTTP
+200. The earlier entry records the active deep-audit-b715aa0 Shopify extension;
+its active status was not independently rechecked in this investigation.
+
+Source review of app/utils/launch-mode.js and app/utils/rollout.server.js confirms
+newer features require exact per-store APP_ROADMAP_SHOPS activation. This can
+explain an original interface on another installation, but the user's affected
+store and missing screen/behavior have not yet been identified, so the cause is
+unconfirmed. No rollout, installation, deployment or runtime setting was changed.
+Admin frontend, storefront, customer-account extension, backend, database and
+external services all retain their current behavior. No migration is required;
+file responsibilities and existing maps are unchanged. Checks: git fetch/status,
+ahead/behind comparison, runtime-to-HEAD diff, GitHub run/job inspection, HTTP HEAD,
+source/content review and git diff --check. Application tests were not rerun for
+this documentation-only investigation. Installed-app visibility remains unverified
+pending the affected store and details of the missing change.
+
+Follow-up: user identified Collection Filter Pro as the affected installation.
+Dispatched the existing read-only inspection workflow; run 46882900671 succeeded
+at approximately 12:37 UTC. Its report confirmed completed migrations, a stored
+offline installation, exact-store rollout enabled, worker configuration enabled
+and an observed scheduled-worker process. No configuration or data was changed.
+This rules out a disabled store allowlist at inspection time; it does not verify
+the user's rendered screen. Playwright storefront navigation reached /password,
+and a customization fetch returned HTML rather than configuration JSON. The
+connected Chrome browser tool timed out establishing its connection. Therefore
+current theme settings/assets and authenticated Admin rendering were not verified.
+The earlier audit recorded all five optional experience flags false; that is
+historical evidence, not a fresh settings observation. Asked whether the old
+wishlist refers to the storefront page or the embedded Shopify Admin app.
+
+Screenshot follow-up: the supplied image shows the embedded Admin Email Template
+Customize route, five sidebar categories (Reports and Workspace absent), no
+Marketing page tabs, and a Shopify dev previews (1) indicator. This is consistent
+with this app rendering with roadmap visibility off; production inspection above
+reported rollout on. A development preview or stale page is a candidate, not a
+confirmed cause: the screenshot does not identify which app owns the preview or
+the iframe's backend URL. Shopify's official local-testing guide confirms previews
+can retain per-store app URL/configuration overrides until cleaned:
+https://shopify.dev/docs/apps/build/cli-for-apps/test-apps-locally.
+No preview was removed and no runtime code/configuration was changed. Current
+navigation source was reviewed against the screenshot; documentation whitespace
+validation passed. Next check is the preview's app identity and backend destination.
+
+Branch follow-up: user reported missing changes on a branch created from main.
+Remote ref inspection found designer at 31082ed, jitudev at 646cbd7 and md-dev at
+b24b761. The local origin fetch configuration tracks main only, so an ordinary
+fetch did not list these additional branches. Explicitly fetched their objects
+without switching branches or changing the fetch configuration. Compared with
+main 006d825: designer contains all main history plus two commits (668ffb2 and
+31082ed), jitudev is 159 commits behind with no unique commits, and md-dev is
+145 commits behind with no unique commits. Designer's admin navigation and rollout
+source match main; it has other changes in nine files, including schema/config.
+The user's intended branch remains to be identified. A dev server on designer
+still needs its own exact-store rollout environment; main's production environment
+is not inherited through Git. No branch was merged, pushed, reset or deployed.
+Checks: remote heads, explicit fetch, commit ancestry/counts and targeted source
+diffs. This changes WORK_LOG.md only; all runtime layers and file ownership remain
+unchanged, with no migration/configuration applied. Documentation whitespace
+validation passed; application tests were not run for this read-only comparison.
+
+## 2026-12-08: move this code to the AD Wishlist app (Railway + Supabase)
+
+Request: this code belonged to the previous Wishlist Growth app (its Shopify app,
+domain, staging app, AWS server and verification store). The user created their own
+Shopify app, AD Wishlist (client ID `d67bcd38aef02f8b3b39290fc6fb3476`), and will host
+it on Railway with a Supabase database. The public address will be a subdomain of
+their Hostinger domain. The goal is to remove the code's ties to the previous app.
+
+Before: `shopify.app.toml` used the previous app's client ID and
+`wishlistgrowth.webvory.com`; `shopify.app.wishlist-growth-stagging.toml` pointed at
+the previous developer's staging app. The customer-account and POS extensions called
+`wishlistgrowth.webvory.com`. Billing approval sent merchants back to the previous app
+handle `wishlist-growth-new`. Scheduled report links fell back to the previous domain.
+Every push to `main` deployed to the previous owner's AWS ECR/EC2; two manual
+workflows also targeted that EC2 host.
+
+After (state: **changed locally**; not committed, pushed or deployed):
+- Shopify configuration: `shopify.app.toml` now has AD Wishlist's client ID and name.
+  The address is the placeholder `https://wishlist.YOUR-DOMAIN.com` until the
+  subdomain is chosen. Scopes, webhooks and the app proxy are unchanged. The staging
+  TOML was deleted.
+- Admin frontend/backend: `getBillingReturnUrl` (`app/billingPlanText/planDetails.js`)
+  now takes the configured `SHOPIFY_API_KEY`, passed from `app/routes/app._index.jsx`.
+  It builds `admin.shopify.com/store/{store}/apps/{client-id}/app`, which Shopify
+  Admin resolves to the installed app, so no app handle is hardcoded.
+  `app/utils/report-schedules.server.js` now requires `SHOPIFY_APP_URL`. Without it,
+  scheduling raises a clear error instead of linking to the previous domain.
+- Customer-account extension (`extensions/customer-account-ui/src/OrderStatusBlock.jsx`)
+  and POS extension (`extensions/pos-wishlist/src/CustomerWishlist.jsx`): their
+  backend address constants use the placeholder and must equal `application_url`.
+- Storefront theme extension: unchanged; it reaches the backend through the app proxy.
+- Database: no schema change or migration. AD Wishlist needs its own empty database.
+  The previous app's sessions, wishlists and settings do not carry over, and each store
+  must install AD Wishlist again.
+- Deployment: removed `.github/workflows/docker-image.yml`,
+  `.github/workflows/activate-wishlist-verification.yml` and
+  `.github/workflows/inspect-wishlist-release.yml`. Added `.github/workflows/ci.yml`
+  (checks only) and `railway.json` (Dockerfile build, `/auth/login` healthcheck,
+  restart on failure). Deleted the gitignored local `.shopify/deploy-bundle` cache left
+  from the previous app's last deploy; `shopify app deploy` regenerates it.
+
+Changed files: `shopify.app.toml`, `shopify.app.wishlist-growth-stagging.toml`
+(deleted), `app/billingPlanText/planDetails.js`, `app/routes/app._index.jsx`,
+`app/utils/report-schedules.server.js`,
+`extensions/customer-account-ui/src/OrderStatusBlock.jsx`,
+`extensions/pos-wishlist/src/CustomerWishlist.jsx`, `tests/route-boundaries.test.mjs`,
+`tests/report-schedules.test.mjs`, `.github/workflows/ci.yml` (new), `railway.json`
+(new), the three removed workflows, and `WORK_LOG.md`. The guide's file map, change
+table, local setup and publishing sections were updated to match.
+
+Checks actually run: `npm test` 737 passed, 0 failed (this run came before a later
+comment-only lint fix). After the fix: `npm run lint` passed (the same `no-undef`
+exemption as in `app/routes/app.jsx`), `npm run typecheck` passed, and
+`npm run build` passed. `tests/route-boundaries.test.mjs` and
+`tests/report-schedules.test.mjs` were rerun: 25 passed. The new tests cover the
+client-ID return URL, the missing-key error, the report-link origin and the
+missing-`SHOPIFY_APP_URL` error.
+Not run: `shopify app deploy`, a Railway deploy, Supabase migrations, or any install.
+
+Unresolved / next steps:
+- Replace the placeholder domain in `shopify.app.toml` (two places) and in both
+  extension constants once the Hostinger subdomain exists.
+- Create the Railway service and its variables, the Supabase project and the DNS
+  CNAME record, then run `shopify app deploy` and install on a development store.
+- The Git `origin` still points to the previous owner's repository. Switch it to the
+  user's own repository before pushing.
+- Still tied to the previous app, pending the user's decision: `FULL_ACCESS_STORES`
+  in `app/utils/planLimit.server.js` grants two of the previous app's stores free Pro
+  access, and the verification scripts hardcode the previous app's verification store.
+- AD Wishlist must request protected customer data access in the Partner Dashboard,
+  because it uses order and customer webhooks and fields. `AppDistribution.AppStore`
+  requires public distribution for multiple merchants. Neither was checked.
+
+## 2026-12-08: show the app as AD Wishlist to merchants and shoppers
+
+Request: the user confirmed the app's name is AD Wishlist. `shopify.app.toml` already
+had that name (previous entry), but visible text still said "Wishlist Growth", and
+the public privacy page listed the previous company's email and website.
+
+After (state: **changed locally**; not committed, pushed or deployed):
+- Customer-account extension: the Profile block merchants add in the editor is named
+  "AD Wishlist" (`extensions/customer-account-ui/shopify.extension.toml`). The setup
+  instructions in `app/routes/app.customization.jsx` and the extension README match.
+- Admin frontend: the recovery page's default sender name
+  (`app/routes/app.recovery.jsx`) and the advertising sign-in result page's "Return
+  to AD Wishlist advertising" link (`app/utils/oauth-response.server.js`) use the new
+  name. White-label share-domain verification now asks merchants for the TXT record
+  `_ad-wishlist.<domain>` = `ad-wishlist=<challenge>` instead of `_wishlist-growth`
+  (`app/routes/app.branding.jsx`, `app/utils/branding.server.js`,
+  `integrations/white-label/README.md`). No merchant uses AD Wishlist yet, so no
+  existing proof is invalidated.
+- Shopper emails: the fallback sender name is "AD Wishlist"
+  (`app/utils/email.server.js`, `app/utils/brevo-config.server.js`).
+- Database: new migration
+  `prisma/migrations/20261208000000_ad_wishlist_sender_default/migration.sql` and
+  `prisma/schema.prisma` default `Settings.emailSenderName` to "AD Wishlist" for new
+  stores. It is additive and keeps the values in existing rows. It runs automatically
+  at container start through `prisma migrate deploy`.
+- Public privacy page (`app/routes/privacy.jsx`): it listed the previous company's
+  contact email and website. It was renamed and given placeholders first, then
+  deleted after the user decided to publish their own privacy policy on their website
+  and link it in the Partner Dashboard. `/privacy` on the app domain now returns 404.
+  Nothing in the app, extensions or tests linked to it. The `/policies/privacy-policy`
+  links in email footers are each store's own Shopify policy and are unrelated.
+- Storefront theme extension and backend APIs: no behavior change.
+- `README.md` title renamed. The npm package name in `package.json` is internal and
+  was left unchanged.
+
+Tests updated: `tests/ad-oauth.test.mjs`, `tests/business-ad-oauth.test.mjs`,
+`tests/pinterest-oauth.test.mjs` (link text), `tests/branding-agency.test.mjs` (TXT
+prefix), and `tests/database-migrations.test.mjs`. The migration test now checks that
+a new store gets "AD Wishlist" and an existing row keeps "Wishlist Growth".
+
+Checks run: `npm test` 737 passed, 0 failed; `npm run lint`, `npm run typecheck` and
+`npm run build` passed; `prisma validate` (with a dummy `DATABASE_URL`) reported the
+schema valid; `prisma generate` succeeded. Not run: deploy, a migration against
+Supabase, or an install.
+
+Privacy-page removal checks: `npm test` 737 passed, 0 failed; `npm run typecheck`
+passed; `npm run lint` passed; `npm run build` passed with no `/privacy` route.
+
+Unresolved: the domain placeholders from the previous entry must be filled in before
+`shopify app deploy`. The user must publish their privacy policy and add its URL in
+the Partner Dashboard before submitting the app for review.
+
+## 2026-12-08: move the code to the AD Wishlist GitHub repository
+
+Request: the user created their own repository,
+https://github.com/armaanpal-dev/AD-Wishlist, and asked for this project to live
+there instead of the previous owner's repository.
+
+Before: Git `origin` pointed to the previous owner's repository, with local
+tracking copies of two old audit branches (`codex/wishlist-log-audit-20261026`,
+`codex/wishlist-nginx-audit-20261103`). The two 2026-12-08 entries above were
+uncommitted local changes.
+
+After (local): `origin` now points to `armaanpal-dev/AD-Wishlist`. The old remote
+and its two tracking branch references were removed from this computer. No branch
+was pushed to, or deleted from, the previous owner's repository. Only `main` will be
+published; the existing commit history is kept. The automatic push-history links
+added from now on use the new repository; older links below still point to the
+previous repository and are left unchanged as history.
+
+Effects: Admin frontend, storefront, customer-account extension, backend, database
+and external services are unchanged. On GitHub, pushes to `main` will run
+`.github/workflows/ci.yml` (checks only) and `.github/workflows/update-work-log.yml`
+(adds the push record to this file). Railway is not connected yet, so a push does not
+deploy anything.
+
+Checks run before committing: the full commit history was searched for credential
+patterns (Shopify tokens, cloud keys, private keys, database URLs with passwords,
+email-provider keys, GitHub tokens); the only match was a placeholder database URL
+in a test fixture. No `.env` or key file was ever committed. `npm test`: 737 passed,
+0 failed.
+
+Open at the time of this entry: the new repository was observed as **public**, and
+the GitHub account signed in on this computer had read-only access to it. The push
+and its result are recorded only after they are observed.

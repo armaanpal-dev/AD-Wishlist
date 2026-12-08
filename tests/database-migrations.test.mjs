@@ -25,6 +25,10 @@ test("complete PostgreSQL migration chain preserves exact revenue, uniqueness an
   const providers = (await db.query('SELECT "id", "recoveryProvider" FROM "Settings"')).rows;
   assert.equal(providers.find(row => row.id === "active").recoveryProvider, "klaviyo");
   assert.equal(providers.find(row => row.id === "legacy").recoveryProvider, "shopify");
+  await db.exec(`INSERT INTO "Settings" ("id", "shop", "updatedAt") VALUES ('fresh', 'fresh.myshopify.com', NOW());`);
+  const senders = (await db.query('SELECT "id", "emailSenderName" FROM "Settings"')).rows;
+  assert.equal(senders.find(row => row.id === "fresh").emailSenderName, "AD Wishlist");
+  assert.equal(senders.find(row => row.id === "legacy").emailSenderName, "Wishlist Growth", "existing rows keep their saved sender name");
   const columns = (await db.query("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'")).rows;
   const missing = [];
   for (const model of Prisma.dmmf.datamodel.models) for (const field of model.fields.filter(row => row.kind !== "object")) {

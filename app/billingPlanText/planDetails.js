@@ -17,11 +17,13 @@ export function getPlanDetails(planName) {
 
 /**
  * Builds the returnUrl for post-billing redirect.
- * Format: https://admin.shopify.com/store/{store-name}/apps/{app-handle}
- * (back to the app home/pricing page)
+ * Format: https://admin.shopify.com/store/{store-name}/apps/{client-id}/app
+ * (back to the app home/pricing page). Shopify Admin accepts the app's client ID
+ * (SHOPIFY_API_KEY) in place of its handle, so this follows whichever app is configured.
  */
-export function getBillingReturnUrl(shop) {
+export function getBillingReturnUrl(shop, apiKey) {
+  if (!apiKey) throw new Error("SHOPIFY_API_KEY is required to build the billing return URL");
   // Extract store name from myshopify domain: "my-store.myshopify.com" -> "my-store"
   const storeName = shop.replace(".myshopify.com", "");
-  return `https://admin.shopify.com/store/${storeName}/apps/wishlist-growth-new/app`;
+  return `https://admin.shopify.com/store/${storeName}/apps/${apiKey}/app`;
 }

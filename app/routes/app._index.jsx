@@ -114,7 +114,8 @@ export const action = async ({ request }) => {
   if (!planName) return null;
 
   // Build returnUrl: after merchant approves, they land on the app home page
-  const returnUrl = getBillingReturnUrl(shop);
+  // eslint-disable-next-line no-undef
+  const returnUrl = getBillingReturnUrl(shop, process.env.SHOPIFY_API_KEY);
   console.log("[Billing] returnUrl:", returnUrl);
 
   const response = await admin.graphql(APP_SUBSCRIPTION_CREATE, {
