@@ -948,6 +948,39 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:d2df70ab6d13011f638653f7043b1f7909e8cdc1 -->
+### Push d2df70a: recorded 2026-12-08T12:52:52.601Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/d2df70ab6d13011f638653f7043b1f7909e8cdc1).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/4b38a498eb529f3d561f729f44a8173705c41acd...d2df70ab6d13011f638653f7043b1f7909e8cdc1).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [d2df70a](https://github.com/armaanpal-dev/AD-Wishlist/commit/d2df70ab6d13011f638653f7043b1f7909e8cdc1) Set AD Wishlist pricing: $21/$49 monthly, 3-day trial, Free 49 per month
+- [ed5f789](https://github.com/armaanpal-dev/AD-Wishlist/commit/ed5f7899bbcfd099d5afbc7ac6a064b323b5a628) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/billingPlanText/planDetails.js](<app/billingPlanText/planDetails.js>).
+- Changed: [app/billingPlanText/planLimits.js](<app/billingPlanText/planLimits.js>).
+- Changed: [app/billingPlanText/text.js](<app/billingPlanText/text.js>).
+- Changed: [app/routes/app.\_index.jsx](<app/routes/app._index.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/shopify.server.js](<app/shopify.server.js>).
+- Changed: [app/utils/planLimit.server.js](<app/utils/planLimit.server.js>).
+- Added: [tests/pricing.test.mjs](<tests/pricing.test.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+- Changed: [tests/rules-and-plans.test.mjs](<tests/rules-and-plans.test.mjs>).
+- Changed: [tests/wishlist-failures.test.mjs](<tests/wishlist-failures.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:4b38a498eb529f3d561f729f44a8173705c41acd -->
 ### Push 4b38a49: recorded 2026-12-08T12:03:59.134Z
 
