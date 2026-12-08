@@ -943,6 +943,51 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:885fe2f9912a60c257a0e1abccef8a35270c4b23 -->
+### Push 885fe2f: recorded 2026-12-08T11:57:28.233Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/885fe2f9912a60c257a0e1abccef8a35270c4b23).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/33b10b0e041a7ae2c606d51f030a4d30d51ea7e0...885fe2f9912a60c257a0e1abccef8a35270c4b23).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [885fe2f](https://github.com/armaanpal-dev/AD-Wishlist/commit/885fe2f9912a60c257a0e1abccef8a35270c4b23) Remove the Shopify POS add-on so AD Wishlist serves the online store only
+- [10ca103](https://github.com/armaanpal-dev/AD-Wishlist/commit/10ca1033bb1c740d9b84b5831be5f94defe6a070) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [.eslintrc.cjs](<.eslintrc.cjs>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Deleted: app/routes/api.pos-wishlist.jsx (file no longer exists).
+- Changed: [app/routes/app.connections.jsx](<app/routes/app.connections.jsx>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Changed: [app/utils/wishlist-actions.server.js](<app/utils/wishlist-actions.server.js>).
+- Deleted: extensions/pos-wishlist/globals.d.ts (file no longer exists).
+- Deleted: extensions/pos-wishlist/package.json (file no longer exists).
+- Deleted: extensions/pos-wishlist/shopify.d.ts (file no longer exists).
+- Deleted: extensions/pos-wishlist/shopify.extension.toml (file no longer exists).
+- Deleted: extensions/pos-wishlist/src/CustomerWishlist.jsx (file no longer exists).
+- Deleted: extensions/pos-wishlist/src/Menu.jsx (file no longer exists).
+- Deleted: extensions/pos-wishlist/src/cart.mjs (file no longer exists).
+- Deleted: extensions/pos-wishlist/tsconfig.json (file no longer exists).
+- Changed: [integrations/hydrogen/README.md](<integrations/hydrogen/README.md>).
+- Changed: [package-lock.json](<package-lock.json>).
+- Changed: [package.json](<package.json>).
+- Added: [prisma/migrations/20261208010000\_remove\_pos\_access/migration.sql](<prisma/migrations/20261208010000_remove_pos_access/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/check-release-readiness.mjs](<scripts/check-release-readiness.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/database-migrations.test.mjs](<tests/database-migrations.test.mjs>).
+- Changed: [tests/ecosystem-connections.test.mjs](<tests/ecosystem-connections.test.mjs>).
+- Changed: [tests/preview-roadmap.mjs](<tests/preview-roadmap.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:33b10b0e041a7ae2c606d51f030a4d30d51ea7e0 -->
 ### Push 33b10b0: recorded 2026-12-08T11:45:55.652Z
 
