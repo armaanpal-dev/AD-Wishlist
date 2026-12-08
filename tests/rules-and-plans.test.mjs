@@ -45,9 +45,18 @@ for (const [planName, status, used, expectedName, limit, exceeded] of [
 }
 test("VIP lookup is case insensitive and does not query the database", async () => {
   const api = await load("app/utils/planLimit.server.js", { [path.join(root, "app/db.server.js")]: { default: {} } });
-  const result = await api.checkPlanLimit("TheDressOutlet.myshopify.com");
+  const result = await api.checkPlanLimit("Partner-Store.myshopify.com", {}, ["partner-store.myshopify.com"]);
   assert.equal(result.isVip, true);
   assert.equal(result.isExceeded, false);
+});
+test("the previous app's stores no longer receive free Pro access", async () => {
+  const api = await load("app/utils/planLimit.server.js", { [path.join(root, "app/db.server.js")]: { default: {} } });
+  for (const shop of ["thedressoutlet.myshopify.com", "thedressoutletuk.myshopify.com"]) {
+    const client = { plan: { findUnique: async () => null }, analytics: { count: async () => 0 } };
+    const result = await api.checkPlanLimit(shop, client);
+    assert.equal(result.planName, "Free");
+    assert.notEqual(result.isVip, true);
+  }
 });
 for (const [name, used, allowed] of [["Free", 0, false], ["Starter Annual", 1499, true], ["Starter Annual", 1500, false]]) {
   test(`integration access ${name} at ${used} actions`, async () => {

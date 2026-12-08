@@ -131,7 +131,7 @@ separate delivery paths; see the deployment section before publishing.
 | Download admin CSV, Excel or privacy JSON without losing authentication | `app/components/AdminDownload.js`, `app/utils/admin-download.js`, eight `app/routes/app.*.download.jsx` resource routes | Reports, collections, customer value, campaign reports/profit, segments, agency and data requests; `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Backend/admin release only; authenticated same-origin fetch, validated attachment/type, 25 MiB limit, 45-second timeout and visible retry errors; verify installed downloads |
 | Preserve embedded authentication during roadmap page navigation | Internal `Link` controls in `app.analytics.jsx`, `app.creators.jsx`, `app.organization.jsx`, `app.agency.jsx`, `app.campaigns.jsx`, `app.campaign-profit.jsx`, `app.customer-value.jsx`, `app.audit.jsx` | `tests/admin-client-navigation.test.mjs`, `tests/helpers/render-admin.mjs`; downloads use their separate authenticated fetch component | Backend/admin release; test same-page workspace reset, saved report periods and customer/audit pagination inside Shopify |
 | Inspect release prerequisites without running jobs | `scripts/check-release-readiness.mjs` | Migration ledger, exact-store offline session/scopes, rollout/worker configuration and non-secret integration flags; `tests/release-readiness.test.mjs` | Run with `--shop` inside configured app environment; output never establishes live provider/device behavior |
-| Activate the designated verification store | `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py` | Fixed store from the previous app only; migration/installation and inactive-automation preflight; preserve other stores/settings | The EC2 dispatch workflow was removed on 2026-12-08 when hosting moved to Railway; on Railway set `APP_ROADMAP_SHOPS` in the service variables instead, and adapt or remove these scripts before relying on them |
+| Turn newer features on for a chosen store | Railway service variable `APP_ROADMAP_SHOPS` (comma-separated exact `*.myshopify.com` domains); read by `app/utils/launch-mode.js` | `scripts/check-release-readiness.mjs --shop <store>` read-only preflight | Edit the variable in Railway (it redeploys); verify that store first. The previous app's fixed-store activation scripts were removed on 2026-12-08 |
 | Stop Meta campaigns after rollback or uninstall | `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js`, `app/utils/ad-campaign-guard.server.js` | `app/utils/privacy.server.js`, `app/utils/access.server.js`, `app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs` | Verify stop-only worker, credential expiry/operator review and connection-change restrictions; no live stop was performed |
 | Request log privacy | `scripts/private-request-logs.mjs`, `scripts/start-services.mjs`, package start command | Morgan URL token omits all query strings; routes/status/timing remain logged | Backend release; built smoke verifies actual callback logs omit synthetic code; upstream logging requires operator configuration |
 | Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
@@ -419,7 +419,6 @@ the uninstall handler deletes the store's saved app records.
 | `prisma/migrations/20261208000000_ad_wishlist_sender_default/migration.sql` | New `Settings` rows default the email sender name to "AD Wishlist"; existing rows keep their saved value |
 | `prisma/migrations/20261201000000_campaign_cost_reviews/migration.sql` | Additive campaign-owned cost receipts, decimal amounts, unique period/currency, nonnegative/window checks and cascade cleanup |
 | `scripts/check-release-readiness.mjs`, `tests/release-readiness.test.mjs` | Read-only deployment prerequisite inspection; no credential/customer values, provider calls, migrations or job execution |
-| `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py`, `tests/verification-activation.test.mjs` | Fixed-store activation checks and env-file helper from the previous app's EC2 setup (its dispatch workflow was removed 2026-12-08); tests cover allowlist preservation and other-store worker protections |
 | `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Currency offsets, input validation, linked paused payloads, fixed-host token/proof transport and account/audience/image verification |
 | `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
 | `app/utils/campaign-review.js`, `tests/campaign-review.test.mjs` | Exact merchant-target traffic cost review; fresh matching cached reports/status, sample thresholds and incomplete-operation/currency/schedule guards; no provider call or automatic budget changes |
@@ -753,9 +752,10 @@ in every new query, job and integration.
 Each additional store needs installation authorization, its own theme setup and
 merchant provider/consent settings. Newer features also require the operator's
 existing exact-domain rollout configuration described below. Installation alone
-does not activate those features or marketing. Existing legacy plan exceptions
-remain in app/utils/planLimit.server.js; this requirement review did not change
-billing or grants. These exceptions are not a list of stores allowed to install.
+does not activate those features or marketing. The free-Pro list
+(`FULL_ACCESS_STORES` in app/utils/planLimit.server.js) has been empty since
+2026-12-08, when the previous app's two stores were removed. It is not a list of
+stores allowed to install.
 
 ### Enable roadmap features for a verification store
 
@@ -6856,3 +6856,45 @@ Not run: a migration against Supabase, `shopify app deploy` or an install.
 
 The guide tables above (ownership table, domain row and file map) were updated. Older
 dated entries still describe POS as it existed at the time and are kept as history.
+
+## 2026-12-08: remove the previous app's stores
+
+Request: the user does not want any store from the previous Wishlist Growth app to
+keep special treatment in AD Wishlist.
+
+Before: `FULL_ACCESS_STORES` in `app/utils/planLimit.server.js` gave the previous
+app's two stores (`thedressoutlet` and `thedressoutletuk`) free unlimited Pro access
+with a "VIP Partner Store" banner. `scripts/check-verification-activation.mjs` and
+`scripts/verification-rollout-env.py` were hardcoded to the previous app's
+verification store and edited the old EC2 server's Docker env file. `README.md`
+used that store in its readiness-check example.
+
+After (state: changed locally at the time of writing; the push is recorded only
+after it is observed):
+- Billing/backend: `FULL_ACCESS_STORES` is now empty, so no store gets free Pro.
+  Every store, including the two old ones, goes through normal plan checks
+  (Free until it subscribes). The free-access feature is kept for stores AD Wishlist
+  may choose later. `checkPlanLimit` takes an optional list so tests can check the
+  feature without real store names; existing callers are unchanged.
+- Admin frontend: the "VIP Partner Store" banner in `app/routes/app._index.jsx`
+  stays in the code but cannot appear while the list is empty.
+- Scripts: deleted `scripts/check-verification-activation.mjs`,
+  `scripts/verification-rollout-env.py` and `tests/verification-activation.test.mjs`.
+  On Railway, newer features are switched on per store with the `APP_ROADMAP_SHOPS`
+  variable. `scripts/check-release-readiness.mjs --shop <store>` remains as the
+  read-only check, and the `README.md` example now uses `your-store.myshopify.com`.
+- Storefront, customer-account extension, database and external services: no change.
+  No migration is needed.
+
+Tests: `tests/rules-and-plans.test.mjs` now checks the VIP lookup with a synthetic
+store passed in by the test. A new test checks that both previous stores get the Free
+plan. That test failed against the previous `planLimit.server.js` and passes now.
+
+The guide's ownership table, file map and multi-store section were updated.
+
+Still open: prices. The current Starter ($15/month, $150/year) and Pro ($39/month,
+$390/year) prices with a 7-day trial came from the previous app. They are set in
+three places that must match: `app/billingPlanText/text.js` (pricing page),
+`app/shopify.server.js` (billing configuration) and
+`app/billingPlanText/planDetails.js` (subscription request). The user will provide
+new prices along with the subdomain and development store.

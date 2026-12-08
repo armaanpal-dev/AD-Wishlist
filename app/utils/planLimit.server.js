@@ -10,19 +10,18 @@ export async function requireIntegrationAccess(shop) {
   if (!(await hasIntegrationAccess(shop))) throw new Response("An active paid plan with remaining usage is required", { status: 403 });
 }
 
-// List of stores that get auto full access without requiring billing subscription
-const FULL_ACCESS_STORES = [
-  "thedressoutletuk.myshopify.com",
-  "thedressoutlet.myshopify.com",
-];
+// Stores that get free Pro access without a billing subscription. Empty by default;
+// add exact "store.myshopify.com" domains here only for stores AD Wishlist chooses to
+// grant complimentary access.
+const FULL_ACCESS_STORES = [];
 
 /**
  * Calculates the current wishlist usage for a shop based on its plan.
  * @param {string} shop - The shop domain
  */
-export async function checkPlanLimit(shop, client = db) {
+export async function checkPlanLimit(shop, client = db, fullAccessStores = FULL_ACCESS_STORES) {
   // Check if shop is in full access override list
-  const isFullAccessStore = FULL_ACCESS_STORES.some(
+  const isFullAccessStore = fullAccessStores.some(
     (domain) => domain.toLowerCase() === shop?.toLowerCase()
   );
 

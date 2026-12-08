@@ -277,7 +277,7 @@ This forces Prisma to use the binary engine mode, which runs the query engine as
 Inside the configured application environment, run:
 
 ```sh
-node scripts/check-release-readiness.mjs --shop collection-filter-pro.myshopify.com
+node scripts/check-release-readiness.mjs --shop your-store.myshopify.com
 ```
 
 This read-only command compares local migrations with the database migration ledger,
