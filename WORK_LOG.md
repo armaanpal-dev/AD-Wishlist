@@ -986,6 +986,52 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:afcd5f5d7453e3108fcd69b863618dc644dd8d90 -->
+### Push afcd5f5: recorded 2026-12-09T17:35:11.713Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/afcd5f5d7453e3108fcd69b863618dc644dd8d90).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/d2df70ab6d13011f638653f7043b1f7909e8cdc1...afcd5f5d7453e3108fcd69b863618dc644dd8d90).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [afcd5f5](https://github.com/armaanpal-dev/AD-Wishlist/commit/afcd5f5d7453e3108fcd69b863618dc644dd8d90) Shopify Pricing
+- [01baff3](https://github.com/armaanpal-dev/AD-Wishlist/commit/01baff3fcb967f88e572fb7d84d497421165cc9b) Shopify Pricing
+- [cf29440](https://github.com/armaanpal-dev/AD-Wishlist/commit/cf294407710df614b352d0cf09af04629c358e07) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [README.md](<README.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/billingPlanText/planDetails.js](<app/billingPlanText/planDetails.js>).
+- Changed: [app/graphQl/mutations.js](<app/graphQl/mutations.js>).
+- Changed: [app/graphQl/query.js](<app/graphQl/query.js>).
+- Changed: [app/routes/app.\_index.jsx](<app/routes/app._index.jsx>).
+- Deleted: app/routes/app.cancel.jsx (file no longer exists).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/webhooks.app.subscriptions\_update.jsx](<app/routes/webhooks.app.subscriptions_update.jsx>).
+- Changed: [app/shopify.server.js](<app/shopify.server.js>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Added: [app/utils/app-pricing.server.js](<app/utils/app-pricing.server.js>).
+- Deleted: app/utils/billing.server.js (file no longer exists).
+- Changed: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Changed: [extensions/customer-account-ui/src/OrderStatusBlock.jsx](<extensions/customer-account-ui/src/OrderStatusBlock.jsx>).
+- Changed: [shopify.app.toml](<shopify.app.toml>).
+- Changed: [tests/access-and-retention.test.mjs](<tests/access-and-retention.test.mjs>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Added: [tests/app-pricing.test.mjs](<tests/app-pricing.test.mjs>).
+- Changed: [tests/billing-and-pages.test.mjs](<tests/billing-and-pages.test.mjs>).
+- Changed: [tests/pricing.test.mjs](<tests/pricing.test.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+- Changed: [tests/route-boundaries.test.mjs](<tests/route-boundaries.test.mjs>).
+- Changed: [tests/rules-and-plans.test.mjs](<tests/rules-and-plans.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:d2df70ab6d13011f638653f7043b1f7909e8cdc1 -->
 ### Push d2df70a: recorded 2026-12-08T12:52:52.601Z
 
