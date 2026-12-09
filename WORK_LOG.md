@@ -987,6 +987,29 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:31594143cfb13314dc6f69755569c2f160f062fe -->
+### Push 3159414: recorded 2026-12-09T18:53:30.713Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/31594143cfb13314dc6f69755569c2f160f062fe).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/6ccf9da9e29f4dbd151f705bb221f7db50e6c056...31594143cfb13314dc6f69755569c2f160f062fe).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [3159414](https://github.com/armaanpal-dev/AD-Wishlist/commit/31594143cfb13314dc6f69755569c2f160f062fe) New Allowed Required Config
+- [e4474d9](https://github.com/armaanpal-dev/AD-Wishlist/commit/e4474d98e1240c718f758570f73c2886b50af069) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [shopify.app.toml](<shopify.app.toml>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:6ccf9da9e29f4dbd151f705bb221f7db50e6c056 -->
 ### Push 6ccf9da: recorded 2026-12-09T18:10:03.580Z
 
