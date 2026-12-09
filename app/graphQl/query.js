@@ -34,21 +34,6 @@ export const GET_CUSTOMER_EMAIL = `
   }
 `;
 
-export const GET_ACTIVE_SUBSCRIPTIONS = `#graphql
-  query GetActiveSubscriptions {
-    currentAppInstallation {
-      activeSubscriptions {
-        id
-        name
-        status
-        test
-        trialDays
-        currentPeriodEnd
-      }
-    }
-  }
-`;
-
 export const GET_MAIN_THEME = `#graphql
   query {
     themes(first: 10, roles: MAIN) {

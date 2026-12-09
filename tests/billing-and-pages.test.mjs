@@ -21,69 +21,68 @@ test("login HEAD health probes do not enter Shopify form handling", async () => 
   assert.equal((await api.loader({ request: new Request("https://app.test/auth/login") })).errors.shop, "missing");
   assert.equal(calls, 1);
 });
-for (const [name, result, expected] of [
-  ["active subscription", { data: { currentAppInstallation: { activeSubscriptions: [{ id: "new", name: "Pro Monthly", currentPeriodEnd: "2026-11-20T00:00:00Z" }] } } }, "upsert"],
-  ["cancelled subscription", { data: { currentAppInstallation: { activeSubscriptions: [] } } }, "updateMany"],
-  ["GraphQL failure", { errors: [{ message: "Throttled" }] }, "retry"],
-  ["missing installation", { data: {} }, "retry"],
-]) {
+const pricingPath = path.join(root, "app/utils/app-pricing.server.js");
+for (const [name, fails] of [["re-reads the plan from Shopify", false], ["asks Shopify to retry when the plan cannot be verified", true]]) {
   test(`subscription webhook ${name}`, async () => {
     const calls = [];
+    const admin = { graphql() {} };
     const api = await load("app/routes/webhooks.app.subscriptions_update.jsx", {
-      [shopifyPath]: { authenticate: { webhook: async () => ({ shop: "a.myshopify.com", admin: { graphql: async () => ({ json: async () => result }) } }) } },
-      [dbPath]: { default: { plan: { upsert: async input => calls.push(["upsert", input]), updateMany: async input => calls.push(["updateMany", input]) } } },
+      [shopifyPath]: { authenticate: { webhook: async () => ({ shop: "a.myshopify.com", admin }) } },
+      [pricingPath]: { syncShopPlan: async input => { calls.push(input); if (fails) throw new Error("Throttled"); return { planName: "Pro Monthly" }; } },
     });
-    if (expected === "retry") {
-      await assert.rejects(api.action({ request }), error => error.status === 503);
-      assert.equal(calls.length, 0);
-    } else {
-      assert.equal((await api.action({ request })).status, 200);
-      assert.equal(calls[0][0], expected);
-      assert.equal(calls[0][1].where.shop, "a.myshopify.com");
-      if (expected === "upsert") {
-        assert.equal(calls[0][1].update.subscriptionId, "new");
-        assert.equal(calls[0][1].update.currentPeriodEnd.toISOString(), "2026-11-20T00:00:00.000Z");
-      } else {
-        assert.equal(calls[0][1].data.subscriptionId, null);
-        assert.equal(calls[0][1].data.planName, "Free");
-        assert.ok(calls[0][1].where.planName.notIn.includes("Custom Free"));
-      }
-    }
+    if (fails) await assert.rejects(api.action({ request }), error => error.status === 503);
+    else assert.equal((await api.action({ request })).status, 200);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].shop, "a.myshopify.com");
+    assert.equal(calls[0].admin, admin);
   });
 }
-test("subscription webhook after uninstall skips database writes", async () => {
-  const api = await load("app/routes/webhooks.app.subscriptions_update.jsx", { [shopifyPath]: { authenticate: { webhook: async () => ({ shop: "a.myshopify.com" }) } }, [dbPath]: { default: {} } });
+test("subscription webhook after uninstall skips the plan check", async () => {
+  const api = await load("app/routes/webhooks.app.subscriptions_update.jsx", {
+    [shopifyPath]: { authenticate: { webhook: async () => ({ shop: "a.myshopify.com" }) } },
+    [pricingPath]: { syncShopPlan: async () => assert.fail("Unexpected plan check") },
+  });
   assert.equal((await api.action({ request })).status, 200);
 });
-for (const mode of ["GET", "absent", "success", "cancel failure", "check failure"]) {
-  test(`billing cancellation ${mode}`, async () => {
-    const calls = [];
-    const billing = {
-      check: async () => { if (mode === "check failure") throw new Error("check failed"); return { appSubscriptions: mode === "absent" ? [] : [{ id: "sub-1" }] }; },
-      cancel: async input => { calls.push(["cancel", input]); if (mode === "cancel failure") throw new Error("cancel failed"); },
-    };
-    const api = await load("app/routes/app.cancel.jsx", {
-      [shopifyPath]: { authenticate: { admin: async () => ({ session: { shop: "a.myshopify.com" }, billing }) } },
-      [dbPath]: { default: { plan: { upsert: async input => calls.push(["plan", input]) } } },
-      [path.join(root, "app/utils/billing.server.js")]: { isTestBilling: () => false },
-      "react-router": { redirect: location => ({ location }) },
-    });
-    if (mode === "GET") {
-      assert.equal((await api.loader({ request })).status, 405);
-      assert.equal(calls.length, 0);
-    } else if (mode.endsWith("failure")) {
-      await assert.rejects(api.action({ request }));
-      assert.equal(calls.filter(([type]) => type === "plan").length, 0);
-    } else {
-      assert.equal((await api.action({ request })).location, "/app");
-      if (mode === "success") {
-        assert.equal(calls[0][1].subscriptionId, "sub-1");
-        assert.equal(calls[0][1].isTest, false);
-        assert.equal(calls[1][1].update.currentPeriodEnd, null);
-      } else assert.equal(calls.length, 0);
-    }
-  });
+
+function pricingPage({ sync = async () => {}, planUrl = () => "https://admin.shopify.com/store/a/charges/ad-wishlist/pricing_plans", saved = null, calls = [] } = {}) {
+  return load("app/routes/app._index.jsx", {
+    [shopifyPath]: { authenticate: { admin: async () => ({ admin: {}, session: { shop: "a.myshopify.com" }, redirect: (url, init) => ({ redirectedTo: url, init }) }) } },
+    [pricingPath]: { syncShopPlan: sync, planSelectionPageUrl: planUrl },
+    [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit: async () => ({ isVip: false, planName: saved?.planName || "Free" }) },
+    [dbPath]: { default: { plan: { findUnique: async () => saved, upsert: async input => { calls.push(input); return input.create; } } } },
+    "react-router": { useLoaderData() {}, useFetcher() {} },
+    react: { useState() {}, useEffect() {} },
+  }, {}, { transform: (source, filename) => !filename.endsWith("app._index.jsx") ? source
+    : source.slice(0, source.indexOf("// ─── Component")).replace(/import styles from [^\n]*\n/, "const styles = \"\";\n") });
 }
+test("pricing page sends merchants to Shopify's plan page outside the app frame", async () => {
+  const inputs = [];
+  const api = await pricingPage({ planUrl: async input => { inputs.push(input); return "https://admin.shopify.com/store/a/charges/ad-wishlist/pricing_plans"; } });
+  const result = await api.action({ request });
+  assert.equal(inputs[0].shop, "a.myshopify.com");
+  assert.ok(inputs[0].admin);
+  assert.equal(result.redirectedTo, "https://admin.shopify.com/store/a/charges/ad-wishlist/pricing_plans");
+  assert.equal(result.init.target, "_top");
+});
+test("pricing page explains when the plan page is not configured", async () => {
+  const api = await pricingPage({ planUrl: async () => { throw new Error("Unable to read the app installation from Shopify"); } });
+  assert.match((await api.action({ request })).error, /not available/);
+});
+test("pricing page keeps the saved plan when Shopify's answer is unknown", async () => {
+  const calls = [];
+  const api = await pricingPage({ sync: async () => { throw new Error("Throttled"); }, saved: { planName: "Pro Monthly", status: "ACTIVE" }, calls });
+  const result = await api.loader({ request: new Request("https://app.test/app") });
+  assert.equal(result.currentPlan, "Pro Monthly");
+  assert.equal(calls.length, 0);
+});
+test("pricing page starts a new store on Free", async () => {
+  const calls = [];
+  const api = await pricingPage({ calls });
+  const result = await api.loader({ request: new Request("https://app.test/app") });
+  assert.equal(result.currentPlan, "Free");
+  assert.equal(calls[0].create.planName, "Free");
+});
 
 for (const mode of ["existing local", "recover remote", "create", "verify error", "search error", "mutation error", "mutation missing"]) {
   test(`wishlist page provisioning ${mode}`, async () => {

@@ -13,7 +13,8 @@ history does not replace those explanations.
 ## Running and checking this project
 
 Configure `DATABASE_URL` for PostgreSQL, `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`,
-`SHOPIFY_APP_URL`, and `SCOPES` for the selected Shopify app configuration. Then run:
+`SHOPIFY_APP_URL`, and `SCOPES` for the selected Shopify app configuration, plus the
+Shopify App Pricing variables listed under step 3 below. Then run:
 
 Use Node 22.15+ within the Node 22 release line, or Node 24+. The production Docker image
 and deployment checks use Node 22. The previous Node 20 image failed production dependency
@@ -44,7 +45,13 @@ Deploy the backend, database migration, Shopify configuration, and theme extensi
    The app proxy maps `/apps/wishlist/*` to `/api/*`; the `write_app_proxy` scope and
    subscription update webhook must be applied. Approve updated scopes if Shopify requests them.
    Existing installations must use the configured `/apps/wishlist` proxy path.
-3. Billing uses live subscriptions by default. Set `SHOPIFY_BILLING_TEST=true` only for test billing.
+3. Billing uses Shopify App Pricing. Plans, prices and trials are set in the Partner Dashboard
+   and Shopify hosts the plan page. No extra variables are needed: the app reads the plan and its
+   own handle from the store. Optionally set `SHOPIFY_PARTNER_ID`, `SHOPIFY_PARTNER_APP_ID` and
+   `SHOPIFY_PARTNER_API_ACCESS_TOKEN` to read plans from the Partner API instead, which keeps paid
+   features until the end of the billing cycle after a downgrade or cancellation.
+   `SHOPIFY_APP_HANDLE` optionally overrides the handle used in the plan page link.
+   Development stores get plans at no charge, so there is no test-billing switch.
 4. Verify guest saves, login merging, sharing, cart purchases, cancellation, stock alerts,
    and Klaviyo/Flow delivery on an installed store before releasing to customers.
 

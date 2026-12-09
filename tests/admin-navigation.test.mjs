@@ -44,7 +44,8 @@ test("direct page URLs resolve their category and keep the active sidebar destin
   const groups = adminNavigation(full);
   assert.equal(activeAdminGroup(groups, "/app/forecasts/").id, "overview");
   assert.equal(activeAdminGroup(groups, "/app/campaign-profit").id, "reports");
-  assert.equal(activeAdminGroup(groups, "/app/cancel").id, "settings");
+  assert.equal(activeAdminGroup(groups, "/app").id, "settings");
+  assert.equal(activeAdminGroup(groups, "/app/cancel"), null);
   assert.equal(adminGroupHref(groups[0], "/app/forecasts"), "/app/forecasts");
   assert.equal(adminGroupHref(groups[0], "/app/recovery"), "/app/analytics");
   assert.equal(activeAdminGroup(groups, "/app/unknown"), null);

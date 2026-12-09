@@ -57,8 +57,7 @@ export function adminNavigation({ access, hasPlan, roadmapFeaturesEnabled }) {
 
 export function activeAdminGroup(navigation, pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
-  const href = path === "/app/cancel" ? "/app" : path;
-  return navigation.find(group => group.pages.some(item => item.href === href)) || null;
+  return navigation.find(group => group.pages.some(item => item.href === path)) || null;
 }
 
 export function adminGroupHref(group, pathname) {

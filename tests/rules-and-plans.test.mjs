@@ -75,18 +75,3 @@ for (const [name, used, allowed] of [["Free", 0, false], ["Starter Annual", 1499
     else await assert.rejects(api.requireIntegrationAccess("a.myshopify.com"), error => error.status === 403);
   });
 }
-for (const name of ["constructor", "toString", "Unknown", "Free"]) {
-  test(`billing rejects unsupported plan ${name}`, async () => {
-    const api = await load("app/billingPlanText/planDetails.js");
-    assert.throws(() => api.getPlanDetails(name));
-  });
-}
-for (const [name, price, interval] of [["Starter Monthly", 21, "EVERY_30_DAYS"], ["Starter Annual", 210, "ANNUAL"], ["Pro Monthly", 49, "EVERY_30_DAYS"], ["Pro Annual", 490, "ANNUAL"]]) {
-  test(`billing price ${name}`, async () => {
-    const api = await load("app/billingPlanText/planDetails.js");
-    const result = api.getPlanDetails(name);
-    assert.equal(result.price.amount, price);
-    assert.equal(result.price.currencyCode, "USD");
-    assert.equal(result.interval, interval);
-  });
-}

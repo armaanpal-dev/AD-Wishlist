@@ -94,11 +94,12 @@ separate delivery paths; see the deployment section before publishing.
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
 | Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; client links within the active category; Plans & billing under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
-| Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` | Parent reads stored plan; pricing checks Shopify live; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states, measure admin LCP and loader timings |
+| Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` | Parent reads stored plan; the pricing page reads the plan live from the store (or the Partner API when configured) through `app/utils/app-pricing.server.js`; `webhooks.app.subscriptions_update.jsx` re-reads it when Shopify signals a change | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
 | Pricing page layout, tabs, buttons, banners | `app/routes/app._index.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
-| Plan prices and free-trial length | `PLAN_PRICES` and `TRIAL_DAYS` in `app/billingPlanText/planDetails.js` (the only place they are set since 2026-12-08) | Read by `app/shopify.server.js` (billing config), `app/billingPlanText/text.js` (pricing page) and `app/routes/app._index.jsx` (subscription request); `tests/pricing.test.mjs` checks they match | Backend release; update the Partner Dashboard listing prices; test using Shopify test billing |
+| Plan prices and free-trial length (what merchants pay) | The Partner Dashboard: app listing → Pricing content (Shopify App Pricing) | The in-app pricing page shows `PLAN_PRICES`/`TRIAL_DAYS` from `app/billingPlanText/planDetails.js`, which must be kept equal by hand; `tests/pricing.test.mjs` checks the page text | Change the Partner Dashboard plans first, then the displayed values and a backend release |
+| Which Shopify plan maps to which app plan | `planNameForSubscription` in `app/utils/app-pricing.server.js` | Plans whose handle or description contains the word `starter` or `pro` map to Starter/Pro; yearly billing selects Annual; anything else is Free | Backend release; select each plan on a development store and check the pricing page |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
 | Analytics page layout, cards and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
 | Enable a store for roadmap features or roll it back | `app/utils/launch-mode.js`, `app/utils/rollout.server.js`, `extensions/theme-extension/assets/roadmap-loader.js` | Authenticated shop allowlist, admin/proxy access, recovery enrollment and scoped worker; `wishlist-roadmap.liquid` loads storefront assets once | Set `APP_ROADMAP_SHOPS` only after migrations/backend/extension release and provider checks; keep cleanup worker for pending audience erasure |
@@ -281,9 +282,12 @@ page, customer account block, and different viewport sizes too.
 
 ### Plans, usage, and billing
 
-Prices and the trial length are set once in `planDetails.js` (`PLAN_PRICES`,
-`TRIAL_DAYS`). `shopify.server.js` and the pricing text in `text.js` read them. Limits
-are in `planLimits.js`; counting/enforcement is server-side.
+Since 2026-12-09 billing uses **Shopify App Pricing** (formerly "managed pricing"). What
+merchants pay, the trial and the plan list are set in the Partner Dashboard, and Shopify
+hosts the plan selection page. The app never creates or cancels charges. The prices and
+trial shown on the in-app pricing page come from `planDetails.js` (`PLAN_PRICES`,
+`TRIAL_DAYS`) and must be kept equal to the Partner Dashboard by hand. Limits are in
+`planLimits.js`; counting/enforcement is server-side.
 
 Current source settings, not a promise that these prices/limits will never change:
 
@@ -302,12 +306,31 @@ integration settings. Paid monthly plans use Shopify's 30-day billing window. Fr
 annual-plan monthly quotas use the current UTC calendar month, so a store whose paid
 plan was cancelled is never held to its old billing date.
 
-Shopify collects subscription approval and charges; the local `Plan` table is synchronized
-by the subscription webhook and a live check on the pricing page. Other admin pages read
-the stored plan so they do not wait for a Shopify billing request on every load.
-Cancellation must succeed at Shopify before local
-paid access is removed. `SHOPIFY_BILLING_TEST=true` explicitly enables test billing;
-otherwise billing is live.
+Every plan button on the pricing page opens Shopify's plan page
+(`admin.shopify.com/store/<store>/charges/<app handle>/pricing_plans`) outside the
+app frame. The app handle comes from `SHOPIFY_APP_HANDLE` when set, otherwise from
+Shopify (`currentAppInstallation.app.handle`). Upgrades, downgrades to Free and cancellations all happen there. After a
+merchant approves a plan, Shopify sends them to the plan's welcome link (set it to
+`/app`), and the pricing page loader reads the plan again.
+
+The local `Plan` table is synchronized (`app/utils/app-pricing.server.js`) on every
+pricing-page load and on each `app_subscriptions/update` webhook, from one of two sources:
+- Default, no setup: the store's Admin API `currentAppInstallation.activeSubscriptions`
+  (the first `ACTIVE` subscription; a frozen one counts as none). Shopify's docs say this
+  follows the charge, not the billing: after a downgrade that waits for the end of the
+  billing cycle it already shows the lower plan, and after a scheduled cancellation it
+  shows no plan, so the store loses paid features up to one cycle early.
+- When any of `SHOPIFY_PARTNER_ID`, `SHOPIFY_PARTNER_APP_ID` or
+  `SHOPIFY_PARTNER_API_ACCESS_TOKEN` is set: the Partner API's `activeSubscription`
+  query, which Shopify recommends because it reports the plan the merchant pays for now.
+  All three must then be set; a partial set is an error and keeps the stored plan.
+
+Other admin pages and the storefront read the stored plan, so they do not call Shopify on
+every request (the Partner API allows four requests per second per client). If Shopify's answer is unknown (throttled, network error, missing
+configuration), the stored plan is kept: a paying store is never downgraded by a failed
+check. No subscription, the Free plan and unrecognized plans all count as Free; a
+complimentary `Custom Free` plan is never overwritten by Free. Development stores in the
+same Partner organization get every plan at no charge, so there is no test-billing switch.
 
 ### Product updates and notifications
 
@@ -385,16 +408,16 @@ the uninstall handler deletes the store's saved app records.
 | `app/root.jsx` | Root HTML, document head, global links, scripts, and nested page outlet |
 | `app/entry.server.jsx` | Server rendering of pages, response headers, render errors, and render timeout |
 | `app/routes.js` | Builds URL routes from the files in `app/routes/` |
-| `app/shopify.server.js` | Shopify SDK/authentication/session storage, API version, and configured billing plans |
+| `app/shopify.server.js` | Shopify SDK/authentication/session storage and API version (no billing config: Shopify App Pricing) |
 | `app/db.server.js` | Creates/reuses the Prisma database client |
 | `app/graphQl/query.js` | Shopify read requests for pages, variants, customers, subscriptions, and themes |
 | `app/graphQl/mutations.js` | Shopify write requests, including page creation, subscriptions, and metafields |
 | `app/constants/emailTemplates.js` | Email HTML templates shown in the editor |
 | `app/billingPlanText/planNames.js` | Exact internal plan-name constants |
 | `app/billingPlanText/text.js` | Displayed plan descriptions, prices, and feature lists |
-| `app/billingPlanText/planDetails.js` | The only definition of plan prices (`PLAN_PRICES`) and trial length (`TRIAL_DAYS`); recurring charge details and billing return URL |
+| `app/billingPlanText/planDetails.js` | Plan prices (`PLAN_PRICES`) and trial length (`TRIAL_DAYS`) shown on the pricing page; must match the Partner Dashboard plans |
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
-| `app/utils/billing.server.js` | Reads the explicit test-billing switch |
+| `app/utils/app-pricing.server.js` | Shopify App Pricing: plan-page URL and app handle, the store-side subscription check (default) or Partner API `activeSubscription` query (when configured), mapping a subscription to an internal plan name, and saving it to `Plan` |
 | `app/utils/planLimit.server.js` | Resolves plan/overrides, counts actions, and enforces integration eligibility |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
@@ -514,7 +537,6 @@ usually returns data or processes an event instead of drawing a screen.
 | `auth.$.jsx` | `/auth/*` | Shopify authentication callback/subpaths and required response headers |
 | `app.jsx` | `/app` layout | Authenticated wrapper, seven sidebar categories and client page links within the selected category; stored plan lookup and nested pages |
 | `app._index.jsx` | `/app` | Pricing screen, plan selection, subscription approval, Free-plan selection |
-| `app.cancel.jsx` | `/app/cancel` | Explicit POST cancellation; GET does not cancel |
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
 | `app.customers.jsx` | `/app/customers` | Customer lookup/search/pagination and wishlist/purchase details |
 | `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
@@ -529,7 +551,7 @@ usually returns data or processes an event instead of drawing a screen.
 | `api.flow.check-wishlist.jsx` | `/api/flow/check-wishlist` | Authenticated Flow membership check |
 | `webhooks.products_update.jsx` | `products/update` | Refresh product baselines and trigger eligible stock/price notifications |
 | `webhooks.order_create.jsx` | `orders/create` | Record attributed wishlist purchases, with replay protection |
-| `webhooks.app.subscriptions_update.jsx` | `app_subscriptions/update` | Synchronize active/cancelled subscription state |
+| `webhooks.app.subscriptions_update.jsx` | `app_subscriptions/update` | Signal only: re-reads the plan (store or Partner API); answers 503 so Shopify retries when it cannot verify |
 | `webhooks.app.scopes_update.jsx` | `app/scopes_update` | Update stored session permissions after scope changes |
 | `webhooks.app.uninstalled.jsx` | `app/uninstalled` | Delete the store's app records through privacy cleanup helper |
 | `webhooks.customers.data_request.jsx` | `customers/data_request` | Create/update a privacy export request |
@@ -580,10 +602,11 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | --- | --- |
 | `review-fixes.test.mjs` | Original security, merging, quota, privacy, billing, and stock regressions |
 | `rules-and-plans.test.mjs` | Invalid input, import boundaries, stock rules, plans, prices, and usage limits |
-| `pricing.test.mjs` | Prices and the trial length match across the pricing page, Shopify billing config and subscription request; no file hardcodes its own copy |
+| `pricing.test.mjs` | Displayed prices, trial and Free limit; no Billing API config, charge creation/cancellation or hardcoded price/trial remains |
+| `app-pricing.test.mjs` | Shopify App Pricing: plan-page URL and handle lookup, choosing the store or Partner API check, Partner API request and failures, plan-name mapping, and what is saved to `Plan` |
 | `wishlist-failures.test.mjs` | Authentication failure, malformed requests, Shopify/database failures, mocked rollback, quota contention |
 | `integrations.test.mjs` | Flow and Klaviyo success/failure response handling |
-| `billing-and-pages.test.mjs` | Subscription synchronization/cancellation and wishlist-page provisioning |
+| `billing-and-pages.test.mjs` | Subscription webhook, pricing-page plan redirect and plan loading, and wishlist-page provisioning |
 | `customer-and-privacy.test.mjs` | Customer-account reads, privacy exports/deletions, webhook authentication |
 | `product-webhooks.test.mjs` | Product price/stock transitions, notification history, replay |
 | `tracking-and-orders.test.mjs` | Paid tracking, external-service outages, purchase attribution/replay |
@@ -610,7 +633,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `admin-navigation.test.mjs` | All existing destinations remain reachable, permission-safe category entry points, roadmap/plan filtering, direct-page matching and rendered accessible category navigation |
 | `preview-roadmap.mjs` | Localhost-only synthetic UI/browser fixtures; never connects to real stores or providers |
 | `preview-core.mjs` | Localhost-only actual theme-asset fixture for sharing overlays, clipboard/device denials, exact prices, outages and imports over 100 variants; run `node tests/preview-core.mjs` |
-| `route-boundaries.test.mjs` | Route restrictions, privacy handlers, lock behavior, billing return URL |
+| `route-boundaries.test.mjs` | Route restrictions, privacy handlers, lock behavior |
 | `admin-markup.test.mjs` | Rendered admin modal headings, accessible labels, editor IDs, and Analytics initial-render consistency across time zones |
 | `work-log-updates.test.mjs` | Automatic history updates, preserved manual content, duplicate protection, safe formatting |
 | `helpers/modules.mjs` | Isolated module loader and fake service/database fixtures used by tests |
@@ -710,13 +733,14 @@ current schema together; an old migration's name alone is not the current table 
 
 ### D. Change the charge or quota
 
-Change prices or the trial length only in `PLAN_PRICES`/`TRIAL_DAYS` in
-`planDetails.js`; Shopify billing and the pricing page follow automatically. Change
+Change what merchants pay, the trial or the plan list in the Partner Dashboard (Shopify
+App Pricing). Then change `PLAN_PRICES`/`TRIAL_DAYS` in `planDetails.js` so the in-app
+pricing page shows the same values. Keep the words `starter` and `pro` in the plan
+handles or names, or update `planNameForSubscription` in `app-pricing.server.js`. Change
 allowances in `planLimits.js` and the matching limit text in `text.js` when appropriate.
-Then update the prices on the Partner Dashboard app listing to match. Review usage
-counting in `planLimit.server.js`. Test using test billing before any live charge flow.
-Existing approved subscriptions may need separate Shopify handling; changing source
-prices is not proof that existing subscriptions were changed.
+Review usage counting in `planLimit.server.js`. Select each plan on a development store
+(no charge) before release. Existing subscriptions follow Shopify's price-update rules;
+changing source prices does not change any charge.
 
 ### E. Fix a missing customer privacy export
 
@@ -827,7 +851,7 @@ create a separate development app in the Partner Dashboard and link it with
 | Storefront JS/Liquid/CSS | Lint where applicable, syntax/build checks, real theme/variant/mobile interaction checks |
 | Backend rules | Relevant unit regressions, full suite when shared behavior changes, typecheck/build, actual signed requests |
 | Database schema | Prisma generation/validation, reviewed migration, backup, staging migration and real queries |
-| Billing | Automated checks plus a test subscription approval/cancellation flow |
+| Billing | Automated checks plus selecting, changing and cancelling a plan on Shopify's plan page from a development store |
 | Email/Flow | Installed test automation, eligible test customer, delivery/error verification |
 | Deployment/runtime | Production Node version, container build, workflow result, HTTP startup, live page/API checks |
 | Documentation automation | Work-log updater tests and a dry run that preserves the hand-written guide |
@@ -865,10 +889,24 @@ Private values live only in Railway service variables, never in source or this g
 `SHOPIFY_API_KEY` (app Client ID), `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`, `SCOPES`
 (same list as `shopify.app.toml`), `DATABASE_URL` (Supabase session-pooler connection
 string), `RECOVERY_CRON_SECRET` (32+ characters), `RECOVERY_CREDENTIAL_KEY` (32 random
-bytes, base64), and optional `APP_ROADMAP_SHOPS`, `SHOPIFY_BILLING_TEST` and
-`WEB_PUSH_*`. Do not set `HOST` on Railway. Railway supplies `PORT`.
+bytes, base64), and optional values: the Shopify App Pricing Partner API trio
+`SHOPIFY_PARTNER_ID`, `SHOPIFY_PARTNER_APP_ID` and `SHOPIFY_PARTNER_API_ACCESS_TOKEN`
+(Partner API client with Manage apps; all three or none), `SHOPIFY_APP_HANDLE` (overrides
+the handle read from Shopify), `APP_ROADMAP_SHOPS` and
+`WEB_PUSH_*`. Do not set `HOST` on Railway. Set `PORT=3000`, the port the Railway
+domains forward to. `RECOVERY_CRON_SECRET` is optional: without it, startup makes a
+random one each time.
 Turn off Supabase's Data API, or enable row-level security on every table.
 Otherwise the public API can expose stored Shopify sessions.
+
+Public address: `https://adwishlistapp.anotherdev.in`. It is a CNAME record in the
+Hostinger DNS for `anotherdev.in`, pointing to the Railway service `ad-wishlist`
+(Singapore region). The Railway address `ad-wishlist-production.up.railway.app` also
+reaches the service. The Supabase database is in `ap-northeast-1` (Tokyo). If the
+address changes, update `SHOPIFY_APP_URL`, `shopify.app.toml` (two places) and `APP_URL`
+in `extensions/customer-account-ui/src/OrderStatusBlock.jsx` together, then redeploy
+Railway and run `shopify app deploy`. Keep auto-renewal on for `anotherdev.in`: if the
+domain expires, the app stops working in every installed store.
 
 **A green test run, green Docker build, and green deployment are three different facts.**
 After deployment, reload the live page, verify the expected new asset/behavior, and repeat
@@ -7016,3 +7054,221 @@ approval on a development store, which needs the deployed app.
 
 Needed outside the code: the pricing on the AD Wishlist app listing in the Partner
 Dashboard must be set to the same plans, prices and trial before App Store review.
+
+## 2026-12-09: set the app's public address (adwishlistapp.anotherdev.in)
+
+Request: the user created the subdomain for the app on their Hostinger domain and
+connected it to the Railway service, so the placeholder address can be replaced.
+
+Before: `shopify.app.toml` (`application_url` and `[auth] redirect_urls`) and the
+customer-account extension's `APP_URL` used the placeholder
+`https://wishlist.YOUR-DOMAIN.com`, so `shopify app deploy` could not run.
+
+After (state: **changed locally**; not committed, pushed or deployed):
+- Shopify configuration: `shopify.app.toml` uses `https://adwishlistapp.anotherdev.in`
+  as the app address and `https://adwishlistapp.anotherdev.in/api/auth` as the redirect
+  URL. Takes effect only after `shopify app deploy`.
+- Customer-account extension: `APP_URL` in
+  `extensions/customer-account-ui/src/OrderStatusBlock.jsx` uses the same address, so
+  the order-status wishlist block calls the Railway backend. Takes effect only after
+  `shopify app deploy`.
+- Admin frontend, storefront theme extension, backend code and database: no change. The
+  backend reads its own address from the Railway variable `SHOPIFY_APP_URL`, which must
+  be set to the same address. The theme extension reaches the backend through the app
+  proxy.
+- Guide: the hosting section now lists the public address, the domain/DNS setup,
+  `PORT=3000` and the regions.
+
+Infrastructure observed on 2026-12-09 (set up by the user outside the code):
+- Hostinger's DNS server (`pixel.dns-parking.com`) returns
+  `adwishlistapp.anotherdev.in` CNAME `1iz2n2yc.up.railway.app` (TTL 14400) and a
+  `_railway-verify.adwishlistapp` TXT record. Google DNS resolves the CNAME too.
+- Not working yet: HTTPS to the subdomain failed the certificate check (Railway had not
+  issued the certificate yet), and `ad-wishlist-production.up.railway.app/auth/login`
+  returned Railway's fallback 404 (`x-railway-fallback: true`), meaning no deployment
+  was running.
+- Later the same day, HTTPS to `adwishlistapp.anotherdev.in` passed the certificate
+  check, but `/auth/login` still returned Railway's fallback 404: the certificate was
+  issued, but no deployment was running.
+- After the user set the Railway variables and reported a successful deployment
+  (built from GitHub `main`, which does not yet include this entry's address change),
+  the following was observed from outside:
+  - `https://adwishlistapp.anotherdev.in/auth/login` and
+    `https://ad-wishlist-production.up.railway.app/auth/login` returned 200 with the
+    Shopify login form. `/` redirected to `/app`. `/app` redirected to `/auth/login`
+    when requested with a browser user agent. With curl's default user agent, the
+    Shopify library's bot filter (`reject-bot-request.js`) returned 410, which is
+    expected and not an error.
+  - Submitting the login form with a made-up shop redirected to
+    `admin.shopify.com/store/<shop>/oauth/install?client_id=d67bcd38aef02f8b3b39290fc6fb3476`,
+    so the backend uses AD Wishlist's Client ID.
+  - `prisma migrate status` against the Supabase database (read-only): 49 migrations
+    found, "Database schema is up to date".
+  - **Security problem found:** Supabase's Data API was on. A read of the `Session`
+    table through the public REST endpoint with the project's publishable key returned
+    HTTP 200 and `[]`. The table was empty only because no store had installed yet.
+    The Data API must be turned off (or row-level security enabled on every table)
+    before the first install. At the time of writing this was not yet fixed.
+- The zone also has `app.anotherdev.in` CNAME `jakzw4yi.up.railway.app`. The user
+  confirmed they use it for a separate Shopify app on Railway. AD Wishlist does not use
+  it. Do not delete it or reuse that name for AD Wishlist.
+
+Checks run: `eslint` on `OrderStatusBlock.jsx` passed; `tsc --noEmit -p
+extensions/customer-account-ui` passed; `shopify.app.toml` parsed with Python
+`tomllib` and shows the new address. No test reads these values, so `npm test` was not
+rerun. Not run: a Railway deploy, `shopify app deploy`, or an install.
+
+Still open: set the remaining Railway variables (`SHOPIFY_API_SECRET`,
+`SHOPIFY_APP_URL`, `RECOVERY_CREDENTIAL_KEY`, `PORT`) and get a successful
+deployment, then run `shopify app deploy`. The user chose Shopify Managed Pricing, but
+the billing code still creates charges through the Billing API. It must be switched
+before managed pricing is turned on in the Partner Dashboard.
+
+## 2026-12-09: switch billing to Shopify App Pricing (Shopify-hosted plans)
+
+Request: the user chose Shopify's own billing ("managed billing"), which Shopify now
+calls **Shopify App Pricing**. With it, plans, prices and trials are set in the Partner
+Dashboard and Shopify hosts the plan selection page. Shopify's docs say apps on it must
+not create charges with the Billing API (`appSubscriptionCreate`, `billing.request`),
+and must read the store's plan from the Partner API's `activeSubscription` query instead
+of `billing.check()`, `currentAppInstallation.activeSubscriptions` or the
+`APP_SUBSCRIPTIONS_UPDATE` webhook.
+
+Before: the app defined its four paid plans in `app/shopify.server.js`, created charges
+itself with `appSubscriptionCreate` from the pricing page (`app/routes/app._index.jsx`),
+cancelled through `billing.cancel` (`app/routes/app.cancel.jsx` and the "Downgrade to
+Free" button), read plans with `billing.check()`, and had a test switch
+(`SHOPIFY_BILLING_TEST`, `app/utils/billing.server.js`). Once Shopify App Pricing is
+turned on, Shopify rejects those charge calls, so upgrades and cancellations would fail.
+
+After (state: **changed locally**; not committed, pushed or deployed):
+- Admin frontend (`app/routes/app._index.jsx`): the plan cards, prices, limits and
+  monthly/annual tabs are unchanged. Every button ("Choose Plan", "Switch to Free",
+  "Change or Cancel Plan") now opens Shopify's plan page
+  `https://admin.shopify.com/store/<store>/charges/<SHOPIFY_APP_HANDLE>/pricing_plans`
+  outside the app frame (the action uses the Shopify library's `redirect` with
+  `target: "_top"`). The in-app cancel confirmation was removed; cancelling happens on
+  Shopify's page. If the plan page is not configured, a red banner says plan changes are
+  not available yet.
+- Backend: new `app/utils/app-pricing.server.js` builds the plan-page URL, queries the
+  Partner API (`https://partners.shopify.com/<SHOPIFY_PARTNER_ID>/api/2026-07/graphql.json`,
+  `activeSubscription(appId, shopId)`), maps the subscription to the internal plan names
+  and saves it to the `Plan` table. Mapping: the word `pro` in the plan's handle or
+  description → Pro, `starter` → Starter, yearly billing → the Annual variant; no
+  subscription, the Free plan, the $0 private test plan or an unrecognized plan → Free.
+  A failed or throttled check throws and keeps the stored plan, so a paying store is not
+  downgraded by an error. The pricing-page loader runs this on every visit (including the
+  return from Shopify's plan page). `webhooks.app.subscriptions_update.jsx` runs it when
+  Shopify signals a change and answers 503 so Shopify retries if it cannot verify.
+  `app/shopify.server.js` no longer has a `billing` config. Removed:
+  `app/routes/app.cancel.jsx`, `app/utils/billing.server.js`,
+  `getPlanDetails`/`getBillingReturnUrl` (`planDetails.js`), `APP_SUBSCRIPTION_CREATE`
+  (`app/graphQl/mutations.js`), `GET_ACTIVE_SUBSCRIPTIONS` (`app/graphQl/query.js`), and
+  the `/app/cancel` entries in `app/utils/launch-mode.js`,
+  `app/utils/admin-navigation.js` and `app/routes/app.jsx`.
+- Storefront, theme and customer-account extensions: no change. Limits still come from
+  the stored plan (`planLimit.server.js`). For paid monthly plans the stored
+  `currentPeriodEnd` is now the end of Shopify's current billing cycle; during the trial
+  it is empty, so usage counts by calendar month until the first cycle starts.
+- Database: no schema change or migration. `Plan.subscriptionId` now holds the Admin API
+  subscription ID from `legacySubscriptionId` when Shopify provides it.
+- External services / configuration needed before this works (Railway variables, not
+  in source): `SHOPIFY_APP_HANDLE` (the app's handle), `SHOPIFY_PARTNER_ID` (the number
+  in the Partner Dashboard URL), `SHOPIFY_PARTNER_APP_ID` (the app's number in its Partner
+  Dashboard URL) and `SHOPIFY_PARTNER_API_ACCESS_TOKEN` (a Partner API client with the
+  Manage apps permission, created under Dev Dashboard → Organization settings → Users →
+  Security → Partner API clients). `SHOPIFY_BILLING_TEST` is no longer read. In the
+  Partner Dashboard (Distribution → Manage listing → Pricing content → Settings), choose
+  Shopify App Pricing and create Free, Starter ($21/month or $210/year) and Pro ($49/month
+  or $490/year) with a 3-day trial on the paid plans and the welcome link `/app`.
+- Guide: the pricing/billing section, "I want to change..." rows, file map, route and
+  webhook tables, test list, change recipe D, release checks and the Railway variable list
+  now describe Shopify App Pricing.
+
+Tests: new `tests/app-pricing.test.mjs` (21 tests) covers the plan-page URL and invalid
+handles/shops, missing Partner API settings, the Partner API request, throwing on HTTP,
+GraphQL or missing-data failures, plan mapping (starter/pro, monthly/annual, free,
+"professional", test plan), what is saved for paid, trial, Free and no-subscription
+cases, and that failures write nothing. It failed before the module existed.
+`tests/billing-and-pages.test.mjs` now checks the webhook re-reads the plan and returns
+503 on failure, the pricing action's `_top` redirect and its not-configured message, and
+the loader keeping the stored plan when Shopify's answer is unknown.
+`tests/pricing.test.mjs` checks the displayed prices and that no Billing API config,
+charge creation/cancellation or hardcoded price/trial remains. Tests for the removed
+helpers were deleted (`review-fixes`, `rules-and-plans`, `route-boundaries`), and the
+`/app/cancel` cases in `access-and-retention` and `admin-navigation` were updated.
+The Partner API and `shop { id }` queries were checked against Shopify's schemas with the
+Shopify AI Toolkit validator (both valid).
+
+Checks run: `npm test` 747 passed, 0 failed; `npm run lint` passed; `npm run typecheck`
+passed; `npm run build` passed. Not run: a real plan selection on a development store,
+which needs the Partner Dashboard plans, the Partner API client and a deployed build.
+
+Limitations: Shopify's docs do not say whether choosing the Free plan returns a $0
+subscription or none; both are treated as Free. Plan handles are not documented, so
+mapping relies on the words "starter" and "pro". Confirm on a development store that each
+plan shows correctly. Stores are not forced to the plan page on install; they start on
+Free, as before.
+
+## 2026-12-09: Shopify App Pricing works without Partner API variables
+
+Request: the user compared this app with their other app on Railway, which uses Shopify's
+hosted plans with only the standard variables, and could not find the four Shopify App
+Pricing variables the previous entry required. Those variables do not exist until someone
+creates them; they come from the Partner Dashboard and a Partner API client.
+
+Before: the plan page link needed `SHOPIFY_APP_HANDLE`, and every plan check needed
+`SHOPIFY_PARTNER_ID`, `SHOPIFY_PARTNER_APP_ID` and `SHOPIFY_PARTNER_API_ACCESS_TOKEN`.
+Without them the plan buttons showed "Plan changes are not available yet" and plans were
+never read.
+
+After (state: **changed locally**; not committed, pushed or deployed):
+- Backend (`app/utils/app-pricing.server.js`): with no Partner variables set, the plan is
+  read from the store's Admin API `currentAppInstallation.activeSubscriptions` (the
+  method the user's other app uses), and the plan page link gets the app's handle from
+  `currentAppInstallation.app.handle`. If any Partner variable is set, the Partner API is
+  used as before and all three are required. `SHOPIFY_APP_HANDLE` still overrides the
+  handle. New exports: `planSelectionPageUrl`, `usesPartnerApi` and
+  `subscriptionFromInstallation`. `planSelectionUrl(shop, appHandle)` now takes the
+  handle directly.
+- Admin frontend (`app/routes/app._index.jsx`): the plan buttons call
+  `planSelectionPageUrl`; no visible change.
+- Storefront, extensions, database: no change.
+- Behavior difference without the Partner API (from Shopify's "Detect an active
+  subscription" docs): after a downgrade that waits for the end of the billing cycle, or a
+  scheduled cancellation, the store loses its paid features straight away instead of at
+  the end of the cycle it paid for. Adding the three Partner variables later removes this.
+
+Tests: `tests/app-pricing.test.mjs` adds checks for the handle lookup (configured,
+read from Shopify, Shopify error), choosing between the two sources, Admin API plan
+mapping (Starter monthly, Pro yearly, Free, frozen, none), saving a plan read from the
+store without calling the Partner API, and that a failed store lookup or a partial Partner
+setup writes nothing. `tests/billing-and-pages.test.mjs` checks the pricing action passes
+the store's admin client and shop. The Admin query was validated against API 2026-04 with
+the Shopify AI Toolkit validator (valid).
+
+Checks run: `npm test` 758 passed, 0 failed; `npm run lint`, `npm run typecheck` and
+`npm run build` passed. Not run: a real plan selection on a development store.
+
+Decision (same day): the user chose the Partner API check. Pending, outside source: create
+a Partner API client with Manage apps (Dev Dashboard → Organization settings → Users →
+Security → Partner API clients; needs the App development organization permission, the
+Manage financials partner permission and a confirmed business email) and set
+`SHOPIFY_PARTNER_ID` (the number in the Partner Dashboard URL, not the Dev Dashboard
+organization ID), `SHOPIFY_PARTNER_APP_ID` (the number after `/apps/` in the app's Partner
+Dashboard URL) and `SHOPIFY_PARTNER_API_ACCESS_TOKEN` on the Railway `ad-wishlist`
+service. Shopify's docs say `activeSubscription` works only for public apps.
+
+Partner API check (2026-12-09, read-only, from this workstation with the user's new
+client): the token and Partner ID were accepted (HTTP 200). `activeSubscription` accepts
+only `gid://shopify/App/<n>` and rejects `gid://partners/App/<n>`, which matches
+`partnerApiSettings`; the `app` query is the reverse and needs `gid://partners/App/<n>`.
+The first App ID the user supplied returned "App not found" from both queries, so the
+correct number from the app's partners.shopify.com address is still pending. With a wrong
+ID the plan check fails with that GraphQL error and keeps each store's saved plan.
+Follow-up the same day: the same `app` query found another of the organization's apps
+(so the method and ID format work), and the organization's app events contain no
+AD Wishlist events because it has never been installed. Likely cause, not yet confirmed:
+AD Wishlist's distribution is not set to public, and Shopify's docs say
+`activeSubscription` supports public apps only. Next step: set Distribution to the
+Shopify App Store in the Partner Dashboard, then repeat the read-only check.

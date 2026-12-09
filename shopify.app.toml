@@ -2,7 +2,7 @@
 
 client_id = "d67bcd38aef02f8b3b39290fc6fb3476"
 name = "AD Wishlist"
-application_url = "https://wishlist.YOUR-DOMAIN.com"
+application_url = "https://adwishlistapp.anotherdev.in"
 embedded = true
 
 [webhooks]
@@ -50,7 +50,7 @@ optional_scopes = [ "read_discounts", "write_discounts" ]
 scopes = "write_app_proxy,read_customers,read_orders,read_themes,write_customers,write_metaobject_definitions,write_metaobjects,write_online_store_pages,write_orders,write_products"
 
 [auth]
-redirect_urls = [ "https://wishlist.YOUR-DOMAIN.com/api/auth" ]
+redirect_urls = [ "https://adwishlistapp.anotherdev.in/api/auth" ]
 
 [app_proxy]
 url = "/api"

@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import path from "node:path";
-import vm from "node:vm";
 import test from "node:test";
 import { normalizeId, stockTransitions, validateWishlistInput } from "../app/utils/wishlist-rules.js";
 
@@ -131,18 +129,6 @@ test("shop redaction removes analytics before wishlists and sessions last", asyn
   assert.ok(calls.findIndex(([name]) => name === "analytics") < calls.findIndex(([name]) => name === "wishlist"));
   assert.equal(calls.at(-1)[0], "session");
   assert.deepEqual(Array.from(calls[0][1].where.eventId.in), ["event-a"]);
-});
-
-test("billing is live by default and test mode requires an explicit setting", async () => {
-  // Isolated module environment avoids changing the test runner's environment.
-  for (const value of [undefined, "false", "true"]) {
-    const source = await readFile(path.join(root, "app/utils/billing.server.js"), "utf8");
-    const context = vm.createContext({ process: { env: { SHOPIFY_BILLING_TEST: value } } });
-    const mod = new vm.SourceTextModule(source, { context });
-    await mod.link(() => {});
-    await mod.evaluate();
-    assert.equal(mod.namespace.isTestBilling(), value === "true");
-  }
 });
 
 test("paid usage windows use 30 days and annual quotas use the current UTC month", async () => {

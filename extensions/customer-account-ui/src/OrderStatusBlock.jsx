@@ -13,7 +13,7 @@ function Extension() {
   const [refresh, setRefresh] = useState(0);
 
   // Must match application_url in shopify.app.toml (UI extensions cannot read server env vars).
-  const APP_URL = 'https://wishlist.YOUR-DOMAIN.com';
+  const APP_URL = 'https://adwishlistapp.anotherdev.in';
 
   useEffect(() => {
     async function fetchCustomData() {

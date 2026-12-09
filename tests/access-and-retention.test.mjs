@@ -30,7 +30,7 @@ test("roadmap admin pages reject direct requests while original pages stay avail
   for (const path of ["/app/reports", "/app/recovery", "/app/campaigns", "/app/team", "/app/customer-value", "/app/branding"]) {
     await assert.rejects(api.authorizeAdminContext(context, new Request(`https://app.test${path}`), db, {}), error => error.status === 404);
   }
-  for (const path of ["/app", "/app/analytics", "/app/customers", "/app/settings", "/app/customization", "/app/template_customize", "/app/data-requests", "/app/cancel"]) {
+  for (const path of ["/app", "/app/analytics", "/app/customers", "/app/settings", "/app/customization", "/app/template_customize", "/app/data-requests"]) {
     const allowed = await api.authorizeAdminContext(context, new Request(`https://app.test${path}`), db, {});
     assert.equal(allowed.access.role, "legacy");
   }
