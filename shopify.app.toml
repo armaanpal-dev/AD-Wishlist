@@ -56,3 +56,6 @@ redirect_urls = [ "https://adwishlistapp.anotherdev.in/api/auth" ]
 url = "/api"
 subpath = "wishlist"
 prefix = "apps"
+
+[build]
+automatically_update_urls_on_dev = true
