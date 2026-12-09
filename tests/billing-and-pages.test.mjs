@@ -50,7 +50,7 @@ function pricingPage({ sync = async () => {}, planUrl = () => "https://admin.sho
     [shopifyPath]: { authenticate: { admin: async () => ({ admin: {}, session: { shop: "a.myshopify.com" }, redirect: (url, init) => ({ redirectedTo: url, init }) }) } },
     [pricingPath]: { syncShopPlan: sync, planSelectionPageUrl: planUrl },
     [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit: async () => ({ isVip: false, planName: saved?.planName || "Free" }) },
-    [dbPath]: { default: { plan: { findUnique: async () => saved, upsert: async input => { calls.push(input); return input.create; } } } },
+    [dbPath]: { default: { plan: { findUnique: async () => saved, createMany: async input => { calls.push(input); saved = { ...input.data[0] }; return { count: 1 }; } } } },
     "react-router": { useLoaderData() {}, useFetcher() {} },
     react: { useState() {}, useEffect() {} },
   }, {}, { transform: (source, filename) => !filename.endsWith("app._index.jsx") ? source
@@ -81,7 +81,8 @@ test("pricing page starts a new store on Free", async () => {
   const api = await pricingPage({ calls });
   const result = await api.loader({ request: new Request("https://app.test/app") });
   assert.equal(result.currentPlan, "Free");
-  assert.equal(calls[0].create.planName, "Free");
+  assert.equal(calls[0].data[0].planName, "Free");
+  assert.equal(calls[0].skipDuplicates, true);
 });
 
 for (const mode of ["existing local", "recover remote", "create", "verify error", "search error", "mutation error", "mutation missing"]) {

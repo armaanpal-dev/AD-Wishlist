@@ -2,7 +2,7 @@ import { Link, Outlet, useLoaderData, useLocation, useRouteError } from "react-r
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { authenticate } from "../shopify.server";
-import db from "../db.server";
+import { ensurePlanRecord } from "../utils/plan-record.server";
 import { adminNavigation, activeAdminGroup, adminGroupHref } from "../utils/admin-navigation";
 import { roadmapForShop } from "../utils/rollout.server";
 import navigationStyles from "../styles/admin-navigation.css?url";
@@ -15,14 +15,7 @@ export const loader = async ({ request }) => {
 
   // Subscription webhooks synchronize changes; the pricing route checks Shopify live.
   // Other admin pages can render from the stored plan without an API round trip.
-  let dbPlan = await db.plan.findUnique({ where: { shop } });
-  if (!dbPlan) {
-    dbPlan = await db.plan.upsert({
-      where: { shop },
-      update: {},
-      create: { shop, planName: "Free", status: "ACTIVE" },
-    });
-  }
+  const dbPlan = await ensurePlanRecord(shop);
 
   return {
     // eslint-disable-next-line no-undef

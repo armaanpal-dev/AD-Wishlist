@@ -2,6 +2,11 @@ import db from "../db.server";
 import { prepareMetaCampaignStops } from "./meta-campaign-stop-records.server";
 import { prepareAdErasure } from "./ad-erasure.server";
 
+// Erasure runs dozens of sequential queries in one transaction. Prisma's default 5 s limit
+// rolled back an app/uninstalled erasure in production (P2028, 2026-12-10, Railway in
+// Singapore and Supabase in Tokyo), and a store with a lot of data takes longer anyway.
+export const ERASURE_TRANSACTION = { maxWait: 10_000, timeout: 60_000 };
+
 export async function redactCustomer(shop, customerId, requestedOrders = []) {
   const customerIds = [String(customerId), `gid://shopify/Customer/${customerId}`];
   return db.$transaction(async tx => {
@@ -32,7 +37,7 @@ export async function redactCustomer(shop, customerId, requestedOrders = []) {
     await tx.affiliatePayout.updateMany({ where: { shop, creator: { customerId: { in: customerIds } } }, data: { reference: "" } });
     await tx.campaign.deleteMany({ where: { shop, creator: { customerId: { in: customerIds } } } });
     await tx.wishlist.deleteMany({ where: { shop, ...ownerScope } });
-  });
+  }, ERASURE_TRANSACTION);
 }
 
 export async function redactShop(shop) {
@@ -69,7 +74,7 @@ export async function redactShop(shop) {
     await tx.settings.deleteMany({ where: { shop } });
     await tx.customization.deleteMany({ where: { shop } });
     await tx.session.deleteMany({ where: { shop } });
-  });
+  }, ERASURE_TRANSACTION);
 }
 
 export async function exportCustomer(shop, customerId, requestedOrders = []) {

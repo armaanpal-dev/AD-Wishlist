@@ -420,12 +420,13 @@ the uninstall handler deletes the store's saved app records.
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
 | `app/utils/app-pricing.server.js` | Shopify App Pricing: plan-page URL and app handle, the store-side subscription check (default) or Partner API `activeSubscription` query (when configured), mapping a subscription to an internal plan name, and saving it to `Plan` |
 | `app/utils/planLimit.server.js` | Resolves plan/overrides, counts actions, and enforces integration eligibility |
+| `app/utils/plan-record.server.js` | `ensurePlanRecord(shop)`: returns the store's saved plan row and creates the Free row on its first visit without a duplicate error when the layout and page loaders run at the same time. Used by `app/routes/app.jsx` and `app/routes/app._index.jsx` |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
 | `app/utils/wishlist-store.server.js` | Database lock/transaction helper and guest/customer merging |
 | `app/utils/klaviyo.server.js` | Sends Klaviyo events and reports delivery failure |
 | `app/utils/flow.server.js` | Sends Shopify Flow trigger events and validates mutation results |
-| `app/utils/privacy.server.js` | Builds customer exports and deletes customer/shop records in order |
+| `app/utils/privacy.server.js` | Builds customer exports and deletes customer/shop records in order. The erasure transactions use `ERASURE_TRANSACTION` (10 s to get a connection, 60 s to finish) instead of Prisma's 5 s default |
 | `app/utils/revenue.server.js` | Exact discounted order-value arithmetic, marked variant aggregation, and shop-scoped currency totals |
 | `app/utils/order-reconciliation.server.js` | Exact recorded refund arithmetic and ordered, shop-scoped payment/cancellation reconciliation; ambiguous states stay unknown |
 | `app/utils/collection-reports.server.js`, `app/routes/app.collection-reports.jsx` | Bounded live current collection mapping and precise overlapping revenue/event rollups; incomplete membership disables exports |
@@ -7483,3 +7484,64 @@ server (a CDN, Google Fonts, an API), add its origin to `allowed_sources` in the
 change. Otherwise Shopify's policy blocks the request on stores.
 
 Next: `shopify app deploy`, then release the new version in the Dev Dashboard.
+
+Observed later on 2026-12-10: the user committed this as `3159414` ("New Allowed Required Config"), deployed it, and released it. `shopify app versions list` shows `ad-wishlist-4` (created 2026-12-09 18:53 UTC) **active**. Not yet observed: Shopify's network access testing preview on a store.
+
+Dev store observation (2026-12-10, from a user screenshot): opening AD Wishlist in the
+development store's admin showed "lauren-extent-css-cluster.trycloudflare.com's server IP
+address could not be found", and the admin showed a "dev previews (2)" badge. Cause: the
+earlier `shopify app dev` run (it stopped on the missing local `DATABASE_URL`) left a dev
+preview on that store. With `automatically_update_urls_on_dev = true`, the preview points
+the app at a temporary Cloudflare tunnel that no longer exists. Released versions and
+other stores are not affected. Fix: remove the preview (the "dev previews" badge in the
+store admin, or `shopify app dev clean --store <dev-store>.myshopify.com`). The store then
+uses the released version and `https://adwishlistapp.anotherdev.in`.
+
+## 2026-12-10: fix "Application Error" on first open and the uninstall webhook timeout
+
+Problem: after removing the leftover dev preview, opening AD Wishlist on the development
+store showed Shopify's "Application Error". Railway logs (`railway logs` for service
+`AD-Wishlist`, project `honest-warmth`, environment `production`; this folder is now linked
+to it with `railway link`) showed two failures:
+
+1. `GET /app 500`: `PrismaClientKnownRequestError` P2002, "Unique constraint failed on the
+   fields: (`shop`)", from `prisma.plan.upsert()`. On a store's first visit, the layout
+   loader (`app/routes/app.jsx`) and the page loader (`app/routes/app._index.jsx`) run at
+   the same time. Both found no `Plan` row and both tried to create it, so the second
+   insert failed and the page crashed. A reload works once the row exists, so only the
+   first open failed. That is exactly what an App Store reviewer sees on install.
+2. `POST /webhooks/app/uninstalled 500` after 5,982 ms: P2028, "Transaction not found",
+   from `redactShop`. The erasure runs about 35 sequential queries in one interactive
+   transaction. Prisma's default limit is 5 s, and each query crosses from Railway
+   (edge `sin1`, Singapore) to Supabase (`aws-0-ap-northeast-1.pooler.supabase.com`, Tokyo),
+   so the transaction expired and the deletion was rolled back.
+
+Change (state: **changed locally**; not committed, pushed or deployed):
+- New `app/utils/plan-record.server.js` with `ensurePlanRecord(shop)`: it reads the row and,
+  if missing, runs `plan.createMany({ data: [Free row], skipDuplicates: true })`
+  (`INSERT ... ON CONFLICT DO NOTHING` in Postgres), then reads it again. Both loaders now
+  use it instead of their own `findUnique` + `upsert`.
+- `app/utils/privacy.server.js`: `redactCustomer` and `redactShop` pass
+  `ERASURE_TRANSACTION = { maxWait: 10_000, timeout: 60_000 }` to `db.$transaction`.
+- Admin frontend: the first open of the app no longer crashes, and nothing else visible
+  changes. Backend: plan row creation and erasure timing as above. Storefront,
+  customer-account extension and database schema: no change. Shopify: no configuration
+  change.
+- Tests: new `tests/plan-record.test.mjs` runs both loaders at once against a fake Plan
+  table with a unique `shop` column. Before the fix it failed with the same P2002, and now
+  it passes. It also checks that concurrent `ensurePlanRecord` calls create one row and that
+  an existing row is returned without writing. New
+  `tests/privacy-transaction-timeout.test.mjs` checks both erasure transactions get at least
+  30 s / 10 s; it failed before the change. `tests/billing-and-pages.test.mjs` "pricing page
+  starts a new store on Free" now models `createMany` with `skipDuplicates`.
+
+Checks run: `npm test` 763 passed, 0 failed; `npm run lint`, `npm run typecheck` and
+`npm run build` passed. Not yet observed: the fix on Railway, or a first open and an
+uninstall on the development store after deployment.
+
+Still open: the uninstall webhook can still take longer than Shopify's 5-second webhook
+response limit, because every query crosses Singapore to Tokyo. Shopify then counts the
+delivery as failed and retries it. The fix above makes the deletion complete, but the delay
+remains. The real fix is to put the database in the same region as Railway: Supabase in
+Singapore (`ap-southeast-1`) while the database is still nearly empty. This is the user's
+decision. Shopify's automated compliance-webhook checks may also be affected by this delay.

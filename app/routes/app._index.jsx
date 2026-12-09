@@ -4,7 +4,7 @@ import { useLoaderData, useFetcher } from "react-router";
 import { authenticate } from "../shopify.server";
 import { planData } from "../billingPlanText/text";
 import { useState, useEffect } from "react";
-import db from "../db.server";
+import { ensurePlanRecord } from "../utils/plan-record.server";
 import styles from "../styles/pricing.css?url";
 
 export const links = () => [
@@ -25,14 +25,7 @@ export const loader = async ({ request }) => {
     console.error("[Billing] Subscription check failed:", e);
   }
 
-  let dbPlan = await db.plan.findUnique({ where: { shop } });
-  if (!dbPlan) {
-    dbPlan = await db.plan.upsert({
-      where: { shop },
-      update: {},
-      create: { shop, planName: "Free", status: "ACTIVE" },
-    });
-  }
+  const dbPlan = await ensurePlanRecord(shop);
   const limitStatus = await checkPlanLimit(shop);
 
   return {
