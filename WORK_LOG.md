@@ -206,6 +206,7 @@ separate delivery paths; see the deployment section before publishing.
 | Add/rename/remove a database field or table | `prisma/schema.prisma` | Create a **new** migration; update every reader/writer and affected UI | Migration + backend release; back up first and test against staging data |
 | Connect to a different database | Runtime `DATABASE_URL` and `app/db.server.js` | Deployment environment, not a hardcoded password in source | Environment/deployment change; verify intended database before migrating |
 | App permissions, proxy mapping, webhook subscriptions | `shopify.app.toml` | Backend handlers, server configuration | `shopify app deploy`; reauthorize when Shopify asks |
+| Outside servers or link hosts the storefront or customer-account code uses (Shopify's network access declaration) | `shopify.app.toml` `[network_access]` (`allowed_sources`, `allowed_navigation_hosts`) | Theme extension assets and snippets, `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Add any new outside server before shipping code that calls it; `shopify app deploy`, then release the version |
 | Which Shopify app this code belongs to, or its public address (domain) | `shopify.app.toml` (`client_id`, `application_url`, `redirect_urls`); `APP_URL` in `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Railway variables `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`; the DNS record for the subdomain | All addresses must match exactly; redeploy Railway, then `shopify app deploy` |
 | Which API version the server uses | `app/shopify.server.js`, `.graphqlrc.js`, `scripts/check-admin-schema.mjs` | TOML webhook version, queries/mutations, customer-account extension's own version | Backend/config/extension releases as applicable; verify against each API |
 | Build/runtime, deployment, or startup failures | `Dockerfile`, `railway.json`, `package.json`, `.github/workflows/ci.yml` | Dependency lockfile, Prisma migration output, Railway build/deploy logs | CI + Docker build + Railway healthcheck + installed-store verification |
@@ -388,7 +389,7 @@ the uninstall handler deletes the store's saved app records.
 | `railway.json` | Railway build/deploy settings: build from `Dockerfile`, wait for `/auth/login` to answer before switching traffic, restart on crash |
 | `.github/workflows/update-work-log.yml` | Records branch pushes in the automatic history section and commits the update to that same branch |
 | `scripts/update-work-log.mjs` | Generates the factual push entry; does not invent feature explanations or test results |
-| `shopify.app.toml` | Links this code to the AD Wishlist Shopify app (`client_id`); app URL, permissions, app proxy, and webhook subscriptions |
+| `shopify.app.toml` | Links this code to the AD Wishlist Shopify app (`client_id`); app URL, permissions, app proxy, webhook subscriptions, and the network access declaration (`[network_access]`) |
 | `shopify.web.toml` | Commands Shopify CLI runs for local server development |
 | `vite.config.js` | Development server/bundler configuration, hosts, and hot reload |
 | `tsconfig.json` | Root typecheck configuration |
@@ -7342,3 +7343,120 @@ AD Wishlist events because it has never been installed. Likely cause, not yet co
 AD Wishlist's distribution is not set to public, and Shopify's docs say
 `activeSubscription` supports public apps only. Next step: set Distribution to the
 Shopify App Store in the Partner Dashboard, then repeat the read-only check.
+
+## 2026-12-09: first deploy of AD Wishlist settings and App Store review checklist
+
+Request: the user started the Shopify App Store review checklist in the Partner Dashboard.
+Shopify flagged three configuration issues: the URLs contain "Shopify" or "example", the
+app has no icon, and the API contact email contains "Shopify".
+
+What was observed (2026-12-09, from this workstation, read-only checks):
+- Shopify CLI login: the CLI was signed in to an account outside the "Another Dev"
+  organization, so app commands failed with 403 "You are not a member of the requested
+  organization". It was switched to the saved account that belongs to the organization
+  with `shopify auth login --alias <account>`. In a non-interactive shell, plain
+  `shopify auth login` fails and asks for `--alias`.
+- `shopify app dev` run locally stopped at `npm exec prisma migrate deploy`, with Prisma
+  P1012 "Environment variable not found: DATABASE_URL". This is expected: the `dev`
+  command in `shopify.web.toml` runs migrations first, and this computer has no `.env`.
+  The live database address exists only in Railway variables. Do not point a local `.env`
+  at the production Supabase database. Local development needs a separate test database
+  (this is also one of the protected customer data answers).
+- Git: the user pushed `01baff3` and `afcd5f5` ("Shopify Pricing": the public address
+  and Shopify App Pricing changes from the entries above), `b994076` and merge `6ccf9da`.
+  `b994076` added `[build] automatically_update_urls_on_dev = true` to `shopify.app.toml`.
+  That setting lets `shopify app dev` swap in a temporary tunnel address while it runs.
+  `origin/main` is at `e4474d9` (automatic push record).
+- Live server: `https://adwishlistapp.anotherdev.in/auth/login` returned HTTP 200 over HTTPS.
+  It was not confirmed which commit Railway is serving.
+- Shopify app versions (`shopify app versions list`): the user's `shopify app deploy`
+  created `ad-wishlist-2` at 2026-12-09 18:06 UTC, but it is **inactive**. The active
+  version is still `ad-wishlist-1` (2026-12-08). So the new address, webhooks and extensions
+  are not live for stores yet, and the URL review issue remains until `ad-wishlist-2`
+  is released (Dev Dashboard → Versions, or `shopify app release --version=ad-wishlist-2`).
+- Recheck later the same day, after the user reported releasing the latest version:
+  another version, `ad-wishlist-3` (2026-12-09 18:26 UTC), had been created and was also
+  **inactive**. `ad-wishlist-1` was still active. The release had not taken effect.
+- Cause (Dev Dashboard release dialog, 2026-12-10): "Couldn't release version — Network
+  access must be requested and approved in order for the customer-account-ui extension to
+  be published." `extensions/customer-account-ui/shopify.extension.toml` sets
+  `network_access = true`, because the profile block fetches
+  `https://adwishlistapp.anotherdev.in/api/customer/profile/wishlist`. Fix, per Shopify's
+  customer-account capabilities docs: Dev Dashboard → app → Settings → Access requests →
+  Network access → Enable network access (approved automatically), then release
+  `ad-wishlist-3` again. No code change or redeploy is needed.
+- CORS check on the live endpoint: a preflight `OPTIONS` sent with a browser user agent
+  returned 204 with `access-control-allow-origin: *` and
+  `access-control-allow-headers: Authorization, Content-Type`. The same request from
+  curl's default user agent returns 410, because the Shopify app library rejects bot
+  user agents (`reject-bot-request.mjs`). That is expected and not a fault.
+- Release verified (2026-12-10): after the user enabled network access and released it,
+  `shopify app versions list` shows `ad-wishlist-3` **active** and versions 1 and 2
+  inactive. Live checks run from this workstation the same day:
+  - `POST` with an invalid `X-Shopify-Hmac-Sha256` to `/webhooks/customers/data_request`,
+    `/webhooks/customers/redact`, `/webhooks/shop/redact` and `/webhooks/app/uninstalled`
+    returned 401 each time (unsigned requests rejected).
+  - TLS: the certificate for `adwishlistapp.anotherdev.in` was issued by Let's Encrypt,
+    verifies (result 0) and expires 2027-03-09. `/auth/login` returned 200.
+  - Not yet observed: Shopify's own automated checks, an install on a development store,
+    or the embedded-app checks (they need real activity in the admin).
+
+Effects: admin frontend, storefront, customer-account extension, backend and database
+code did not change in this entry. External services: Shopify app version created but not
+released. Documentation only: this entry.
+
+Still open for the review checklist:
+- Release `ad-wishlist-2`, then re-run the automated checks.
+- Upload a 1200 × 1200 px PNG or JPG app icon (no rounded corners, no Shopify logo) under
+  Dev Dashboard → app → Settings.
+- Change the app's API contact email to one without "Shopify", and add the emergency
+  developer contact under Organization settings.
+- Protected customer data: request Level 1, plus name, email and phone (not address). The
+  "Yes" answers on data loss prevention, strong passwords, privacy agreements and incident
+  response depend on: the Supabase Data API being off, the database password being reset,
+  2-step login on all accounts, a published privacy policy, and a written incident policy.
+
+## 2026-12-10: declare the app's network access (Shopify "Allowed sources required")
+
+Problem: the Dev Dashboard showed "Allowed sources required" for AD Wishlist. Shopify
+changelog of 2026-11-19, "Network access declarations are now required for apps that run on
+the online store": since 2026-12-08, public apps with a theme app extension, script tags,
+an app proxy, `write_themes` or a `write_open_pixels` web pixel must declare
+`[network_access] allowed_sources` in `shopify.app.toml`. Without it, Shopify rejects
+deploys and App Store submissions and shows merchants a warning. From 2027-01-01 it delists
+the app and blocks new installs. AD Wishlist has a theme app extension and an app proxy,
+so the rule applies.
+
+What the code contacts (searched `extensions/theme-extension` assets, blocks and snippets,
+and the customer-account extension):
+- Storefront requests go only to the store's own domain: the `/apps/wishlist` app proxy
+  (`APP_URL`/`API` constants), `/cart.js`, `/cart/change.js`, `/products/...` and
+  `/recommendations/...`. Scripts load through `asset_url` (Shopify-served). Shopify's docs
+  say not to list the store's own domain, the app proxy, or Shopify-served files. The
+  browser-push worker is registered under `/apps/wishlist/` (same origin).
+- The customer-account profile block (`OrderStatusBlock.jsx`) fetches
+  `https://adwishlistapp.anotherdev.in/api/customer/profile/wishlist`.
+- The share buttons in `assets/experience.js` link to `https://wa.me/` and
+  `https://www.facebook.com/sharer/sharer.php`.
+
+Change (state: **changed locally**; not committed, pushed, deployed or released):
+- `shopify.app.toml`: new `[network_access]` section with
+  `allowed_sources = [ "https://adwishlistapp.anotherdev.in" ]` and
+  `allowed_navigation_hosts = [ "wa.me", "www.facebook.com" ]`. Listing the navigation hosts
+  is optional; it stops Shopify's exit prompt on the share buttons.
+- Admin frontend, storefront behavior, customer-account extension code, backend and
+  database: no code change. External service: after deploy and release, Shopify applies
+  this list as a Content-Security-Policy to the online store.
+- Guide: the "I want to change something" table has a new network-access row, and the file
+  map entry for `shopify.app.toml` is updated.
+
+Checks run: `shopify app config validate` reported "App configuration 'shopify.app.toml' is
+valid". `npm test`: 758 passed, 0 failed. Not run: Shopify's "Network access testing"
+store preview, which needs `shopify app dev` and so a separate test database. The deploy
+and release still have to be done.
+
+Maintenance rule: if storefront code ever loads from or sends requests to a new outside
+server (a CDN, Google Fonts, an API), add its origin to `allowed_sources` in the same
+change. Otherwise Shopify's policy blocks the request on stores.
+
+Next: `shopify app deploy`, then release the new version in the Dev Dashboard.

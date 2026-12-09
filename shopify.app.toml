@@ -57,5 +57,13 @@ url = "/api"
 subpath = "wishlist"
 prefix = "apps"
 
+# Required by Shopify since 2026-12-08 for apps with a theme app extension or app proxy.
+# Storefront code calls only the store's own domain (/apps/wishlist app proxy, /cart.js,
+# /products/...) and Shopify-served assets, which must not be listed. The customer
+# account block fetches the app server directly. The share buttons link to WhatsApp and Facebook.
+[network_access]
+allowed_sources = [ "https://adwishlistapp.anotherdev.in" ]
+allowed_navigation_hosts = [ "wa.me", "www.facebook.com" ]
+
 [build]
 automatically_update_urls_on_dev = true
