@@ -986,6 +986,30 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:6ccf9da9e29f4dbd151f705bb221f7db50e6c056 -->
+### Push 6ccf9da: recorded 2026-12-09T18:10:03.580Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/6ccf9da9e29f4dbd151f705bb221f7db50e6c056).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/afcd5f5d7453e3108fcd69b863618dc644dd8d90...6ccf9da9e29f4dbd151f705bb221f7db50e6c056).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [6ccf9da](https://github.com/armaanpal-dev/AD-Wishlist/commit/6ccf9da9e29f4dbd151f705bb221f7db50e6c056) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [b994076](https://github.com/armaanpal-dev/AD-Wishlist/commit/b99407645c015f4aa18472b568c92cf0f20ae4d0) shopify change
+- [55f3db5](https://github.com/armaanpal-dev/AD-Wishlist/commit/55f3db59198cfef307f03ed46d3b9d34e0315613) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [shopify.app.toml](<shopify.app.toml>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:afcd5f5d7453e3108fcd69b863618dc644dd8d90 -->
 ### Push afcd5f5: recorded 2026-12-09T17:35:11.713Z
 
