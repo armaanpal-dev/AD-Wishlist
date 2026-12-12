@@ -8454,8 +8454,10 @@ and loading state were removed. The links keep the existing visual button stylin
 
 Effects: admin frontend behavior changed in `app/routes/app.pricing.jsx` and
 `app/styles/pricing.css`. Storefront, customer-account extension, subscription mapping,
-backend data writes, database schema/data and Shopify plan configuration are unchanged.
-No migration or configuration is required. `tests/billing-and-pages.test.mjs` now checks
+and backend data writes are unchanged. The Pricing loader now makes the same read-only
+Shopify Admin installation query previously made when the plan button was clicked;
+there is no new external service or configuration. Database schema/data and Shopify plan
+configuration are unchanged. No migration is required. `tests/billing-and-pages.test.mjs` now checks
 the loader's direct URL and graceful handle-resolution failure. Browser connection for
 the supplied screenshot was unavailable during this investigation, so its exact current
 URL and live reproduction could not be observed. Deployment and installed-store behavior
