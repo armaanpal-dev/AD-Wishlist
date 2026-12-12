@@ -94,7 +94,7 @@ separate delivery paths; see the deployment section before publishing.
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
 | Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; Analytics is the visible label for the overview category; client links within the active category; Plans & billing under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
-| Shared admin app visual style | `app/styles/admin-ui.css`, loaded by `app/routes/app.jsx` | Shared page width, readable headings, cards, tables, form fields, chart colors, focused states, reduced-motion support and responsive grids; styles existing admin screens without changing their routes or data | Backend/admin release; visually review Analytics, Customers, settings, reports, pricing and narrow layouts |
+| Shared admin app visual style | `app/styles/admin-ui.css`, loaded by `app/routes/app.jsx` | Shared typography/headings, page surfaces, cards, tables, forms, buttons, chart colors, focus states, reduced-motion support and mobile overflow handling across embedded admin routes | Backend/admin release; visually review Analytics, Customers, settings, reports, pricing and narrow layouts |
 | App landing dashboard, usage and setup links | `app/routes/app._index.jsx`, `app/styles/dashboard.css` | `/app` is the home destination; shop-scoped wishlist counts and all-time save/purchase-event summary obey reports permissions; activity table and full-card quick actions; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles, keyboard focus and return from billing |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx`, `app/routes/app.pricing.jsx` | Parent reads stored plan; dashboard and pricing read the plan live from the store (or the Partner API when configured) through `app/utils/app-pricing.server.js`; `webhooks.app.subscriptions_update.jsx` re-reads it when Shopify signals a change | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
@@ -168,15 +168,15 @@ separate delivery paths; see the deployment section before publishing.
 | --- | --- | --- | --- |
 | Heart placement on product cards | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | `injectElements` / card-injection code; position settings from admin; capture-phase click handling protects against theme card-link overlays | Shopify extension release; test home, collection, search, and dynamically loaded cards |
 | Product-page Add to Wishlist button | Same snippet | Selected-variant detection and `getCurrentlySelectedVariantId` | Extension release; change size/color before saving |
-| Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed wishlist page | Extension release; click the header icon and refresh after saving/removing |
+| Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed page; the enabled app embed supplies the page runtime if its optional app block is absent | Extension release; click the header icon and verify the list after saving/removing |
 | What happens when a product heart is clicked | Same snippet's capturing delegated click handler | Capture before bubbling theme navigation; resolve variants within the product card/form; locale-root product fetch; one pending request per handle; accepted-save feedback and rollback | Extension release; `tests/product-card-click.test.mjs` and `tests/preview-product-cards.mjs`; keyboard/mobile, theme event conflicts, swatches, dynamic cards, failed product/save requests |
-| Wishlist page cards, price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | Named removal with retry alerts/in-flight guarding, share dialog/manual-copy fallback, covered floating-share relocation, batched import and retryable loading errors; `wishlist.css` styles the controls | Extension release; test keyboard/mobile, overlay conflicts, import limits, request failure and cart actions |
+| Wishlist page cards, price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | Account identity is resolved before cached display; valid current-account cache remains visible during proxy outages with a sync notice; app-embed fallback and optional page block share the runtime | Extension release; test keyboard/mobile, account switching, missing block, proxy failure, import limits and cart actions |
 | Named/gift lists, privacy, channel sharing, comparison, recently viewed, cart save-for-later | `extensions/theme-extension/assets/experience.js`, `experience.css`, `app/routes/api.lists.jsx`, `app/utils/saved-lists.server.js` | SavedList/Entry relations, canonical wishlist merge and removal, experience preferences | Migrate; backend + extension releases; cross-customer/store isolation, link revocation, cart failure handling |
 | Purchase-aware registry quantities | `app/utils/gifts.server.js`, `experience.js`, `api.lists.jsx`, signed order handlers | GiftOrder/GiftPurchase, exact registry-entry/variant marker, privacy order IDs | Migrate/release; paid/refund/stale/conflicting states; concurrent checkouts are not reservations |
 | Optional product recommendations | `app/routes/api.recommendations.jsx`, `app/utils/recommendations.js`, `experience.js` | Opt-in Experience setting; Shopify related/complementary recommendations; aggregate threshold | Migrate/release backend/theme; sold-out exclusion, shop identity, no peer data exposure |
 | Guest email consent and verified account capture | `app/routes/app.experience.jsx`, `extensions/theme-extension/snippets/wishlist-guest-capture.liquid`, `experience.js`, heart snippet | guestCaptureEnabled, native customer form and Shopify account login; guest merge after verified login | Migrate/release theme/backend; enable embed/customer accounts; test confirmation, login return and merge on installed store |
 | Wishlist page spacing, borders, colors, typography, image layout | `extensions/theme-extension/assets/wishlist.css` | The JS/snippet applies saved CSS variables and some inline styles | Extension release; test phone/tablet/desktop widths |
-| Which HTML container loads on the wishlist page | `extensions/theme-extension/blocks/wishlist_page.liquid` | Includes assets and exposes Shopify shop/customer/currency information | Extension release; confirm the Wishlist Page block is installed in the theme |
+| Which HTML container loads on the wishlist page | `extensions/theme-extension/blocks/wishlist_page.liquid` or `extensions/theme-extension/blocks/wishlist_in_products.liquid` | The manually placed page block or the enabled app-embed fallback supplies Shopify shop/customer/currency information | Extension release; confirm the app embed is active and test automatic and manual page placement |
 | How the app embed starts | `extensions/theme-extension/blocks/wishlist_in_products.liquid` | It renders the `wishlistIconInProducts` snippet | Extension release; enable the app embed in the theme editor |
 | Toast text, empty-state text, button labels, ordinary appearance | First try **Admin -> Customization** | For defaults/code: `app.customization.jsx`, schema defaults, snippet, `wishlist.js`, and locale files | Existing settings need only Save; code changes may need both backend and extension releases |
 | Translations | `extensions/theme-extension/locales/*.json` | Snippet and JS translation lookups; custom labels can also come from saved settings | Extension release; change store language and verify visible text |
@@ -259,8 +259,9 @@ records remain separate.
 ### Opening the wishlist page and adding to cart
 
 The header link points to `/pages/wishlist`. The provisioning endpoint can create/find the
-fixed page, but the theme still needs a suitable template with the app's Wishlist Page block.
-`wishlist_page.liquid` loads the JS/CSS. The JS fetches saved items, refreshes product data,
+fixed page. The app embed supplies the wishlist page runtime when the app's Wishlist Page
+block is absent; merchants can still place that block manually to control its position.
+Both entry points load the same JS/CSS, which fetches saved items, refreshes product data,
 and renders cards, share controls, price/availability, and action buttons.
 
 The Add to Cart action uses Shopify's cart API. It adds private attribution properties so
@@ -411,7 +412,8 @@ the uninstall handler deletes the store's saved app records.
 | File | Responsibility |
 | --- | --- |
 | `app/root.jsx` | Root HTML, document head, global links, scripts, and nested page outlet |
-| `app/styles/admin-ui.css` | Shared visual layer for embedded admin pages: spacing, type, neutral surfaces, green accent, tables, forms, chart colors, focus, motion and narrow-screen layout |
+| `app/routes/app.jsx` | Authenticated Shopify Admin layout, shared admin styles/navigation, and a recovery screen for authentication 401 responses |
+| `app/styles/admin-ui.css` | Shared visual layer for embedded admin pages: typography/headings, spacing, neutral surfaces, green accent, cards, tables, forms, buttons, chart colors, focus, motion and narrow-screen layout |
 | `app/entry.server.jsx` | Server rendering of pages, response headers, render errors, and render timeout |
 | `app/routes.js` | Builds URL routes from the files in `app/routes/` |
 | `app/shopify.server.js` | Shopify SDK/authentication/session storage and API version (no billing config: Shopify App Pricing) |
@@ -584,11 +586,11 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `app/styles/admin-navigation.css` | Responsive category page links, active/focus states and 44px touch targets in the shared admin layout |
 | `app/styles/settings.css` | Integration and email-template admin screen styles |
 | `extensions/theme-extension/shopify.extension.toml` | Registers the theme app extension |
-| `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet; roadmap assets are currently omitted |
+| `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet and supplies the Wishlist Page runtime when the optional page block is absent; roadmap assets are currently omitted |
 | `extensions/theme-extension/blocks/wishlist_page.liquid` | Dedicated original wishlist page block and Shopify context; roadmap assets are currently omitted |
 | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | Product/header hearts, card/PDP injection, selected variants, cache/session sync, toasts, click handling |
-| `extensions/theme-extension/assets/wishlist.js` | Dedicated wishlist page rendering, live product enrichment, share/import, Remove, cart/drawer interaction |
-| `extensions/theme-extension/assets/wishlist.css` | Dedicated wishlist page/card presentation |
+| `extensions/theme-extension/assets/wishlist.js` | Wishlist page rendering, live product enrichment, share/import, Remove, cart/drawer interaction; loaded by either the optional page block or app-embed fallback |
+| `extensions/theme-extension/assets/wishlist.css` | Wishlist page/card presentation and cached-data sync status |
 | `extensions/theme-extension/assets/thumbs-up.png` | Static image asset; search references before replacing/removing it |
 | `extensions/theme-extension/locales/en.default.json` | Default storefront translations |
 | `extensions/theme-extension/locales/de.json`, `es.json`, `fr.json`, `it.json`, `pt.json` | Corresponding German, Spanish, French, Italian, and Portuguese translations |
@@ -832,8 +834,9 @@ jobs before re-enabling a store. These steps have not been performed live yet.
 ### What a non-technical teammate can do without editing source
 
 Use Shopify Admin to review plans, customer activity, appearance, integration settings,
-email-template branding, and privacy exports. Use the theme editor to enable the app embed
-and place the Wishlist Page block. Use a designated test store/customer to repeat checks.
+email-template branding, and privacy exports. Enable the theme app embed for hearts and
+the automatic wishlist-page fallback. Add the optional Wishlist Page block when a custom
+placement is desired. Use a designated test store/customer to repeat checks.
 
 For a change request, record the page URL, shop, date/time/timezone, steps, expected result,
 actual result, and a screenshot. In DevTools, a useful network result is the endpoint,
@@ -939,7 +942,7 @@ the app to troubleshoot without reviewing the stored data and recovery plan.
 | Storefront extension change is not visible | Was the extension deployed, and is its new asset revision loaded? | Theme extension files and `shopify app deploy`; confirm embed/block is enabled |
 | Product heart does nothing | Product variant resolution, event handler, JS exception, request/response | Injection snippet; then `api.wishlist.jsx` |
 | Heart changes but disappears on refresh | Did POST succeed and did a fresh GET return the saved item? | API auth, guest/customer session, quota, DB transaction |
-| Header link has a missing/empty wishlist page | Shopify page, assigned template, Wishlist Page block | Page provisioning route and `wishlist_page.liquid` |
+| Header link has a missing/empty wishlist page | App embed enabled, signed app-proxy response, wishlist page runtime and customer/guest session | `wishlist_in_products.liquid` fallback, `wishlist_page.liquid` optional block, `wishlist.js`, proxy auth; open AD Wishlist in Shopify Admin if the proxy reports `Shop not installed` |
 | HTTP 401 with `Shop not installed` | Is the app's offline store session present and valid? | Storefront auth/Shopify session storage; open app in that shop's Admin to authenticate |
 | HTTP 400 on a direct backend API call | Was it supposed to come through the signed app proxy? | Auth/input validation; do not remove security to make an unsigned test pass |
 | No customer data requests | Are there actual stored privacy export requests for this shop? | Data-request handler, `DataRequest`, request page; use Customers Growth for normal customer lists |
@@ -8102,3 +8105,41 @@ event semantics, storefront, customer-account extension, database schema and ext
 services are unchanged. No migration or configuration is needed. The analytics and
 shared-style ownership rows and file map were updated. No tests, build, lint, commit,
 push, deployment or live visual verification were run; these remain local changes.
+
+
+## 2026-12-12 - Shared admin UI, authentication recovery and wishlist page fallback
+
+The owner asked for a full-app UI pass and reported a bare 401 in Pricing, an
+unstyled top heading, and a wishlist page that showed no saved items. The screenshots
+showed that the wishlist heart embed was active, but did not establish whether the
+Wishlist Page app block had been added or whether the signed app proxy was returning
+data.
+
+The shared admin stylesheet now establishes common typography/headings, card and
+surface treatments, table headers/hover states, form controls, buttons, focus feedback,
+and narrow-screen table overflow for embedded admin routes. The Shopify Admin route
+error boundary now gives a 401 response a visible Reopen AD Wishlist link to Shopify's
+login route instead of a bare status heading; it does not suppress authentication errors.
+
+For the storefront, the enabled Wishlist Auto-Inject app embed now inserts a wishlist
+container and loads the shared page runtime on `/pages/wishlist` when no manual Wishlist
+Page block is present. The optional block remains supported. The wishlist script resolves
+login/logout/account switching before reading cached items, preventing an old account's
+cache from flashing. If the current-account cache is complete but the signed proxy
+request fails, the page keeps those cached products visible with a sync-status notice.
+The page API continues to be the source of truth when it responds successfully.
+
+Effects: admin frontend changes are in `app/routes/app.jsx` and
+`app/styles/admin-ui.css`. Storefront extension changes are in
+`extensions/theme-extension/blocks/wishlist_in_products.liquid`,
+`extensions/theme-extension/assets/wishlist.js` and `wishlist.css`. Customer-account
+extension, backend API/authentication, database schema and stored records, plan settings,
+and external services are unchanged. No migration or configuration is needed; the
+backend/admin build and theme-extension release are separate publishing steps.
+
+The 401's root cause is not established from the screenshots. A reauthentication path
+is now available, but a missing/expired installed-store session still requires Shopify
+authentication to succeed. The supplied storefront could not be independently inspected
+because it opened to Shopify's password page in the isolated browser. No tests, build,
+lint, commit, push, deployment or installed-store verification were run. The shared
+admin UI, auth-recovery, wishlist page and file-map ownership entries were updated.

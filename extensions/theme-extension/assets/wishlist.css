@@ -177,6 +177,19 @@
   color: #707070;
 }
 
+.wishlist__sync-notice {
+  box-sizing: border-box;
+  width: min(100% - 24px, 1180px);
+  margin: 0 auto 18px;
+  padding: 11px 14px;
+  border: 1px solid #e6d6a8;
+  border-radius: 10px;
+  background: #fff9e8;
+  color: #654f1b;
+  font-size: .88rem;
+  line-height: 1.5;
+}
+
 .wishlist__loader {
   display: flex;
   justify-content: center;

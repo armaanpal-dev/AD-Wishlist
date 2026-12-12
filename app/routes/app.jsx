@@ -55,7 +55,16 @@ export default function App() {
 
 // Shopify needs React Router to catch some thrown responses, so that their headers are included in the response.
 export function ErrorBoundary() {
-  return boundary.error(useRouteError());
+  const error = useRouteError();
+  if (error?.status === 401) {
+    return <main className="admin-auth-recovery" role="alert">
+      <p className="admin-auth-recovery__eyebrow">AD WISHLIST</p>
+      <h1>Reconnect to Shopify</h1>
+      <p>Your Shopify Admin session needs to be refreshed before this page can load.</p>
+      <Link className="admin-auth-recovery__link" to="/auth/login">Reopen AD Wishlist</Link>
+    </main>;
+  }
+  return boundary.error(error);
 }
 
 export const headers = (headersArgs) => {

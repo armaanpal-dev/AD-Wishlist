@@ -1,6 +1,47 @@
 {% render 'wishlistIconInProducts' %}
 {% render 'wishlist-roadmap' %}
 
+{% comment %}
+  The wishlist page block is still available for merchants who want to place the list
+  manually. The enabled app embed supplies a page-only fallback when that block is
+  missing, so an active header heart also has a working destination by default.
+{% endcomment %}
+{% if request.page_type == 'page' and page.handle == 'wishlist' %}
+  {{ 'wishlist.css' | asset_url | stylesheet_tag }}
+  <script>
+    window.wishlist_customer_id = window.wishlist_customer_id || {{ customer.id | json }};
+    window.wishlist_customer_tags = window.wishlist_customer_tags || {{ customer.tags | json }} || [];
+    window.wishlist_shop_domain = window.wishlist_shop_domain || {{ shop.permanent_domain | json }};
+    window.wishlist_currency_iso = window.wishlist_currency_iso || {{ cart.currency.iso_code | json }};
+    window.wishlist_locale_iso = window.wishlist_locale_iso || {{ request.locale.iso_code | json }};
+    window.wishlist_country_iso = window.wishlist_country_iso || {{ localization.country.iso_code | json }};
+    window.wishlist_root_url = window.wishlist_root_url || {{ routes.root_url | json }};
+    window.wishlist_is_primary_locale = window.wishlist_is_primary_locale || {{ request.locale.primary | json }};
+    window.wishlist_translations = window.wishlist_translations || {
+      pdp_btn: {{ 'wishlist.pdp_btn' | t | json }},
+      pdp_btn_added: {{ 'wishlist.pdp_btn_added' | t | json }},
+      page_title: {{ 'wishlist.page_title' | t | json }},
+      btn_label: {{ 'wishlist.btn_label' | t | json }},
+      added_btn_label: {{ 'wishlist.added_btn_label' | t | json }},
+      empty_message: {{ 'wishlist.empty_message' | t | json }},
+      shop_now: {{ 'wishlist.shop_now' | t | json }},
+      sold_out: {{ 'wishlist.sold_out' | t | json }},
+      remove_error: {{ 'wishlist.remove_error' | t | json }}
+    };
+    if (!document.getElementById('wishlist-grid-container')) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'wishlist-page-wrapper';
+      wrapper.innerHTML = '<div id="wishlist-grid-container"><div class="wishlist__loader"><div class="wishlist-spinner"></div></div></div>';
+      const main = document.querySelector('#MainContent, main') || document.body;
+      const title = main.querySelector('.main-page-title, .page-title');
+      const titleSection = title && (title.closest('.shopify-section') || title.parentElement);
+      if (titleSection && titleSection.parentElement) titleSection.insertAdjacentElement('afterend', wrapper);
+      else main.prepend(wrapper);
+    }
+  </script>
+  <script src="{{ 'wishlist.js' | asset_url }}" defer="defer"></script>
+{% endif %}
+
 {% schema %}
 {
   "name": "Wishlist Auto-Inject",

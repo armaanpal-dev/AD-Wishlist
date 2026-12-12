@@ -1,7 +1,12 @@
 (function () {
+  // The Wishlist Page block and the app-embed fallback may both load this asset.
+  if (window.__adWishlistPageAssetLoaded) return;
+  window.__adWishlistPageAssetLoaded = true;
+
   const WISHLIST_KEY = "shopify_wishlist";
   const SESSION_KEY = "wishlist_session_id";
-  const APP_URL = "/apps/wishlist";
+  const rootUrl = window.wishlist_root_url || "/";
+  const APP_URL = `${rootUrl.replace(/\/?$/, "/")}apps/wishlist`;
   const SHOP =
     window.wishlist_shop_domain ||
     (window.Shopify && window.Shopify.shop) ||
@@ -449,8 +454,12 @@
   new MutationObserver(scheduleSharePosition).observe(document.body, { childList: true, subtree: true });
 
   async function fetchWishlist(importShared = true) {
+    // Resolve login/logout/account changes before reading cache so another account's
+    // cached products are never rendered while the server request is in flight.
+    const sid = checkCustomerSession();
     // Show skeleton loaders instantly based on localStorage count
     const container = document.getElementById("wishlist-grid-container");
+    let localFallbackItems = null;
     if (container) {
       try {
         const localWishlistData = JSON.parse(
@@ -475,6 +484,7 @@
 
         if (isValidCache) {
           // If we have complete cached data, render it immediately!
+          localFallbackItems = localWishlistData;
           renderWishlist(localWishlistData);
         } else if (localWishlist.length > 0) {
           const title = getTranslation(
@@ -510,7 +520,6 @@
       } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
     }
 
-    const sid = checkCustomerSession();
     let cartData = { items: [] };
     let data = { items: [] };
 
@@ -562,8 +571,17 @@
       console.error("Wishlist Fetch Error:", err);
       const container = document.getElementById("wishlist-grid-container");
       if (container) {
-        container.innerHTML =
-          '<div class="wishlist__empty-message" role="alert">We couldn\'t load your wishlist. Your saved items have not been removed. <button type="button" onclick="window.location.reload()">Try again</button></div>';
+        if (localFallbackItems?.length) {
+          renderWishlist(localFallbackItems);
+          const notice = document.createElement("p");
+          notice.className = "wishlist__sync-notice";
+          notice.setAttribute("role", "status");
+          notice.textContent = "Showing items saved on this device. We couldn't sync your wishlist just now.";
+          container.prepend(notice);
+        } else {
+          container.innerHTML =
+            '<div class="wishlist__empty-message" role="alert">We couldn\'t connect to your wishlist. Your saved items have not been removed. <button type="button" onclick="window.location.reload()">Try again</button></div>';
+        }
       }
     }
   }
