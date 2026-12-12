@@ -1005,6 +1005,35 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:1781eb759e9f60b31b1ae4fc3408314ff1f8f414 -->
+### Push 1781eb7: recorded 2026-12-12T17:47:35.703Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/1781eb759e9f60b31b1ae4fc3408314ff1f8f414).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/ded4952ad6bec98d63efc8d3c7811d1833d74233...1781eb759e9f60b31b1ae4fc3408314ff1f8f414).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [1781eb7](https://github.com/armaanpal-dev/AD-Wishlist/commit/1781eb759e9f60b31b1ae4fc3408314ff1f8f414) fix wishlist page layout and customization
+- [f17ad92](https://github.com/armaanpal-dev/AD-Wishlist/commit/f17ad92d993d6e0797dde89c9473bd5d3e0e2b4b) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Added: [prisma/migrations/20261212170000\_wishlist\_page\_card\_layout/migration.sql](<prisma/migrations/20261212170000_wishlist_page_card_layout/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [railway.json](<railway.json>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:ded4952ad6bec98d63efc8d3c7811d1833d74233 -->
 ### Push ded4952: recorded 2026-12-12T17:19:51.555Z
 
