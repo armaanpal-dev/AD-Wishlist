@@ -62,14 +62,28 @@ export default function Dashboard() {
       {!subscriptionVerified && <s-banner tone="warning" heading="Plan status could not be refreshed">Your saved plan is shown. Open Plans &amp; billing to retry checking Shopify.</s-banner>}
       {limitStatus.isExceeded && <s-banner tone="warning" heading="Wishlist action limit reached">New wishlist saves are paused until your usage resets or you upgrade. <Link to="/app/pricing">View plans</Link></s-banner>}
       {stats && <section className="dashboard-stats" aria-label="Wishlist overview">
-        {[["Total wishlists", stats.wishlists], ["Saved items", stats.items], ["Guest wishlists", stats.guests]].map(([label, value]) =>
-          <article className="dashboard-card" key={label}><h2>{label}</h2><p className="dashboard-value">{value}</p></article>)}
+        {[["Total wishlists", stats.wishlists, "wishlists"], ["Saved items", stats.items, "items"], ["Guest wishlists", stats.guests, "guests"]].map(([label, value, tone]) =>
+          <article className={`dashboard-card dashboard-stat-card dashboard-stat-card--${tone}`} key={label}>
+            <span className="dashboard-stat-marker" aria-hidden="true" />
+            <h2>{label}</h2>
+            <p className="dashboard-value">{value.toLocaleString()}</p>
+          </article>)}
       </section>}
       {stats && available.has("/app/analytics") && <section className="dashboard-card" aria-label="Wishlist analytics summary">
-        <h2>Wishlist analytics</h2>
-        <p>All-time activity for this store: <strong>{stats.saves ?? 0}</strong> product saves and <strong>{stats.purchases ?? 0}</strong> recorded wishlist purchase events.</p>
+        <div className="dashboard-panel-heading">
+          <div><p className="dashboard-eyebrow">STORE ACTIVITY</p><h2>Wishlist analytics</h2></div>
+          <Link className="dashboard-link dashboard-panel-link" to="/app/analytics">View analytics <span aria-hidden="true">→</span></Link>
+        </div>
+        <div className="dashboard-table-wrap">
+          <table className="dashboard-metrics-table">
+            <thead><tr><th scope="col">Metric</th><th scope="col">All time</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><span className="dashboard-metric-dot dashboard-metric-dot--saves" />Product saves</th><td>{(stats.saves ?? 0).toLocaleString()}</td></tr>
+              <tr><th scope="row"><span className="dashboard-metric-dot dashboard-metric-dot--purchases" />Recorded wishlist purchase events</th><td>{(stats.purchases ?? 0).toLocaleString()}</td></tr>
+            </tbody>
+          </table>
+        </div>
         <p className="dashboard-muted">Events count activity, not unique shoppers or orders. Purchase events do not establish paid revenue or sales caused by the app.</p>
-        <Link className="dashboard-link" to="/app/analytics">View full analytics</Link>
       </section>}
       <section className="dashboard-card dashboard-plan" aria-label="Plan and usage">
         <div><p className="dashboard-eyebrow">CURRENT PLAN</p><h2>{limitStatus.isVip ? "Complimentary Pro access" : currentPlan}</h2>
@@ -80,9 +94,10 @@ export default function Dashboard() {
         <Link className="dashboard-link" to="/app/pricing">Manage plan</Link>
       </section>
       {tasks.length > 0 && <section aria-label="Manage your wishlist"><h2 className="dashboard-section-title">Manage your wishlist</h2>
-        <div className="dashboard-tasks">{tasks.map(task => <article className="dashboard-card" key={task.href}>
-          <h3>{task.title}</h3><p>{task.text}</p><Link className="dashboard-link" to={task.href}>{task.action} <span aria-hidden="true">→</span></Link>
-        </article>)}</div>
+        <div className="dashboard-tasks">{tasks.map(task => <Link className="dashboard-card dashboard-task-card" to={task.href} key={task.href}>
+          <span className="dashboard-task-kicker">QUICK ACTION</span>
+          <h3>{task.title}</h3><p>{task.text}</p><span className="dashboard-link">{task.action} <span className="dashboard-task-arrow" aria-hidden="true">→</span></span>
+        </Link>)}</div>
       </section>}
       {stats?.items === 0 && <s-banner tone="info" heading="Your wishlist activity will appear here">Enable AD Wishlist in your theme editor, add the wishlist blocks to your store, then save a product on the storefront to see your first activity.</s-banner>}
     </div>

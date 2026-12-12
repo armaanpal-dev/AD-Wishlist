@@ -95,7 +95,7 @@ separate delivery paths; see the deployment section before publishing.
 | --- | --- | --- | --- |
 | Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; Analytics is the visible label for the overview category; client links within the active category; Plans & billing under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
 | Shared admin app visual style | `app/styles/admin-ui.css`, loaded by `app/routes/app.jsx` | Shared page width, readable headings, cards, tables, form fields, focused states, reduced-motion support and responsive grids; styles existing admin screens without changing their routes or data | Backend/admin release; visually review Analytics, Customers, settings, reports, pricing and narrow layouts |
-| App landing dashboard, usage and setup links | `app/routes/app._index.jsx`, `app/styles/dashboard.css` | `/app` is the home destination; shop-scoped wishlist counts and all-time save/purchase-event summary obey reports permissions; explicit full-analytics link; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles and return from billing |
+| App landing dashboard, usage and setup links | `app/routes/app._index.jsx`, `app/styles/dashboard.css` | `/app` is the home destination; shop-scoped wishlist counts and all-time save/purchase-event summary obey reports permissions; activity table and full-card quick actions; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles, keyboard focus and return from billing |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx`, `app/routes/app.pricing.jsx` | Parent reads stored plan; dashboard and pricing read the plan live from the store (or the Partner API when configured) through `app/utils/app-pricing.server.js`; `webhooks.app.subscriptions_update.jsx` re-reads it when Shopify signals a change | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
 | Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `/app/pricing`, also linked under Settings; `app/billingPlanText/text.js` for plan descriptions; responsive grid fits Shopify's embedded frame | Backend release; view Free, monthly, annual, active-plan states and narrow embedded widths |
@@ -8004,3 +8004,25 @@ Affected files: `app/styles/pricing.css`, `app/utils/app-pricing.server.js`,
 ownership entries and the utility file map were updated. No tests, build, lint, commit,
 push, deployment, Shopify plan change, or installed-store verification was run for
 this entry. No deployment run or installed-store verification has been observed.
+
+
+## 2026-12-12 - Dashboard cards, activity table and interactions
+
+The owner asked for a more colorful, interactive dashboard with improved cards and
+tables. The dashboard previously showed neutral statistic cards and an inline analytics
+sentence, while quick-action cards were clickable only through their text links.
+
+The admin dashboard now uses distinct, restrained green, blue and violet accents for
+the wishlist counts, a readable two-row activity table for saves and recorded wishlist
+purchase events, and colored quick-action cards that are clickable across their full
+surface. Hover, keyboard-focus, table-row, link-arrow and usage-progress feedback are
+included, with reduced-motion support and narrow-screen table handling. The existing
+event definitions and qualification note remain; the table does not describe events as
+unique shoppers, orders, paid revenue, or causal sales.
+
+Effects: admin frontend markup and styling changed in `app/routes/app._index.jsx` and
+`app/styles/dashboard.css`. The existing shop-scoped counts, reports-role gate, plan
+loader, storefront, customer-account extension, backend, database and external services
+are unchanged. No migration or new configuration is needed. The dashboard styling
+ownership row was updated. No application tests, build, lint, commit, push, deployment
+or live visual verification was run; these changes remain local.

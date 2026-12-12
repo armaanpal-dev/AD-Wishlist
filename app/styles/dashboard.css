@@ -19,3 +19,116 @@
 .dashboard-section-title { font-size: 18px; margin: 0 0 16px; }
 .dashboard-tasks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 600px) { .dashboard-stats, .dashboard-tasks { grid-template-columns: 1fr; } .dashboard-plan { flex-direction: column; align-items: stretch; } .dashboard-welcome, .dashboard-card { padding: 20px; } }
+
+/* Dashboard color system and interactions */
+.wishlist-dashboard .dashboard-welcome {
+  position: relative;
+  overflow: hidden;
+  border-color: #d1e3d8;
+  background: radial-gradient(ellipse at 92% 0%, rgb(255 255 255 / 82%), transparent 42%), linear-gradient(118deg, #e8f4ec 0%, #f5f8f5 58%, #edf3f8 100%);
+}
+
+.dashboard-welcome::after {
+  position: absolute;
+  right: -36px;
+  bottom: -74px;
+  width: 210px;
+  height: 210px;
+  border: 1px solid rgb(61 105 87 / 13%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px rgb(61 105 87 / 4%), 0 0 0 46px rgb(61 105 87 / 3%);
+  content: "";
+  pointer-events: none;
+}
+
+.dashboard-stat-card {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.dashboard-stat-card--wishlists { background: linear-gradient(145deg, #f0f7f2, #fff 70%); border-color: #d7e7dc !important; }
+.dashboard-stat-card--items { background: linear-gradient(145deg, #f0f5fb, #fff 70%); border-color: #d9e4f0 !important; }
+.dashboard-stat-card--guests { background: linear-gradient(145deg, #f6f3fb, #fff 70%); border-color: #e4dcf0 !important; }
+.dashboard-stat-card--wishlists .dashboard-stat-marker { background: #3d795a; }
+.dashboard-stat-card--items .dashboard-stat-marker { background: #527caf; }
+.dashboard-stat-card--guests .dashboard-stat-marker { background: #8666ae; }
+
+.dashboard-stat-marker {
+  display: block;
+  width: 34px;
+  height: 4px;
+  margin-bottom: 18px;
+  border-radius: 99px;
+}
+
+.wishlist-dashboard .dashboard-stat-card h2 { color: #55645d; font-size: 0.84rem; letter-spacing: .015em; }
+.wishlist-dashboard .dashboard-stat-card .dashboard-value { color: #202a35; font-size: clamp(2rem, 4vw, 2.45rem); font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
+
+.dashboard-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.dashboard-panel-heading h2 { margin-bottom: 0; }
+.dashboard-panel-heading .dashboard-eyebrow { margin-bottom: 5px; }
+.dashboard-panel-link { flex-shrink: 0; }
+
+.dashboard-table-wrap { overflow-x: auto; border: 1px solid #e7ece8; border-radius: 11px; }
+.dashboard-metrics-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
+.dashboard-metrics-table th,
+.dashboard-metrics-table td { padding: 13px 16px; border-bottom: 1px solid #edf0ee; }
+.dashboard-metrics-table thead th { background: #f6f8f7; color: #66736c; font-size: .75rem; font-weight: 700; letter-spacing: .045em; text-transform: uppercase; }
+.dashboard-metrics-table thead th:last-child,
+.dashboard-metrics-table td { width: 1%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dashboard-metrics-table tbody th { color: #35433b; font-size: .9rem; font-weight: 550; }
+.dashboard-metrics-table tbody tr:last-child th,
+.dashboard-metrics-table tbody tr:last-child td { border-bottom: 0; }
+.dashboard-metrics-table tbody tr { transition: background-color 140ms ease; }
+.dashboard-metrics-table tbody tr:hover { background: #f2f7f3; }
+.dashboard-metrics-table tbody tr:hover th,
+.dashboard-metrics-table tbody tr:hover td { background: transparent; }
+.dashboard-metric-dot { display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; }
+.dashboard-metric-dot--saves { background: #4b8661; box-shadow: 0 0 0 3px #e8f2eb; }
+.dashboard-metric-dot--purchases { background: #6687b1; box-shadow: 0 0 0 3px #edf2f8; }
+.wishlist-dashboard .dashboard-muted { margin-top: 12px; color: #718078; font-size: .78rem; line-height: 1.55; }
+
+.wishlist-dashboard .dashboard-plan { border-color: #d8e5dc; background: linear-gradient(105deg, #f1f7f2 0%, #fff 56%); }
+.dashboard-plan progress { appearance: none; overflow: hidden; height: 9px; border: 0; border-radius: 99px; background: #e7eee9; }
+.dashboard-plan progress::-webkit-progress-bar { border-radius: 99px; background: #e7eee9; }
+.dashboard-plan progress::-webkit-progress-value { border-radius: 99px; background: linear-gradient(90deg, #4e8b64, #77a783); transition: width 350ms ease; }
+.dashboard-plan progress::-moz-progress-bar { border-radius: 99px; background: linear-gradient(90deg, #4e8b64, #77a783); }
+
+.dashboard-task-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.dashboard-task-card:nth-child(4n + 1) { border-top: 3px solid #5e9470 !important; }
+.dashboard-task-card:nth-child(4n + 2) { border-top: 3px solid #6c8eb7 !important; }
+.dashboard-task-card:nth-child(4n + 3) { border-top: 3px solid #967bb7 !important; }
+.dashboard-task-card:nth-child(4n + 4) { border-top: 3px solid #bd9459 !important; }
+.dashboard-task-kicker { margin-bottom: 11px; color: #748279; font-size: .66rem; font-weight: 750; letter-spacing: .1em; }
+.dashboard-task-card p { flex: 1; color: #68756e; }
+.dashboard-task-card .dashboard-link { margin-top: 2px; text-decoration: none; }
+.dashboard-task-arrow { display: inline-block; transition: transform 160ms ease; }
+.dashboard-task-card:hover { transform: translateY(-3px); border-color: #cbd9cf !important; box-shadow: 0 10px 22px rgb(34 59 43 / 9%); }
+.dashboard-task-card:hover .dashboard-task-arrow { transform: translateX(4px); }
+.dashboard-task-card:focus-visible { outline: 3px solid #628571; outline-offset: 3px; }
+.dashboard-task-card:hover .dashboard-link { color: #294c3d; }
+.dashboard-panel-link:hover span { display: inline-block; transform: translateX(3px); }
+
+@media (max-width: 600px) {
+  .dashboard-panel-heading { align-items: flex-start; flex-direction: column; }
+  .dashboard-metrics-table th,
+  .dashboard-metrics-table td { padding: 12px; }
+  .dashboard-task-card { min-height: 156px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-stat-card,
+  .dashboard-task-card,
+  .dashboard-task-arrow,
+  .dashboard-plan progress { transition: none; }
+}
