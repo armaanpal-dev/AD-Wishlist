@@ -17,8 +17,8 @@ function fixture({ selected = null, cardVariant = null, formVariant = null, fail
   };
   const product = { id: 1, handle: "fixture", title: "Fixture", variants: [{ id: 11, price: 1000 }, { id: 12, price: 1100 }] };
   const context = {
-    window: { pageDataMap: {}, Shopify: { routes: { root: "/fr/" } } },
-    document: { addEventListener: (name, fn, options) => { listener = fn; capture = options; }, dispatchEvent() {} },
+    window: { pageDataMap: {}, Shopify: { routes: { root: "/fr/" } }, addEventListener: (name, fn, options) => { if (name === "click") { listener = fn; capture = options; } }, dispatchEvent() {}, location: { pathname: "/collections/all" } },
+    document: { addEventListener: (name, fn, options) => { if (name === "click") { listener = fn; capture = options; } }, dispatchEvent() {} },
     CustomEvent: class { constructor(name) { this.type = name; } },
     customConfig: {}, APP_URL: "/apps/wishlist", WISHLIST_KEY: "fixture", customerId: null,
     getCurrentlySelectedVariantId: () => selected, getSessionId: () => "guest_fixture_12345678901234567890",
@@ -35,7 +35,7 @@ function fixture({ selected = null, cardVariant = null, formVariant = null, fail
   };
   vm.runInNewContext(handlerSource, context);
   return { button, calls, toasts, attributes, storage, capture,
-    click: () => listener({ target: { closest: () => button }, preventDefault() { prevented = true; }, stopPropagation() { stopped = true; } }),
+    click: () => listener({ target: { closest: () => button }, preventDefault() { prevented = true; }, stopPropagation() { stopped = true; }, stopImmediatePropagation() { stopped = true; } }),
     intercepted: () => stopped && prevented,
   };
 }

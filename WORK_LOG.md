@@ -8169,3 +8169,34 @@ authentication to succeed. The supplied storefront could not be independently in
 because it opened to Shopify's password page in the isolated browser. No tests, build,
 lint, commit, push, deployment or installed-store verification were run. The shared
 admin UI, auth-recovery, wishlist page and file-map ownership entries were updated.
+
+
+## 2026-12-12 - Repeated GitHub CI checks failing on test harness drift
+
+The owner shared a GitHub commit-list screenshot showing repeated red checks. The
+visible failure was the `Check AD Wishlist` validation workflow, not proof that a
+Railway deployment itself had failed. GitHub Actions run 49001619704 failed at the
+test command with 10 failures; an earlier run, 48960851053, showed the same check
+pattern. Lint and typecheck had completed before the test command in the failed run.
+
+The failures came from tests no longer matching current code: the dashboard assertion
+expected the former “View full analytics” link; the admin rendering and first-visit
+fixtures did not mock the shared admin CSS URL import; and the product-card fixture
+only modeled document events even though the current storefront handler registers its
+capturing click listener on `window` and calls `stopImmediatePropagation`.
+
+Updated `tests/dashboard.test.mjs`, `tests/helpers/render-admin.mjs`,
+`tests/plan-record.test.mjs` and `tests/product-card-click.test.mjs` to reflect the
+current link text, resolve stylesheet URL imports in the isolated renderer, and model
+the storefront click event accurately. No production application behavior changed.
+
+Effects: admin frontend, storefront runtime, customer-account extension, backend,
+database and external services are unchanged. Only test assertions and fixtures changed;
+no migration or configuration is required. The existing CI workflow remains unchanged.
+Local `npm.cmd run lint` passed and `npm.cmd test` passed all 781 tests. The CI log
+shows lint and typecheck passed before the prior test failure. Local typecheck could
+not run to completion because the Windows sandbox denied Vite/esbuild access above the
+workspace while loading `vite.config.js`; that local environment error is separate from
+the observed CI failure. `git diff --check` passed. These fixes are local: no commit,
+push, new GitHub Actions run, Railway deployment or installed-store verification has
+been observed.

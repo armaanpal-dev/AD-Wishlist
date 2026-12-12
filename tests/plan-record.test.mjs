@@ -52,6 +52,8 @@ function appLayout(db) {
     [dbPath]: { default: db },
     [path.join(root, "app/utils/admin-navigation.js")]: { adminNavigation() {}, activeAdminGroup() {}, adminGroupHref() {} },
     [path.join(root, "app/utils/rollout.server.js")]: { roadmapForShop: () => false },
+    "../styles/admin-ui.css?url": { default: "admin-ui.css" },
+    "../styles/admin-navigation.css?url": { default: "admin-navigation.css" },
     "react-router": { Link() {}, Outlet() {}, useLoaderData() {}, useLocation() {}, useRouteError() {} },
     "@shopify/shopify-app-react-router/server": { boundary: {} },
     "@shopify/shopify-app-react-router/react": { AppProvider() {} },

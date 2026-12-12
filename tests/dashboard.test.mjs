@@ -61,7 +61,7 @@ test("empty dashboard offers setup and billing; restricted staff only see author
   assert.match(html, /href="\/app\/customization"/);
   assert.match(html, /Your wishlist activity will appear here/);
   assert.match(html, /aria-label="Wishlist analytics summary"/);
-  assert.match(html, /href="\/app\/analytics">View full analytics/);
+  assert.match(html, /href="\/app\/analytics">View analytics/);
   assert.match(html, /value="2" max="100"/);
   const restricted = await dashboard({ role: "unassigned" });
   const restrictedHtml = await renderAdmin("app._index", restricted.data);
