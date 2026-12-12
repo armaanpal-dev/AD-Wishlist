@@ -176,7 +176,7 @@ export default function Analytics() {
             <Link
               slot="secondary-actions"
               className="quick-link-btn"
-              to="/app"
+              to="/app/pricing"
             >
               Upgrade Plan
             </Link>

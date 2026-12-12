@@ -94,9 +94,11 @@ separate delivery paths; see the deployment section before publishing.
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
 | Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; client links within the active category; Plans & billing under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
-| Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` | Parent reads stored plan; the pricing page reads the plan live from the store (or the Partner API when configured) through `app/utils/app-pricing.server.js`; `webhooks.app.subscriptions_update.jsx` re-reads it when Shopify signals a change | Backend release; compare billing states, measure admin LCP and loader timings |
+| App landing dashboard, usage and setup links | `app/routes/app._index.jsx`, `app/styles/dashboard.css` | `/app` is the home destination when clicking the app name; counts and setup links obey staff permissions; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles and return from billing |
+| Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx`, `app/routes/app.pricing.jsx` | Parent reads stored plan; dashboard and pricing read the plan live from the store (or the Partner API when configured) through `app/utils/app-pricing.server.js`; `webhooks.app.subscriptions_update.jsx` re-reads it when Shopify signals a change | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
-| Pricing page layout, tabs, buttons, banners | `app/routes/app._index.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
+| Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `/app/pricing`, also linked under Settings; `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
+| App Store listing copy, category tags and public plan setup | `docs/app-store-listing.md` | Original launch features only; introduction/details limits, feature fields, five search terms and Shopify public plans | Manually update Partner Dashboard; verify advertised behavior on an installed store before submission |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan prices and free-trial length (what merchants pay) | The Partner Dashboard: app listing → Pricing content (Shopify App Pricing) | The in-app pricing page shows `PLAN_PRICES`/`TRIAL_DAYS` from `app/billingPlanText/planDetails.js`, which must be kept equal by hand; `tests/pricing.test.mjs` checks the page text | Change the Partner Dashboard plans first, then the displayed values and a backend release |
 | Which Shopify plan maps to which app plan | `planNameForSubscription` in `app/utils/app-pricing.server.js` | Plans whose handle or description contains the word `starter` or `pro` map to Starter/Pro; yearly billing selects Annual; anything else is Free | Backend release; select each plan on a development store and check the pricing page |
@@ -312,10 +314,11 @@ Every plan button on the pricing page opens Shopify's plan page
 app frame. The app handle comes from `SHOPIFY_APP_HANDLE` when set, otherwise from
 Shopify (`currentAppInstallation.app.handle`). Upgrades, downgrades to Free and cancellations all happen there. After a
 merchant approves a plan, Shopify sends them to the plan's welcome link (set it to
-`/app`), and the pricing page loader reads the plan again.
+`/app`), and the dashboard loader reads the plan again. The pricing page at
+`/app/pricing` also reads it when opened directly.
 
 The local `Plan` table is synchronized (`app/utils/app-pricing.server.js`) on every
-pricing-page load and on each `app_subscriptions/update` webhook, from one of two sources:
+dashboard/pricing-page load and on each `app_subscriptions/update` webhook, from one of two sources:
 - Default, no setup: the store's Admin API `currentAppInstallation.activeSubscriptions`
   (the first `ACTIVE` subscription; a frozen one counts as none). Shopify's docs say this
   follows the charge, not the billing: after a downgrade that waits for the end of the
@@ -420,7 +423,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
 | `app/utils/app-pricing.server.js` | Shopify App Pricing: plan-page URL and app handle, the store-side subscription check (default) or Partner API `activeSubscription` query (when configured), mapping a subscription to an internal plan name, and saving it to `Plan` |
 | `app/utils/planLimit.server.js` | Resolves plan/overrides, counts actions, and enforces integration eligibility |
-| `app/utils/plan-record.server.js` | `ensurePlanRecord(shop)`: returns the store's saved plan row and creates the Free row on its first visit without a duplicate error when the layout and page loaders run at the same time. Used by `app/routes/app.jsx` and `app/routes/app._index.jsx` |
+| `app/utils/plan-record.server.js` | `ensurePlanRecord(shop)`: returns the store's saved plan row and creates the Free row on its first visit without a duplicate error when the layout and page loaders run at the same time. Used by `app/routes/app.jsx`, `app/routes/app._index.jsx` and `app/routes/app.pricing.jsx` |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
 | `app/utils/wishlist-store.server.js` | Database lock/transaction helper and guest/customer merging |
@@ -538,7 +541,8 @@ usually returns data or processes an event instead of drawing a screen.
 | `auth.login/error.server.jsx` | Used by login route | Converts login errors into display messages |
 | `auth.$.jsx` | `/auth/*` | Shopify authentication callback/subpaths and required response headers |
 | `app.jsx` | `/app` layout | Authenticated wrapper, seven sidebar categories and client page links within the selected category; stored plan lookup and nested pages |
-| `app._index.jsx` | `/app` | Pricing screen, plan selection, subscription approval, Free-plan selection |
+| `app._index.jsx` | `/app` | App home dashboard: authorized shop counts, plan/usage, setup links, empty state, subscription refresh after approval |
+| `app.pricing.jsx` | `/app/pricing` | Free/Starter/Pro plan comparison, monthly/annual tabs, current plan and Shopify-hosted plan selection/change/cancellation |
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
 | `app.customers.jsx` | `/app/customers` | Customer lookup/search/pagination and wishlist/purchase details |
 | `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
@@ -568,6 +572,8 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 
 | File / folder | Responsibility |
 | --- | --- |
+| `app/styles/dashboard.css` | Responsive home dashboard, counts, plan usage and setup cards |
+| `docs/app-store-listing.md` | Proposed App Store introduction/details, feature lines, category tags, search terms, search/AI clarity and matching Shopify App Pricing setup; not a record of submission |
 | `app/styles/pricing.css` | Pricing admin screen styles |
 | `app/styles/analytics.css` | Analytics and customer admin screen styles |
 | `app/styles/admin-navigation.css` | Responsive category page links, active/focus states and 44px touch targets in the shared admin layout |
@@ -708,10 +714,10 @@ current schema together; an old migration's name alone is not the current table 
 
 ### A. Change only the admin pricing page appearance
 
-1. Open `app/routes/app._index.jsx` for markup or `app/styles/pricing.css` for styles.
+1. Open `app/routes/app.pricing.jsx` for markup or `app/styles/pricing.css` for styles.
 2. If changing plan wording, also open `app/billingPlanText/text.js`.
 3. Leave charge values alone unless pricing is intentionally being changed.
-4. Test Free/paid states, monthly/annual tabs, narrow screens, and cancellation dialog.
+4. Test Free/paid states, monthly/annual tabs, narrow screens, and Shopify-hosted plan changes/cancellation.
 5. Update this guide, run checks, then publish the backend build.
 
 ### B. Change the storefront wishlist heart/button
@@ -7574,3 +7580,93 @@ delivery as failed and retries it. The fix above makes the deletion complete, bu
 remains. The real fix is to put the database in the same region as Railway: Supabase in
 Singapore (`ap-southeast-1`) while the database is still nearly empty. This is the user's
 decision. Shopify's automated compliance-webhook checks may also be affected by this delay.
+
+## 2026-12-12: app home dashboard and dedicated working pricing route
+
+Problem: clicking AD Wishlist opened the pricing comparison at `/app`, with no home
+dashboard. Several plan-description links already pointed to `/app/pricing`, which did
+not exist. The navigation called the analytics page Dashboard, and upgrade buttons led
+back to Home.
+
+After (local implementation; no commit, push or deployment observed):
+- Admin frontend: `/app` now shows a responsive dashboard with shop-scoped wishlist,
+  saved-item and guest-wishlist counts, current plan and action usage, an empty-state
+  setup hint, and authorized links to appearance, integrations, analytics and customers.
+  The app home link (`rel="home"`) is labeled Dashboard. Overview now labels its existing
+  detailed report Analytics. Plans & billing remains under Settings at `/app/pricing`.
+  Analytics and Settings upgrade links use that route. Restricted staff receive no
+  report counts or unauthorized setup links on Home.
+- Pricing frontend: the existing Free/Starter/Pro comparison, monthly/annual tabs,
+  current-plan and Shopify-hosted change/cancel flow moved to `/app/pricing`. It explains
+  that final selection takes place on Shopify, prevents parallel plan submissions and
+  displays a warning when the subscription refresh fails.
+- Backend: both Home and pricing refresh the plan from Shopify before reading usage;
+  failed checks retain saved entitlements. Existing concurrency-safe Free-row creation
+  remains. `/app/pricing` is allowed in original launch mode and shares the prior pricing
+  read/billing-write permissions. Home uses that existing universally available read
+  permission, but report data is checked separately against `reports.read`.
+- Storefront: no code changes; it continues using the same saved plan and action limits.
+- Customer-account extension: no changes.
+- Database: no schema or migration changes; the existing Plan row is refreshed on Home.
+- External services: no configuration changed. Shopify continues to host plan selection
+  and approval. Backend/admin deployment is needed to serve these routes.
+
+Affected implementation files: `app/routes/app._index.jsx`, new
+`app/routes/app.pricing.jsx`, new `app/styles/dashboard.css`, `app/routes/app.jsx`,
+`app/routes/app.analytics.jsx`, `app/routes/app.settings.jsx`,
+`app/utils/admin-navigation.js`, `app/utils/launch-mode.js`, `app/utils/roles.js`.
+Test files: new `tests/dashboard.test.mjs`, `tests/admin-navigation.test.mjs`,
+`tests/billing-and-pages.test.mjs`, `tests/plan-record.test.mjs`,
+`tests/pricing.test.mjs`, `tests/access-and-retention.test.mjs`,
+`tests/helpers/render-admin.mjs`. Documentation: `WORK_LOG.md` ownership table,
+route/style maps, billing flow and pricing-edit recipe updated; prior history retained.
+Follow-up listing screenshots: added `docs/app-store-listing.md` with copy fitting the
+100/500-character fields, five feature lines under 80 characters, original-launch category
+tags, five search terms and plan setup. The copy describes functions directly for search
+and AI interpretation; no ranking, traffic or sales improvement is promised. It has not
+been entered into the Partner Dashboard. Pricing also disables change buttons for staff
+without billing permission and shows the effective plan used by server-side limits.
+The user then requested AI in the title and description. The same listing document now
+contains a separate AI-release draft (title 24, introduction 98, details 411 characters).
+It is explicitly conditional on enabling and verifying the roadmap-gated Intent Insights
+page for listing merchants. The text calls the existing purchase-intent model experimental
+and discloses its sufficient-data/quality checks. No rollout, app configuration name or
+published listing was changed by this copy request.
+
+Shopify configuration needed: Partner Dashboard → AD Wishlist → Distribution → Manage
+listing → Pricing content → Manage. Create three public plans with these USD prices:
+
+| Plan name/handle | Billing | Trial | Action allowance enforced by this app |
+| --- | --- | --- | --- |
+| Free / `free` | Free | None | 49 additions per calendar month |
+| Starter / `starter` | Monthly $21 with yearly option $210 | 3 days | 1,500 additions per monthly usage period, including on annual billing |
+| Pro / `pro` | Monthly $49 with yearly option $490 | 3 days | Unlimited advertised; existing 9,999,999 implementation cap |
+
+Use `/app` as the welcome link for all plans; keep the words Starter/Pro in names and
+handles so subscription mapping recognizes them. If the dashboard offers only separate
+monthly and yearly plans, use Starter Monthly, Starter Annual, Pro Monthly and Pro
+Annual instead, at the same respective prices. No per-action usage charges are intended.
+Select "Free for partners and developers" for development-store testing if available.
+Keep the existing Partner API configuration complete and correct when using it; a
+partially configured or incorrect Partner API client intentionally does not silently
+fall back to the Admin API.
+
+Listing category: Marketing and conversion → Customer loyalty → Wishlists. Sources
+checked on 2026-12-12: [Shopify subscription setup](https://shopify.dev/docs/apps/launch/billing/shopify-app-pricing/subscription-billing/setup-subscription-charges)
+and [Shopify Wishlists category](https://apps.shopify.com/categories/marketing-and-conversion-customer-loyalty-wishlists/all).
+
+Validation: dependencies installed with `npm install --no-audit --no-fund` (821 packages);
+`npm exec prisma generate` generated the local client without accessing a database.
+Initial attempts before dependency/client generation failed to load some test files.
+After setup, the focused suite passed 45 tests and the complete `npm test` report showed
+768 passed, 0 failed. PowerShell's redirected npm warning produced a NativeCommandError
+and wrapper exit 1 despite the successful complete report. The direct command
+`node --experimental-vm-modules --test --test-reporter=dot tests/*.test.mjs` then passed
+with exit 0. `npm run lint` passed. `npm run typecheck` initially
+hit a sandbox parent-directory access error in Vite, then passed when rerun with approved
+escalation. `npm run build` passed for client and server. `git diff --check` passed.
+Listing copy validation passed: introduction 68 characters, details 439, feature lines
+75/62/60/55/75 (all below 80); new documented route/style/test/listing files exist.
+Not observed: installed-store Home/pricing interaction, real plan approval, webhook
+delivery, deployed backend commit or live pricing configuration. These remain required
+before calling billing verified live.

@@ -30,9 +30,20 @@ test("roadmap admin pages reject direct requests while original pages stay avail
   for (const path of ["/app/reports", "/app/recovery", "/app/campaigns", "/app/team", "/app/customer-value", "/app/branding"]) {
     await assert.rejects(api.authorizeAdminContext(context, new Request(`https://app.test${path}`), db, {}), error => error.status === 404);
   }
-  for (const path of ["/app", "/app/analytics", "/app/customers", "/app/settings", "/app/customization", "/app/template_customize", "/app/data-requests"]) {
+  for (const path of ["/app", "/app/pricing", "/app/analytics", "/app/customers", "/app/settings", "/app/customization", "/app/template_customize", "/app/data-requests"]) {
     const allowed = await api.authorizeAdminContext(context, new Request(`https://app.test${path}`), db, {});
     assert.equal(allowed.access.role, "legacy");
+  }
+});
+
+test("pricing remains readable but plan changes require a billing role in original launch mode", async () => {
+  const api = await accessModule();
+  for (const role of ["support", "unassigned", "owner"]) {
+    const db = { teamMember: { count: async () => 1, findUnique: async () => ({ role }) }, auditEntry: { create: async () => {} } };
+    for (const route of ["/app", "/app/pricing"]) assert.equal((await api.authorizeAdminContext(context, new Request(`https://app.test${route}`), db, {})).access.role, role);
+    const request = new Request("https://app.test/app/pricing", { method: "POST" });
+    if (role === "owner") assert.equal((await api.authorizeAdminContext(context, request, db, {})).access.role, role);
+    else await assert.rejects(api.authorizeAdminContext(context, request, db, {}), error => error.status === 403);
   }
 });
 

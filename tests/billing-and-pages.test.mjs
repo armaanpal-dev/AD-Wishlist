@@ -46,14 +46,14 @@ test("subscription webhook after uninstall skips the plan check", async () => {
 });
 
 function pricingPage({ sync = async () => {}, planUrl = () => "https://admin.shopify.com/store/a/charges/ad-wishlist/pricing_plans", saved = null, calls = [] } = {}) {
-  return load("app/routes/app._index.jsx", {
+  return load("app/routes/app.pricing.jsx", {
     [shopifyPath]: { authenticate: { admin: async () => ({ admin: {}, session: { shop: "a.myshopify.com" }, redirect: (url, init) => ({ redirectedTo: url, init }) }) } },
     [pricingPath]: { syncShopPlan: sync, planSelectionPageUrl: planUrl },
     [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit: async () => ({ isVip: false, planName: saved?.planName || "Free" }) },
     [dbPath]: { default: { plan: { findUnique: async () => saved, createMany: async input => { calls.push(input); saved = { ...input.data[0] }; return { count: 1 }; } } } },
     "react-router": { useLoaderData() {}, useFetcher() {} },
     react: { useState() {}, useEffect() {} },
-  }, {}, { transform: (source, filename) => !filename.endsWith("app._index.jsx") ? source
+  }, {}, { transform: (source, filename) => !filename.endsWith("app.pricing.jsx") ? source
     : source.slice(0, source.indexOf("// ─── Component")).replace(/import styles from [^\n]*\n/, "const styles = \"\";\n") });
 }
 test("pricing page sends merchants to Shopify's plan page outside the app frame", async () => {

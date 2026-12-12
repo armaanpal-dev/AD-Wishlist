@@ -3,7 +3,7 @@ import { canRole, permissionForPath } from "./roles.js";
 const page = (href, label, options = {}) => ({ href, label, plan: true, roadmap: false, ...options });
 const groups = [
   { id: "overview", label: "Overview", pages: [
-    page("/app/analytics", "Dashboard"),
+    page("/app/analytics", "Analytics"),
     page("/app/insights", "Intent insights", { roadmap: true }),
     page("/app/forecasts", "Sales forecasts", { roadmap: true }),
   ] },
@@ -43,7 +43,7 @@ const groups = [
     page("/app/connections", "Hydrogen", { roadmap: true, plan: false }),
     page("/app/security", "Data retention", { roadmap: true, plan: false }),
     page("/app/audit", "Audit history", { roadmap: true, plan: false }),
-    page("/app", "Plans & billing", { plan: false }),
+    page("/app/pricing", "Plans & billing", { plan: false }),
   ] },
 ];
 

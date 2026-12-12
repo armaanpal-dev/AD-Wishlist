@@ -34,7 +34,7 @@ test("Shopify App Pricing: the app defines no Billing API config", async () => {
 });
 
 test("no file creates or cancels charges or hardcodes a price or trial", async () => {
-  for (const file of ["app/shopify.server.js", "app/routes/app._index.jsx", "app/routes/webhooks.app.subscriptions_update.jsx", "app/utils/app-pricing.server.js"]) {
+  for (const file of ["app/shopify.server.js", "app/routes/app._index.jsx", "app/routes/app.pricing.jsx", "app/routes/webhooks.app.subscriptions_update.jsx", "app/utils/app-pricing.server.js"]) {
     const source = await readFile(path.join(root, file), "utf8");
     assert.doesNotMatch(source, /appSubscriptionCreate|appSubscriptionCancel|billing\.(request|require|check|cancel)|BillingInterval/, `${file} must not use the Billing API`);
     assert.doesNotMatch(source, /trialDays:\s*\d/, `${file} must not set a trial`);

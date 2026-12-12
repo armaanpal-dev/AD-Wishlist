@@ -1,0 +1,21 @@
+.wishlist-dashboard { max-width: 1100px; margin: 0 auto; padding: 12px 0 32px; display: grid; gap: 24px; color: #202223; }
+.dashboard-welcome { padding: 28px; border: 1px solid #d9e4dd; border-radius: 16px; background: linear-gradient(120deg, #edf8f1, #fff); }
+.dashboard-welcome h1 { font-size: clamp(24px, 4vw, 32px); line-height: 1.2; margin: 8px 0 12px; letter-spacing: -.6px; }
+.dashboard-welcome p { max-width: 620px; line-height: 1.6; margin: 8px 0; }
+.dashboard-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1.4px; color: #3c6651; margin: 0 0 8px; }
+.dashboard-shop { color: #616161; font-size: 13px; overflow-wrap: anywhere; }
+.dashboard-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.dashboard-card { padding: 24px; background: #fff; border: 1px solid #dedede; border-radius: 12px; box-shadow: 0 1px 2px #00000005; }
+.dashboard-card h2, .dashboard-card h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+.dashboard-card p { line-height: 1.6; margin: 8px 0 16px; }
+.dashboard-card .dashboard-value { font-size: 32px; font-weight: 650; margin: 8px 0 0; }
+.dashboard-plan { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.dashboard-plan > div { flex: 1; }
+.dashboard-plan progress { width: 100%; max-width: 540px; height: 10px; accent-color: #23834f; }
+.dashboard-card .dashboard-muted { font-size: 12px; color: #616161; margin-bottom: 0; }
+.dashboard-link { color: #075c3c; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.dashboard-link:hover { color: #003822; }
+.dashboard-link:focus-visible { outline: 2px solid #005bd3; outline-offset: 4px; }
+.dashboard-section-title { font-size: 18px; margin: 0 0 16px; }
+.dashboard-tasks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 600px) { .dashboard-stats, .dashboard-tasks { grid-template-columns: 1fr; } .dashboard-plan { flex-direction: column; align-items: stretch; } .dashboard-welcome, .dashboard-card { padding: 20px; } }

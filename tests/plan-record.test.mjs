@@ -61,14 +61,15 @@ function appLayout(db) {
 
 function homePage(db) {
   return load("app/routes/app._index.jsx", {
-    [shopifyPath]: { authenticate: { admin: async () => ({ admin: {}, session: { shop } }) } },
+    [shopifyPath]: { authenticate: { admin: async () => ({ admin: {}, session: { shop }, access: { role: "unassigned" } }) } },
     [path.join(root, "app/utils/app-pricing.server.js")]: { syncShopPlan: async () => {}, planSelectionPageUrl: async () => "" },
     [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit: async () => ({ isVip: false, planName: "Free" }) },
     [dbPath]: { default: db },
-    "react-router": { useLoaderData() {}, useFetcher() {} },
+    [path.join(root, "app/utils/rollout.server.js")]: { roadmapForShop: () => false },
+    "react-router": { Link() {}, useLoaderData() {} },
     react: { useState() {}, useEffect() {} },
   }, {}, { transform: (source, filename) => !filename.endsWith("app._index.jsx") ? source
-    : source.slice(0, source.indexOf("// ─── Component")).replace(/import styles from [^\n]*\n/, "const styles = \"\";\n") });
+    : source.slice(0, source.indexOf("export default function")).replace(/import styles from [^\n]*\n/, "const styles = \"\";\n") });
 }
 
 test("first visit: the app layout and home loaders run together without a duplicate plan error", async () => {

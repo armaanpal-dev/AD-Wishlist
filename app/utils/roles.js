@@ -10,7 +10,9 @@ export function canRole(role, permission) {
   return Object.hasOwn(permissions, role) && permissions[role].includes(permission);
 }
 export function permissionForPath(path, method = "GET") {
-  if (path === "/app" || path === "/app/") return method === "GET" ? "pricing.read" : "billing.manage";
+  // Every staff member can open Home and view pricing; dashboard reports are filtered
+  // separately by reports.read. Plan changes still require billing.manage.
+  if (path === "/app" || path === "/app/" || /^\/app\/pricing\/?$/.test(path)) return method === "GET" ? "pricing.read" : "billing.manage";
   if (/^\/app\/ad-campaigns(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/campaigns(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/campaign-profit(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";

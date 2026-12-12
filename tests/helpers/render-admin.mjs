@@ -17,7 +17,7 @@ export async function renderAdmin(route, data, actionData = null, { clientLinks 
     [path.join(root, "app/db.server.js")]: { default: {} },
     [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit() {}, requireIntegrationAccess() {}, hasIntegrationAccess() {} },
     "../styles/settings.css?url": { default: "settings.css" }, "../styles/ad-campaigns.css?url": { default: "ad-campaigns.css" }, "../styles/analytics.css?url": { default: "analytics.css" },
-    "../styles/admin-navigation.css?url": { default: "admin-navigation.css" },
+    "../styles/admin-navigation.css?url": { default: "admin-navigation.css" }, "../styles/dashboard.css?url": { default: "dashboard.css" },
     "@shopify/shopify-app-react-router/server": { boundary: { headers: () => ({}) } },
   }, {}, { transform: (source, filename) => filename.endsWith(".jsx") ? ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText : source });
   const element = React.createElement(api.default);

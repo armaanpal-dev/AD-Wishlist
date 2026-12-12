@@ -101,7 +101,7 @@ export default function Settings() {
               Your wishlist limit has been reached. Please upgrade to a paid
               plan to continue using the app features and integrations.
             </s-text>
-            <s-button slot="secondary-actions" variant="secondary" href="/app">
+            <s-button slot="secondary-actions" variant="secondary" href="/app/pricing">
               Upgrade Now
             </s-button>
           </s-banner>
@@ -180,7 +180,7 @@ export default function Settings() {
                   </div>
 
                   <Link
-                    to="/app"
+                    to="/app/pricing"
                     className="premium-action-btn upgrade-btn"
                     style={{ textDecoration: "none" }}
                   >

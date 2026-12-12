@@ -36,7 +36,7 @@ export default function App() {
   return (
     <AppProvider embedded apiKey={apiKey}>
       <s-app-nav>
-        <s-link href="/app" rel="home">Home</s-link>
+        <s-link href="/app" rel="home">Dashboard</s-link>
         {navigation.map(group => <s-link key={group.id} href={adminGroupHref(group, pathname)}>{group.label}</s-link>)}
       </s-app-nav>
       {access?.configured && access.role === "unassigned" && <s-banner tone="info">Ask the app owner to assign a role to Shopify staff ID {access.staffId || "unavailable"}.</s-banner>}
