@@ -1005,6 +1005,31 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:840e5d0299a16ccc36b95da91b690f850e31c985 -->
+### Push 840e5d0: recorded 2026-12-12T18:17:38.193Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/840e5d0299a16ccc36b95da91b690f850e31c985).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/da93b6d4d15490613173ea54b31b2da9a9eef67c...840e5d0299a16ccc36b95da91b690f850e31c985).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [840e5d0](https://github.com/armaanpal-dev/AD-Wishlist/commit/840e5d0299a16ccc36b95da91b690f850e31c985) Fix Shopify billing navigation from embedded app
+- [a28dbfe](https://github.com/armaanpal-dev/AD-Wishlist/commit/a28dbfe11ac2ec4dbcb3e73b0ad73a50d96ad668) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/styles/pricing.css](<app/styles/pricing.css>).
+- Changed: [tests/billing-and-pages.test.mjs](<tests/billing-and-pages.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:da93b6d4d15490613173ea54b31b2da9a9eef67c -->
 ### Push da93b6d: recorded 2026-12-12T17:55:59.683Z
 
