@@ -8,10 +8,16 @@ test("prices, the 3-day trial and the Free limit match on the pricing page", asy
   const details = await load("app/billingPlanText/planDetails.js");
   const text = await load("app/billingPlanText/text.js");
   const limits = await load("app/billingPlanText/planLimits.js");
-  assert.deepEqual({ ...details.PLAN_PRICES }, { "Starter Monthly": 21, "Starter Annual": 210, "Pro Monthly": 49, "Pro Annual": 490 });
+  assert.deepEqual({ ...details.PLAN_PRICES }, { "Starter Monthly": 21, "Starter Annual": 217, "Pro Monthly": 49, "Pro Annual": 506 });
+  assert.equal(details.ANNUAL_DISCOUNT_PERCENT, 14);
+  for (const tier of ["Starter", "Pro"]) {
+    const annualCents = Math.round(details.PLAN_PRICES[`${tier} Annual`] * 100);
+    const discountedCents = Math.round(details.PLAN_PRICES[`${tier} Monthly`] * 12 * (100 - details.ANNUAL_DISCOUNT_PERCENT));
+    assert.equal(annualCents, Math.round(discountedCents / 100) * 100, `${tier} annual price must be rounded to the nearest dollar after the advertised discount`);
+  }
   assert.equal(details.TRIAL_DAYS, 3);
   const [free, starter, pro] = text.planData;
-  assert.deepEqual([starter.price, starter.annualPrice, pro.price, pro.annualPrice], ["21", "210", "49", "490"]);
+  assert.deepEqual([starter.price, starter.annualPrice, pro.price, pro.annualPrice], ["21", "217", "49", "506"]);
   assert.deepEqual([starter.trialDays, pro.trialDays], ["3-day free trial", "3-day free trial"]);
   assert.equal(free.price, "0");
   assert.equal(free.limit, "49 wishlist actions per month");

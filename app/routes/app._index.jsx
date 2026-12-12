@@ -31,7 +31,9 @@ export const loader = async ({ request }) => {
     db.wishlist.count({ where: { shop } }),
     db.wishlistItem.count({ where: { wishlist: { shop } } }),
     db.wishlist.count({ where: { shop, customerId: null } }),
-  ]).then(([wishlists, items, guests]) => ({ wishlists, items, guests })) : null;
+    db.analytics.count({ where: { shop, eventType: "ADD" } }),
+    db.analytics.count({ where: { shop, eventType: "PURCHASE" } }),
+  ]).then(([wishlists, items, guests, saves, purchases]) => ({ wishlists, items, guests, saves, purchases })) : null;
   return { shop, currentPlan: limitStatus.planName, limitStatus, stats, subscriptionVerified,
     pages: navigation.flatMap(group => group.pages) };
 };
@@ -45,7 +47,7 @@ export default function Dashboard() {
     { href: "/app/customization", title: "Make the wishlist your own", text: "Customize your wishlist buttons, colors and layout to match your store.", action: "Customize appearance" },
     { href: "/app/settings", title: "Set up your integrations", text: "Connect the services you use and configure your wishlist settings.", action: "Open settings" },
     { href: "/app/analytics", title: "See what shoppers save", text: "Explore popular products, recent activity and wishlist performance.", action: "View analytics" },
-    { href: "/app/customers", title: "Explore your wishlist customers", text: "View the customers and guests who save products in your store.", action: "View customers" },
+    { href: "/app/customers", title: "Explore your wishlist customers", text: "View signed-in customers with wishlist activity in your store.", action: "View customers" },
   ].filter(task => available.has(task.href));
 
   return <s-page heading="Dashboard">
@@ -62,6 +64,12 @@ export default function Dashboard() {
       {stats && <section className="dashboard-stats" aria-label="Wishlist overview">
         {[["Total wishlists", stats.wishlists], ["Saved items", stats.items], ["Guest wishlists", stats.guests]].map(([label, value]) =>
           <article className="dashboard-card" key={label}><h2>{label}</h2><p className="dashboard-value">{value}</p></article>)}
+      </section>}
+      {stats && available.has("/app/analytics") && <section className="dashboard-card" aria-label="Wishlist analytics summary">
+        <h2>Wishlist analytics</h2>
+        <p>All-time activity for this store: <strong>{stats.saves ?? 0}</strong> product saves and <strong>{stats.purchases ?? 0}</strong> recorded wishlist purchase events.</p>
+        <p className="dashboard-muted">Events count activity, not unique shoppers or orders. Purchase events do not establish paid revenue or sales caused by the app.</p>
+        <Link className="dashboard-link" to="/app/analytics">View full analytics</Link>
       </section>}
       <section className="dashboard-card dashboard-plan" aria-label="Plan and usage">
         <div><p className="dashboard-eyebrow">CURRENT PLAN</p><h2>{limitStatus.isVip ? "Complimentary Pro access" : currentPlan}</h2>

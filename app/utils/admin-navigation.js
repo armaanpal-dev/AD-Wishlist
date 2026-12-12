@@ -2,7 +2,7 @@ import { canRole, permissionForPath } from "./roles.js";
 
 const page = (href, label, options = {}) => ({ href, label, plan: true, roadmap: false, ...options });
 const groups = [
-  { id: "overview", label: "Overview", pages: [
+  { id: "overview", label: "Analytics", pages: [
     page("/app/analytics", "Analytics"),
     page("/app/insights", "Intent insights", { roadmap: true }),
     page("/app/forecasts", "Sales forecasts", { roadmap: true }),

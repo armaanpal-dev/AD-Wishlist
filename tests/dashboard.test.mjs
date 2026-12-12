@@ -18,6 +18,7 @@ async function dashboard({ role = "owner", fails = false } = {}) {
     [path.join(root, "app/db.server.js")]: { default: {
       wishlist: { count: async query => { scopes.push(query); return query.where.customerId === null ? 2 : 5; } },
       wishlistItem: { count: async query => { scopes.push(query); return 12; } },
+      analytics: { count: async query => { scopes.push(query); return query.where.eventType === "ADD" ? 30 : 4; } },
     } },
     "react-router": { Link() {}, useLoaderData() {} },
   }, {}, { transform: (source, filename) => filename.endsWith("app._index.jsx") ? source.slice(0, source.indexOf("export default function")).replace(/import styles from [^\n]*\n/, 'const styles = "";\n') : source });
@@ -26,10 +27,10 @@ async function dashboard({ role = "owner", fails = false } = {}) {
 
 test("dashboard refreshes billing on return and scopes all overview counts to the authenticated shop", async () => {
   const { data, scopes } = await dashboard();
-  assert.deepEqual({ ...data.stats }, { wishlists: 5, items: 12, guests: 2 });
+  assert.deepEqual({ ...data.stats }, { wishlists: 5, items: 12, guests: 2, saves: 30, purchases: 4 });
   assert.equal(data.currentPlan, "Starter Monthly");
   assert.equal(data.subscriptionVerified, true);
-  assert.equal(scopes.length, 3);
+  assert.equal(scopes.length, 5);
   for (const query of scopes) assert.equal(query.where.shop || query.where.wishlist?.shop, shop);
   assert.ok(data.pages.some(page => page.href === "/app/pricing"));
   assert.ok(!data.pages.some(page => page.href === "/app/recovery"));
@@ -59,6 +60,8 @@ test("empty dashboard offers setup and billing; restricted staff only see author
   assert.match(html, /href="\/app\/pricing"/);
   assert.match(html, /href="\/app\/customization"/);
   assert.match(html, /Your wishlist activity will appear here/);
+  assert.match(html, /aria-label="Wishlist analytics summary"/);
+  assert.match(html, /href="\/app\/analytics">View full analytics/);
   assert.match(html, /value="2" max="100"/);
   const restricted = await dashboard({ role: "unassigned" });
   const restrictedHtml = await renderAdmin("app._index", restricted.data);

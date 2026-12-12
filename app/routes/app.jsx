@@ -6,8 +6,12 @@ import { ensurePlanRecord } from "../utils/plan-record.server";
 import { adminNavigation, activeAdminGroup, adminGroupHref } from "../utils/admin-navigation";
 import { roadmapForShop } from "../utils/rollout.server";
 import navigationStyles from "../styles/admin-navigation.css?url";
+import adminUiStyles from "../styles/admin-ui.css?url";
 
-export const links = () => [{ rel: "stylesheet", href: navigationStyles }];
+export const links = () => [
+  { rel: "stylesheet", href: adminUiStyles },
+  { rel: "stylesheet", href: navigationStyles },
+];
 
 export const loader = async ({ request }) => {
   const { session, access } = await authenticate.admin(request);

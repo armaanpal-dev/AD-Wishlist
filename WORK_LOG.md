@@ -93,17 +93,18 @@ separate delivery paths; see the deployment section before publishing.
 
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
-| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; client links within the active category; Plans & billing under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
-| App landing dashboard, usage and setup links | `app/routes/app._index.jsx`, `app/styles/dashboard.css` | `/app` is the home destination when clicking the app name; counts and setup links obey staff permissions; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles and return from billing |
+| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; Analytics is the visible label for the overview category; client links within the active category; Plans & billing under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
+| Shared admin app visual style | `app/styles/admin-ui.css`, loaded by `app/routes/app.jsx` | Shared page width, readable headings, cards, tables, form fields, focused states, reduced-motion support and responsive grids; styles existing admin screens without changing their routes or data | Backend/admin release; visually review Analytics, Customers, settings, reports, pricing and narrow layouts |
+| App landing dashboard, usage and setup links | `app/routes/app._index.jsx`, `app/styles/dashboard.css` | `/app` is the home destination; shop-scoped wishlist counts and all-time save/purchase-event summary obey reports permissions; explicit full-analytics link; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles and return from billing |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx`, `app/routes/app.pricing.jsx` | Parent reads stored plan; dashboard and pricing read the plan live from the store (or the Partner API when configured) through `app/utils/app-pricing.server.js`; `webhooks.app.subscriptions_update.jsx` re-reads it when Shopify signals a change | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
 | Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `/app/pricing`, also linked under Settings; `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | App Store listing copy, category tags and public plan setup | `docs/app-store-listing.md` | Original launch features only; introduction/details limits, feature fields, five search terms and Shopify public plans | Manually update Partner Dashboard; verify advertised behavior on an installed store before submission |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
-| Plan prices and free-trial length (what merchants pay) | The Partner Dashboard: app listing → Pricing content (Shopify App Pricing) | The in-app pricing page shows `PLAN_PRICES`/`TRIAL_DAYS` from `app/billingPlanText/planDetails.js`, which must be kept equal by hand; `tests/pricing.test.mjs` checks the page text | Change the Partner Dashboard plans first, then the displayed values and a backend release |
+| Plan prices, annual discount and free-trial length | The Partner Dashboard: app listing → Pricing content (Shopify App Pricing) | In-app `PLAN_PRICES`, `ANNUAL_DISCOUNT_PERCENT` and `TRIAL_DAYS` in `app/billingPlanText/planDetails.js` must match the configured Shopify plans; current display is 14% off annual billing; `tests/pricing.test.mjs` checks the price/discount relationship | Owner reported plans created on 2026-12-12; verify actual Shopify amounts, keep display equal and release backend; local constants do not change charges |
 | Which Shopify plan maps to which app plan | `planNameForSubscription` in `app/utils/app-pricing.server.js` | Plans whose handle or description contains the word `starter` or `pro` map to Starter/Pro; yearly billing selects Annual; anything else is Free | Backend release; select each plan on a development store and check the pricing page |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
-| Analytics page layout, cards and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
+| Analytics page layout, cards and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | Same loader calculates values; purchase-to-save event ratio is not a customer conversion rate; dates use UTC until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
 | Enable a store for roadmap features or roll it back | `app/utils/launch-mode.js`, `app/utils/rollout.server.js`, `extensions/theme-extension/assets/roadmap-loader.js` | Authenticated shop allowlist, admin/proxy access, recovery enrollment and scoped worker; `wishlist-roadmap.liquid` loads storefront assets once | Set `APP_ROADMAP_SHOPS` only after migrations/backend/extension release and provider checks; keep cleanup worker for pending audience erasure |
 | Unique wishlist-owner conversion cohorts and activity retention | `app/utils/cohorts.js`, `app/utils/reports.js`, `app/routes/app.reports.jsx` | Same-variant ordered 14-day funnel, complete UTC day retention, bounded source events; CSV/Excel and Flow schedule links | Apply cohort_event_window index migration before backend release; test duplicate, pending, refunded, unknown and oversized windows |
 | Product/customer intent/inventory reports and CSV/Excel downloads | `app/routes/app.reports.jsx`, `app/utils/reports.js`, `app/utils/spreadsheet.server.js` | Existing analytics stylesheet; reports use event counts and separate currency totals | Backend release; controlled events, export safety, reporting windows, empty states |
@@ -150,7 +151,7 @@ separate delivery paths; see the deployment section before publishing.
 | Attributed order amounts and currency totals | `app/utils/revenue.server.js`, `app/routes/webhooks.order_create.jsx`, `app/routes/app.analytics.jsx` | Nullable quantity/currency/revenue fields in `Analytics`; `20261027000000_purchase_revenue` migration | Migrate before backend release; check discounted multi-line orders, retries, currencies, and historical exclusions |
 | Paid/refunded/cancelled item values | `app/utils/order-reconciliation.server.js`, `app/routes/webhooks.orders_updated.jsx`, `app/utils/revenue.server.js` | Analytics net/refund/status fields, OrderReconciliation guard, create handler, both Shopify app TOMLs | Migrate then release backend and webhook configuration; test partial refunds, stale/conflicting snapshots, currency changes, and privacy cleanup |
 | Shopify-native recovery email trigger | `extensions/wishlist-reminder-ready/shopify.extension.toml`, `app/utils/recovery.server.js`, `app/routes/app.recovery.jsx` | Settings default provider; existing Flow helper and customer consent | Release/register Flow trigger and backend, publish store workflows with Shopify Messaging emails, configure queue worker; verify actual runs/inbox |
-| Customer list, search, pagination, or details dialog | `app/routes/app.customers.jsx`, `app/styles/analytics.css` | `app/graphQl/query.js` loads Shopify customer details | Backend release; search, paginate, open and close details with mouse/keyboard |
+| Customer list, search, pagination, or details dialog | `app/routes/app.customers.jsx`, `app/utils/wishlist-customers.server.js`, `app/styles/analytics.css` | Begin with the authenticated shop's wishlist owners, not the entire Shopify directory; batch-verify owner IDs with Shopify; page ten customers; hydrate only that page's items/prices; Shopify-side contact search intersected with owner IDs; no raw debug payload | Backend release; empty/error states, deleted owners, raw/GID IDs, name/email/count search, pagination and store boundaries; no migration |
 | Integration settings screen or toggles | `app/routes/app.settings.jsx`, `app/styles/settings.css` | `Settings` database model and server plan checks | Backend release; save/reload and check enabled/disabled states |
 | Customization editor controls or preview | `app/routes/app.customization.jsx` | Much of this screen's styling is the `PremiumStyles` block inside that same file | Backend release; check preview, reset/cancel, Save, and reload |
 | Which customization fields are saved | Action and loader in `app/routes/app.customization.jsx` | `Customization` model and storefront consumption of each field | Backend release; database migration too if a new stored field is added |
@@ -168,7 +169,7 @@ separate delivery paths; see the deployment section before publishing.
 | Heart placement on product cards | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | `injectElements` / card-injection code; position settings from admin | Shopify extension release; test home, collection, search, and dynamically loaded cards |
 | Product-page Add to Wishlist button | Same snippet | Selected-variant detection and `getCurrentlySelectedVariantId` | Extension release; change size/color before saving |
 | Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed wishlist page | Extension release; click the header icon and refresh after saving/removing |
-| What happens when a product heart is clicked | Same snippet's delegated click handler | `/api/wishlist` backend must accept the request | Extension release for browser behavior; backend release too if server behavior changes |
+| What happens when a product heart is clicked | Same snippet's capturing delegated click handler | Capture before bubbling theme navigation; resolve variants within the product card/form; locale-root product fetch; one pending request per handle; accepted-save feedback and rollback | Extension release; `tests/product-card-click.test.mjs` and `tests/preview-product-cards.mjs`; keyboard/mobile, theme event conflicts, swatches, dynamic cards, failed product/save requests |
 | Wishlist page cards, price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | Named removal with retry alerts/in-flight guarding, share dialog/manual-copy fallback, covered floating-share relocation, batched import and retryable loading errors; `wishlist.css` styles the controls | Extension release; test keyboard/mobile, overlay conflicts, import limits, request failure and cart actions |
 | Named/gift lists, privacy, channel sharing, comparison, recently viewed, cart save-for-later | `extensions/theme-extension/assets/experience.js`, `experience.css`, `app/routes/api.lists.jsx`, `app/utils/saved-lists.server.js` | SavedList/Entry relations, canonical wishlist merge and removal, experience preferences | Migrate; backend + extension releases; cross-customer/store isolation, link revocation, cart failure handling |
 | Purchase-aware registry quantities | `app/utils/gifts.server.js`, `experience.js`, `api.lists.jsx`, signed order handlers | GiftOrder/GiftPurchase, exact registry-entry/variant marker, privacy order IDs | Migrate/release; paid/refund/stale/conflicting states; concurrent checkouts are not reservations |
@@ -298,9 +299,9 @@ Current source settings, not a promise that these prices/limits will never chang
 | --- | --- | --- |
 | Free | USD 0 | 49 ADD events per calendar month (UTC), resetting on the 1st |
 | Starter Monthly | USD 21 per 30 days, 3-day free trial | 1,500 ADD events per usage period |
-| Starter Annual | USD 210 per year, 3-day free trial | 1,500 ADD events per month |
+| Starter Annual | USD 217 per year, rounded to nearest dollar after 14% discount; 3-day free trial | 1,500 ADD events per month |
 | Pro Monthly | USD 49 per 30 days, 3-day free trial | Marketed as unlimited; implementation uses a high numeric cap |
-| Pro Annual | USD 490 per year, 3-day free trial | Marketed as unlimited; implementation uses a high numeric cap |
+| Pro Annual | USD 506 per year, rounded to nearest dollar after 14% discount; 3-day free trial | Marketed as unlimited; implementation uses a high numeric cap |
 | Custom Free / explicit VIP overrides | Special configuration | Check `planLimits.js` and `planLimit.server.js`; do not assume ordinary paid billing |
 
 Usage counts additions recorded in analytics, not merely the number of items currently
@@ -410,6 +411,7 @@ the uninstall handler deletes the store's saved app records.
 | File | Responsibility |
 | --- | --- |
 | `app/root.jsx` | Root HTML, document head, global links, scripts, and nested page outlet |
+| `app/styles/admin-ui.css` | Shared visual layer for embedded admin pages: spacing, type, neutral surfaces, green accent, tables, forms, focus, motion and narrow-screen layout |
 | `app/entry.server.jsx` | Server rendering of pages, response headers, render errors, and render timeout |
 | `app/routes.js` | Builds URL routes from the files in `app/routes/` |
 | `app/shopify.server.js` | Shopify SDK/authentication/session storage and API version (no billing config: Shopify App Pricing) |
@@ -419,7 +421,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/constants/emailTemplates.js` | Email HTML templates shown in the editor |
 | `app/billingPlanText/planNames.js` | Exact internal plan-name constants |
 | `app/billingPlanText/text.js` | Displayed plan descriptions, prices, and feature lists |
-| `app/billingPlanText/planDetails.js` | Plan prices (`PLAN_PRICES`) and trial length (`TRIAL_DAYS`) shown on the pricing page; must match the Partner Dashboard plans |
+| `app/billingPlanText/planDetails.js` | Displayed plan prices (`PLAN_PRICES`), annual discount badge (`ANNUAL_DISCOUNT_PERCENT`, currently 14) and trial length (`TRIAL_DAYS`); must match the Partner Dashboard plans |
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
 | `app/utils/app-pricing.server.js` | Shopify App Pricing: plan-page URL and app handle, the store-side subscription check (default) or Partner API `activeSubscription` query (when configured), mapping a subscription to an internal plan name, and saving it to `Plan` |
 | `app/utils/planLimit.server.js` | Resolves plan/overrides, counts actions, and enforces integration eligibility |
@@ -427,6 +429,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
 | `app/utils/wishlist-store.server.js` | Database lock/transaction helper and guest/customer merging |
+| `app/utils/wishlist-customers.server.js` | Shop-scoped wishlist-owner summaries, legacy customer-ID merging, Shopify owner verification, ten-customer pages, Shopify-side contact search intersected with wishlist owners, local count filtering and current-page item/price hydration |
 | `app/utils/klaviyo.server.js` | Sends Klaviyo events and reports delivery failure |
 | `app/utils/flow.server.js` | Sends Shopify Flow trigger events and validates mutation results |
 | `app/utils/privacy.server.js` | Builds customer exports and deletes customer/shop records in order. The erasure transactions use `ERASURE_TRANSACTION` (10 s to get a connection, 60 s to finish) instead of Prisma's 5 s default |
@@ -457,6 +460,8 @@ the uninstall handler deletes the store's saved app records.
 | `tests/admin-download-routes.test.mjs` | Real React Router request-handler integration verifies file-only resource responses, missing privacy IDs, all eight aliases, CSV/XLSX payloads, role isolation and rollout-off privacy access |
 | `app/utils/admin-export.server.js` | Shared resource-loader guard: preserve source authentication, reject ordinary page objects and missing attachments with HTTP 400/private no-store |
 | `tests/storefront-removal.test.mjs`, `tests/preview-core.mjs` | Full storefront-script failure/duplicate/retry/localization regressions and a synthetic browser fixture with a one-time removal outage |
+| `tests/product-card-click.test.mjs`, `tests/preview-product-cards.mjs` | Actual click-handler capture/variant/duplicate/failure tests and a localhost-only real-snippet fixture with theme propagation conflicts, link overlays, unrelated forms, dynamic cards and controllable outages |
+| `tests/wishlist-customers.test.mjs` | Authenticated-store source/detail query boundaries, unexpected/deleted customer nodes, legacy IDs, search/pagination, zero prices, unavailable data and actual customer-page rendering |
 | `tests/admin-client-navigation.test.mjs`, `tests/helpers/render-admin.mjs` | Real React Router link rendering for roadmap navigation and preserved report/cursor/filter destinations; download controls remain outside router navigation |
 | `app/utils/ad-campaign-guard.server.js`, `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js` | Connection protection, encrypted stop-job capture and bounded stop-only cleanup after uninstall/rollback |
 | `prisma/migrations/20261130070000_meta_campaign_controls/migration.sql`, `tests/meta-campaign-controls.test.mjs` | Lifecycle/report metadata, stop queue and synthetic control/cleanup/security regression tests |
@@ -541,10 +546,10 @@ usually returns data or processes an event instead of drawing a screen.
 | `auth.login/error.server.jsx` | Used by login route | Converts login errors into display messages |
 | `auth.$.jsx` | `/auth/*` | Shopify authentication callback/subpaths and required response headers |
 | `app.jsx` | `/app` layout | Authenticated wrapper, seven sidebar categories and client page links within the selected category; stored plan lookup and nested pages |
-| `app._index.jsx` | `/app` | App home dashboard: authorized shop counts, plan/usage, setup links, empty state, subscription refresh after approval |
+| `app._index.jsx` | `/app` | App home dashboard: authorized shop counts, all-time save/purchase-event analytics and full report link, plan/usage, setup links, empty state, subscription refresh after approval |
 | `app.pricing.jsx` | `/app/pricing` | Free/Starter/Pro plan comparison, monthly/annual tabs, current plan and Shopify-hosted plan selection/change/cancellation |
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
-| `app.customers.jsx` | `/app/customers` | Customer lookup/search/pagination and wishlist/purchase details |
+| `app.customers.jsx` | `/app/customers` | Authenticated-store wishlist customers, connected-shop explanation, name/email/count search, ten-customer pagination, generic access failures and current-price detail dialogs; uses `wishlist-customers.server.js` |
 | `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
 | `app.settings.jsx` | `/app/settings` | Klaviyo/Flow preferences and integration settings |
 | `app.template_customize.jsx` | `/app/template_customize` | Email HTML preview/copy and branding/navigation settings |
@@ -573,7 +578,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | File / folder | Responsibility |
 | --- | --- |
 | `app/styles/dashboard.css` | Responsive home dashboard, counts, plan usage and setup cards |
-| `docs/app-store-listing.md` | Proposed App Store introduction/details, feature lines, category tags, search terms, search/AI clarity and matching Shopify App Pricing setup; not a record of submission |
+| `docs/app-store-listing.md` | Proposed App Store introduction/details, feature lines, card subtitle, web title/meta description, category tags, search terms, search/AI clarity and matching Shopify App Pricing setup; not a record of submission |
 | `app/styles/pricing.css` | Pricing admin screen styles |
 | `app/styles/analytics.css` | Analytics and customer admin screen styles |
 | `app/styles/admin-navigation.css` | Responsive category page links, active/focus states and 44px touch targets in the shared admin layout |
@@ -616,6 +621,8 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `integrations.test.mjs` | Flow and Klaviyo success/failure response handling |
 | `billing-and-pages.test.mjs` | Subscription webhook, pricing-page plan redirect and plan loading, and wishlist-page provisioning |
 | `customer-and-privacy.test.mjs` | Customer-account reads, privacy exports/deletions, webhook authentication |
+| `wishlist-customers.test.mjs` | Wishlist-only customer list, authenticated shop boundaries, raw/GID identity merging, search/pagination and empty/error page rendering |
+| `product-card-click.test.mjs`, `preview-product-cards.mjs` | Capturing product-card/PDP handler, scoped variants, locale product endpoints, repeated-click suppression and failure rollback; real-snippet synthetic browser fixture |
 | `product-webhooks.test.mjs` | Product price/stock transitions, notification history, replay |
 | `tracking-and-orders.test.mjs` | Paid tracking, external-service outages, purchase attribution/replay |
 | `revenue.test.mjs` | Discounted money precision, currency isolation, invalid/unpriced amounts, split lines, overflow, and priced webhook replay |
@@ -7670,3 +7677,193 @@ Listing copy validation passed: introduction 68 characters, details 439, feature
 Not observed: installed-store Home/pricing interaction, real plan approval, webhook
 delivery, deployed backend commit or live pricing configuration. These remain required
 before calling billing verified live.
+
+
+## 2026-12-12 ? Wishlist customers, Analytics navigation and product-card interaction review
+
+Problem: the user reported unfamiliar rows in Customer Wishlist Details, an unresponsive
+product-card heart while the PDP button worked, and requested visible Analytics on the
+sidebar/dashboard plus a broad functionality and SEO/CRO/AI-discovery review. The user
+clarified that changes must serve every installed store, not a fixed development store.
+No merchant-specific allowlist, identity override or sample customer record was added.
+
+Before: the customer route queried the authenticated store's entire Shopify customer
+directory and added zero wishlist/purchase counts to customers without matching app
+activity. That code path explains irrelevant zero-activity rows; it does not prove where
+the particular screenshot's records originated or establish a cross-store disclosure.
+The app's database query was already scoped to session.shop. The page also returned a
+redundant raw debug object. Analytics was labeled Overview in the sidebar. The dashboard
+linked to Analytics but did not show save/purchase-event totals. The product-card click
+handler ran during bubbling, so a theme could stop the event first; its variant fallback
+could inspect an unrelated document form. Failed product lookup could silently return,
+and repeated clicks could overlap before a save completed.
+
+After (local implementation):
+
+- Admin frontend: the sidebar category is explicitly Analytics. Home shows shop-scoped,
+  all-time save and purchase-event totals plus View full analytics, only for staff with
+  reporting access. Customers identifies the connected shop, shows only signed-in
+  wishlist owners with current items or historical ADD/PURCHASE activity, and explains
+  that guests are counted in aggregate analytics. It verifies customer IDs with that
+  store's Shopify API, merges raw/GID identities, skips deleted/unexpected nodes, preserves
+  name/email/count search and ten-customer pagination, and shows explicit unavailable
+  states. Details identify current product prices and do not invent USD/saved localized
+  prices when live price/currency is unavailable. Search query parameters are encoded,
+  search uses GET, and browser navigation resynchronizes the search field. Raw provider
+  errors and redundant customer statistics are no longer included in the loader payload.
+- Analytics wording: purchase-to-save event ratio replaces the inaccurate Conversions
+  label. It compares event counts, not unique shoppers/orders or causal additional sales.
+  Refresh now says Refreshing analytics rather than announcing success before loading.
+- Storefront: the delegated card/PDP listener captures clicks before bubbling card
+  handlers, uses card/form-local variants, loads missing products with Shopify's locale
+  root and reports product lookup failures. A per-handle pending guard prevents duplicate
+  writes and exposes a busy button. Successful save/remove feedback follows server
+  acceptance; failed saves restore the cache/UI. Card targets are at least 44px, focus
+  styling remains, and toast feedback is announced through a polite live region.
+- Backend: new wishlist-customers.server.js owns the shop-filtered customer list, batch
+  verification and current-page item/price hydration. Other authenticated admin/proxy,
+  webhook, quota, sharing and permission boundaries remain in their existing owners.
+- Customer-account extension: no implementation change; its existing tests and separate
+  TypeScript check are included in verification. It does not inherit theme JavaScript.
+- Database: read/query changes only; no schema migration, production cleanup or customer
+  deletion. Owner summaries are fetched per shop; expensive item/price hydration is
+  restricted to the displayed customer page rather than every wishlist in the store.
+- External services: Shopify customer/variant reads are scoped to the authenticated
+  installation. No provider account, workflow, billing plan or merchant theme setting
+  was changed. Shopify listing content still requires a separate Partner Dashboard edit.
+- SEO/CRO/AI discoverability: docs/app-store-listing.md now includes the reviewed 57/62
+  subtitle, 47/60 web title and 149/160 meta description. Copy states available behavior
+  plainly and keeps experimental/hidden AI claims conditional on actual public release.
+  The card changes reduce interaction friction; no conversion uplift, search rank or
+  AI citation has been measured or promised. No private admin/customer page was made
+  indexable. Shopify and Google documentation links are recorded with the draft copy.
+
+Exact implementation files: app/routes/app._index.jsx, app/routes/app.analytics.jsx,
+app/routes/app.customers.jsx, app/utils/admin-navigation.js, new
+app/utils/wishlist-customers.server.js, and
+extensions/theme-extension/snippets/wishlistIconInProducts.liquid.
+Exact verification files: tests/admin-navigation.test.mjs, tests/dashboard.test.mjs,
+tests/helpers/render-admin.mjs, new tests/wishlist-customers.test.mjs, new
+tests/product-card-click.test.mjs, and new tests/preview-product-cards.mjs.
+Documentation: docs/app-store-listing.md and this guide's change table, file/route/test
+maps and dated entry. The generated AUTO_PUSH_HISTORY block was not edited.
+
+Final checks: the complete automated suite passed 781 tests with zero failures after
+the Shopify-side customer-search change. The focused six-test customer suite and seven
+actual-snippet click-handler tests also passed. The earlier interim suite
+had four failures from the changed navigation wording/new dashboard count mocks; those
+fixtures were updated, then the full suite passed. ESLint passed, React Router typegen
+passed, root tsc --noEmit passed and customer-account tsc --noEmit passed. A direct Node
+child-process build completed client/server with actual exit 0; PowerShell's earlier
+stderr-redirection wrapper had reported exit 1 for ordinary empty-route-chunk warnings.
+The first inline build-status probe failed PowerShell/JavaScript quoting; the corrected
+stdin-fed probe observed the successful build. No application failure was inferred from
+those shell-wrapper results. The final production build was repeated after the search
+change and again returned actual exit 0. git diff --check passed.
+
+Playwright ran the real snippet in a synthetic localhost store with a bubbling theme
+handler, stretched product links and an unrelated variant form. Observed passes: card
+save, second-click removal, selected card swatch, selected PDP variant, dynamically
+inserted card, locale-root product fetches, no nested link/button markup, lookup outage
+feedback without a write, rejected-save rollback, one write for duplicate rapid clicks,
+keyboard Enter and a 390px mobile viewport without horizontal overflow. Simulated HTTP
+503/403 console entries were expected in the failure cases. The first fixture run's PDP
+click was blocked by an overly broad synthetic link-overlay CSS rule; that fixture-only
+selector was corrected, then the real-click flows passed. These are synthetic browser
+checks, not installed-store or physical-device evidence.
+
+The existing tests/preview-core.mjs fixture also exercised the real wishlist page:
+Add to Cart (fixture cart contains the saved variant), opening the share dialog, loading
+a shared list in a separate 390px browser context without horizontal overflow, a failed
+remove retaining the item and showing inline retry feedback, then successful retry
+removal and the empty state. One probe initially waited for window.alert, but this
+existing feature correctly uses an inline action-error message; checking that actual
+message and retrying passed. No wishlist.js implementation change was needed.
+
+The Shopify customer query and phrase-search syntax were checked against the pinned
+[2026-04 customers API](https://shopify.dev/docs/api/admin-graphql/2026-04/queries/customers)
+and [search syntax](https://shopify.dev/docs/api/usage/search-syntax). Contact searches
+run server-side in Shopify and are intersected with the authenticated store's eligible
+wishlist-owner IDs before any row is returned; search input is treated as a literal
+phrase, not additional Shopify search operators.
+
+Release/configuration status: no commit, push, backend deployment, Shopify extension
+release or live listing update was performed or observed for this entry. Backend/admin
+and theme-extension releases are both needed. No new environment values, plan changes
+or migrations are required. Chrome's existing-browser connection timed out; an isolated
+Playwright browser was used for local verification. No authenticated live store was
+available for installed-store checks in this task.
+
+Limits: passing tests is not evidence that every feature works for all merchants or
+that 1,400 concurrent stores have been load-tested. Customer summaries still scale with
+that shop's wishlist-owner count; name/email search uses Shopify server-side matching and intersects results with wishlist
+owners; matches can span multiple API pages. Deep numeric pagination may reverify
+preceding owner batches. Production-scale customer
+list/search latency needs measurement before claiming large-store readiness. Item detail
+payloads also depend on how many items each displayed customer has saved. No live
+billing approval, provider delivery/advertising, worker, physical-device or arbitrary-theme
+compatibility was verified. Existing roadmap/provider prerequisites and unresolved work
+above remain open; no merchant-specific roadmap feature was activated.
+
+
+## 2026-12-12 - Annual discount corrected to 14%; plans reported created
+
+The owner clarified that the annual discount is 14%, not the displayed 17%, and
+reported that the Shopify App Pricing plans have already been created. This is an
+owner-reported configuration status; no live plan amounts or checkout were inspected.
+
+Before: the pricing toggle advertised 17% off and displayed USD 210/year for Starter
+and USD 490/year for Pro, approximately 16.67% below twelve monthly payments.
+After: the badge reads 14% OFF from ANNUAL_DISCOUNT_PERCENT. At the unchanged monthly
+prices of USD 21 and USD 49, the displayed annual totals are USD 217 and USD 506. Applying the 14% discount to
+twelve monthly payments gives USD 216.72 and USD 505.68, then the annual amounts are
+rounded to the nearest whole dollar. The created Shopify plan amounts were not inspected.
+
+Effects: admin frontend displays the corrected badge and rounded annual totals with a note shown
+on the Annual selection; backend billing
+continues to use Shopify-hosted plan selection and subscription verification. Storefront,
+customer-account extension, database schema/usage limits and external-service settings
+are unchanged. Local display constants do not modify Shopify charges or existing
+subscriptions. No migration or new environment setting is needed; a backend/admin
+release is required for merchants to see the corrected prices. Exact configured Shopify
+amounts still need comparison with this display before release.
+
+Affected files: app/billingPlanText/planDetails.js, app/routes/app.pricing.jsx,
+tests/pricing.test.mjs, docs/app-store-listing.md and WORK_LOG.md. The current pricing
+lookup/file map and billing summary were updated. Earlier dated entries and generated
+push history are retained. Listing documentation now records plans as owner-reported
+created instead of instructing the owner to create them again.
+
+Checks actually run: node --experimental-vm-modules --test tests/pricing.test.mjs
+tests/app-pricing.test.mjs tests/billing-and-pages.test.mjs passed 50 tests, zero failures.
+The pricing regression also checks that both annual totals match the advertised 14%
+discount in cents. ESLint on the three changed JavaScript/test files passed. No commit,
+push, deployment, live plan modification or installed-store checkout was performed.
+
+Rounding clarification: the owner requested whole-dollar annual prices of $217 and $506.
+The pricing page now shows a short note on the Annual selection that those prices are
+rounded to the nearest whole dollar. Updated the pricing test expected display values.
+The first focused test run caught its stale expected values; those expectations were
+corrected before rerunning the pricing test.
+
+
+## 2026-12-12 - Consistent visual style across Shopify Admin
+
+Problem: the user asked for a better UI throughout the app. Existing admin pages mixed
+large gradient serif headlines, bright violet/pink effects, oversized shadows and separate
+settings, analytics, pricing and dashboard treatments.
+
+Change: added app/styles/admin-ui.css and loaded it from the authenticated admin layout
+in app/routes/app.jsx. Shared pages now use a restrained forest-green accent, readable
+system typography, consistent content width and spacing, quieter cards/tables, aligned
+form fields, visible keyboard focus and responsive report grids. Reduced-motion settings
+are respected. Existing theme storefront styling, app behavior, loaders, roles, billing
+and database are unchanged. The customer-account extension is unchanged. No external
+service or configuration changes; no migration is required. The stylesheet is loaded
+after page styles through the admin route links so its shared tokens and rules take effect.
+
+Files: app/routes/app.jsx, new app/styles/admin-ui.css, and this guide's change table and
+file map. Validation: no application tests or build were run for this CSS-only visual
+change. Documentation structure and references were updated. No commit, push, deployment
+or live-store visual check has been observed. This remains a local admin UI update; the
+storefront shopper experience was not redesigned in this change.

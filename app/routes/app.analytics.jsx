@@ -133,7 +133,7 @@ export default function Analytics() {
       )
     },
     {
-      label: "Conversions",
+      label: "Purchase-to-save event ratio",
       value: `${stats.conversion}%`,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -149,7 +149,7 @@ export default function Analytics() {
     <s-page heading="Wishlist Analytics">
       <s-button slot="primary-action" onClick={() => {
         revalidator.revalidate();
-        shopify.toast.show("Data is live!");
+        shopify.toast.show("Refreshing analytics…");
       }}>
         Refresh Data
       </s-button>
@@ -205,7 +205,7 @@ export default function Analytics() {
         {/* Header Section */}
         <div className="dashboard-header">
           <h1 className="dashboard-title">Performance Insights</h1>
-          <p className="dashboard-subtitle">Monitor your wishlist engagement, popular styles, and customer conversion trends.</p>
+          <p className="dashboard-subtitle">Monitor wishlist activity and popular saved products. The purchase-to-save ratio compares recorded purchase events with save events; it is not a unique-customer conversion rate or proof of additional sales.</p>
         </div>
 
         {/* Stats Grid */}

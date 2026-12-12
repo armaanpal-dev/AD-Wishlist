@@ -3,7 +3,7 @@ import { authenticate } from "../shopify.server";
 import { useLoaderData, useNavigate, useSubmit, useNavigation } from "react-router";
 import { useState, useEffect } from "react";
 import styles from "../styles/analytics.css?url";
-import { GET_CUSTOMERS, GET_CUSTOMERS_BY_IDS, SEARCH_CUSTOMERS } from "../graphQl/query";
+import { wishlistCustomers } from "../utils/wishlist-customers.server";
 import db from "../db.server";
 
 export const links = () => [{ rel: "stylesheet", href: styles }];
@@ -11,230 +11,26 @@ export const links = () => [{ rel: "stylesheet", href: styles }];
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
-
   const url = new URL(request.url);
-  const cursor = url.searchParams.get("cursor");
-  const direction = url.searchParams.get("direction");
-  const search = url.searchParams.get("search")?.trim();
-
-  // 1. Fetch wishlists from DB that have a customerId and their items & analytics
-  const wishlists = await db.wishlist.findMany({
-    where: { 
-      shop: shop,
-      customerId: { not: null }
-    },
-    include: {
-      items: true,
-      analytics: {
-        where: { eventType: 'PURCHASE' }
-      }
-    }
-  });
-
-  // Fetch real-time variant prices from Shopify to bypass localized saved prices
-  const variantIds = new Set();
-  wishlists.forEach(wl => {
-    wl.items.forEach(item => {
-      if (item.variantId) variantIds.add(`gid://shopify/ProductVariant/${item.variantId}`);
-    });
-  });
-
-  const variantPrices = {};
-  if (variantIds.size > 0) {
-    const idsArray = Array.from(variantIds);
-    for (let i = 0; i < idsArray.length; i += 100) {
-      const chunk = idsArray.slice(i, i + 100);
-      try {
-        const response = await admin.graphql(`
-          query getVariantPrices($ids: [ID!]!) {
-            nodes(ids: $ids) {
-              ... on ProductVariant {
-                id
-                price
-              }
-            }
-          }
-        `, { variables: { ids: chunk } });
-        const json = await response.json();
-        if (json.data?.nodes) {
-          json.data.nodes.forEach(node => {
-            if (node && node.id) {
-              const rawId = node.id.split('/').pop();
-              variantPrices[rawId] = node.price;
-            }
-          });
-        }
-      } catch (err) {
-        console.error("Failed to fetch real variant prices:", err);
-      }
-    }
-  }
-
-  // 2. Aggregate data by customerId from DB
-  const dbCustomerStats = {};
-  let totalWishlists = 0;
-  let purchasedFromWishlist = 0;
-
-  wishlists.forEach(wl => {
-    totalWishlists += wl.items.length;
-    purchasedFromWishlist += wl.analytics.length;
-
-    // Ensure we only use the raw numeric ID, as Shopify might return full GIDs in the DB
-    const rawCustomerId = String(wl.customerId).replace("gid://shopify/Customer/", "");
-
-    if (!dbCustomerStats[rawCustomerId]) {
-      dbCustomerStats[rawCustomerId] = {
-        wishlistCount: 0,
-        purchased: 0,
-        items: [],
-        purchases: []
-      };
-    }
-    dbCustomerStats[rawCustomerId].wishlistCount += wl.items.length;
-    dbCustomerStats[rawCustomerId].purchased += wl.analytics.length;
-    dbCustomerStats[rawCustomerId].items.push(...wl.items.map(item => ({
-      ...item,
-      realPrice: variantPrices[item.variantId] || null
-    })));
-    wl.analytics.forEach(analytic => {
-       const matchedItem = wl.items.find(i => i.variantId === analytic.variantId);
-       dbCustomerStats[rawCustomerId].purchases.push({
-          ...analytic,
-          variantItem: matchedItem ? matchedItem.variantItem : null,
-          realPrice: variantPrices[analytic.variantId] || null
-       });
-    });
-  });
-
-  // 3. Fetch customers from Shopify Admin
-  let shopifyCustomers = [];
-  let pageInfo = { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null };
-  const isCountSearch = search && !isNaN(Number(search));
-  let graphqlErrors = null;
-
-  let shopCurrency = 'USD';
+  const search = (url.searchParams.get("search") || "").trim().slice(0, 200);
+  const cursor = Number(url.searchParams.get("cursor") || 1);
+  const page = Number.isSafeInteger(cursor) && cursor > 0 ? Math.min(cursor, 10000) : 1;
+  let result;
+  let customerError = null;
   try {
-    const shopResponse = await admin.graphql(`
-      query {
-        shop {
-          currencyCode
-        }
-      }
-    `);
-    const shopJson = await shopResponse.json();
-    if (shopJson.data?.shop?.currencyCode) {
-      shopCurrency = shopJson.data.shop.currencyCode;
-    }
-  } catch (e) {
-    console.error("Error fetching shop currency", e);
+    result = await wishlistCustomers({ db, admin, shop, search, page });
+  } catch {
+    customerError = "Customer details could not be loaded. Refresh to retry, and check that the app has access to customer data.";
+    result = { totalWishlists: null, purchasedFromWishlist: null, customers: [],
+      pageInfo: { hasNextPage: false, hasPreviousPage: page > 1, startCursor: String(Math.max(1, page - 1)) } };
   }
-
+  let shopCurrency = null;
   try {
-    if (isCountSearch) {
-      // Number Search: check local DB counts, then fetch specific IDs
-      const searchNum = Number(search);
-      const matchingIds = Object.keys(dbCustomerStats).filter(
-        id => dbCustomerStats[id].wishlistCount === searchNum || dbCustomerStats[id].purchased === searchNum
-      );
-
-      if (matchingIds.length > 0) {
-        // Fetch up to 50 matching customers
-        const idsToFetch = matchingIds.slice(0, 50).map(id => `gid://shopify/Customer/${id}`);
-        const response = await admin.graphql(GET_CUSTOMERS_BY_IDS, { variables: { ids: idsToFetch } });
-        const json = await response.json();
-        
-        if (json.data && json.data.nodes) {
-          shopifyCustomers = json.data.nodes.map(node => {
-            if (!node) return null;
-            const rawId = node.id.split('/').pop();
-            return {
-              id: rawId,
-              name: `${node.firstName || ''} ${node.lastName || ''}`.trim() || 'Unknown Customer',
-              email: node.defaultEmailAddress?.emailAddress || 'No email',
-              wishlistCount: 0,
-              purchased: 0
-            };
-          }).filter(Boolean);
-        }
-      }
-    } else {
-      // Normal Query / Empty: Pass to standard Shopify GET_CUSTOMERS or SEARCH_CUSTOMERS
-      const variables = {};
-      
-      if (direction === "prev" && cursor) {
-        variables.last = 10;
-        variables.before = cursor;
-      } else if (direction === "next" && cursor) {
-        variables.first = 10;
-        variables.after = cursor;
-      } else {
-        variables.first = 10; // Default first page
-      }
-
-      let response;
-      if (search) {
-        variables.query = search;
-        response = await admin.graphql(SEARCH_CUSTOMERS, { variables });
-      } else {
-        response = await admin.graphql(GET_CUSTOMERS, { variables });
-      }
-
-      const json = await response.json();
-      
-      if (json.errors) {
-        console.error("GraphQL Errors:", json.errors);
-        graphqlErrors = json.errors;
-      }
-      
-      if (json.data && json.data.customers) {
-        pageInfo = json.data.customers.pageInfo;
-        shopifyCustomers = json.data.customers.edges.map(edge => {
-          const node = edge.node;
-          const rawId = node.id.split('/').pop();
-          return {
-            id: rawId,
-            name: `${node.firstName || ''} ${node.lastName || ''}`.trim() || 'Unknown Customer',
-            email: node.defaultEmailAddress?.emailAddress || 'No email',
-            wishlistCount: 0,
-            purchased: 0
-          };
-        });
-      }
-    }
-  } catch (e) {
-    console.error("Error fetching customers from Shopify API", e);
-    graphqlErrors = [{ message: e.message }];
-  }
-
-  const finalCustomers = shopifyCustomers.map(customer => {
-    const stats = dbCustomerStats[customer.id];
-    if (stats) {
-      return {
-        ...customer,
-        wishlistCount: stats.wishlistCount,
-        purchased: stats.purchased,
-        items: stats.items,
-        purchases: stats.purchases || []
-      };
-    }
-    return customer;
-  });
-
-  finalCustomers.sort((a, b) => b.wishlistCount - a.wishlistCount);
-
-  return ({
-    totalWishlists,
-    purchasedFromWishlist,
-    customers: finalCustomers,
-    pageInfo,
-    searchQuery: search || "",
-    shopCurrency,
-    debug: {
-      dbCustomerStats,
-      graphqlErrors,
-      isCountSearch
-    }
-  });
+    const response = await admin.graphql(`query WishlistCustomerCurrency { shop { currencyCode } }`);
+    const json = await response.json();
+    shopCurrency = json.data?.shop?.currencyCode || null;
+  } catch { /* Do not invent a currency if Shopify is unavailable. */ }
+  return { ...result, shop, searchQuery: search, shopCurrency, customerError };
 };
 
 export default function CustomersGrowth() { 
@@ -245,7 +41,8 @@ export default function CustomersGrowth() {
     pageInfo,
     searchQuery,
     shopCurrency,
-    debug
+    shop,
+    customerError
   } = useLoaderData();
 
   
@@ -258,6 +55,10 @@ export default function CustomersGrowth() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalPage, setModalPage] = useState(1);
   const [activeTab, setActiveTab] = useState('wishlist');
+  useEffect(() => setSearchValue(searchQuery), [searchQuery]);
+  const formatCurrentPrice = item => item.realPrice != null && shopCurrency
+    ? new Intl.NumberFormat(undefined, { style: 'currency', currency: shopCurrency, currencyDisplay: 'narrowSymbol' }).format(Number(item.realPrice))
+    : 'Current price unavailable';
 
   const closeModal = () => {
     setIsModalOpen(false);
@@ -268,7 +69,7 @@ export default function CustomersGrowth() {
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       if (searchValue !== searchQuery) {
-        submit({ search: searchValue });
+        submit({ search: searchValue }, { method: "get" });
       }
     }, 500);
     return () => clearTimeout(timeoutId);
@@ -276,23 +77,23 @@ export default function CustomersGrowth() {
 
   const handleNext = () => {
     if (pageInfo.hasNextPage) {
-      navigate(`?cursor=${pageInfo.endCursor}&direction=next${searchQuery ? `&search=${searchQuery}` : ''}`);
+      navigate(`?${new URLSearchParams({ cursor: pageInfo.endCursor, search: searchQuery })}`);
     }
   };
 
   const handlePrev = () => {
     if (pageInfo.hasPreviousPage) {
-      navigate(`?cursor=${pageInfo.startCursor}&direction=prev${searchQuery ? `&search=${searchQuery}` : ''}`);
+      navigate(`?${new URLSearchParams({ cursor: pageInfo.startCursor, search: searchQuery })}`);
     }
   };
 
   return (
-    <s-page heading="Customers Growth">
+    <s-page heading="Wishlist customers">
       <div className="analytics-dashboard">
         <div className="dashboard-header">
           <h1 className="dashboard-title">Customers Overview</h1>
           <p className="dashboard-subtitle">
-            Monitor customer wishlists and their purchases from saved items.
+            Signed-in customers with wishlist activity in {shop}. Guests appear in aggregate analytics, not in this customer list.
           </p>
         </div>
 
@@ -317,8 +118,8 @@ export default function CustomersGrowth() {
               </svg>
             </div>
             <div className="stat-info">
-              <span className="stat-label">Total Wishlist Count</span>
-              <span className="stat-value">{totalWishlists}</span>
+              <span className="stat-label">Saved items from signed-in customers</span>
+              <span className="stat-value">{totalWishlists ?? "Unavailable"}</span>
             </div>
           </div>
 
@@ -340,8 +141,8 @@ export default function CustomersGrowth() {
               </svg>
             </div>
             <div className="stat-info">
-              <span className="stat-label">Purchased from Wishlist</span>
-              <span className="stat-value">{purchasedFromWishlist}</span>
+              <span className="stat-label">Recorded wishlist purchase events</span>
+              <span className="stat-value">{purchasedFromWishlist ?? "Unavailable"}</span>
             </div>
           </div>
         </div>
@@ -359,6 +160,7 @@ export default function CustomersGrowth() {
                   <input
                     type="text"
                     name="search"
+                    aria-label="Search wishlist customers by name, email or count"
                     placeholder="Search name, email, or count..."
                     value={searchValue}
                     onChange={(e) => setSearchValue(e.target.value)}
@@ -435,7 +237,7 @@ export default function CustomersGrowth() {
                         </td>
                         <td style={{ textAlign: "center" }}>
                           <button
-                            onClick={() => { setSelectedCustomer(customer); setIsModalOpen(true); }}
+                            onClick={() => { setSelectedCustomer(customer); setActiveTab('wishlist'); setModalPage(1); setIsModalOpen(true); }}
                             style={{
                               background: 'transparent',
                               border: 'none',
@@ -447,6 +249,7 @@ export default function CustomersGrowth() {
                               alignItems: 'center',
                               justifyContent: 'center'
                             }}
+                            aria-label={`View wishlist details for ${customer.name}`}
                             title="View Details"
                             onMouseEnter={(e) => { e.currentTarget.style.color = '#000'; e.currentTarget.style.background = '#f0f0f0'; }}
                             onMouseLeave={(e) => { e.currentTarget.style.color = '#666'; e.currentTarget.style.background = 'transparent'; }}
@@ -461,9 +264,9 @@ export default function CustomersGrowth() {
                     ))) : (
                       <tr>
                         <td colSpan="5" style={{ textAlign: 'center', padding: '32px 20px', color: '#777' }}>
-                          {debug?.graphqlErrors 
-                            ? <span style={{color: 'red'}}>Error: {JSON.stringify(debug.graphqlErrors)}</span>
-                            : "No customers found matching your search."}
+                          {customerError ? <span role="alert">{customerError}</span>
+                            : searchQuery ? "No wishlist customers match your search."
+                            : "No signed-in customers with wishlist activity yet."}
                         </td>
                       </tr>
                     )}
@@ -479,6 +282,7 @@ export default function CustomersGrowth() {
                     gap: '4px'
                   }}>
                     <button 
+                      aria-label="Previous customer page"
                       onClick={handlePrev}
                       disabled={!pageInfo.hasPreviousPage}
                       style={{ 
@@ -500,6 +304,7 @@ export default function CustomersGrowth() {
                       </svg>
                     </button>
                     <button 
+                      aria-label="Next customer page"
                       onClick={handleNext}
                       disabled={!pageInfo.hasNextPage}
                       style={{ 
@@ -545,7 +350,7 @@ export default function CustomersGrowth() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#1a1a1a' }}>{selectedCustomer.name}&#39;s Details</h3>
-                <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#666' }}>{selectedCustomer.wishlistCount} saved, {selectedCustomer.purchased} purchased</p>
+                <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#666' }}>{selectedCustomer.wishlistCount} saved, {selectedCustomer.purchased} purchase events. Prices shown are current product prices.</p>
               </div>
               <button onClick={closeModal} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '24px', color: '#888' }}>&times;</button>
             </div>
@@ -590,7 +395,7 @@ export default function CustomersGrowth() {
                           )}
                         </div>
                         <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a1a' }}>
-                           {product?.price || item.realPrice ? new Intl.NumberFormat(undefined, { style: 'currency', currency: shopCurrency || 'USD', currencyDisplay: 'narrowSymbol' }).format(item.realPrice ? Number(item.realPrice) : (Number(product.price) / 100)) : ''}
+                           {formatCurrentPrice(item)}
                         </div>
                       </div>
                     );
@@ -647,7 +452,7 @@ export default function CustomersGrowth() {
                           <div style={{ fontSize: '12px', color: '#2e7d32', marginTop: '4px', display: 'inline-block', background: '#e8f5e9', padding: '2px 6px', borderRadius: '4px', fontWeight: '500' }}>Purchased from Wishlist</div>
                         </div>
                         <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a1a' }}>
-                           {product?.price || item.realPrice ? new Intl.NumberFormat(undefined, { style: 'currency', currency: shopCurrency || 'USD', currencyDisplay: 'narrowSymbol' }).format(item.realPrice ? Number(item.realPrice) : (Number(product.price) / 100)) : ''}
+                           {formatCurrentPrice(item)}
                         </div>
                       </div>
                     );

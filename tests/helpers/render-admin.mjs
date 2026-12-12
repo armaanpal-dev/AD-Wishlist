@@ -10,7 +10,7 @@ import { load, root } from "./modules.mjs";
 export async function renderAdmin(route, data, actionData = null, { clientLinks = false } = {}) {
   const api = await load(`app/routes/${route}.jsx`, {
     react: React, "react/jsx-runtime": jsx, "prop-types": { default: PropTypes },
-    "react-router": { redirect() {}, useRouteError: () => null, useLoaderData: () => data, useActionData: () => actionData, useLocation: () => ({ pathname: data.pathname || "/app" }), Outlet: () => null, useNavigation: () => ({ state: "idle" }), Form: props => React.createElement("form", props), useSubmit: () => () => {}, Link: clientLinks ? RouterLink : ({ to, children, ...props }) => React.createElement("a", { ...props, href: to }, children), useRevalidator: () => ({ revalidate() {} }) },
+    "react-router": { redirect() {}, useRouteError: () => null, useLoaderData: () => data, useActionData: () => actionData, useLocation: () => ({ pathname: data.pathname || "/app" }), Outlet: () => null, useNavigation: () => ({ state: "idle" }), useNavigate: () => () => {}, Form: props => React.createElement("form", props), useSubmit: () => () => {}, Link: clientLinks ? RouterLink : ({ to, children, ...props }) => React.createElement("a", { ...props, href: to }, children), useRevalidator: () => ({ revalidate() {} }) },
     "@shopify/shopify-app-react-router/react": { AppProvider: ({ children }) => React.createElement(React.Fragment, null, children) },
     "@shopify/app-bridge-react": { useAppBridge: () => ({ toast: { show() {} } }) },
     [path.join(root, "app/shopify.server.js")]: { authenticate: {}, unauthenticated: {} },

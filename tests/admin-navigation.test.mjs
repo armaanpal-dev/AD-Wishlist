@@ -56,9 +56,9 @@ test("admin layout renders category links and an accessible current-page subnavi
   const html = await renderAdmin("app", { ...full, apiKey: "synthetic", pathname: "/app/forecasts" });
   const sidebar = html.match(/<s-app-nav>(.*?)<\/s-app-nav>/s)[1];
   assert.equal((sidebar.match(/<s-link/g) || []).length, 8); assert.match(sidebar, /href="\/app" rel="home"/);
-  assert.match(sidebar, /href="\/app\/forecasts">Overview/);
+  assert.match(sidebar, /href="\/app\/forecasts">Analytics/);
   assert.doesNotMatch(sidebar, />Recovery offers<|>Campaign attribution<|>Audit history</);
-  assert.match(html, /aria-label="Overview pages"/); assert.match(html, /aria-current="page" href="\/app\/forecasts">Sales forecasts/);
+  assert.match(html, /aria-label="Analytics pages"/); assert.match(html, /aria-current="page" href="\/app\/forecasts">Sales forecasts/);
   const pricing = await renderAdmin("app", { ...full, apiKey: "synthetic", pathname: "/app/pricing" });
   assert.match(pricing, /aria-label="Settings pages"/); assert.match(pricing, /Plans &amp; billing/);
 });

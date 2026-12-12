@@ -21,6 +21,9 @@
   .wishlist-toggle-btn:hover {
     transform: scale(1.1);
   }
+  .wishlist-btn-container { pointer-events: auto; isolation: isolate; }
+  .wishlist-toggle-btn { min-width: 44px; min-height: 44px; pointer-events: auto; touch-action: manipulation; }
+  .wishlist-toggle-btn:disabled, .wishlist-product-page-btn:disabled { cursor: wait !important; opacity: .65; }
   .wishlist-toggle-btn:focus-visible {
     outline: 2px solid currentColor !important;
     outline-offset: 3px;
@@ -446,6 +449,8 @@
         if (!container) {
           container = document.createElement('div');
           container.id = 'wishlist-toast-container';
+          container.setAttribute('role', 'status');
+          container.setAttribute('aria-live', 'polite');
           document.body.appendChild(container);
         }
 
@@ -671,13 +676,19 @@
         setTimeout(() => { isUpdating = false; }, 100);
       }
 
+      const pendingWishlistHandles = new Set();
       document.addEventListener('click', async (e) => {
-        const btn = e.target.closest('.wishlist-toggle-btn, .wishlist-product-page-btn');
+        const btn = e.target.closest?.('.wishlist-toggle-btn, .wishlist-product-page-btn');
         if (!btn) return;
         e.preventDefault();
         e.stopPropagation();
 
-        const handle = btn.closest('[data-product-id]').getAttribute('data-product-id');
+        const handle = btn.closest('[data-product-id]')?.getAttribute('data-product-id');
+        if (!handle || pendingWishlistHandles.has(handle)) return;
+        pendingWishlistHandles.add(handle);
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        try {
         let variantData = window.pageDataMap[handle];
         
         // --- Dynamic Variant Selection ---
@@ -691,7 +702,7 @@
 
         // 2. Check if clicked on a Collection Card with Swatches (outside modal)
         if (!currentVariantId) {
-            const card = btn.closest('.card-wrapper, .card__inner, .product-card, .grid-view-item, .product-item, .grid-product');
+            const card = btn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper');
             const isModalContainer = btn.closest('dialog, .modal, quick-add-modal, [role="dialog"], .fancybox-inner, .mfp-content, .t4s-mfp-content, .drawer');
             if (card && !isModalContainer) {
                 const link = card.querySelector('a[href*="/products/"][href*="variant="]');
@@ -704,17 +715,20 @@
 
         // 3. Fallback for form input if still unresolved
         if (!currentVariantId) {
-            const form = btn.closest('form, product-form') || document;
-            const idInput = form.querySelector('select[name="id"], input[name="id"]:not([type="radio"]):not([name*="[id]"]), input[name="id"][type="hidden"]');
+            const form = btn.closest('form, product-form, .card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper');
+            const idInput = form?.querySelector('select[name="id"], input[name="id"]:checked, input[name="id"][type="hidden"]');
             if (idInput && idInput.value) currentVariantId = idInput.value;
         }
 
         // --- Fetch Missing Data & Update Variant ---
         if (!productData && (!variantData || (currentVariantId && variantData.id.toString() !== currentVariantId.toString()))) {
             try {
-                const response = await fetch(`/products/${handle}.js`);
+                const root = window.Shopify?.routes?.root || '/';
+                const response = await fetch(`${root}products/${encodeURIComponent(handle)}.js`);
+                if (!response.ok) throw new Error('Product request failed');
                 productData = await response.json();
-            } catch (err) { console.error("Could not fetch product data:", err); }
+                if (!productData?.variants?.length) throw new Error('Product has no variants');
+            } catch (err) { throw new Error('Unable to load this product. Please try again.'); }
         }
 
         if (productData) {
@@ -744,7 +758,7 @@
             window.pageDataMap[handle] = variantData; 
         }
 
-        if (!variantData) return; // Hard fail if no data could be resolved
+        if (!variantData?.id) throw new Error('Unable to load this product. Please try again.');
         // ------------------------------------------
 
         const variantId = variantData.id.toString();
@@ -760,12 +774,6 @@
         localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(wishlistHandles));
 
         updateUI();
-
-        if (isRemoving) {
-            showWishlistToast(variantData.product_image, customConfig.toastRemovedText || "Item Removed", true);
-        } else {
-            showWishlistToast(variantData.product_image, customConfig.toastSavedText || "Item Saved", false);
-        }
 
         // Sync to Database
         try {
@@ -784,6 +792,7 @@
 
           const data = await response.json();
           if (!response.ok || data.error) throw new Error(data.error || "Unable to save wishlist");
+          showWishlistToast(variantData.product_image, isRemoving ? (customConfig.toastRemovedText || "Item Removed") : (customConfig.toastSavedText || "Item Saved"), isRemoving);
           if (!isRemoving) document.dispatchEvent(new CustomEvent('wishlist:saved'));
           if (data.items) {
             const dbIds = data.items.map(item => item.variantId.toString());
@@ -801,7 +810,14 @@
           updateUI();
           showWishlistToast(null, err.message || "Unable to save wishlist. Please try again.", true);
         }
-      });
+        } catch (err) {
+          showWishlistToast(null, err.message || 'Unable to save wishlist. Please try again.', true);
+        } finally {
+          pendingWishlistHandles.delete(handle);
+          btn.disabled = false;
+          btn.removeAttribute('aria-busy');
+        }
+      }, true);
 
       fetchCustomization();
       syncWithDB();

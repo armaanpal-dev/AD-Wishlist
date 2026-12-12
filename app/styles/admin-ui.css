@@ -1,0 +1,147 @@
+:root {
+  --adw-ink: #202a35;
+  --adw-muted: #687684;
+  --adw-line: #e4e9ed;
+  --adw-surface: #ffffff;
+  --adw-soft: #f6f8f9;
+  --adw-accent: #3d6957;
+  --adw-accent-strong: #294c3d;
+  --adw-accent-soft: #eaf2ed;
+  --adw-radius: 14px;
+  --adw-shadow: 0 2px 10px rgb(20 35 28 / 5%);
+}
+
+body { color: var(--adw-ink); }
+
+s-page { color: var(--adw-ink); }
+
+s-page > .analytics-dashboard,
+s-page > .settings-dashboard-container,
+s-page > .wishlist-dashboard,
+s-page > .pricing-page-container {
+  box-sizing: border-box;
+  width: min(100% - 40px, 1180px);
+  margin-inline: auto;
+  padding: 24px 0 48px;
+}
+
+.analytics-dashboard,
+.settings-dashboard-container,
+.wishlist-dashboard,
+.pricing-page-container {
+  color: var(--adw-ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: none;
+}
+
+.analytics-dashboard .dashboard-header,
+.settings-dashboard-container .settings-header {
+  margin: 8px 0 24px;
+  text-align: left;
+}
+
+.analytics-dashboard .dashboard-title,
+.settings-dashboard-container .settings-title,
+.pricing-page-container .pricing-title {
+  background: none;
+  color: var(--adw-ink);
+  -webkit-text-fill-color: currentColor;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: clamp(1.65rem, 3vw, 2.1rem);
+  font-weight: 680;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.analytics-dashboard .dashboard-subtitle,
+.settings-dashboard-container .settings-subtitle,
+.pricing-page-container .pricing-subtitle {
+  max-width: 760px;
+  margin: 8px 0 0;
+  color: var(--adw-muted);
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+.analytics-dashboard .stat-card,
+.analytics-dashboard .table-card,
+.analytics-dashboard .sidebar-card,
+.settings-dashboard-container .config-card,
+.settings-dashboard-container .premium-split-lock-card,
+.wishlist-dashboard .dashboard-card {
+  border: 1px solid var(--adw-line);
+  border-radius: var(--adw-radius);
+  background: var(--adw-surface);
+  box-shadow: var(--adw-shadow);
+}
+
+.analytics-dashboard .stat-card { min-width: 0; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.analytics-dashboard .stat-card:hover { transform: none; border-color: #cbd8d0; box-shadow: 0 5px 16px rgb(20 35 28 / 7%); }
+.analytics-dashboard .stat-icon-wrapper { border-radius: 12px; background: var(--adw-accent-soft); color: var(--adw-accent); }
+.analytics-dashboard .stat-card:hover .stat-icon-wrapper { transform: none; background: var(--adw-accent); color: white; }
+.analytics-dashboard .stat-label { color: var(--adw-muted); }
+.analytics-dashboard .stat-value { color: var(--adw-ink); font-variant-numeric: tabular-nums; }
+.analytics-dashboard .table-card,
+.analytics-dashboard .sidebar-card { padding: clamp(16px, 2.5vw, 24px); border-radius: var(--adw-radius); box-shadow: var(--adw-shadow); }
+.analytics-dashboard .panel-title { color: var(--adw-ink); font-family: inherit; font-size: 1.06rem; letter-spacing: -0.015em; }
+.analytics-dashboard .luxury-table { border-spacing: 0 6px; }
+.analytics-dashboard .luxury-table th { color: var(--adw-muted); }
+.analytics-dashboard .luxury-table td { background: var(--adw-soft); }
+.analytics-dashboard .luxury-table tr:hover td { background: #eef3f0; transform: none; }
+.analytics-dashboard .product-thumbnail { box-shadow: none; }
+.analytics-dashboard .luxury-table tr:hover .product-thumbnail { transform: none; }
+.analytics-dashboard .count-badge { background: var(--adw-accent-soft); color: var(--adw-accent-strong); box-shadow: none; font-variant-numeric: tabular-nums; }
+.analytics-dashboard .dashboard-layout { gap: 18px; }
+
+.settings-dashboard-container .premium-settings-input,
+.settings-dashboard-container input:not([type="checkbox"]):not([type="radio"]),
+.settings-dashboard-container select,
+.settings-dashboard-container textarea {
+  min-height: 44px;
+  border-color: #d6dee2;
+  border-radius: 9px;
+  background: white;
+  color: var(--adw-ink);
+  box-shadow: none;
+}
+
+.settings-dashboard-container .input-label { color: #465c50; font-size: 0.78rem; letter-spacing: 0.035em; }
+.settings-dashboard-container .config-card { box-shadow: none; }
+.analytics-dashboard a:not(.quick-link-btn),
+.wishlist-dashboard .dashboard-link { color: var(--adw-accent-strong); }
+
+.admin-category-nav { max-width: 1180px; border-color: var(--adw-line); }
+.admin-category-nav__link { border-radius: 9px; color: #46535d; transition: background 140ms ease, color 140ms ease, border-color 140ms ease; }
+.admin-category-nav__link:hover { border-color: var(--adw-line); background: var(--adw-soft); }
+.admin-category-nav__link[aria-current="page"] { border-color: #d1dfd6; background: var(--adw-accent-soft); color: var(--adw-accent-strong); }
+
+.pricing-page-container .pricing-header { text-align: left; }
+.pricing-page-container .luxury-card { border-color: var(--adw-line); border-radius: 16px; box-shadow: var(--adw-shadow); }
+.pricing-page-container .toggle-btn.active { background: var(--adw-accent-strong); box-shadow: 0 3px 10px rgb(41 76 61 / 18%); }
+.pricing-page-container .discount-badge { background: var(--adw-accent); box-shadow: none; }
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #628571;
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  s-page > .analytics-dashboard,
+  s-page > .settings-dashboard-container,
+  s-page > .wishlist-dashboard,
+  s-page > .pricing-page-container { width: min(100% - 28px, 1180px); padding: 16px 0 32px; }
+  .analytics-dashboard .dashboard-layout { grid-template-columns: minmax(0, 1fr); }
+  .analytics-dashboard .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .analytics-dashboard .stat-card { padding: 14px; }
+  .analytics-dashboard .stat-icon-wrapper { width: 40px; height: 40px; }
+  .pricing-page-container .pricing-header { text-align: left; }
+}
+
+@media (max-width: 420px) {
+  .analytics-dashboard .stats-grid { grid-template-columns: minmax(0, 1fr); }
+  .analytics-dashboard .stat-card { padding: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

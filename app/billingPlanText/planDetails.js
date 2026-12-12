@@ -5,8 +5,9 @@ import { STARTER_MONTHLY, STARTER_ANNUAL, PRO_MONTHLY, PRO_ANNUAL } from "./plan
 // must be set to these same values; this file does not change what merchants pay.
 export const PLAN_PRICES = Object.freeze({
   [STARTER_MONTHLY]: 21,
-  [STARTER_ANNUAL]: 210,
+  [STARTER_ANNUAL]: 217,
   [PRO_MONTHLY]: 49,
-  [PRO_ANNUAL]: 490,
+  [PRO_ANNUAL]: 506,
 });
+export const ANNUAL_DISCOUNT_PERCENT = 14;
 export const TRIAL_DAYS = 3;

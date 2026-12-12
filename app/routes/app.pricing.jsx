@@ -3,6 +3,7 @@ import { planSelectionPageUrl, syncShopPlan } from "../utils/app-pricing.server"
 import { useLoaderData, useFetcher } from "react-router";
 import { authenticate } from "../shopify.server";
 import { planData } from "../billingPlanText/text";
+import { ANNUAL_DISCOUNT_PERCENT } from "../billingPlanText/planDetails";
 import { useState, useEffect } from "react";
 import { ensurePlanRecord } from "../utils/plan-record.server";
 import { canRole } from "../utils/roles";
@@ -157,10 +158,11 @@ export default function Pricing() {
               className={`toggle-btn ${isAnnual ? 'active' : ''}`}
             >
               Annual
-              <span className="discount-badge">17% OFF</span>
+              <span className="discount-badge">{ANNUAL_DISCOUNT_PERCENT}% OFF</span>
             </button>
           </div>
         </div>
+        {isAnnual && <p className="pricing-subtitle">Annual prices are rounded to the nearest whole dollar.</p>}
 
         {/* Plan Cards Grid */}
         <div className="pricing-scroll-wrapper">

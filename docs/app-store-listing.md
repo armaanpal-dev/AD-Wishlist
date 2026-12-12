@@ -62,16 +62,54 @@ explicit facts without implying a guaranteed ranking or increased sales. Shopify
 the listing; structured-data markup cannot be inserted through these plain-text fields.
 Keep the same facts on any public product/help page and only describe tested integrations.
 
-## Plans to create in Shopify App Pricing
+### App discovery and web search fields
 
-Create three public plans in Partner Dashboard → AD Wishlist → Distribution → Manage
-listing → Pricing content → Manage. Currency: USD. Welcome link for every plan: `/app`.
+App card subtitle (57/62 characters):
+
+Let shoppers save and share wishlists without an account.
+
+Web search title tag (47/60 characters):
+
+AD Wishlist: Save & Share Wishlists for Shopify
+
+Meta description (149/160 characters):
+
+Let shoppers save products and variants, share wishlists and add favorites to cart. Customize your Shopify wishlist and track popular saved products.
+
+These are draft Partner Dashboard field values, not application HTML metadata or an
+observed listing update. The app is embedded behind authentication; promoting private
+admin/customer pages in search would not help merchants discover the public listing.
+The product-card heart keeps shoppers on the page, exposes a 44px minimum target and
+only announces success after the save is accepted. Those are usability improvements;
+no conversion increase has been measured. Do not promise a search position, AI citation
+or additional sales. Experimental AI purchase-intent insights remain conditional on
+actual public availability; the existing AI-release draft is not the launch metadata.
+
+For public help content, explain the supported behavior plainly: guests can save without
+an account; variants preserve the saved option; sharing opens a saved list; appearance
+can be customized; analytics records activity rather than causal sales lift. Do not
+describe hidden roadmap features as available to every installed store.
+
+Guidance rechecked 2026-12-12: [Shopify listing best practices](https://shopify.dev/docs/apps/launch/shopify-app-store/best-practices)
+and [Google AI features and your website](https://developers.google.com/search/docs/appearance/ai-features).
+
+## Shopify App Pricing plans
+
+The owner reported creating the plans on 2026-12-12 and confirmed a 14% annual discount.
+The table below reflects the current app display and that discount applied to the existing
+monthly prices. The configured Shopify amounts have not been independently inspected.
+Manage plans in Partner Dashboard → AD Wishlist → Distribution → Manage listing → Pricing
+content → Manage. Currency: USD. Welcome link for every plan: `/app`.
 
 | Public plan | Monthly charge | Yearly option | Trial | Wishlist allowance |
 | --- | --- | --- | --- | --- |
 | Free | $0 | Not needed | None | 49 additions per calendar month |
-| Starter | $21 | $210 per year | 3 days | 1,500 additions per monthly usage period |
-| Pro | $49 | $490 per year | 3 days | Unlimited advertised; existing high numeric cap |
+| Starter | $21 | $217 per year | 3 days | 1,500 additions per monthly usage period |
+| Pro | $49 | $506 per year | 3 days | Unlimited advertised; existing high numeric cap |
+
+Annual totals apply the 14% discount to twelve monthly payments, then round to the nearest
+whole dollar. Keep the app display and Shopify-hosted checkout amounts equal; local price
+changes do not change Shopify charges.
 
 Use handles `free`, `starter`, `pro` when editable. Keep Starter/Pro in plan names for
 subscription mapping. If the editor only offers separate billing intervals, create
