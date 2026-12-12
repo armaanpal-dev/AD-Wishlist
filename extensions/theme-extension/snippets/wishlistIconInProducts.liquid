@@ -12,6 +12,15 @@
     --wishlist-pdp-btn-bg: #000000;
     --wishlist-pdp-btn-text: #ffffff;
     --wishlist-pdp-btn-icon: #ffffff;
+    --wishlist-card-icon-bg: #ffffff;
+    --wishlist-card-icon-inactive: #555555;
+    --wishlist-card-icon-size: 22px;
+    --wishlist-pdp-btn-font-size: 14px;
+    --wishlist-pdp-btn-font-weight: 600;
+    --wishlist-share-dialog-bg: #ffffff;
+    --wishlist-share-dialog-text: #202020;
+    --wishlist-share-dialog-button-bg: #202020;
+    --wishlist-share-dialog-button-text: #ffffff;
   }
 
   .wishlist-btn-container.is-active .wishlist-icon-svg {
@@ -23,6 +32,7 @@
   }
   .wishlist-btn-container { pointer-events: auto !important; isolation: isolate; }
   .wishlist-toggle-btn { min-width: 44px; min-height: 44px; pointer-events: auto; touch-action: manipulation; }
+  .wishlist-toggle-btn .wishlist-icon-svg { width: var(--wishlist-card-icon-size); height: var(--wishlist-card-icon-size); stroke: var(--wishlist-card-icon-inactive); }
   .wishlist-toggle-btn:disabled, .wishlist-product-page-btn:disabled { cursor: wait !important; opacity: .65; }
   .wishlist-toggle-btn:focus-visible {
     outline: 2px solid currentColor !important;
@@ -41,9 +51,9 @@
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    font-size: inherit !important;
+    font-size: var(--wishlist-pdp-btn-font-size) !important;
     font-family: inherit !important;
-    font-weight: inherit !important;
+    font-weight: var(--wishlist-pdp-btn-font-weight) !important;
     letter-spacing: 0.1em !important;
     transition: all 0.2s ease !important;
     border-radius: 4px !important;
@@ -232,6 +242,36 @@
         toastTextColor: "#333333"
       };
 
+      const applyWishlistStyleSettings = (data) => {
+        const root = document.documentElement;
+        const colors = {
+          '--wishlist-card-icon-bg': data.cardIconBgColor,
+          '--wishlist-card-icon-inactive': data.cardIconInactiveColor,
+          '--wishlist-share-dialog-bg': data.shareDialogBgColor,
+          '--wishlist-share-dialog-text': data.shareDialogTextColor,
+          '--wishlist-share-dialog-button-bg': data.shareDialogButtonBgColor,
+          '--wishlist-share-dialog-button-text': data.shareDialogButtonTextColor,
+        };
+        Object.entries(colors).forEach(([name, color]) => {
+          if (/^#[0-9a-f]{6}$/i.test(String(color || ''))) root.style.setProperty(name, color);
+        });
+        const integer = (value, fallback, min, max) => {
+          const parsed = Number.parseInt(value, 10);
+          return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+        };
+        root.style.setProperty('--wishlist-card-icon-size', `${integer(data.cardIconSize, 22, 16, 40)}px`);
+        root.style.setProperty('--wishlist-pdp-btn-font-size', `${integer(data.pdpBtnFontSize, 14, 10, 24)}px`);
+        root.style.setProperty('--wishlist-pdp-btn-font-weight', integer(data.pdpBtnFontWeight, 600, 300, 800));
+        const cssId = 'wishlist-growth-custom-css';
+        document.getElementById(cssId)?.remove();
+        if (typeof data.customCss === 'string' && data.customCss.length <= 20000 && !/@import|url\s*\(|expression\s*\(|<\/?style\b/i.test(data.customCss)) {
+          const style = document.createElement('style');
+          style.id = cssId;
+          style.textContent = data.customCss;
+          document.head.append(style);
+        }
+      };
+
       try {
         const cachedConfig = JSON.parse(localStorage.getItem('wishlist_custom_config'));
         if (cachedConfig) {
@@ -244,6 +284,7 @@
           if (cachedConfig.pdpBtnBgColor) root.style.setProperty('--wishlist-pdp-btn-bg', cachedConfig.pdpBtnBgColor);
           if (cachedConfig.pdpBtnTextColor) root.style.setProperty('--wishlist-pdp-btn-text', cachedConfig.pdpBtnTextColor);
           if (cachedConfig.pdpBtnIconColor) root.style.setProperty('--wishlist-pdp-btn-icon', cachedConfig.pdpBtnIconColor);
+          applyWishlistStyleSettings(cachedConfig);
           if (cachedConfig.headerCountOffsetX !== undefined) root.style.setProperty('--wishlist-header-count-x', cachedConfig.headerCountOffsetX + 'px');
           if (cachedConfig.headerCountOffsetY !== undefined) root.style.setProperty('--wishlist-header-count-y', cachedConfig.headerCountOffsetY + 'px');
         }
@@ -275,6 +316,7 @@
             if (data.pdpBtnBgColor) root.style.setProperty('--wishlist-pdp-btn-bg', data.pdpBtnBgColor);
             if (data.pdpBtnTextColor) root.style.setProperty('--wishlist-pdp-btn-text', data.pdpBtnTextColor);
             if (data.pdpBtnIconColor) root.style.setProperty('--wishlist-pdp-btn-icon', data.pdpBtnIconColor);
+            applyWishlistStyleSettings(data);
             if (data.headerCountOffsetX !== undefined) root.style.setProperty('--wishlist-header-count-x', data.headerCountOffsetX + 'px');
             if (data.headerCountOffsetY !== undefined) root.style.setProperty('--wishlist-header-count-y', data.headerCountOffsetY + 'px');
             try {

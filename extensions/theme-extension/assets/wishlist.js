@@ -71,7 +71,48 @@
     shopNowBtnUrl: "/collections/all",
     shopNowBtnBgColor: "#000000",
     shopNowBtnTextColor: "#ffffff",
+    productCardGridMobile: 2,
+    productCardGridTablet: 3,
+    productCardGridDesktop: 4,
+    productCardGridGap: 16,
+    productCardBorderColor: "#e8e8e8",
+    productCardBorderStyle: "solid",
+    productCardBorderWidth: 1,
+    productCardBorderRadius: 8,
+    wishlistPageCardMaxWidth: 320,
+    wishlistPageImageRatio: "square",
+    wishlistPageImageFit: "contain",
+    wishlistPageCardBgColor: "#ffffff",
+    wishlistPageCardTextColor: "#202223",
   };
+
+  function safeCssColor(value, fallback) {
+    return /^#[0-9a-f]{6}$/i.test(String(value || "")) ? value : fallback;
+  }
+
+  function boundedStyleInteger(value, fallback, min, max) {
+    const number = Number.parseInt(value, 10);
+    return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+  }
+
+  function getWishlistGridStyle(itemCount) {
+    const bounded = boundedStyleInteger;
+    const columns = [
+      bounded(customConfig.productCardGridMobile, 2, 1, 2),
+      bounded(customConfig.productCardGridTablet, 3, 2, 4),
+      bounded(customConfig.productCardGridDesktop, 4, 2, 5),
+    ].map(value => Math.max(1, Math.min(value, Math.max(1, itemCount))));
+    const cardWidth = bounded(customConfig.wishlistPageCardMaxWidth, 320, 220, 420);
+    const gap = bounded(customConfig.productCardGridGap, 16, 4, 32);
+    const borderWidth = bounded(customConfig.productCardBorderWidth, 1, 0, 8);
+    const borderRadius = bounded(customConfig.productCardBorderRadius, 8, 0, 32);
+    const borderStyle = ["solid", "dashed", "dotted", "none"].includes(customConfig.productCardBorderStyle)
+      ? customConfig.productCardBorderStyle : "solid";
+    const ratio = { square: "1 / 1", portrait: "4 / 5", landscape: "4 / 3" }[customConfig.wishlistPageImageRatio] || "1 / 1";
+    const fit = ["contain", "cover"].includes(customConfig.wishlistPageImageFit) ? customConfig.wishlistPageImageFit : "contain";
+    const width = cols => `${cols * cardWidth + Math.max(0, cols - 1) * gap}px`;
+    return `--grid-mobile:${columns[0]};--grid-tablet:${columns[1]};--grid-desktop:${columns[2]};--grid-gap:${gap}px;--wishlist-grid-width-mobile:${width(columns[0])};--wishlist-grid-width-tablet:${width(columns[1])};--wishlist-grid-width-desktop:${width(columns[2])};--wishlist-card-max-width:${cardWidth}px;--wishlist-image-ratio:${ratio};--wishlist-image-fit:${fit};--wishlist-card-bg:${safeCssColor(customConfig.wishlistPageCardBgColor, "#ffffff")};--wishlist-card-text:${safeCssColor(customConfig.wishlistPageCardTextColor, "#202223")};--wishlist-card-border-color:${safeCssColor(customConfig.productCardBorderColor, "#e8e8e8")};--wishlist-card-border-style:${borderStyle};--wishlist-card-border-width:${borderWidth}px;--wishlist-card-border-radius:${borderRadius}px;`;
+  }
 
   function applyCustomizationProperties(data) {
     if (!data) return;
@@ -96,6 +137,28 @@
         "--wishlist-page-remove-color",
         data.wishlistPageRemoveIconColor,
       );
+    const styleColors = {
+      "--wishlist-page-bg": data.wishlistPageBgColor,
+      "--wishlist-share-dialog-bg": data.shareDialogBgColor,
+      "--wishlist-share-dialog-text": data.shareDialogTextColor,
+      "--wishlist-share-dialog-button-bg": data.shareDialogButtonBgColor,
+      "--wishlist-share-dialog-button-text": data.shareDialogButtonTextColor,
+      "--wishlist-pdp-btn-font-size": `${boundedStyleInteger(data.pdpBtnFontSize, 14, 10, 24)}px`,
+      "--wishlist-pdp-btn-font-weight": boundedStyleInteger(data.pdpBtnFontWeight, 600, 300, 800),
+      "--wishlist-page-title-size": `${boundedStyleInteger(data.wishlistPageTitleFontSize, 32, 18, 56)}px`,
+      "--wishlist-page-title-weight": boundedStyleInteger(data.wishlistPageTitleFontWeight, 600, 300, 800),
+      "--wishlist-page-text-size": `${boundedStyleInteger(data.wishlistPageTextFontSize, 14, 10, 24)}px`,
+      "--wishlist-page-text-weight": boundedStyleInteger(data.wishlistPageTextFontWeight, 400, 300, 700),
+      "--wishlist-card-icon-bg": data.cardIconBgColor,
+      "--wishlist-card-icon-inactive": data.cardIconInactiveColor,
+      "--wishlist-card-icon-size": `${boundedStyleInteger(data.cardIconSize, 22, 16, 40)}px`,
+    };
+    Object.entries(styleColors).forEach(([name, value]) => {
+      if (value !== undefined) {
+        const isColor = name.endsWith("-bg") || name.endsWith("-text") || name.endsWith("-inactive");
+        root.style.setProperty(name, isColor ? safeCssColor(value, "#ffffff") : value);
+      }
+    });
     if (data.shareBtnBgColor)
       root.style.setProperty("--wishlist-share-bg", data.shareBtnBgColor);
     if (data.shareBtnIconColor)
@@ -126,10 +189,18 @@
       "--wishlist-page-font",
       data.wishlistPageFont || "inherit",
     );
-    root.style.setProperty("--grid-mobile", data.productCardGridMobile || 2);
-    root.style.setProperty("--grid-tablet", data.productCardGridTablet || 3);
-    root.style.setProperty("--grid-desktop", data.productCardGridDesktop || 4);
-    root.style.setProperty("--grid-gap", (data.productCardGridGap || 5) + "px");
+    const cssId = "wishlist-growth-custom-css";
+    document.getElementById(cssId)?.remove();
+    if (typeof data.customCss === "string" && data.customCss.length <= 20000 && !/@import|url\s*\(|expression\s*\(|<\/?style\b/i.test(data.customCss)) {
+      const customStyle = document.createElement("style");
+      customStyle.id = cssId;
+      customStyle.textContent = data.customCss;
+      document.head.append(customStyle);
+    }
+    root.style.setProperty("--grid-mobile", data.productCardGridMobile ?? 2);
+    root.style.setProperty("--grid-tablet", data.productCardGridTablet ?? 3);
+    root.style.setProperty("--grid-desktop", data.productCardGridDesktop ?? 4);
+    root.style.setProperty("--grid-gap", (data.productCardGridGap ?? 16) + "px");
   }
 
   // Instant hydration of customConfig from localStorage
@@ -497,7 +568,7 @@
                   <h1 class="wishlist__title-page" style=" padding-right: 50px;">${escapeHtml(title)}</h1>
                   ${getShareButtonHtml()}
               </header>
-              <div class="wishlist__grid" style="--wishlist-card-border-color: ${customConfig.productCardBorderColor || "#e8e8e8"}; --wishlist-card-border-style: ${customConfig.productCardBorderStyle || "solid"}; --wishlist-card-border-width: ${customConfig.productCardBorderWidth !== undefined ? customConfig.productCardBorderWidth : 1}px; --wishlist-card-border-radius: ${customConfig.productCardBorderRadius !== undefined ? customConfig.productCardBorderRadius : 8}px;">
+              <div class="wishlist__grid" style="${getWishlistGridStyle(localWishlist.length)}">
                   ${Array(localWishlist.length)
                     .fill(
                       `
@@ -840,7 +911,7 @@
                 <h1 class="wishlist__title-page" style=" padding-right: 50px;">${escapeHtml(title)}</h1>
                 ${getShareButtonHtml()}
             </header>
-            <div class="wishlist__grid" style="--wishlist-card-border-color: ${customConfig.productCardBorderColor || "#e8e8e8"}; --wishlist-card-border-style: ${customConfig.productCardBorderStyle || "solid"}; --wishlist-card-border-width: ${customConfig.productCardBorderWidth !== undefined ? customConfig.productCardBorderWidth : 1}px; --wishlist-card-border-radius: ${customConfig.productCardBorderRadius !== undefined ? customConfig.productCardBorderRadius : 8}px;">
+            <div class="wishlist__grid" style="${getWishlistGridStyle(items.length)}">
                 ${items
                   .map((item) => {
                     const data = item.variantItem || {};

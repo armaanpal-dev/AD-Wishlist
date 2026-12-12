@@ -6,6 +6,36 @@ import { useEffect, useRef, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { GET_MAIN_THEME } from "../graphQl/query";
 
+const pageCardImageRatios = new Set(["square", "portrait", "landscape"]);
+const pageCardImageFits = new Set(["contain", "cover"]);
+const boundedInteger = (value, fallback, minimum, maximum) => {
+  const parsed = Number.parseInt(String(value ?? ""), 10);
+  return Number.isInteger(parsed) ? Math.min(maximum, Math.max(minimum, parsed)) : fallback;
+};
+const safeColor = (value, fallback) => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? value : fallback;
+const wishlistPageCardSettings = data => ({
+  wishlistPageCardMaxWidth: boundedInteger(data.wishlistPageCardMaxWidth, 320, 220, 420),
+  wishlistPageImageRatio: pageCardImageRatios.has(data.wishlistPageImageRatio) ? data.wishlistPageImageRatio : "square",
+  wishlistPageImageFit: pageCardImageFits.has(data.wishlistPageImageFit) ? data.wishlistPageImageFit : "contain",
+  wishlistPageCardBgColor: safeColor(data.wishlistPageCardBgColor, "#ffffff"),
+  wishlistPageCardTextColor: safeColor(data.wishlistPageCardTextColor, "#202223"),
+  wishlistPageBgColor: safeColor(data.wishlistPageBgColor, "#ffffff"),
+  wishlistPageTitleFontSize: boundedInteger(data.wishlistPageTitleFontSize, 32, 18, 56),
+  wishlistPageTitleFontWeight: boundedInteger(data.wishlistPageTitleFontWeight, 600, 300, 800),
+  wishlistPageTextFontSize: boundedInteger(data.wishlistPageTextFontSize, 14, 10, 24),
+  wishlistPageTextFontWeight: boundedInteger(data.wishlistPageTextFontWeight, 400, 300, 700),
+  pdpBtnFontSize: boundedInteger(data.pdpBtnFontSize, 14, 10, 24),
+  pdpBtnFontWeight: boundedInteger(data.pdpBtnFontWeight, 600, 300, 800),
+  shareDialogBgColor: safeColor(data.shareDialogBgColor, "#ffffff"),
+  shareDialogTextColor: safeColor(data.shareDialogTextColor, "#202020"),
+  shareDialogButtonBgColor: safeColor(data.shareDialogButtonBgColor, "#202020"),
+  shareDialogButtonTextColor: safeColor(data.shareDialogButtonTextColor, "#ffffff"),
+  cardIconBgColor: safeColor(data.cardIconBgColor, "#ffffff"),
+  cardIconInactiveColor: safeColor(data.cardIconInactiveColor, "#555555"),
+  cardIconSize: boundedInteger(data.cardIconSize, 22, 16, 40),
+  customCss: String(data.customCss || "").slice(0, 20000),
+});
+
 export const loader = async ({ request }) => {
   const { session, admin } = await authenticate.admin(request);
   const url = new URL(request.url);
@@ -65,10 +95,26 @@ export const loader = async ({ request }) => {
       productCardGridMobile: 2,
       productCardGridTablet: 3,
       productCardGridDesktop: 4,
+      cardIconBgColor: "#ffffff",
+      cardIconInactiveColor: "#555555",
+      cardIconSize: 22,
+      pdpBtnFontSize: 14,
+      pdpBtnFontWeight: 600,
+      wishlistPageBgColor: "#ffffff",
+      wishlistPageTitleFontSize: 32,
+      wishlistPageTitleFontWeight: 600,
+      wishlistPageTextFontSize: 14,
+      wishlistPageTextFontWeight: 400,
+      shareDialogBgColor: "#ffffff",
+      shareDialogTextColor: "#202020",
+      shareDialogButtonBgColor: "#202020",
+      shareDialogButtonTextColor: "#ffffff",
+      customCss: "",
       productCardBorderColor: "#e8e8e8",
       productCardBorderStyle: "solid",
       productCardBorderWidth: 1,
       productCardBorderRadius: 8,
+      ...wishlistPageCardSettings({}),
       storeType: "retail",
       allowCustomer: "",
       hidePriceGuest: false,
@@ -80,6 +126,11 @@ export const action = async ({ request }) => {
   const { session } = await authenticate.admin(request);
   const formData = await request.formData();
   const data = Object.fromEntries(formData);
+  const customCss = String(data.customCss || "");
+  if (customCss.length > 20000 || /@import|url\s*\(|expression\s*\(|<\/?style\b/i.test(customCss)) {
+    return { error: "Custom CSS is limited to 20,000 characters and cannot use @import, url(), expression(), or style tags." };
+  }
+  const pageCardSettings = wishlistPageCardSettings(data);
   const shop = session.shop;
   const shopParam = new URL(request.url).searchParams.get("shop");
 
@@ -132,6 +183,7 @@ export const action = async ({ request }) => {
       productCardBorderStyle: data.productCardBorderStyle,
       productCardBorderWidth: parseInt(data.productCardBorderWidth, 10) || 0,
       productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
+      ...pageCardSettings,
       storeType: data.storeType || "retail",
       allowCustomer: data.allowCustomer || "",
       hidePriceGuest: data.hidePriceGuest === 'on' || data.hidePriceGuest === 'true' || data.hidePriceGuest === true,
@@ -185,6 +237,7 @@ export const action = async ({ request }) => {
       productCardBorderStyle: data.productCardBorderStyle || "solid",
       productCardBorderWidth: parseInt(data.productCardBorderWidth, 10) || 0,
       productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
+      ...pageCardSettings,
       storeType: data.storeType || "retail",
       allowCustomer: data.allowCustomer || "",
       hidePriceGuest: data.hidePriceGuest === 'on' || data.hidePriceGuest === 'true' || data.hidePriceGuest === true,
@@ -291,6 +344,7 @@ export default function Customization() {
       productCardBorderStyle: "solid",
       productCardBorderWidth: 1,
       productCardBorderRadius: 8,
+      ...wishlistPageCardSettings({}),
       storeType: "retail",
       allowCustomer: "",
       hidePriceGuest: false,
@@ -501,6 +555,11 @@ export default function Customization() {
                     value={formState.cardIconPosition}
                     onChange={handleFieldChange}
                   />
+                  <div className="grid-2-col">
+                    <SliderField label="Wishlist Heart Size (px)" name="cardIconSize" min={16} max={40} value={formState.cardIconSize ?? 22} onChange={handleFieldChange} />
+                    <ColorField label="Wishlist Heart Backplate" name="cardIconBgColor" value={formState.cardIconBgColor || "#ffffff"} onChange={handleFieldChange} />
+                  </div>
+                  <ColorField label="Unselected Heart Color" name="cardIconInactiveColor" value={formState.cardIconInactiveColor || "#555555"} onChange={handleFieldChange} />
 
                   <s-divider />
 
@@ -525,7 +584,6 @@ export default function Customization() {
                       ]} 
                     />
                   </div>
-
                   <div className="grid-2-col">
                     <SliderField 
                       label="Border Width (px)" 
@@ -578,6 +636,55 @@ export default function Customization() {
                     />
                   </div>
 
+                  <s-divider />
+
+                  <h4 className="sub-group-title">Wishlist Product Cards</h4>
+                  <p className="field-notes">Keep product images and cards a comfortable size even when the wishlist has only a few items.</p>
+                  <SliderField
+                    label="Maximum Card Width (px)"
+                    name="wishlistPageCardMaxWidth"
+                    min={220} max={420}
+                    value={formState.wishlistPageCardMaxWidth ?? 320}
+                    onChange={handleFieldChange}
+                  />
+                  <div className="grid-2-col">
+                    <SelectField
+                      label="Product Image Shape"
+                      name="wishlistPageImageRatio"
+                      value={formState.wishlistPageImageRatio || "square"}
+                      onChange={handleFieldChange}
+                      options={[
+                        { label: "Square", value: "square" },
+                        { label: "Portrait 4:5", value: "portrait" },
+                        { label: "Landscape 4:3", value: "landscape" },
+                      ]}
+                    />
+                    <SelectField
+                      label="Fit Product Image"
+                      name="wishlistPageImageFit"
+                      value={formState.wishlistPageImageFit || "contain"}
+                      onChange={handleFieldChange}
+                      options={[
+                        { label: "Show full image", value: "contain" },
+                        { label: "Fill and crop", value: "cover" },
+                      ]}
+                    />
+                  </div>
+                  <div className="grid-2-col">
+                    <ColorField
+                      label="Card Background"
+                      name="wishlistPageCardBgColor"
+                      value={formState.wishlistPageCardBgColor || "#ffffff"}
+                      onChange={handleFieldChange}
+                    />
+                    <ColorField
+                      label="Card Text"
+                      name="wishlistPageCardTextColor"
+                      value={formState.wishlistPageCardTextColor || "#202223"}
+                      onChange={handleFieldChange}
+                    />
+                  </div>
+
                 </div>
               </s-section>
             </div>
@@ -622,6 +729,10 @@ export default function Customization() {
                       value={formState.pdpBtnIconColor} 
                       onChange={handleFieldChange} 
                     />
+                  </div>
+                  <div className="grid-2-col">
+                    <SliderField label="Wishlist Button Font Size (px)" name="pdpBtnFontSize" min={10} max={24} value={formState.pdpBtnFontSize ?? 14} onChange={handleFieldChange} />
+                    <SelectField label="Wishlist Button Font Weight" name="pdpBtnFontWeight" value={formState.pdpBtnFontWeight ?? 600} onChange={handleFieldChange} options={[300,400,500,600,700,800].map(weight => ({ label: String(weight), value: weight }))} />
                   </div>
                 </div>
 
@@ -669,6 +780,7 @@ export default function Customization() {
                     />
                   </div>
                 </div>
+
               </s-section>
             </div>
 
@@ -756,6 +868,21 @@ export default function Customization() {
                       value={formState.wishlistPageRemoveIconColor} 
                       onChange={handleFieldChange} 
                     />
+                  </div>
+
+                  <s-divider />
+                  <h4 className="sub-group-title">Wishlist Page Background & Typography</h4>
+                  <div className="grid-2-col">
+                    <ColorField label="Page Background" name="wishlistPageBgColor" value={formState.wishlistPageBgColor || "#ffffff"} onChange={handleFieldChange} />
+                    <ColorField label="Card Text Color" name="wishlistPageCardTextColor" value={formState.wishlistPageCardTextColor || "#202223"} onChange={handleFieldChange} />
+                  </div>
+                  <div className="grid-2-col">
+                    <SliderField label="Page Heading Size (px)" name="wishlistPageTitleFontSize" min={18} max={56} value={formState.wishlistPageTitleFontSize ?? 32} onChange={handleFieldChange} />
+                    <SelectField label="Page Heading Weight" name="wishlistPageTitleFontWeight" value={formState.wishlistPageTitleFontWeight ?? 600} onChange={handleFieldChange} options={[300,400,500,600,700,800].map(weight => ({ label: String(weight), value: weight }))} />
+                  </div>
+                  <div className="grid-2-col">
+                    <SliderField label="Product Text Size (px)" name="wishlistPageTextFontSize" min={10} max={24} value={formState.wishlistPageTextFontSize ?? 14} onChange={handleFieldChange} />
+                    <SelectField label="Product Text Weight" name="wishlistPageTextFontWeight" value={formState.wishlistPageTextFontWeight ?? 400} onChange={handleFieldChange} options={[300,400,500,600,700].map(weight => ({ label: String(weight), value: weight }))} />
                   </div>
 
                   <s-divider />
@@ -874,6 +1001,22 @@ export default function Customization() {
                       onChange={handleFieldChange} 
                     />
                   </div>
+
+                  <s-divider />
+                  <h4 className="sub-group-title">Share Popup Style</h4>
+                  <div className="grid-2-col">
+                    <ColorField label="Popup Background" name="shareDialogBgColor" value={formState.shareDialogBgColor || "#ffffff"} onChange={handleFieldChange} />
+                    <ColorField label="Popup Text" name="shareDialogTextColor" value={formState.shareDialogTextColor || "#202020"} onChange={handleFieldChange} />
+                  </div>
+                  <div className="grid-2-col">
+                    <ColorField label="Popup Button Background" name="shareDialogButtonBgColor" value={formState.shareDialogButtonBgColor || "#202020"} onChange={handleFieldChange} />
+                    <ColorField label="Popup Button Text" name="shareDialogButtonTextColor" value={formState.shareDialogButtonTextColor || "#ffffff"} onChange={handleFieldChange} />
+                  </div>
+
+                  <s-divider />
+                  <h4 className="sub-group-title">Custom CSS</h4>
+                  <p className="field-notes">Optional CSS for advanced styling. Start selectors with .wishlist-page-wrapper, .wishlist__item, .wishlist-toggle-btn, .wishlist-product-page-btn, or .wishlist__share-dialog to target app controls. Do not include &lt;style&gt; tags, @import, url(), or expression(). CSS is applied as written, so broad selectors can change the rest of the storefront. Maximum 20,000 characters.</p>
+                  <textarea name="customCss" rows={10} maxLength={20000} value={formState.customCss || ""} onChange={event => handleFieldChange("customCss", event.target.value)} style={{ width: "100%", fontFamily: "monospace", boxSizing: "border-box" }} aria-label="Custom storefront CSS" />
 
                   <div className="grid-2-col" style={{ marginBottom: "16px" }}>
                     <SelectField
@@ -1128,7 +1271,8 @@ export default function Customization() {
                                   viewBox="0 0 24 24" 
                                   width="16" 
                                   height="16" 
-                                  fill={item.added ? (formState.cardIconColor || '#ff4d4d') : '#c8c8c8'}
+                              fill={item.added ? (formState.cardIconColor || '#ff4d4d') : (formState.cardIconInactiveColor || '#555555')}
+                              style={{ width: `${formState.cardIconSize || 22}px`, height: `${formState.cardIconSize || 22}px` }}
                                 >
                                   <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
                                 </svg>
@@ -1175,7 +1319,9 @@ export default function Customization() {
                               onClick={handlePdpHeartClick}
                               style={{
                                 backgroundColor: formState.pdpBtnBgColor || '#000000',
-                                color: formState.pdpBtnTextColor || '#ffffff'
+                                color: formState.pdpBtnTextColor || '#ffffff',
+                                fontSize: `${formState.pdpBtnFontSize || 14}px`,
+                                fontWeight: formState.pdpBtnFontWeight || 600
                               }}
                             >
                               <svg 
@@ -1202,7 +1348,7 @@ export default function Customization() {
 
                   {/* Mode 3: Wishlist Sanctuary Page */}
                   {previewMode === 'wishlist' && (
-                    <div className="mock-wishlist-page-wrapper animate-fade-in">
+                    <div className="mock-wishlist-page-wrapper animate-fade-in" style={{ backgroundColor: formState.wishlistPageBgColor || '#ffffff' }}>
                       
                       {/* Title alignment */}
                       <h2 
@@ -1210,8 +1356,8 @@ export default function Customization() {
                         style={{
                           textAlign: formState.wishlistPageTitleAlignment || 'center',
                           color: '#111111',
-                          fontSize: '18px',
-                          fontWeight: 'bold',
+                          fontSize: `${formState.wishlistPageTitleFontSize || 32}px`,
+                          fontWeight: formState.wishlistPageTitleFontWeight || 600,
                           marginTop: '8px'
                         }}
                       >
@@ -1240,9 +1386,17 @@ export default function Customization() {
                           </button>
                         </div>
                       ) : (
-                        <div className="mock-wishlist-grid">
+                        <div className="mock-wishlist-grid" style={{
+                          gridTemplateColumns: `repeat(${Math.min(Number(formState.productCardGridDesktop) || 4, wishlistItems.length)}, minmax(0, ${formState.wishlistPageCardMaxWidth || 320}px))`,
+                          justifyContent: 'center',
+                          gap: `${formState.productCardGridGap || 16}px`,
+                        }}>
                           {wishlistItems.map((item) => (
-                            <div key={item.id} className="mock-wishlist-card">
+                            <div key={item.id} className="mock-wishlist-card" style={{
+                              background: formState.wishlistPageCardBgColor || '#ffffff',
+                              color: formState.wishlistPageCardTextColor || '#202223',
+                              borderRadius: `${formState.productCardBorderRadius ?? 8}px`,
+                            }}>
                               
                               {/* Remove item button */}
                               <button 
@@ -1254,12 +1408,16 @@ export default function Customization() {
                                 ✕
                               </button>
                               
-                              <div className="mock-wishlist-img-box">
-                                <span className="mock-wishlist-emoji">{item.image}</span>
+                              <div className="mock-wishlist-img-box" style={{
+                                aspectRatio: ({ square: '1 / 1', portrait: '4 / 5', landscape: '4 / 3' })[formState.wishlistPageImageRatio || 'square'],
+                                height: 'auto',
+                                background: formState.wishlistPageCardBgColor || '#ffffff',
+                              }}>
+                                <span className="mock-wishlist-emoji" style={{ objectFit: formState.wishlistPageImageFit || 'contain' }}>{item.image}</span>
                               </div>
                               <div className="mock-wishlist-details">
-                                <div className="mock-wishlist-name">{item.name}</div>
-                                <div className="mock-wishlist-price">{item.price}</div>
+                                <div className="mock-wishlist-name" style={{ fontSize: `${formState.wishlistPageTextFontSize || 14}px`, fontWeight: formState.wishlistPageTextFontWeight || 400 }}>{item.name}</div>
+                                <div className="mock-wishlist-price" style={{ fontSize: `${formState.wishlistPageTextFontSize || 14}px`, fontWeight: formState.wishlistPageTextFontWeight || 400 }}>{item.price}</div>
                                 
                                 {/* Add to Cart button */}
                                 <button 

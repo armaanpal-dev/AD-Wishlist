@@ -7,6 +7,8 @@
   "deploy": {
     "healthcheckPath": "/auth/login",
     "healthcheckTimeout": 300,
+    "overlapSeconds": "120",
+    "drainingSeconds": "10",
     "restartPolicyType": "ON_FAILURE",
     "restartPolicyMaxRetries": 10
   }

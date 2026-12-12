@@ -153,8 +153,8 @@ separate delivery paths; see the deployment section before publishing.
 | Shopify-native recovery email trigger | `extensions/wishlist-reminder-ready/shopify.extension.toml`, `app/utils/recovery.server.js`, `app/routes/app.recovery.jsx` | Settings default provider; existing Flow helper and customer consent | Release/register Flow trigger and backend, publish store workflows with Shopify Messaging emails, configure queue worker; verify actual runs/inbox |
 | Customer list, search, pagination, or details dialog | `app/routes/app.customers.jsx`, `app/utils/wishlist-customers.server.js`, `app/styles/analytics.css` | Begin with the authenticated shop's wishlist owners, not the entire Shopify directory; batch-verify owner IDs with Shopify; page ten customers; hydrate only that page's items/prices; Shopify-side contact search intersected with owner IDs; no raw debug payload | Backend release; empty/error states, deleted owners, raw/GID IDs, name/email/count search, pagination and store boundaries; no migration |
 | Integration settings screen or toggles | `app/routes/app.settings.jsx`, `app/styles/settings.css` | `Settings` database model and server plan checks | Backend release; save/reload and check enabled/disabled states |
-| Customization editor controls or preview | `app/routes/app.customization.jsx` | Much of this screen's styling is the `PremiumStyles` block inside that same file | Backend release; check preview, reset/cancel, Save, and reload |
-| Which customization fields are saved | Action and loader in `app/routes/app.customization.jsx` | `Customization` model and storefront consumption of each field | Backend release; database migration too if a new stored field is added |
+| Customization editor controls or preview | `app/routes/app.customization.jsx` | Much of this screen's styling is the `PremiumStyles` block inside that same file; card heart, PDP wishlist button, wishlist page typography/background/card layout, share popup, and store CSS controls | Apply wishlist style migration and release backend + theme extension; check preview, reset/cancel, Save, reload and live rendering |
+| Which customization fields are saved | Action and loader in `app/routes/app.customization.jsx` | `Customization` model and storefront consumption of each field; wishlist page cards, card heart, PDP button, typography, page background, share popup and custom CSS are merchant-configurable | Apply the new wishlist style migration; release backend and theme extension; check preview, reset/cancel, Save, reload and responsive storefront layout |
 | Email template editor screen | `app/routes/app.template_customize.jsx`, `app/styles/settings.css` | `app/constants/emailTemplates.js` contains the template HTML | Backend release; choose a template, inspect/copy HTML, save settings |
 | Email HTML structure/content | `app/constants/emailTemplates.js` | Flow `.flow` templates and customer metafields used for actual delivery | Backend release plus update the installed Flow/email setup when needed; send a test email |
 | Customer data requests page or export links | `app/routes/app.data-requests.jsx` | `webhooks.customers.data_request.jsx` creates records; `privacy.server.js` gathers the data | Backend release; use a test privacy request and download its export |
@@ -212,7 +212,7 @@ separate delivery paths; see the deployment section before publishing.
 | Outside servers or link hosts the storefront or customer-account code uses (Shopify's network access declaration) | `shopify.app.toml` `[network_access]` (`allowed_sources`, `allowed_navigation_hosts`) | Theme extension assets and snippets, `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Add any new outside server before shipping code that calls it; `shopify app deploy`, then release the version |
 | Which Shopify app this code belongs to, or its public address (domain) | `shopify.app.toml` (`client_id`, `application_url`, `redirect_urls`); `APP_URL` in `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Railway variables `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`; the DNS record for the subdomain | All addresses must match exactly; redeploy Railway, then `shopify app deploy` |
 | Which API version the server uses | `app/shopify.server.js`, `.graphqlrc.js`, `scripts/check-admin-schema.mjs` | TOML webhook version, queries/mutations, customer-account extension's own version | Backend/config/extension releases as applicable; verify against each API |
-| Build/runtime, deployment, or startup failures | `Dockerfile`, `railway.json`, `package.json`, `.github/workflows/ci.yml` | Dependency lockfile, Prisma migration output, Railway build/deploy logs | CI + Docker build + Railway healthcheck + installed-store verification |
+| Build/runtime, deployment, or startup failures | `Dockerfile`, `railway.json`, `package.json`, `.github/workflows/ci.yml` | Dependency lockfile, Prisma migration output, Railway build/deploy logs and deployment overlap/drain configuration | CI + Docker build + Railway healthcheck + installed-store verification |
 | Server log volume | `app/shopify.server.js`, runtime request logger, repeated handlers | Docker logging settings in deployment workflow / server configuration | Measure first; changing JS logging alone does not set disk rotation limits |
 
 ### One route can contain both frontend and backend
@@ -391,7 +391,7 @@ the uninstall handler deletes the store's saved app records.
 | `Dockerfile` | Builds the production container, prunes development packages, and starts setup/server |
 | `.dockerignore` | Keeps local/generated files and credentials out of the Docker build context |
 | `.github/workflows/ci.yml` | Runs lint, typecheck and tests on pushes to `main` and on pull requests; it does not deploy |
-| `railway.json` | Railway build/deploy settings: build from `Dockerfile`, wait for `/auth/login` to answer before switching traffic, restart on crash |
+| `railway.json` | Railway build/deploy settings: build from `Dockerfile`, wait for `/auth/login` to answer, keep the old version for a 120-second cutover overlap, allow 10 seconds to drain requests, restart on crash |
 | `.github/workflows/update-work-log.yml` | Records branch pushes in the automatic history section and commits the update to that same branch |
 | `scripts/update-work-log.mjs` | Generates the factual push entry; does not invent feature explanations or test results |
 | `shopify.app.toml` | Links this code to the AD Wishlist Shopify app (`client_id`); app URL, permissions, app proxy, webhook subscriptions, and the network access declaration (`[network_access]`) |
@@ -588,9 +588,9 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `extensions/theme-extension/shopify.extension.toml` | Registers the theme app extension |
 | `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet and supplies the Wishlist Page runtime when the optional page block is absent; roadmap assets are currently omitted |
 | `extensions/theme-extension/blocks/wishlist_page.liquid` | Dedicated original wishlist page block and Shopify context; roadmap assets are currently omitted |
-| `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | Product/header hearts, card/PDP injection, selected variants, cache/session sync, toasts, click handling |
-| `extensions/theme-extension/assets/wishlist.js` | Wishlist page rendering, live product enrichment, share/import, Remove, cart/drawer interaction; loaded by either the optional page block or app-embed fallback |
-| `extensions/theme-extension/assets/wishlist.css` | Wishlist page/card presentation and cached-data sync status |
+| `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | Product/header hearts, card/PDP injection and merchant styles, selected variants, cache/session sync, toasts, click handling |
+| `extensions/theme-extension/assets/wishlist.js` | Wishlist page rendering, live product enrichment, share/import, Remove, cart/drawer interaction; responsive item-count-aware grid and safe merchant style variables; loaded by either the optional page block or app-embed fallback |
+| `extensions/theme-extension/assets/wishlist.css` | Centered capped wishlist page/card layout, responsive grid and image presentation, merchant style variables and cached-data sync status |
 | `extensions/theme-extension/assets/thumbs-up.png` | Static image asset; search references before replacing/removing it |
 | `extensions/theme-extension/locales/en.default.json` | Default storefront translations |
 | `extensions/theme-extension/locales/de.json`, `es.json`, `fr.json`, `it.json`, `pt.json` | Corresponding German, Spanish, French, Italian, and Portuguese translations |
@@ -687,7 +687,8 @@ comes from the private runtime `DATABASE_URL`, not from this guide.
 | `CampaignCostReview` | Merchant-entered investment/goods/other costs for one campaign, currency and exact reporting period, source digest and revision | Campaign profit report; changed/unknown purchase data blocks ROI/export, campaign deletion cascades reviews; no customer or payment data stored |
 | `Settings` | Integration preferences/credentials and email branding/navigation settings | Settings/template screens, event delivery, privacy cleanup |
 | `Plan` | Selected/synchronized plan, subscription ID/status/period end | Pricing/layout/subscription handler, usage checks |
-| `Customization` | Storefront appearance, labels, layout, toast/display settings | Customizer load/save, appearance API, frontend renderers |
+| `Customization` | Storefront appearance, labels, layout, toast/display settings, wishlist page/card, heart, PDP button, share popup, and custom CSS | Customizer load/save, appearance API, frontend renderers; `wishlist_page_card_layout` migration |
+| `prisma/migrations/20261212170000_wishlist_page_card_layout/migration.sql` | Adds nineteen defaulted wishlist-page and storefront style settings to `Customization`; preserves existing rows and data |
 | `WishlistEvent` | Price/stock notification event details | Product-update handler and privacy cleanup |
 | `NotificationHistory` | Event/customer/channel delivery status | Product notification handler, privacy export/cleanup |
 | `DataRequest` | Shop-scoped privacy request and prepared export JSON | Customer-data-request webhook and request/download page |
@@ -8255,3 +8256,70 @@ workspace while loading `vite.config.js`; that local environment error is separa
 the observed CI failure. `git diff --check` passed. These fixes are local: no commit,
 push, new GitHub Actions run, Railway deployment or installed-store verification has
 been observed.
+
+
+## 2026-12-12 - Wishlist page layout and merchant card styling
+
+The reported wishlist page had only two saved products but allocated four desktop
+columns across the storefront, leaving oversized cards at the left and a large unused
+area. The runtime also relied on an existing customization row before it could apply
+saved layout settings. The page now caps its content width, sizes its columns to both the
+configured layout and the number of saved items, centers its cards, and uses square
+images by default with full-image containment. The placeholder grid uses the same card
+size rules. The admin customizer exposes maximum card width, square/portrait/landscape
+image ratio, contain/crop fit, card background/text color, wishlist page background,
+title and product text size/weight, PDP wishlist button font size/weight, card-heart
+backplate/inactive color/size, and share popup background/text/button colors. Existing
+grid columns, spacing, borders and corner radius remain configurable. It also exposes
+the store's custom CSS with selector examples and guidance about broad selectors.
+Numeric values are bounded, layout choices are allowlisted, and color inputs must be
+six-digit hex values. Custom CSS is limited to 20,000 characters and rejects style tags,
+imports, remote URLs and CSS expressions.
+
+Effects: the admin frontend adds appearance controls and previews. The storefront
+frontend gets the centered responsive grid and renders the saved style options on wishlist
+cards, heart controls, PDP button and share popup; wishlist records and share behavior
+are unchanged. No customer-account extension or external service behavior changes. The
+backend save action validates numeric/color values and limits custom CSS. The database
+adds nineteen defaulted `Customization` fields through
+`prisma/migrations/20261212170000_wishlist_page_card_layout/migration.sql`; existing
+stores receive usable defaults. No customer data is rewritten and no new configuration
+or secret is needed. The extension and backend must both be published for stores to get
+the complete feature. `prisma validate`, ESLint, typecheck, production build, and all
+781 tests passed locally; the migration-chain test applied the full PostgreSQL migration
+sequence including this migration. No deployment or installed-store verification has
+been observed yet.
+
+## 2026-12-12 - Pricing 502 correlated with overlapping Railway production deploys
+
+The owner reported a bare 502 in Shopify Admin at the Pricing route. The screenshot's
+timestamp was 2026-12-12 22:50:35 IST (17:20:35 UTC). GitHub deployment records show
+two Railway production deployments overlapping at that time: `ded4952` started at
+17:19:47 UTC and did not become inactive until 17:21:13 UTC; `f17ad92` started at
+17:19:56 UTC and became successful at 17:20:26 UTC. This timing strongly supports a
+brief deployment cutover issue; the original failed response was not captured in the
+browser network log, so its server-side cause is not proven.
+
+After the screenshot, I reloaded the same authenticated store's Pricing page with the
+browser cache disabled. Its request to the deployed app returned HTTP 200, and the
+pricing page rendered all three plans and the 14% annual option. The app had no
+browser-console errors on that reload. A current GitHub check for `f17ad92` was green.
+This verifies the page after that deployment, not that the earlier 502 response was
+recovered by a client retry or that a new cutover configuration is already live.
+
+To reduce a repeat during future Railway cutovers, `railway.json` now keeps the prior
+deployment overlapping for 120 seconds after the new version becomes active and gives
+the prior process 10 seconds to drain requests after termination begins. Railway's
+deployment documentation describes overlap as keeping the previous deployment active
+after the new one is active, and draining as the graceful shutdown window:
+[Deployment Teardown](https://docs.railway.com/deployments/deployment-teardown).
+
+Effects: no admin page, storefront, customer-account extension, application backend
+logic, database schema/data, Shopify billing, or other external service behavior changed.
+Railway's deployment lifecycle configuration changes in `railway.json`; no migration
+or new secret/config variable is required. The deployment ownership row and troubleshooting
+table were updated. Configuration parsing and the expected healthcheck/overlap/drain
+values passed locally; `git diff --check` passed. The application test suite passed all
+781 tests. No deployment with the new overlap settings, post-change cutover, or installed
+store verification has yet been observed. The first deployment of this config must finish
+before it can protect later releases.
