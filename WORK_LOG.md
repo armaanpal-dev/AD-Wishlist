@@ -1001,6 +1001,47 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:6a4e457fb4fd842a223b557863c6d495f12e7af0 -->
+### Push 6a4e457: recorded 2026-12-12T09:31:44.101Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/6a4e457fb4fd842a223b557863c6d495f12e7af0).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/f58be7201814a36d6507879880827b666441fef7...6a4e457fb4fd842a223b557863c6d495f12e7af0).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [6a4e457](https://github.com/armaanpal-dev/AD-Wishlist/commit/6a4e457fb4fd842a223b557863c6d495f12e7af0) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [1bec476](https://github.com/armaanpal-dev/AD-Wishlist/commit/1bec476a8b56e20a82c9b5bcd7f174cfb3afa24d) Better UI and Fix
+- [5037396](https://github.com/armaanpal-dev/AD-Wishlist/commit/5037396815c44cd1971cb9434076eb7589e40cc4) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/billingPlanText/planDetails.js](<app/billingPlanText/planDetails.js>).
+- Changed: [app/routes/app.\_index.jsx](<app/routes/app._index.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Added: [app/styles/admin-ui.css](<app/styles/admin-ui.css>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Added: [app/utils/wishlist-customers.server.js](<app/utils/wishlist-customers.server.js>).
+- Changed: [docs/app-store-listing.md](<docs/app-store-listing.md>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Changed: [tests/dashboard.test.mjs](<tests/dashboard.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Added: [tests/preview-product-cards.mjs](<tests/preview-product-cards.mjs>).
+- Changed: [tests/pricing.test.mjs](<tests/pricing.test.mjs>).
+- Added: [tests/product-card-click.test.mjs](<tests/product-card-click.test.mjs>).
+- Added: [tests/wishlist-customers.test.mjs](<tests/wishlist-customers.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:f58be7201814a36d6507879880827b666441fef7 -->
 ### Push f58be72: recorded 2026-12-12T08:49:13.154Z
 
