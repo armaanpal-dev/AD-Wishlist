@@ -8316,8 +8316,16 @@ stores receive usable defaults. No customer data is rewritten and no new configu
 or secret is needed. The extension and backend must both be published for stores to get
 the complete feature. `prisma validate`, ESLint, typecheck, production build, and all
 781 tests passed locally; the migration-chain test applied the full PostgreSQL migration
-sequence including this migration. No deployment or installed-store verification has
-been observed yet.
+sequence including this migration. Commit `1781eb7` was pushed. Railway deployment
+records `8499418079` and `8499419910` reported success, and Shopify released app version
+`ad-wishlist-10` (`1292846465025`). In the installed Another Shpyfy Store, the wishlist
+page rendered without browser-console errors; its one current item occupied a centered
+320px card with a 318px square image. The Pricing document request returned HTTP 200.
+The Customization page showed the new controls. That live review found duplicate form
+field IDs for Card Text Color, so that repeated field was removed from the Page panel.
+After this final UI cleanup, ESLint, typecheck, and production build passed; the change
+is committed/pushed and a superseding Shopify extension release plus final live review
+are pending. No merchant style settings were changed during verification.
 
 ## 2026-12-12 - Pricing 502 correlated with overlapping Railway production deploys
 

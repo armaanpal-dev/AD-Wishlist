@@ -872,9 +872,8 @@ export default function Customization() {
 
                   <s-divider />
                   <h4 className="sub-group-title">Wishlist Page Background & Typography</h4>
-                  <div className="grid-2-col">
+                  <div>
                     <ColorField label="Page Background" name="wishlistPageBgColor" value={formState.wishlistPageBgColor || "#ffffff"} onChange={handleFieldChange} />
-                    <ColorField label="Card Text Color" name="wishlistPageCardTextColor" value={formState.wishlistPageCardTextColor || "#202223"} onChange={handleFieldChange} />
                   </div>
                   <div className="grid-2-col">
                     <SliderField label="Page Heading Size (px)" name="wishlistPageTitleFontSize" min={18} max={56} value={formState.wishlistPageTitleFontSize ?? 32} onChange={handleFieldChange} />
