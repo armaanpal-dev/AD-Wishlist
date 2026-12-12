@@ -1,10 +1,10 @@
 import { checkPlanLimit } from "../utils/planLimit.server";
 import { planSelectionPageUrl, syncShopPlan } from "../utils/app-pricing.server";
-import { useLoaderData, useFetcher } from "react-router";
+import { useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import { planData } from "../billingPlanText/text";
 import { ANNUAL_DISCOUNT_PERCENT } from "../billingPlanText/planDetails";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { ensurePlanRecord } from "../utils/plan-record.server";
 import { canRole } from "../utils/roles";
 import styles from "../styles/pricing.css?url";
@@ -31,6 +31,12 @@ export const loader = async ({ request }) => {
 
   await ensurePlanRecord(shop);
   const limitStatus = await checkPlanLimit(shop);
+  let planPageUrl = null;
+  try {
+    planPageUrl = await planSelectionPageUrl({ admin, shop });
+  } catch (e) {
+    console.error("[Billing] Plan selection page unavailable:", e);
+  }
 
   return {
     subscriptionVerified,
@@ -38,56 +44,27 @@ export const loader = async ({ request }) => {
     canManageBilling: !access?.configured || canRole(access.role, "billing.manage"),
     shop,
     limitStatus,
+    planPageUrl,
   };
-};
-
-// ─── Action: open Shopify's plan selection page ───────────────────────────────
-// Upgrades, downgrades and cancellations all happen on the Shopify-hosted page; the
-// app never creates or cancels charges itself.
-export const action = async ({ request }) => {
-  const { admin, session, redirect } = await authenticate.admin(request);
-  let url;
-  try {
-    url = await planSelectionPageUrl({ admin, shop: session.shop });
-  } catch (e) {
-    console.error("[Billing] Plan selection page unavailable:", e);
-    return { error: "Plan changes are not available yet. Please try again later." };
-  }
-  return redirect(url, { target: "_top" });
 };
 
 // ─── Component ───────────────────────────────────────────────────────────────
 export default function Pricing() {
-  const { currentPlan, limitStatus, subscriptionVerified, canManageBilling } = useLoaderData();
-  const planFetcher = useFetcher();
+  const { currentPlan, limitStatus, subscriptionVerified, canManageBilling, planPageUrl } = useLoaderData();
 
   // Pre-select Annual tab if current active plan is an Annual plan
   const isAnnualPlanActive = planData.some(plan => plan.annualName && plan.annualName === currentPlan);
   const [isAnnual, setIsAnnual] = useState(isAnnualPlanActive);
-  const [loadingPlan, setLoadingPlan] = useState(null);
-
-  // Every plan change (upgrade, downgrade, cancel) happens on Shopify's plan page.
-  // The action answers with a redirect that App Bridge follows outside the app frame.
-  const openPlanPage = (planName) => {
-    setLoadingPlan(planName);
-    planFetcher.submit({ intent: "choose_plan" }, { method: "POST" });
-  };
-
-  useEffect(() => {
-    if (planFetcher.state === "idle") setLoadingPlan(null);
-  }, [planFetcher.state]);
-
-  // isPlanLoading: only true for the specific plan card that was clicked
-  const isPlanLoading = (planName) => loadingPlan === planName && planFetcher.state !== "idle";
+  const canOpenPlanPage = canManageBilling && Boolean(planPageUrl);
 
   return (
     <s-page heading="Pricing Plans">
       {subscriptionVerified === false && <s-section><s-banner tone="warning" heading="Showing your saved plan">Shopify could not confirm your latest subscription. Reload this page to retry. Your saved access has been kept.</s-banner></s-section>}
       {!canManageBilling && <s-section><s-banner tone="info" heading="View plans">Ask an app owner or admin to change your store&apos;s plan.</s-banner></s-section>}
-      {planFetcher.data?.error && (
+      {!planPageUrl && canManageBilling && (
         <s-section>
           <s-banner heading="Could not open the plan page" tone="critical">
-            <s-text>{planFetcher.data.error}</s-text>
+            <s-text>Plan changes are not available yet. Please reload this page or try again later.</s-text>
           </s-banner>
         </s-section>
       )}
@@ -240,13 +217,15 @@ export default function Pricing() {
                         Active Plan
                       </button>
                     ) : (
-                      <button
-                        disabled={!canManageBilling || planFetcher.state !== "idle"}
-                        onClick={() => openPlanPage(planName)}
-                        className={`luxury-btn ${isCurrent ? 'btn-secondary' : isFree ? 'btn-secondary' : isPro ? 'btn-premium-pro' : 'btn-primary'}`}
-                      >
-                        {isPlanLoading(planName) ? "Opening..." : isCurrent ? "Change or Cancel Plan" : isFree ? "Switch to Free" : "Choose Plan"}
-                      </button>
+                      canOpenPlanPage ? (
+                        <a href={planPageUrl} target="_top" rel="noreferrer" className={`luxury-btn ${isCurrent ? 'btn-secondary' : isFree ? 'btn-secondary' : isPro ? 'btn-premium-pro' : 'btn-primary'}`}>
+                          {isCurrent ? "Change or Cancel Plan" : isFree ? "Switch to Free" : "Choose Plan"}
+                        </a>
+                      ) : (
+                        <button disabled className="luxury-btn btn-secondary">
+                          {isCurrent ? "Change or Cancel Plan" : isFree ? "Switch to Free" : "Choose Plan"}
+                        </button>
+                      )
                     )}
                   </div>
                 </div>

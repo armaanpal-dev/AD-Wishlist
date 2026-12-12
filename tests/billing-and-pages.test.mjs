@@ -47,27 +47,27 @@ test("subscription webhook after uninstall skips the plan check", async () => {
 
 function pricingPage({ sync = async () => {}, planUrl = () => "https://admin.shopify.com/store/a/charges/ad-wishlist/pricing_plans", saved = null, calls = [] } = {}) {
   return load("app/routes/app.pricing.jsx", {
-    [shopifyPath]: { authenticate: { admin: async () => ({ admin: {}, session: { shop: "a.myshopify.com" }, redirect: (url, init) => ({ redirectedTo: url, init }) }) } },
+    [shopifyPath]: { authenticate: { admin: async () => ({ admin: {}, session: { shop: "a.myshopify.com" } }) } },
     [pricingPath]: { syncShopPlan: sync, planSelectionPageUrl: planUrl },
     [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit: async () => ({ isVip: false, planName: saved?.planName || "Free" }) },
     [dbPath]: { default: { plan: { findUnique: async () => saved, createMany: async input => { calls.push(input); saved = { ...input.data[0] }; return { count: 1 }; } } } },
-    "react-router": { useLoaderData() {}, useFetcher() {} },
+    "react-router": { useLoaderData() {} },
     react: { useState() {}, useEffect() {} },
   }, {}, { transform: (source, filename) => !filename.endsWith("app.pricing.jsx") ? source
     : source.slice(0, source.indexOf("// ─── Component")).replace(/import styles from [^\n]*\n/, "const styles = \"\";\n") });
 }
-test("pricing page sends merchants to Shopify's plan page outside the app frame", async () => {
+test("pricing loader provides a direct Shopify plan URL for top-level navigation", async () => {
   const inputs = [];
   const api = await pricingPage({ planUrl: async input => { inputs.push(input); return "https://admin.shopify.com/store/a/charges/ad-wishlist/pricing_plans"; } });
-  const result = await api.action({ request });
+  const result = await api.loader({ request: new Request("https://app.test/app") });
   assert.equal(inputs[0].shop, "a.myshopify.com");
   assert.ok(inputs[0].admin);
-  assert.equal(result.redirectedTo, "https://admin.shopify.com/store/a/charges/ad-wishlist/pricing_plans");
-  assert.equal(result.init.target, "_top");
+  assert.equal(result.planPageUrl, "https://admin.shopify.com/store/a/charges/ad-wishlist/pricing_plans");
 });
-test("pricing page explains when the plan page is not configured", async () => {
+test("pricing loader keeps the app available when Shopify cannot resolve the plan URL", async () => {
   const api = await pricingPage({ planUrl: async () => { throw new Error("Unable to read the app installation from Shopify"); } });
-  assert.match((await api.action({ request })).error, /not available/);
+  const result = await api.loader({ request: new Request("https://app.test/app") });
+  assert.equal(result.planPageUrl, null);
 });
 test("pricing page keeps the saved plan when Shopify's answer is unknown", async () => {
   const calls = [];

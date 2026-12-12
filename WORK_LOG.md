@@ -98,7 +98,7 @@ separate delivery paths; see the deployment section before publishing.
 | App landing dashboard, usage and setup links | `app/routes/app._index.jsx`, `app/styles/dashboard.css` | `/app` is the home destination; shop-scoped wishlist counts and all-time save/purchase-event summary obey reports permissions; activity table and full-card quick actions; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles, keyboard focus and return from billing |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx`, `app/routes/app.pricing.jsx` | Parent reads stored plan; dashboard and pricing read the plan live from the store (or the Partner API when configured) through `app/utils/app-pricing.server.js`; `webhooks.app.subscriptions_update.jsx` re-reads it when Shopify signals a change | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
-| Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `/app/pricing`, also linked under Settings; `app/billingPlanText/text.js` for plan descriptions; responsive grid fits Shopify's embedded frame | Backend release; view Free, monthly, annual, active-plan states and narrow embedded widths |
+| Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `/app/pricing`, also linked under Settings; plan links navigate Shopify's hosted pricing page in the top-level window, outside the embedded frame | Backend release; view Free, monthly, annual, active-plan states and narrow embedded widths |
 | App Store listing copy, category tags and public plan setup | `docs/app-store-listing.md` | Original launch features only; introduction/details limits, feature fields, five search terms and Shopify public plans | Manually update Partner Dashboard; verify advertised behavior on an installed store before submission |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan prices, annual discount and free-trial length | The Partner Dashboard: app listing → Pricing content (Shopify App Pricing) | In-app `PLAN_PRICES`, `ANNUAL_DISCOUNT_PERCENT` and `TRIAL_DAYS` in `app/billingPlanText/planDetails.js` must match the configured Shopify plans; current display is 14% off annual billing; `tests/pricing.test.mjs` checks the price/discount relationship | Owner reported plans created on 2026-12-12; verify actual Shopify amounts, keep display equal and release backend; local constants do not change charges |
@@ -8412,3 +8412,31 @@ values passed locally; `git diff --check` passed. The application test suite pas
 781 tests. No deployment with the new overlap settings, post-change cutover, or installed
 store verification has yet been observed. The first deployment of this config must finish
 before it can protect later releases.
+
+
+## 2026-12-12 - Open Shopify plan selection outside the embedded app
+
+The owner shared a Shopify Admin screenshot where the app frame showed “admin.shopify.com
+refused to connect.” The Pricing route previously submitted a form to an app action and
+returned a Shopify SDK redirect response. If that embedded redirect is not followed by
+the host bridge, Shopify Admin can end up as the iframe document and refuse to render.
+
+The Pricing loader now resolves the installation's Shopify plan URL and the plan cards
+use direct links with `target="_top"`, which asks the browser to navigate the outer
+Shopify Admin window. If Shopify cannot resolve the app handle, Pricing remains usable
+and displays a clear unavailable message; plan links stay disabled. The old form action
+and loading state were removed. The links keep the existing visual button styling.
+
+Effects: admin frontend behavior changed in `app/routes/app.pricing.jsx` and
+`app/styles/pricing.css`. Storefront, customer-account extension, subscription mapping,
+backend data writes, database schema/data and Shopify plan configuration are unchanged.
+No migration or configuration is required. `tests/billing-and-pages.test.mjs` now checks
+the loader's direct URL and graceful handle-resolution failure. Browser connection for
+the supplied screenshot was unavailable during this investigation, so its exact current
+URL and live reproduction could not be observed. Deployment and installed-store behavior
+have not yet been verified. `node --experimental-vm-modules --test
+tests/billing-and-pages.test.mjs tests/app-pricing.test.mjs` passed all 47 tests;
+`npm run lint`, `npm run typecheck`, `npm run build` and `git diff --check` passed.
+An initial direct `node --test` run omitted the project's required
+`--experimental-vm-modules` flag and failed before running tests; the rerun with the
+configured flag passed.
