@@ -47,6 +47,15 @@
   margin-bottom: 32px;
 }
 
+.analytics-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: -12px 0 28px;
+}
+
+.analytics-chart-card { min-width: 0; }
+
 .stat-card {
   background: #ffffff;
   border: 1px solid rgba(226, 232, 240, 0.8);
@@ -117,6 +126,10 @@
   .dashboard-layout {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 700px) {
+  .analytics-chart-grid { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
 }
 
 /* Base Panel / Card design */

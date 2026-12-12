@@ -75,6 +75,8 @@ export const loader = async ({ request }) => {
       totalWishlists,
       totalItems,
       guestSessions,
+      totalAdds,
+      totalPurchases,
       conversion: totalAdds > 0 ? Math.round((totalPurchases / totalAdds) * 100) : 0
     },
     topProducts: enrichedVariants,
@@ -99,6 +101,15 @@ export default function Analytics() {
     if (localizeDates) return dateOnly ? date.toLocaleDateString() : date.toLocaleTimeString();
     return dateOnly ? date.toISOString().slice(0, 10) : `${date.toISOString().slice(11, 19)} UTC`;
   };
+
+  const saveEvents = stats.totalAdds ?? 0;
+  const purchaseEvents = stats.totalPurchases ?? 0;
+  const maxActivity = Math.max(saveEvents, purchaseEvents, 1);
+  const totalWishlists = Math.max(stats.totalWishlists ?? 0, 0);
+  const guestWishlists = Math.min(Math.max(stats.guestSessions ?? 0, 0), totalWishlists);
+  const registeredWishlists = totalWishlists - guestWishlists;
+  const guestShare = totalWishlists > 0 ? guestWishlists / totalWishlists : 0;
+  const donutCircumference = 2 * Math.PI * 42;
 
 
   const statCards = [
@@ -222,6 +233,47 @@ export default function Analytics() {
             </div>
           ))}
         </div>
+
+        <section className="analytics-chart-grid" aria-label="Wishlist charts">
+          <article className="analytics-chart-card" aria-labelledby="activity-chart-title">
+            <div className="analytics-chart-heading">
+              <div><p className="analytics-chart-kicker">ALL-TIME EVENTS</p><h2 className="panel-title" id="activity-chart-title">Save and purchase activity</h2></div>
+              <span className="analytics-chart-symbol" aria-hidden="true">↗</span>
+            </div>
+            <p className="analytics-chart-caption">Recorded wishlist events across this store.</p>
+            <div className="analytics-bars" role="img" aria-label={`All time: ${saveEvents.toLocaleString()} product saves and ${purchaseEvents.toLocaleString()} recorded wishlist purchase events`}>
+              <div className="analytics-bar-row">
+                <div className="analytics-bar-label"><span>Product saves</span><strong>{saveEvents.toLocaleString()}</strong></div>
+                <div className="analytics-bar-track"><span className="analytics-bar-fill analytics-bar-fill--saves" style={{ width: `${(saveEvents / maxActivity) * 100}%` }} /></div>
+              </div>
+              <div className="analytics-bar-row">
+                <div className="analytics-bar-label"><span>Purchase events</span><strong>{purchaseEvents.toLocaleString()}</strong></div>
+                <div className="analytics-bar-track"><span className="analytics-bar-fill analytics-bar-fill--purchases" style={{ width: `${(purchaseEvents / maxActivity) * 100}%` }} /></div>
+              </div>
+            </div>
+            <p className="analytics-chart-note">Purchase events are event counts. They do not confirm payment, unique orders, or sales caused by the app.</p>
+          </article>
+
+          <article className="analytics-chart-card analytics-audience-card" aria-labelledby="audience-chart-title">
+            <div className="analytics-chart-heading">
+              <div><p className="analytics-chart-kicker">WISHLIST MIX</p><h2 className="panel-title" id="audience-chart-title">Guest and registered</h2></div>
+              <span className="analytics-chart-symbol analytics-chart-symbol--blue" aria-hidden="true">◉</span>
+            </div>
+            <p className="analytics-chart-caption">Current wishlist count by owner type.</p>
+            <div className="analytics-donut-layout">
+              <svg className="analytics-donut" viewBox="0 0 120 120" role="img" aria-label={`${registeredWishlists.toLocaleString()} registered and ${guestWishlists.toLocaleString()} guest wishlists`}>
+                <circle className={`analytics-donut-track${totalWishlists === 0 ? " analytics-donut-track--empty" : ""}`} cx="60" cy="60" r="42" />
+                <circle className="analytics-donut-guest" cx="60" cy="60" r="42" strokeDasharray={`${guestShare * donutCircumference} ${donutCircumference}`} transform="rotate(-90 60 60)" />
+                <text x="60" y="57" textAnchor="middle" className="analytics-donut-total">{totalWishlists.toLocaleString()}</text>
+                <text x="60" y="73" textAnchor="middle" className="analytics-donut-label">WISHLISTS</text>
+              </svg>
+              <div className="analytics-donut-legend">
+                <div><span className="analytics-legend-dot analytics-legend-dot--registered" /><span>Registered</span><strong>{registeredWishlists.toLocaleString()}</strong></div>
+                <div><span className="analytics-legend-dot analytics-legend-dot--guest" /><span>Guest</span><strong>{guestWishlists.toLocaleString()}</strong></div>
+              </div>
+            </div>
+          </article>
+        </section>
 
         {/* Two-Column Layout */}
         <div className="dashboard-layout">

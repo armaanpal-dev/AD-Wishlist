@@ -94,7 +94,7 @@ separate delivery paths; see the deployment section before publishing.
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
 | Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; Analytics is the visible label for the overview category; client links within the active category; Plans & billing under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
-| Shared admin app visual style | `app/styles/admin-ui.css`, loaded by `app/routes/app.jsx` | Shared page width, readable headings, cards, tables, form fields, focused states, reduced-motion support and responsive grids; styles existing admin screens without changing their routes or data | Backend/admin release; visually review Analytics, Customers, settings, reports, pricing and narrow layouts |
+| Shared admin app visual style | `app/styles/admin-ui.css`, loaded by `app/routes/app.jsx` | Shared page width, readable headings, cards, tables, form fields, chart colors, focused states, reduced-motion support and responsive grids; styles existing admin screens without changing their routes or data | Backend/admin release; visually review Analytics, Customers, settings, reports, pricing and narrow layouts |
 | App landing dashboard, usage and setup links | `app/routes/app._index.jsx`, `app/styles/dashboard.css` | `/app` is the home destination; shop-scoped wishlist counts and all-time save/purchase-event summary obey reports permissions; activity table and full-card quick actions; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles, keyboard focus and return from billing |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx`, `app/routes/app.pricing.jsx` | Parent reads stored plan; dashboard and pricing read the plan live from the store (or the Partner API when configured) through `app/utils/app-pricing.server.js`; `webhooks.app.subscriptions_update.jsx` re-reads it when Shopify signals a change | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
@@ -104,7 +104,7 @@ separate delivery paths; see the deployment section before publishing.
 | Plan prices, annual discount and free-trial length | The Partner Dashboard: app listing → Pricing content (Shopify App Pricing) | In-app `PLAN_PRICES`, `ANNUAL_DISCOUNT_PERCENT` and `TRIAL_DAYS` in `app/billingPlanText/planDetails.js` must match the configured Shopify plans; current display is 14% off annual billing; `tests/pricing.test.mjs` checks the price/discount relationship | Owner reported plans created on 2026-12-12; verify actual Shopify amounts, keep display equal and release backend; local constants do not change charges |
 | Which Shopify plan maps to which app plan | `planNameForSubscription` in `app/utils/app-pricing.server.js` | Plans whose handle or description contains the word `starter` or `pro` map to Starter/Pro; yearly billing selects Annual; anything else is Free | Backend release; select each plan on a development store and check the pricing page |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
-| Analytics page layout, cards and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | Same loader calculates values; purchase-to-save event ratio is not a customer conversion rate; dates use UTC until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
+| Analytics page layout, cards, charts and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css`, `app/styles/admin-ui.css` | All-time saves vs purchase-event bars; registered vs guest wishlist mix; same loader calculates values; purchase-to-save event ratio is not a customer conversion rate; dates use UTC until hydration, then browser-local formatting | Backend/admin release; compare figures, reload and refresh across time zones; check empty and narrow states |
 | Enable a store for roadmap features or roll it back | `app/utils/launch-mode.js`, `app/utils/rollout.server.js`, `extensions/theme-extension/assets/roadmap-loader.js` | Authenticated shop allowlist, admin/proxy access, recovery enrollment and scoped worker; `wishlist-roadmap.liquid` loads storefront assets once | Set `APP_ROADMAP_SHOPS` only after migrations/backend/extension release and provider checks; keep cleanup worker for pending audience erasure |
 | Unique wishlist-owner conversion cohorts and activity retention | `app/utils/cohorts.js`, `app/utils/reports.js`, `app/routes/app.reports.jsx` | Same-variant ordered 14-day funnel, complete UTC day retention, bounded source events; CSV/Excel and Flow schedule links | Apply cohort_event_window index migration before backend release; test duplicate, pending, refunded, unknown and oversized windows |
 | Product/customer intent/inventory reports and CSV/Excel downloads | `app/routes/app.reports.jsx`, `app/utils/reports.js`, `app/utils/spreadsheet.server.js` | Existing analytics stylesheet; reports use event counts and separate currency totals | Backend release; controlled events, export safety, reporting windows, empty states |
@@ -411,7 +411,7 @@ the uninstall handler deletes the store's saved app records.
 | File | Responsibility |
 | --- | --- |
 | `app/root.jsx` | Root HTML, document head, global links, scripts, and nested page outlet |
-| `app/styles/admin-ui.css` | Shared visual layer for embedded admin pages: spacing, type, neutral surfaces, green accent, tables, forms, focus, motion and narrow-screen layout |
+| `app/styles/admin-ui.css` | Shared visual layer for embedded admin pages: spacing, type, neutral surfaces, green accent, tables, forms, chart colors, focus, motion and narrow-screen layout |
 | `app/entry.server.jsx` | Server rendering of pages, response headers, render errors, and render timeout |
 | `app/routes.js` | Builds URL routes from the files in `app/routes/` |
 | `app/shopify.server.js` | Shopify SDK/authentication/session storage and API version (no billing config: Shopify App Pricing) |
@@ -580,7 +580,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `app/styles/dashboard.css` | Responsive home dashboard, counts, plan usage and setup cards |
 | `docs/app-store-listing.md` | Proposed App Store introduction/details, feature lines, card subtitle, web title/meta description, category tags, search terms, search/AI clarity and matching Shopify App Pricing setup; not a record of submission |
 | `app/styles/pricing.css` | Pricing admin screen styles |
-| `app/styles/analytics.css` | Analytics and customer admin screen styles |
+| `app/styles/analytics.css` | Analytics and customer admin screen styles; analytics chart grid and responsive layout |
 | `app/styles/admin-navigation.css` | Responsive category page links, active/focus states and 44px touch targets in the shared admin layout |
 | `app/styles/settings.css` | Integration and email-template admin screen styles |
 | `extensions/theme-extension/shopify.extension.toml` | Registers the theme app extension |
@@ -8053,3 +8053,27 @@ loader, storefront, customer-account extension, backend, database and external s
 are unchanged. No migration or new configuration is needed. The dashboard styling
 ownership row was updated. No application tests, build, lint, commit, push, deployment
 or live visual verification was run; these changes remain local.
+
+
+## 2026-12-12 - Analytics charts in the shared admin visual system
+
+The owner asked for analytics charts and for the app to keep a consistent visual
+style. The Analytics page previously showed numeric cards, top products and recent
+events, but no chart.
+
+Added two accessible, responsive visualizations using existing shop-scoped counts:
+all-time product saves compared with recorded wishlist purchase events, and the current
+split between registered and guest wishlists. Counts and labels remain visible with
+the charts, including the zero-data state. Shared admin chart styles use the existing
+green/blue palette, surfaces, spacing, focus treatment and reduced-motion rules so
+the graphs fit the same interface as the other admin cards and tables. The charts are
+all-time/current-count summaries, not a daily trend or unique-customer conversion
+report.
+
+Effects: Analytics admin frontend and styling changed in `app/routes/app.analytics.jsx`,
+`app/styles/analytics.css` and `app/styles/admin-ui.css`. The loader adds its already
+computed ADD and PURCHASE counts to the response; the database queries, shop scoping,
+event semantics, storefront, customer-account extension, database schema and external
+services are unchanged. No migration or configuration is needed. The analytics and
+shared-style ownership rows and file map were updated. No tests, build, lint, commit,
+push, deployment or live visual verification were run; these remain local changes.
