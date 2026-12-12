@@ -1001,6 +1001,33 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:0b7d9facbe23c056785c774c0406bdd917239f62 -->
+### Push 0b7d9fa: recorded 2026-12-12T09:42:41.100Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/0b7d9facbe23c056785c774c0406bdd917239f62).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/6a4e457fb4fd842a223b557863c6d495f12e7af0...0b7d9facbe23c056785c774c0406bdd917239f62).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [0b7d9fa](https://github.com/armaanpal-dev/AD-Wishlist/commit/0b7d9facbe23c056785c774c0406bdd917239f62) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [308e394](https://github.com/armaanpal-dev/AD-Wishlist/commit/308e394620e9fb5c129693445b331d0c92da02d6) Card Fix
+- [97f6f2e](https://github.com/armaanpal-dev/AD-Wishlist/commit/97f6f2ea84ac7bb61c647562d2aa3b12e98cdfa5) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/styles/pricing.css](<app/styles/pricing.css>).
+- Changed: [app/utils/app-pricing.server.js](<app/utils/app-pricing.server.js>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Changed: [tests/app-pricing.test.mjs](<tests/app-pricing.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:6a4e457fb4fd842a223b557863c6d495f12e7af0 -->
 ### Push 6a4e457: recorded 2026-12-12T09:31:44.101Z
 
