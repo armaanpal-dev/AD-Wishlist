@@ -6,7 +6,7 @@ export async function loader({ request }) {
   const { sessionToken, cors } = await authenticate.public.customerAccount(request);
 
   const shop = new URL(sessionToken.dest.startsWith("https://") ? sessionToken.dest : `https://${sessionToken.dest}`).hostname;
-  const customerId = sessionToken?.sub?.split('/').pop() || null;
+  const customerId = /^gid:\/\/shopify\/Customer\/([1-9]\d*)$/.exec(sessionToken?.sub || "")?.[1] || null;
 
   if (!customerId) return cors(new Response("Customer authentication required", { status: 401, headers: { "Cache-Control": "private, no-store" } }));
 
@@ -32,20 +32,26 @@ export async function loader({ request }) {
         return /^[A-Z]{3}$/.test(currency || '') ? currency : null;
       } catch { return null; }
     })();
-    const [wishlist, limitStatus, currency] = await Promise.all([
-      db.wishlist.findFirst({
-        where: { shop, customerId: customerId },
+    const [wishlists, limitStatus, currency] = await Promise.all([
+      db.wishlist.findMany({
+        where: { shop, customerId: { in: [customerId, `gid://shopify/Customer/${customerId}`] } },
         include: { items: true }
       }),
       checkPlanLimit(shop),
       currencyPromise,
     ]);
 
+    const seenVariants = new Set();
+    const items = (wishlists || []).flatMap(wishlist => wishlist.items || []).filter(item => {
+      if (seenVariants.has(item.variantId)) return false;
+      seenVariants.add(item.variantId);
+      return true;
+    });
     const responseData = {
       shop,
       customerId,
       currency,
-      items: wishlist?.items || [],
+      items,
       isExceeded: limitStatus.isExceeded
     };
 

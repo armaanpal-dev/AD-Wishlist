@@ -101,7 +101,7 @@ separate delivery paths; see the deployment section before publishing.
 | Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `/app/pricing`, also linked under Settings; plan links navigate Shopify's hosted pricing page in the top-level window, outside the embedded frame | Backend release; view Free, monthly, annual, active-plan states and narrow embedded widths |
 | App Store listing copy, category tags and public plan setup | `docs/app-store-listing.md` | Original launch features only; introduction/details limits, feature fields, five search terms and Shopify public plans | Manually update Partner Dashboard; verify advertised behavior on an installed store before submission |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
-| Plan prices, annual discount and free-trial length | The Partner Dashboard: app listing → Pricing content (Shopify App Pricing) | In-app `PLAN_PRICES`, `ANNUAL_DISCOUNT_PERCENT` and `TRIAL_DAYS` in `app/billingPlanText/planDetails.js` must match the configured Shopify plans; current display is 14% off annual billing; `tests/pricing.test.mjs` checks the price/discount relationship | Owner reported plans created on 2026-12-12; verify actual Shopify amounts, keep display equal and release backend; local constants do not change charges |
+| Plan prices, annual discount and free-trial length | The Partner Dashboard: app listing → Pricing content (Shopify App Pricing) | In-app `PLAN_PRICES`, `ANNUAL_DISCOUNT_PERCENT` and `TRIAL_DAYS` in `app/billingPlanText/planDetails.js` match the three public plans shown in the 2026-12-13 screenshot; the prior plan-page screenshot still shows none available to its unidentified store, so store eligibility/propagation remains unverified | Confirm the plan page now lists plans for the affected store; if it is still empty, check the store's development/partner eligibility; keep amounts aligned if changed |
 | Which Shopify plan maps to which app plan | `planNameForSubscription` in `app/utils/app-pricing.server.js` | Plans whose handle or description contains the word `starter` or `pro` map to Starter/Pro; yearly billing selects Annual; anything else is Free | Backend release; select each plan on a development store and check the pricing page |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
 | Analytics page layout, cards, charts and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css`, `app/styles/admin-ui.css` | All-time saves vs purchase-event bars; registered vs guest wishlist mix; same loader calculates values; purchase-to-save event ratio is not a customer conversion rate; dates use UTC until hydration, then browser-local formatting | Backend/admin release; compare figures, reload and refresh across time zones; check empty and narrow states |
@@ -197,7 +197,7 @@ separate delivery paths; see the deployment section before publishing.
 | Required input, accepted IDs, import size | `app/utils/wishlist-rules.js` | Frontend payloads in snippet and JS | Backend release; malformed, boundary, and valid inputs |
 | Fetch saved appearance or usage | `api.customization.jsx`, `api.plan-status.jsx` | `Customization`, `planLimit.server.js` | Backend release; compare response with admin settings |
 | Create/find the Wishlist page | `api.handle.wishlist.page.jsx` | `CREATE_PAGE` and `GET_WISHLIST_PAGE` in GraphQL files; `WishlistPage` table | Backend release; existing page, missing page, two stores |
-| Read wishlist in customer accounts | `api.customer.profile.wishlist.jsx` | Customer account extension session token | Backend release; signed-in, empty list, and missing token |
+| Read wishlist in customer accounts | `api.customer.profile.wishlist.jsx` | Signed customer-account token; reads store-scoped records stored with either numeric customer IDs or Shopify Customer GIDs and deduplicates variants | Backend release; signed-in, legacy ID formats, duplicate rows, empty list and missing token |
 | Check wishlist membership in Flow | `api.flow.check-wishlist.jsx` | `extensions/check-item-in-wishlist/shopify.extension.toml` | Backend/extension release; exact variant, product-only, other shop |
 | Detect price changes, out/low/back-in-stock | `webhooks.products_update.jsx`, `wishlist-rules.js` | `WishlistItem` price/inventory baseline, Settings, configured Klaviyo key or Flow, integration helpers | Backend release; known stock transitions, missing provider configuration, and repeated deliveries |
 | Klaviyo request format or delivery | `app/utils/klaviyo.server.js` | Wishlist/product-event call sites and saved Settings | Backend release; test credentials and event arrival |
@@ -560,7 +560,7 @@ usually returns data or processes an event instead of drawing a screen.
 | `api.customization.jsx` | `/api/customization` | Read storefront appearance settings through signed proxy |
 | `api.plan-status.jsx` | `/api/plan-status` | Read usage/plan state through signed proxy |
 | `api.handle.wishlist.page.jsx` | `/api/handle/wishlist/page` | Read/provision the fixed wishlist page |
-| `api.customer.profile.wishlist.jsx` | `/api/customer/profile/wishlist` | Customer-account token-authenticated list read, quota state and optional store-currency lookup; currency lookup failure does not hide saved items |
+| `api.customer.profile.wishlist.jsx` | `/api/customer/profile/wishlist` | Customer-account token-authenticated list read across numeric/GID customer ID formats, deduplicated by variant, plus quota state and optional store-currency lookup |
 | `api.flow.check-wishlist.jsx` | `/api/flow/check-wishlist` | Authenticated Flow membership check |
 | `webhooks.products_update.jsx` | `products/update` | Refresh product baselines and trigger eligible stock/price notifications |
 | `webhooks.order_create.jsx` | `orders/create` | Record attributed wishlist purchases, with replay protection |
@@ -8489,3 +8489,86 @@ tests/billing-and-pages.test.mjs tests/app-pricing.test.mjs` passed all 47 tests
 An initial direct `node --test` run omitted the project's required
 `--experimental-vm-modules` flag and failed before running tests; the rerun with the
 configured flag passed.
+
+
+## 2026-12-12 - Shopify plan page reports no plans for screenshot store
+
+The new Shopify Admin screenshot shows the embedded app redirect has reached Shopify's
+hosted “Select a plan” page. Shopify displays “No plans are available for your store.”
+This confirms that the browser is no longer blocked by the app iframe; the new failure
+is that Shopify is not offering a plan to the store shown in the screenshot. The store
+domain is not visible, so its dev-store status and eligibility cannot be identified.
+
+Shopify's current documentation says public plans are visible to all merchants, private
+plans appear only to stores explicitly authorized for them, and public plans have a
+separate “Free for partners and developers” option for testing on partner development
+stores. Check Partner Dashboard → AD Wishlist → Distribution → Manage listing →
+Published languages → Pricing content → Manage. Confirm at least one plan is under
+Public plans for the same app listing, and enable dev-store access if this screenshot is
+from a development store. Creating private plans alone does not expose them to every
+store. [Shopify public and private plans](https://shopify.dev/docs/apps/launch/billing/shopify-app-pricing/plans)
+and [Shopify App Pricing setup](https://shopify.dev/docs/apps/launch/billing/shopify-app-pricing/subscription-billing/setup-subscription-charges)
+document these settings.
+
+Effects: this is a production configuration investigation only. No admin frontend,
+storefront, customer-account extension, backend, database, or app code changed. No
+migration or app deployment is needed for this diagnosis. Plan visibility is controlled
+in Shopify's Partner Dashboard, which I cannot inspect from the repository or screenshot;
+the actual visibility setting remains unverified. No application tests were run because
+application behavior did not change. The earlier app URL returned the plan page; this
+screenshot verifies Shopify's no-plan response for the store shown, but not plan
+selection for other stores.
+## 2026-12-13 - Partner Dashboard confirms three public plans
+
+The owner shared a Partner Dashboard Pricing Content screenshot after the prior
+“No plans are available for your store” page. This new screenshot shows three public
+plans with display names Free, Starter and Pro. The paid plans show Starter at $21/month
+or $217/year and Pro at $49/month or $506/year, each with a 3-day trial. These amounts
+match `PLAN_PRICES` and `TRIAL_DAYS` in `app/billingPlanText/planDetails.js`; the annual
+totals round the 14% discount on twelve monthly charges to the nearest dollar. Thus the
+earlier guess that the plans might all be private is disproven by the new screenshot.
+
+Each plan shows zero top features. Shopify labels these optional; this does not explain
+the earlier empty plan page. Adding concise plan features would make the listing and
+selection page easier for merchants to compare, but should only describe features that
+are currently available under each plan.
+
+Effects: production configuration review only; no admin frontend, storefront,
+customer-account extension, backend, database or external-service configuration changed.
+No migration, application tests or deployment is needed. The new screenshot verifies the
+Partner Dashboard's three public-plan entries and displayed amounts, but does not show
+development-store access settings and does not identify the store from the previous
+empty plan page. That page has not been rechecked after this configuration screenshot;
+the remaining question is whether the plans now appear to that store.
+
+
+## 2026-12-13 - Customer Account Profile showed an empty wishlist
+
+The owner shared a customer account Profile screenshot where the AD Wishlist block
+reported an empty list, while the owner says products are saved in the wishlist. The
+block received a successful empty response rather than a loading or network error.
+Before this change, `/api/customer/profile/wishlist` looked up only the numeric customer
+ID parsed from Shopify's signed customer-account token. Other customer-reporting and
+privacy code already handles both numeric IDs and Shopify's `gid://shopify/Customer/...`
+form, so older wishlist rows in the latter form could be missed by this exact lookup.
+
+The authenticated Profile API now validates the Shopify customer GID, reads this same
+customer in the current shop using both recognized ID representations, and combines
+items while deduplicating by variant ID. It remains read-only: it neither merges nor
+changes saved rows. This fixes the legacy-ID mismatch if it applies to the reported
+items. If the same account still shows empty afterward, the saved items may belong to a
+guest session or a different customer/shop identity; a customer-account token cannot
+safely claim an unverified guest list.
+
+Effects: backend read behavior changes in `app/routes/api.customer.profile.wishlist.jsx`;
+customer-account UI markup and requests are unchanged. Storefront, admin frontend,
+database schema/data and external services are unchanged. `tests/customer-and-privacy.test.mjs`
+adds numeric, legacy GID and duplicate-row cases. No migration or configuration change is
+needed. Affected files are `app/routes/api.customer.profile.wishlist.jsx`,
+`tests/customer-and-privacy.test.mjs`, and this guide's ownership/file map and change log.
+Checks: the focused customer/privacy and route-boundary suites passed 26/26; lint,
+typecheck, production build and `git diff --check` passed. An initial focused run failed
+only on a cross-realm array assertion in the new test; converting the VM array before
+comparison fixed the test, and the rerun passed. Deployment and verification against the
+affected signed-in account remain outstanding; no customer identifiers or account
+details were added to fixtures or logs.
