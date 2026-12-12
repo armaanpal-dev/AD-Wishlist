@@ -8346,9 +8346,16 @@ page rendered without browser-console errors; its one current item occupied a ce
 320px card with a 318px square image. The Pricing document request returned HTTP 200.
 The Customization page showed the new controls. That live review found duplicate form
 field IDs for Card Text Color, so that repeated field was removed from the Page panel.
-After this final UI cleanup, ESLint, typecheck, and production build passed; the change
-is committed/pushed and a superseding Shopify extension release plus final live review
-are pending. No merchant style settings were changed during verification.
+Commit `f9722d3` contains that correction. CI validation passed; ESLint, typecheck and
+production build passed locally. Railway deployment records `8499474200` and the
+subsequent automatic documentation deployment `8499475962` reported success. Shopify
+released `ad-wishlist-11` (`1292849840129`) with the duplicate field removed. A second
+installed-store review found no duplicate-field or storefront console errors. The
+current wishlist still rendered a centered 320px card and square image; the latest
+Pricing route request returned HTTP 200 and showed all three plan cards with the 14%
+annual discount. The installed store has no saved customization row, so the storefront
+uses its code defaults until the merchant saves styles. No merchant style settings were
+changed during verification.
 
 ## 2026-12-12 - Pricing 502 correlated with overlapping Railway production deploys
 
