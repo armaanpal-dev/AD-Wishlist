@@ -1005,6 +1005,30 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:9eb7dc18475324c930a7eb306d6681f1857bbc20 -->
+### Push 9eb7dc1: recorded 2026-12-12T19:10:13.716Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/9eb7dc18475324c930a7eb306d6681f1857bbc20).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/7232616b4e15329b1557f3ea5250691e517e11c8...9eb7dc18475324c930a7eb306d6681f1857bbc20).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [9eb7dc1](https://github.com/armaanpal-dev/AD-Wishlist/commit/9eb7dc18475324c930a7eb306d6681f1857bbc20) Show legacy customer wishlists in account profile
+- [def447f](https://github.com/armaanpal-dev/AD-Wishlist/commit/def447fefeae26b8476f84f2e9fbbe801c86ddf4) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.customer.profile.wishlist.jsx](<app/routes/api.customer.profile.wishlist.jsx>).
+- Changed: [tests/customer-and-privacy.test.mjs](<tests/customer-and-privacy.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:7232616b4e15329b1557f3ea5250691e517e11c8 -->
 ### Push 7232616: recorded 2026-12-12T18:20:41.518Z
 
