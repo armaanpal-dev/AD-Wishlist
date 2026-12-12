@@ -8657,5 +8657,7 @@ Checks: eight focused settings-transfer/navigation tests passed; the customer-ac
 regression suite passed 26/26; lint, typecheck, production build and `git diff --check`
 passed. An initial lint run rejected a control-character regular expression; it was
 replaced with a character-code check and lint then passed. The settings transfer change
-has not yet been pushed or deployed, and import/export has not been verified in an
-installed Shopify Admin store.
+was pushed as `07535fb`; GitHub validation passed. A Railway deployment and import/export
+in an installed Shopify Admin store have not been independently observed. The earlier
+customer-account fix was pushed as `9eb7dc1` and its GitHub validation passed; its Railway
+deployment and verification against the affected signed-in account are also unconfirmed.
