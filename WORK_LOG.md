@@ -153,6 +153,7 @@ separate delivery paths; see the deployment section before publishing.
 | Shopify-native recovery email trigger | `extensions/wishlist-reminder-ready/shopify.extension.toml`, `app/utils/recovery.server.js`, `app/routes/app.recovery.jsx` | Settings default provider; existing Flow helper and customer consent | Release/register Flow trigger and backend, publish store workflows with Shopify Messaging emails, configure queue worker; verify actual runs/inbox |
 | Customer list, search, pagination, or details dialog | `app/routes/app.customers.jsx`, `app/utils/wishlist-customers.server.js`, `app/styles/analytics.css` | Begin with the authenticated shop's wishlist owners, not the entire Shopify directory; batch-verify owner IDs with Shopify; page ten customers; hydrate only that page's items/prices; Shopify-side contact search intersected with owner IDs; no raw debug payload | Backend release; empty/error states, deleted owners, raw/GID IDs, name/email/count search, pagination and store boundaries; no migration |
 | Integration settings screen or toggles | `app/routes/app.settings.jsx`, `app/styles/settings.css` | `Settings` database model and server plan checks | Backend release; save/reload and check enabled/disabled states |
+| Export/import transferable store settings | `app/routes/app.settings-transfer.jsx`, `app/utils/settings-transfer.server.js` | Versioned JSON backup of appearance, experience and safe preferences; secrets, identifiers, customer data, wishlists, analytics and billing excluded | Backend release; cross-store import, schema validation, credential exclusion, malicious input rejection and role access |
 | Customization editor controls or preview | `app/routes/app.customization.jsx` | Much of this screen's styling is the `PremiumStyles` block inside that same file; card heart, PDP wishlist button, wishlist page typography/background/card layout, share popup, and store CSS controls | Apply wishlist style migration and release backend + theme extension; check preview, reset/cancel, Save, reload and live rendering |
 | Which customization fields are saved | Action and loader in `app/routes/app.customization.jsx` | `Customization` model and storefront consumption of each field; wishlist page cards, card heart, PDP button, typography, page background, share popup and custom CSS are merchant-configurable | Apply the new wishlist style migration; release backend and theme extension; check preview, reset/cancel, Save, reload and responsive storefront layout |
 | Email template editor screen | `app/routes/app.template_customize.jsx`, `app/styles/settings.css` | `app/constants/emailTemplates.js` contains the template HTML | Backend release; choose a template, inspect/copy HTML, save settings |
@@ -554,6 +555,7 @@ usually returns data or processes an event instead of drawing a screen.
 | `app.customers.jsx` | `/app/customers` | Authenticated-store wishlist customers, connected-shop explanation, name/email/count search, ten-customer pagination, generic access failures and current-price detail dialogs; uses `wishlist-customers.server.js` |
 | `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
 | `app.settings.jsx` | `/app/settings` | Klaviyo/Flow preferences and integration settings |
+| `app.settings-transfer.jsx` | `/app/settings-transfer` | Export/import a versioned, allowlisted JSON backup of transferable store settings |
 | `app.template_customize.jsx` | `/app/template_customize` | Email HTML preview/copy and branding/navigation settings |
 | `app.data-requests.jsx` | `/app/data-requests` | Lists the shop's privacy exports; `?id=...` downloads a record |
 | `api.wishlist.jsx` | `/api/wishlist` | Read/shared-read, add, remove, cart event, bulk import, merge, metadata sync |
@@ -8593,6 +8595,38 @@ needed. Affected files are `app/routes/api.customer.profile.wishlist.jsx`,
 Checks: the focused customer/privacy and route-boundary suites passed 26/26; lint,
 typecheck, production build and `git diff --check` passed. An initial focused run failed
 only on a cross-realm array assertion in the new test; converting the VM array before
-comparison fixed the test, and the rerun passed. Deployment and verification against the
-affected signed-in account remain outstanding; no customer identifiers or account
-details were added to fixtures or logs.
+comparison fixed the test, and the rerun passed. The fix was pushed as `9eb7dc1` and its
+GitHub validation check passed. Railway's project is not linked in this workspace, so
+the production deployment and verification against the affected signed-in account remain
+unconfirmed; no customer identifiers or account details were added to fixtures or logs.
+
+
+## 2026-12-13 - Import and export store settings
+
+The owner asked for import and export settings. Added an Import / Export page under
+Settings. Merchants can download a versioned JSON backup and upload it to another AD
+Wishlist store. It includes storefront appearance, experience options, and transferable
+non-secret store preferences. Import validates the version, field allowlist, colors,
+URLs, enums and CSS, then updates only the authenticated destination store in one
+transaction. It does not include shop identity, customer allowlists, API keys, encrypted
+credentials, provider account IDs, wishlists, analytics, billing or other customer data.
+Credentials and external account connections must be configured on the destination
+store separately.
+
+Effects: admin navigation and backend behavior changed in `app/utils/admin-navigation.js`,
+`app/utils/launch-mode.js`, `app/utils/roles.js`, new `app/routes/app.settings-transfer.jsx`
+and new `app/utils/settings-transfer.server.js`. Import/export is available to staff with
+the existing marketing-manage permission. Storefront and customer-account UI behavior,
+database schema/data model, credentials and external services are unchanged; settings
+rows are updated only when the merchant imports a file. No migration or environment
+configuration is needed. New tests in `tests/settings-transfer.test.mjs` cover omission of
+secrets and customer allowlists, validation of invalid/unsafe files, and destination-shop
+scoping. `tests/admin-navigation.test.mjs` checks the new page across roles and launch
+modes.
+
+Checks: eight focused settings-transfer/navigation tests passed; the customer-account
+regression suite passed 26/26; lint, typecheck, production build and `git diff --check`
+passed. An initial lint run rejected a control-character regular expression; it was
+replaced with a character-code check and lint then passed. The settings transfer change
+has not yet been pushed or deployed, and import/export has not been verified in an
+installed Shopify Admin store.

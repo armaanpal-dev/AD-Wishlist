@@ -40,6 +40,7 @@ const groups = [
   ] },
   { id: "settings", label: "Settings", pages: [
     page("/app/settings", "Integrations"),
+    page("/app/settings-transfer", "Import / Export"),
     page("/app/connections", "Hydrogen", { roadmap: true, plan: false }),
     page("/app/security", "Data retention", { roadmap: true, plan: false }),
     page("/app/audit", "Audit history", { roadmap: true, plan: false }),

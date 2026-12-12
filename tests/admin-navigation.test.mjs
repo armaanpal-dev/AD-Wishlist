@@ -10,8 +10,8 @@ const pages = groups => groups.flatMap(group => group.pages.map(item => item.hre
 
 test("all existing admin destinations remain reachable through seven categories without duplicate pages", () => {
   const groups = adminNavigation(full), hrefs = pages(groups);
-  assert.equal(groups.length, 7); assert.equal(hrefs.length, 29); assert.equal(new Set(hrefs).size, hrefs.length);
-  for (const href of ["/app/pricing", "/app/data-requests", "/app/analytics", "/app/reports", "/app/collection-reports", "/app/campaigns", "/app/campaign-profit", "/app/customer-value", "/app/creators", "/app/insights", "/app/forecasts", "/app/segments", "/app/advertising", "/app/ad-campaigns", "/app/organization", "/app/agency", "/app/experience", "/app/recovery", "/app/offers", "/app/report-schedules", "/app/settings", "/app/customers", "/app/customization", "/app/template_customize", "/app/team", "/app/security", "/app/connections", "/app/branding", "/app/audit"]) assert.ok(hrefs.includes(href), href);
+  assert.equal(groups.length, 7); assert.equal(hrefs.length, 30); assert.equal(new Set(hrefs).size, hrefs.length);
+  for (const href of ["/app/pricing", "/app/data-requests", "/app/analytics", "/app/reports", "/app/collection-reports", "/app/campaigns", "/app/campaign-profit", "/app/customer-value", "/app/creators", "/app/insights", "/app/forecasts", "/app/segments", "/app/advertising", "/app/ad-campaigns", "/app/organization", "/app/agency", "/app/experience", "/app/recovery", "/app/offers", "/app/report-schedules", "/app/settings", "/app/settings-transfer", "/app/customers", "/app/customization", "/app/template_customize", "/app/team", "/app/security", "/app/connections", "/app/branding", "/app/audit"]) assert.ok(hrefs.includes(href), href);
 });
 
 test("category entry points and secondary pages obey each staff role rather than routing to a forbidden first page", () => {
@@ -34,7 +34,7 @@ test("category entry points and secondary pages obey each staff role rather than
 test("disabled rollout hides every roadmap destination while preserving original pages, billing and team bootstrap visibility", () => {
   const original = adminNavigation({ ...full, roadmapFeaturesEnabled: false });
   assert.ok(pages(original).every(isOriginalAdminPath));
-  assert.deepEqual(new Set(pages(original)), new Set(["/app/pricing", "/app/analytics", "/app/customers", "/app/settings", "/app/customization", "/app/template_customize", "/app/data-requests"]));
+  assert.deepEqual(new Set(pages(original)), new Set(["/app/pricing", "/app/analytics", "/app/customers", "/app/settings", "/app/settings-transfer", "/app/customization", "/app/template_customize", "/app/data-requests"]));
   const noPlan = pages(adminNavigation({ ...full, hasPlan: false }));
   assert.ok(noPlan.includes("/app/pricing")); assert.ok(noPlan.includes("/app/data-requests")); assert.ok(!noPlan.includes("/app/reports")); assert.ok(!noPlan.includes("/app/customization"));
   assert.ok(pages(adminNavigation({ ...full, access: { role: "legacy", configured: false } })).includes("/app/team"));

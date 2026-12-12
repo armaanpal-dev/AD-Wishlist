@@ -22,7 +22,7 @@ export function permissionForPath(path, method = "GET") {
   if (/^\/app\/organization(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/(analytics|reports|collection-reports|customer-value|insights|forecasts|organization|segments)(\/|$)/.test(path)) return "reports.read";
   if (/^\/app\/(customers|data-requests)(\/|$)/.test(path)) return "customers.read";
-  if (/^\/app\/(settings|customization|experience|recovery|offers|template_customize|report-schedules)(\/|$)/.test(path)) return "marketing.manage";
+  if (/^\/app\/(settings|settings-transfer|customization|experience|recovery|offers|template_customize|report-schedules)(\/|$)/.test(path)) return "marketing.manage";
   if (/^\/app\/team(\/|$)/.test(path)) return "team.manage";
   if (/^\/app\/security(\/|$)/.test(path)) return "security.manage";
   if (/^\/app\/connections(\/|$)/.test(path)) return "security.manage";
