@@ -21,7 +21,7 @@
   .wishlist-toggle-btn:hover {
     transform: scale(1.1);
   }
-  .wishlist-btn-container { pointer-events: auto; isolation: isolate; }
+  .wishlist-btn-container { pointer-events: auto !important; isolation: isolate; }
   .wishlist-toggle-btn { min-width: 44px; min-height: 44px; pointer-events: auto; touch-action: manipulation; }
   .wishlist-toggle-btn:disabled, .wishlist-product-page-btn:disabled { cursor: wait !important; opacity: .65; }
   .wishlist-toggle-btn:focus-visible {
@@ -594,7 +594,7 @@
             if (pos === 'top-left') positionStyles = `top: ${topOffset}px; left: ${leftOffset}px;`;
             if (pos === 'bottom-right') positionStyles = `bottom: ${bottomOffset}px; right: ${rightOffset}px;`;
             if (pos === 'bottom-left') positionStyles = `bottom: ${bottomOffset}px; left: ${leftOffset}px;`;
-            div.style.cssText = `position: absolute; z-index: 100; ${positionStyles}`;
+            div.style.cssText = `position: absolute; z-index: 2147483647 !important; pointer-events: auto !important; ${positionStyles}`;
             div.innerHTML = `<button type="button" class="wishlist-toggle-btn" aria-label="Add to wishlist" aria-pressed="false" style="background: transparent; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: none;"><svg class="wishlist-icon-svg" style="overflow: visible;" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg></button>`;
             appendTarget.appendChild(div);
           }
@@ -677,11 +677,21 @@
       }
 
       const pendingWishlistHandles = new Set();
-      document.addEventListener('click', async (e) => {
-        const btn = e.target.closest?.('.wishlist-toggle-btn, .wishlist-product-page-btn');
+      window.addEventListener('click', async (e) => {
+        let btn = e.target.closest?.('.wishlist-toggle-btn, .wishlist-product-page-btn');
+        // Some themes place a full-card link or pseudo-element above injected controls.
+        // Recover a card-heart click by its visible hit area before the link navigates.
+        if (!btn && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+          btn = Array.from(document.querySelectorAll('.wishlist-toggle-btn')).find((candidate) => {
+            const rect = candidate.getBoundingClientRect();
+            return e.clientX >= rect.left && e.clientX <= rect.right &&
+              e.clientY >= rect.top && e.clientY <= rect.bottom;
+          }) || null;
+        }
         if (!btn) return;
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
 
         const handle = btn.closest('[data-product-id]')?.getAttribute('data-product-id');
         if (!handle || pendingWishlistHandles.has(handle)) return;
@@ -833,7 +843,7 @@
         } else {
           updateUI();
         }
-      });
+      }, true);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
           updateUI();

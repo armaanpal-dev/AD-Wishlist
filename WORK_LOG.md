@@ -98,7 +98,7 @@ separate delivery paths; see the deployment section before publishing.
 | App landing dashboard, usage and setup links | `app/routes/app._index.jsx`, `app/styles/dashboard.css` | `/app` is the home destination; shop-scoped wishlist counts and all-time save/purchase-event summary obey reports permissions; explicit full-analytics link; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles and return from billing |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx`, `app/routes/app.pricing.jsx` | Parent reads stored plan; dashboard and pricing read the plan live from the store (or the Partner API when configured) through `app/utils/app-pricing.server.js`; `webhooks.app.subscriptions_update.jsx` re-reads it when Shopify signals a change | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
-| Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `/app/pricing`, also linked under Settings; `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
+| Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `/app/pricing`, also linked under Settings; `app/billingPlanText/text.js` for plan descriptions; responsive grid fits Shopify's embedded frame | Backend release; view Free, monthly, annual, active-plan states and narrow embedded widths |
 | App Store listing copy, category tags and public plan setup | `docs/app-store-listing.md` | Original launch features only; introduction/details limits, feature fields, five search terms and Shopify public plans | Manually update Partner Dashboard; verify advertised behavior on an installed store before submission |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan prices, annual discount and free-trial length | The Partner Dashboard: app listing → Pricing content (Shopify App Pricing) | In-app `PLAN_PRICES`, `ANNUAL_DISCOUNT_PERCENT` and `TRIAL_DAYS` in `app/billingPlanText/planDetails.js` must match the configured Shopify plans; current display is 14% off annual billing; `tests/pricing.test.mjs` checks the price/discount relationship | Owner reported plans created on 2026-12-12; verify actual Shopify amounts, keep display equal and release backend; local constants do not change charges |
@@ -166,7 +166,7 @@ separate delivery paths; see the deployment section before publishing.
 
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
-| Heart placement on product cards | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | `injectElements` / card-injection code; position settings from admin | Shopify extension release; test home, collection, search, and dynamically loaded cards |
+| Heart placement on product cards | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | `injectElements` / card-injection code; position settings from admin; capture-phase click handling protects against theme card-link overlays | Shopify extension release; test home, collection, search, and dynamically loaded cards |
 | Product-page Add to Wishlist button | Same snippet | Selected-variant detection and `getCurrentlySelectedVariantId` | Extension release; change size/color before saving |
 | Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed wishlist page | Extension release; click the header icon and refresh after saving/removing |
 | What happens when a product heart is clicked | Same snippet's capturing delegated click handler | Capture before bubbling theme navigation; resolve variants within the product card/form; locale-root product fetch; one pending request per handle; accepted-save feedback and rollback | Extension release; `tests/product-card-click.test.mjs` and `tests/preview-product-cards.mjs`; keyboard/mobile, theme event conflicts, swatches, dynamic cards, failed product/save requests |
@@ -423,7 +423,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/billingPlanText/text.js` | Displayed plan descriptions, prices, and feature lists |
 | `app/billingPlanText/planDetails.js` | Displayed plan prices (`PLAN_PRICES`), annual discount badge (`ANNUAL_DISCOUNT_PERCENT`, currently 14) and trial length (`TRIAL_DAYS`); must match the Partner Dashboard plans |
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
-| `app/utils/app-pricing.server.js` | Shopify App Pricing: plan-page URL and app handle, the store-side subscription check (default) or Partner API `activeSubscription` query (when configured), mapping a subscription to an internal plan name, and saving it to `Plan` |
+| `app/utils/app-pricing.server.js` | Shopify App Pricing: plan-page URL built from the authenticated installation's app handle, the store-side subscription check (default) or Partner API `activeSubscription` query (when configured), mapping a subscription to an internal plan name, and saving it to `Plan` |
 | `app/utils/planLimit.server.js` | Resolves plan/overrides, counts actions, and enforces integration eligibility |
 | `app/utils/plan-record.server.js` | `ensurePlanRecord(shop)`: returns the store's saved plan row and creates the Free row on its first visit without a duplicate error when the layout and page loaders run at the same time. Used by `app/routes/app.jsx`, `app/routes/app._index.jsx` and `app/routes/app.pricing.jsx` |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
@@ -2895,6 +2895,8 @@ the shop context, and the `DataRequest` record rather than assuming the empty st
 
 ## Open items and next checks
 
+- [ ] Restore the shopper-facing **Back in Stock** feature across stores. The product-update webhook and stock-transition events already exist; first map which signup, consent, delivery and storefront pieces are reusable, then complete and verify the end-to-end feature.
+- [ ] Plan and build a **Customer Loyalty Rewards** feature for all stores. Define the merchant controls and customer experience, including how rewards are earned and redeemed, before implementation; no reward behavior is currently promised by this item.
 - [ ] Restore/complete Dylan Davids app authentication, then verify its storefront endpoints.
 - [x] Configure Docker log rotation: Dec 1 independent container inspection confirmed json-file max-size 10m/max-file 3; see run 46592174040.
 - [ ] Review whether successful product-update access logs need sampling or reduced verbosity.
@@ -2905,6 +2907,22 @@ the shop context, and the `DataRequest` record rather than assuming the empty st
   behavior end-to-end on a suitable test store before claiming complete feature coverage.
 - [ ] Continue updating this file with changes, exact verification performed, release references,
   and any remaining limitations. Do not mark a fix live based only on local test results.
+
+## 2026-12-12 - Backlog: back-in-stock and customer loyalty rewards
+
+The owner asked to bring the Back in Stock feature back and add customer loyalty
+rewards, with both requests kept on record for later work. These are future product
+items only; no implementation or release is claimed here. Back-in-stock transition
+webhook and Flow pieces already exist in the repository, so a future implementation
+should first identify what is reusable and fill the missing shopper signup/consent and
+delivery experience. Loyalty rewards need product decisions for earning, redemption,
+merchant configuration and customer presentation before code is scoped. Both features
+are intended to work generally across stores, not as a store-specific customization.
+
+Documentation-only change: updated the open-items list and dated history in
+`WORK_LOG.md`. No admin frontend, storefront, customer-account extension, backend,
+database or external-service behavior changed. No migration/configuration, application
+tests, build, push, deployment or live verification was needed or performed.
 
 ## 2026-10-26: project handbook and future push tracking
 
@@ -7906,3 +7924,42 @@ file map. Validation: no application tests or build were run for this CSS-only v
 change. Documentation structure and references were updated. No commit, push, deployment
 or live-store visual check has been observed. This remains a local admin UI update; the
 storefront shopper experience was not redesigned in this change.
+
+
+## 2026-12-12 - Pricing cards, Shopify plan redirect and product-card heart
+
+Problem: the supplied Shopify Admin screenshot showed the pricing cards clipped at
+the sides. The owner also reported that Choose Plan led to a 404, and that tapping a
+product-card heart navigated to the product page instead of saving the item.
+
+Before: pricing CSS forced three cards with 280px minimum widths into one unwrapped
+row, even when Shopify's embedded app frame was narrower. The plan redirect preferred
+an optional configured app handle, which could point to an obsolete listing URL. Card
+heart clicks used a normal bubbling listener; theme-level full-card links or overlays
+could win hit testing and navigation.
+
+After: pricing cards use three shrinkable columns and switch to one column on narrow
+frames. The plan-selection URL uses the app handle returned by the authenticated
+Shopify installation. Card-heart clicks are handled in capture phase; if a theme
+overlay receives the click, the listener checks whether the click coordinates overlap
+the visible card-heart control and prevents PDP navigation before saving/removing.
+Shopify's published URL format is
+`https://admin.shopify.com/store/:store_handle/charges/:app_handle/pricing_plans`;
+the redirect implementation follows that format. Shopify also documents a 404 case
+for draft apps when the development-store locale differs from the app listing locale.
+
+Effects: admin frontend changes are limited to pricing card layout and the plan-page
+redirect. Storefront behavior changes only at the existing product-card wishlist
+control. Customer-account extension, backend wishlist data paths, database/schema,
+Shopify plan amounts, external service settings and other theme controls are unchanged.
+No migration or new configuration is needed. Publishing requires a backend/admin
+release and a theme-extension release. The user did not provide an installed-store
+URL, so the exact live 404 cause and behavior on their particular theme remain
+unverified; the locale mismatch case also needs checking if this is a draft app.
+
+Affected files: `app/styles/pricing.css`, `app/utils/app-pricing.server.js`,
+`extensions/theme-extension/snippets/wishlistIconInProducts.liquid`,
+`tests/app-pricing.test.mjs`, and this guide. The pricing, handle, and card-heart
+ownership entries and the utility file map were updated. No tests, build, lint, commit,
+push, deployment, Shopify plan change, or installed-store verification was run for
+this entry. No deployment run or installed-store verification has been observed.

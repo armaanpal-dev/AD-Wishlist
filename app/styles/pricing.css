@@ -130,6 +130,38 @@
   box-shadow: 0 4px 30px rgba(0, 0, 0, 0.02);
 }
 
+/* Fit the three plans into Shopify Admin's embedded content area. The previous
+   min-width + no-wrap combination silently clipped the last cards in the iframe. */
+.pricing-page-container .pricing-scroll-wrapper {
+  overflow: visible;
+  min-width: 0;
+}
+
+.pricing-page-container .pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  gap: 16px;
+}
+
+.pricing-page-container .luxury-card {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+@media (max-width: 700px) {
+  .pricing-page-container .pricing-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing-page-container .luxury-card.current-active,
+  .pricing-page-container .luxury-card.current-active:hover {
+    transform: none;
+  }
+}
+
 .luxury-card:hover {
   transform: translateY(-8px);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);

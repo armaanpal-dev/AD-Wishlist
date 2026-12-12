@@ -34,11 +34,11 @@ const adminSubscription = (name, status = "ACTIVE", interval = "EVERY_30_DAYS") 
   id: "gid://shopify/AppSubscription/9", name, status, currentPeriodEnd: "2026-12-31T00:00:00Z", lineItems: [recurring(interval)],
 });
 
-test("plan page link uses SHOPIFY_APP_HANDLE without asking Shopify", async () => {
+test("plan page link uses Shopify's installation handle even when the configured handle is stale", async () => {
   const api = await pricing();
-  const { queries, admin } = installation({});
-  assert.equal(await api.planSelectionPageUrl({ admin, shop: "cool-shop.myshopify.com", env: { SHOPIFY_APP_HANDLE: "my-app" } }), "https://admin.shopify.com/store/cool-shop/charges/my-app/pricing_plans");
-  assert.equal(queries.length, 0);
+  const { queries, admin } = installation({ data: { currentAppInstallation: { app: { handle: "ad-wishlist" }, activeSubscriptions: [] } } });
+  assert.equal(await api.planSelectionPageUrl({ admin, shop: "cool-shop.myshopify.com", env: { SHOPIFY_APP_HANDLE: "old-listing-handle" } }), "https://admin.shopify.com/store/cool-shop/charges/ad-wishlist/pricing_plans");
+  assert.equal(queries.length, 1);
 });
 
 test("plan page link asks Shopify for the app handle when none is set", async () => {

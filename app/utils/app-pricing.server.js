@@ -55,10 +55,10 @@ export function planSelectionUrl(shop, appHandle) {
   return `https://admin.shopify.com/store/${store}/charges/${handle}/pricing_plans`;
 }
 
-// Uses SHOPIFY_APP_HANDLE when it is set, otherwise asks Shopify for the app's handle.
-export async function planSelectionPageUrl({ admin, shop, env = process.env }) {
-  const configured = String(env.SHOPIFY_APP_HANDLE || "").trim();
-  return planSelectionUrl(shop, configured || (await readInstallation(admin)).app?.handle);
+// Always resolve the handle from the authenticated installation. A configured handle
+// can become stale across app listing changes and sends merchants to Shopify's 404 page.
+export async function planSelectionPageUrl({ admin, shop }) {
+  return planSelectionUrl(shop, (await readInstallation(admin)).app?.handle);
 }
 
 // True when any Partner API variable is set. A partial set is reported as an error by
