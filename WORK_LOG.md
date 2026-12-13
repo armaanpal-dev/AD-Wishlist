@@ -153,7 +153,7 @@ separate delivery paths; see the deployment section before publishing.
 | Shopify-native recovery email trigger | `extensions/wishlist-reminder-ready/shopify.extension.toml`, `app/utils/recovery.server.js`, `app/routes/app.recovery.jsx` | Settings default provider; existing Flow helper and customer consent | Release/register Flow trigger and backend, publish store workflows with Shopify Messaging emails, configure queue worker; verify actual runs/inbox |
 | Customer list, search, pagination, or details popup | `app/routes/app.customers.jsx`, `app/utils/wishlist-customers.server.js`, `app/utils/customer-insights.server.js`, `app/utils/customer-format.js` | Begins with the authenticated shop's wishlist owners; ten per page. Columns: email-marketing status, saved now, ever saved, items bought through the wishlist and amount spent through the wishlist. The popup shows the same counts plus "Still in wishlist" and "Bought" tabs. Purchases get product title/image from Shopify by variant, so they still show after the wishlist is cleared | Backend release; cleared wishlists, deleted products, refunds, raw/GID IDs, search by name/email/count, pagination and store boundaries |
 | Customer page totals (people, items, value, bought) | `storeTotals` in `app/utils/customer-insights.server.js`, cards in `app/routes/app.customers.jsx` | People = signed-in wishlist customers + guest wishlists with items; saved value uses each item's last recorded price (`WishlistItem.lastPrice`) in the store currency; bought value sums wishlist PURCHASE events per currency, net of refunds when known. Only purchases made through the wishlist are counted, never a customer's full order history | Backend release; compare with Analytics and a test order |
-| Export or import customer wishlists | `app/utils/customer-transfer.server.js`, `app/routes/app.customers.jsx` (Import button and `?download=` loader), `app/routes/app.customers.download.jsx` | One CSV/Excel file with "Customer", "Saved item" and "Purchase" rows, wishlist-app data only. Import reads only "Saved item" rows of that file, matches existing customers by ID then email, skips unknown customers/variants with line-numbered reasons, stores items with status `imported` (no plan usage, never emailed) | Backend release; round-trip export → import on a second store, 2 MB/5,000-row limits, formula-looking values neutralized |
+| Export or import customer wishlists | `app/utils/customer-transfer.server.js`, `app/routes/app.customers.jsx` (Import button and `?download=` loader), `app/routes/app.customers.download.jsx` | One CSV/Excel file with "Customer", "Saved item" and "Purchase" rows, wishlist-app data only. Import reads "Saved item" rows of that file, or another wishlist app's export (email/customer ID plus variant ID, product ID, handle or ";"-separated product names, matched exactly and saved as the first variant), matches existing customers by ID then email, skips unknown customers/products with line-numbered reasons, stores items with status `imported` (no plan usage, never emailed) | Backend release; round-trip export → import on a second store, 2 MB/5,000-row limits, formula-looking values neutralized |
 | Customer lists used as email audiences | `app/routes/app.customer-lists.jsx`, `app/utils/customer-lists.server.js` | `CustomerList` + `CustomerListMember`. Members = rule matches (saved now/ever, bought or not, recent or stale saving, saved products) + customers added by hand − customers excluded by hand. Lists in use by an email cannot be deleted. Customers page "Add to list" uses `addCustomersToList` | Migration + backend release; rule edits, hand-picked add/remove, exclusion of rule matches, list deletion protection |
 | Wishlist email overview, on/off and sending account | `app/routes/app.marketing.jsx`, `sendingStatus`/`sendingAccount` in `app/utils/marketing-emails.server.js` | Three emails (first reminder, second reminder, back in stock), 30-day activity, sender name/reply-to, "Send from my own Brevo account" (reuses `Settings.brevoApiKey`/`emailSender`, key never sent to the browser). Turning an email on needs a working sending account and a paid plan, and starts from that moment | Migration + backend release + Railway variables; verify a real inbox |
 | Email design, timing, audience, grouping, preview and test send | `app/routes/app.email-editor.jsx`, `app/utils/marketing-email.js` | Every section is editable, hideable and reorderable; colors, font, width, rounding; placeholders such as `{{customer_first_name}}`; desktop/mobile preview built by the same renderer as the sent email; test emails ("[Test]" subject, 20 per store per day) use the unsaved design | Backend release; save/reload, unsafe links rejected, footer/unsubscribe always last, test inbox |
@@ -205,8 +205,8 @@ separate delivery paths; see the deployment section before publishing.
 | Create/find the Wishlist page | `api.handle.wishlist.page.jsx` | `CREATE_PAGE` and `GET_WISHLIST_PAGE` in GraphQL files; `WishlistPage` table | Backend release; existing page, missing page, two stores |
 | Read wishlist in customer accounts | `api.customer.profile.wishlist.jsx` | Signed customer-account token; reads store-scoped records stored with either numeric customer IDs or Shopify Customer GIDs and deduplicates variants | Backend release; signed-in, legacy ID formats, duplicate rows, empty list and missing token |
 | Check wishlist membership in Flow | `api.flow.check-wishlist.jsx` | `extensions/check-item-in-wishlist/shopify.extension.toml` | Backend/extension release; exact variant, product-only, other shop |
-| Queue back-in-stock wishlist emails | `app/utils/marketing-queue.server.js`, called first in `webhooks.products_update.jsx` | Only when the store's Back in stock email is on; signed-in wishlists only; `restock:<product updated_at>` key stops Shopify retries from queuing twice | Backend release; restock a saved tracked variant and check `MarketingEmailJob` |
-| Wishlist email sending: due times, skips, grouping, Brevo | `runMarketingEmails` in `app/utils/marketing-emails.server.js` | `EmailAutomation`, `MarketingEmailJob`, `EmailPreference` (unsubscribe), `internal.jobs.jsx` task `marketing-emails`, `scripts/scheduled-jobs.mjs`. Skips: not subscribed to marketing, unsubscribed, not on the list, removed, already bought, sold out. Emails more than 3 days overdue expire instead of sending late. Failed sends retry after 30 minutes, up to 3 attempts | Migration + backend/worker release + Railway variables; verify actual inbox delivery and unsubscribe |
+| Queue back-in-stock wishlist emails | `app/utils/marketing-queue.server.js`, called first in `webhooks.products_update.jsx` | Only when the store's Back in stock email is on; signed-in wishlists and items saved on the storefront only (not imported); variants are skipped only when explicitly untracked or set to keep selling (2026-07 payloads have no `inventory_management`); `restock:<product updated_at>` key stops Shopify retries from queuing twice | Backend release; restock a saved tracked variant and check `MarketingEmailJob` |
+| Wishlist email sending: due times, skips, grouping, Brevo | `runMarketingEmails` in `app/utils/marketing-emails.server.js` | `EmailAutomation`, `MarketingEmailJob`, `EmailPreference` (unsubscribe), `internal.jobs.jsx` task `marketing-emails`, `scripts/scheduled-jobs.mjs`. Skips: not subscribed to marketing, unsubscribed, not on the list, removed, already bought (through the wishlist or in any of the customer's 10 latest non-cancelled orders), sold out. One email per customer only gathers items that are due. Emails more than 3 days overdue expire instead of sending late. Failed sends retry after 30 minutes, up to 3 attempts | Migration + backend/worker release + Railway variables; verify actual inbox delivery and unsubscribe |
 | Detect price changes, out/low/back-in-stock | `webhooks.products_update.jsx`, `wishlist-rules.js` | `WishlistItem` price/inventory baseline, Settings, configured Klaviyo key or Flow, integration helpers | Backend release; known stock transitions, missing provider configuration, and repeated deliveries |
 | Klaviyo request format or delivery | `app/utils/klaviyo.server.js` | Wishlist/product-event call sites and saved Settings | Backend release; test credentials and event arrival |
 | Shopify Flow event format or delivery | `app/utils/flow.server.js` | Trigger definitions in `extensions/` and event call sites | Backend + extension releases if fields change; test an installed workflow |
@@ -461,7 +461,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
 | `app/utils/wishlist-store.server.js` | Database lock/transaction helper and guest/customer merging |
 | `app/utils/wishlist-customers.server.js` | Shop-scoped wishlist-owner pages: Shopify owner verification (with email-marketing state), ten-customer pages, Shopify-side contact search intersected with wishlist owners, count search, and `attachCustomerItems` (saved items and wishlist purchases with live Shopify product details). Also `variantDetails` |
-| `app/utils/customer-insights.server.js` | Per-customer wishlist facts (saved now, ever saved, bought items/value, saved value, last saved) and store totals for the Customers page; exact per-currency money sums |
+| `app/utils/customer-insights.server.js` | Per-customer wishlist facts (saved now, ever saved, bought items/value, saved value, last saved) and store totals for the Customers page; exact per-currency money sums; unpaid orders count at order value (`purchaseValue`) |
 | `app/utils/customer-format.js` | Browser-safe formatting shared by the Customers pages and export: money, dates (UTC), counts, initials, email-marketing labels/tones |
 | `app/utils/customer-transfer.server.js` | Wishlist customer export rows (CSV/Excel), CSV parsing, import of "Saved item" rows, and `customerIdsByEmail` |
 | `app/utils/customer-lists.server.js` | Customer list rules, member resolution (rules + hand-picked − excluded), counts, membership checks used before sending, add/remove members |
@@ -8896,3 +8896,95 @@ upload). Reminders cover only items saved after the email was turned on, and ema
 than 3 days overdue expire instead of sending late. A store's own Brevo key and sender
 reuse the existing `Settings.brevoApiKey`/`emailSender` fields, which the older Brevo
 recovery provider also uses.
+
+## 2026-12-13 - Importing another app's wishlist export, unpaid wishlist orders, and email fixes from review
+
+**Problem reported.** On the installed store, importing `simpll-wishlist-customers.csv`
+(an export from the Simpll wishlist app) failed with "The file needs a Variant ID column
+and a Customer ID or Email column": that file lists products by name in one
+"Wishlisted products" cell, and the importer read only this app's own export. On the same
+screen "Bought through wishlists" showed ₹0.00 next to "1 items in 1 wishlist purchases".
+The cause: unpaid orders (for example cash on delivery) are reconciled with a net value of
+zero until paid, the Customers page used that net value, and the popup called it "Paid".
+The owner also asked for every feature to be checked. A separate code review of the
+marketing features found six more bugs, fixed here.
+
+**Before → after (by surface).**
+
+- Admin frontend:
+  - Import now accepts other wishlist apps' exports. It needs an email or customer ID
+    column plus products as variant ID, product ID, handle, or product names separated by
+    ";". Customer rows with an empty wishlist are counted, not reported as errors. The
+    result says how many items were saved by product, and each skipped product is named.
+  - "Bought through wishlists" and the popup's "Spent through wishlist" now count unpaid
+    orders at their order value, and the totals card says how many are not paid yet. Each
+    bought item shows "Payment pending", "Partly paid", "Cancelled or refunded", the
+    refunded amount, or "Paid". Count wording is singular or plural as needed ("1 item").
+  - The repeated "Customers"/"Marketing" label above the page title is gone; the section
+    tabs already show it.
+  - Customer lists: opening a different list (or "Create list") resets the editor. Before,
+    it kept the previous list's rule switch and product rules, so saving could turn a
+    hand-picked list into "every wishlist customer".
+  - Turning on an email that is already on (for example from an old tab) no longer resets
+    its start time.
+- Storefront: the unsubscribe link (`/apps/wishlist/unsubscribe`) now works on every
+  installed store. Before, the app-proxy guard returned "Not found" on stores outside
+  `APP_ROADMAP_SHOPS`. The links in emails now use the store's primary domain, because
+  myshopify.com redirects there and one-click unsubscribe requests do not follow redirects.
+- Customer-account extension: unchanged.
+- Backend (email sender and queue):
+  - Back in stock was never queued. The current product webhook payload (2026-07) has no
+    `inventory_management` field, and the queue skipped variants without it. Now only an
+    explicit "not tracked" value or "keep selling when out of stock" rules a variant out;
+    availability is still re-checked with Shopify before sending.
+  - Imported items are no longer queued for back-in-stock emails, as the import page says.
+  - Reminders skip items the customer bought after saving them, through the wishlist or
+    in any order that was not cancelled. Any variant of the same product counts. Before,
+    only purchases made through the wishlist button were seen. This reads the customer's
+    10 most recent orders, using the existing `read_orders` scope.
+  - One email per customer includes only items whose own wait has passed. Before, an item
+    saved minutes earlier could ride along and never get its own reminder.
+  - Reminder discovery passes over items that already have a job. Before, it re-read the
+    same oldest 500 items each run, so on busy stores newer saves could wait about a day.
+  - A daily-limit deferral no longer uses up one of the three send attempts.
+  - Items added to a per-customer email are only those this run created.
+- Database: no migration.
+- External services: Shopify Admin API product search by title/handle during imports, and
+  recent customer orders before each reminder. Brevo unchanged.
+
+**Files.** `app/utils/customer-transfer.server.js`, `app/utils/customer-insights.server.js`,
+`app/utils/customer-format.js`, `app/utils/marketing-emails.server.js`,
+`app/utils/marketing-queue.server.js`, `app/utils/storefront.server.js`,
+`app/routes/app.customers.jsx`, `app/routes/app.marketing.jsx`,
+`app/routes/app.customer-lists.jsx`; tests `tests/customer-lists-and-transfer.test.mjs`,
+`tests/wishlist-customers.test.mjs`, `tests/marketing-emails.test.mjs`,
+`tests/marketing-pages.test.mjs`, `tests/wishlist-failures.test.mjs`.
+
+**Checks actually run (local).** New tests cover:
+- import from another app's format: exact name match, ignoring capitals and spacing; the
+  only active product chosen over an archived one; several active products with the same
+  name skipped; customer ID that no longer exists falling back to the email; duplicates;
+  empty wishlists;
+- unpaid, cancelled and paid values, and the totals wording;
+- unsubscribe allowed on non-roadmap stores;
+- restock with the 2026-07 payload shape, imported items and continue-selling variants;
+- an item bought from an order outside the wishlist, and a cancelled order;
+- the not-yet-due item getting its own reminder later;
+- the daily-limit deferral keeping its attempts;
+- the "already on" toggle.
+
+The Simpll file was parsed locally, printing counts only: 10 customers with 82 listed
+products (71 distinct names), and 12 customers with empty wishlists, all accepted.
+Matching those names and emails against the store was not run. `npm test`: 815 passed, 0 failed. `npm run lint`, `npm run typecheck` and `npm run build` passed. `node scripts/check-admin-schema.mjs 2026-04`: the new product-search and customer-orders queries validate; the only failure is the unchanged `activeSubscription` query in `app/utils/app-pricing.server.js`.
+
+**Not verified / limitations.** Nothing pushed or deployed by this work; no import or email
+has been run against the installed store. Product names are matched exactly (capitals and
+spacing ignored), so renamed products are reported as not found. A product listed by name
+is saved as its first variant. Customers must already exist in Shopify; guests and unknown
+emails in another app's export are skipped. A cancelled order whose payment status is
+still "pending" would count at order value (Shopify normally marks those "voided"). Not
+changed: the older Klaviyo/Flow restock alerts in `webhooks.products_update.jsx` and
+`product-alerts.server.js` make the same `inventory_management` assumption, so they
+probably never fire on current payloads and store saved variants as available. Fixing
+them changes how untracked variants show on the storefront, so it needs a real webhook
+body checked first. Customer search still pages through every matching Shopify customer.

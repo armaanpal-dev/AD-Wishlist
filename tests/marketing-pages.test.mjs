@@ -51,6 +51,7 @@ test("email marketing page never returns the Brevo key and only turns emails on 
   assert.match((await post(ready, { intent: "toggle", kind: "back_in_stock", active: "true" })).success, /Back in stock is on/);
   const activation = updates.at(-1);
   assert.equal(activation.where.shop, SHOP); assert.equal(activation.data.active, true); assert.ok(activation.data.activatedAt, "starts from now");
+  assert.equal(activation.where.active, false, "an email that is already on keeps its start time");
   assert.match((await post(ready, { intent: "toggle", kind: "anything", active: "true" })).error, /Choose an email/);
 
   assert.match((await post(ready, { intent: "sending", replyTo: "not-an-email" })).error, /reply-to/);

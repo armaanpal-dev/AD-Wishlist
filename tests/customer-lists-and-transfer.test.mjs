@@ -64,9 +64,64 @@ test("import reads saved-item rows only and explains every skipped row", async (
     ["Saved item", "2", "", "abc", "", ""],
   ]);
   assert.equal(ignored, 2);
-  assert.deepEqual(plain(parsed.map(row => [row.line, row.customerId, row.email, row.variantId])), [[3, "1", "", "100"], [5, "", "shopper@example.test", "101"]]);
-  assert.deepEqual(plain(skipped), [{ line: 6, reason: "Missing customer ID or valid email" }, { line: 7, reason: "Missing or invalid Variant ID" }]);
+  assert.deepEqual(plain(parsed.map(row => [row.line, row.customerId, row.email, row.refs])), [[3, "1", "", [{ variantId: "100", productId: "10" }]], [5, "", "shopper@example.test", [{ variantId: "101", productId: "" }]]]);
+  assert.deepEqual(plain(skipped), [{ line: 6, reason: "Missing customer ID or valid email" }, { line: 7, reason: "No product (variant ID, product ID, handle or product name)" }]);
   assert.throws(() => transfer.importRows([["Name", "Email"]]), response => response.status === 400);
+  assert.throws(() => transfer.importRows([["Name", "Products"]]), response => response.status === 400);
+  const other = transfer.importRows([
+    ["Name", "Email", "Wishlist items", "Last wishlisted", "Captured on", "Wishlisted products", "Shopify customer ID"],
+    ["A", "a@example.test", "2", "2026-11-21", "2026-11-01", "KASH;  Gul   rukh ;", "31"],
+    ["B", "b@example.test", "0", "", "", "", ""],
+  ]);
+  assert.deepEqual(plain(other.parsed), [{ line: 2, refs: [{ title: "KASH" }, { title: "Gul rukh" }], customerId: "31", email: "a@example.test", savedAt: "2026-11-21T00:00:00.000Z" }],
+    "another app's export: products listed by name, the last-saved date preferred, the item count column not mistaken for products");
+  assert.deepEqual(plain(other.skipped), [], "a customer row with an empty wishlist is not an error");
+  assert.equal(other.empty, 1);
+});
+
+test("import from another wishlist app matches products by exact name and customers by ID, then email", async () => {
+  const products = [["1", "KASH", "ACTIVE", "501"], ["2", "Kash Silk Saree", "ACTIVE", "509"], ["3", "Gul Rukh", "ACTIVE", "502"], ["4", "Twin", "ACTIVE", "503"],
+    ["5", "twin", "ACTIVE", "505"], ["6", "Rose", "ACTIVE", "504"], ["7", "Rose", "ARCHIVED", "506"]]
+    .map(([id, title, status, variant]) => ({ id: `gid://shopify/Product/${id}`, title, handle: title.toLowerCase().replace(/\s+/g, "-"), status, variants: { nodes: [{ id: `gid://shopify/ProductVariant/${variant}` }] } }));
+  const emailQueries = [], items = [], created = [];
+  const reply = data => ({ json: async () => ({ data }) });
+  const admin = { graphql: async (query, { variables }) => {
+    if (query.includes("WishlistImportProducts(")) {
+      const words = [...variables.query.matchAll(/title:"((?:[^"\\]|\\.)*)"/g)].map(match => JSON.parse(`"${match[1]}"`).toLowerCase().split(" ")[0]);
+      return reply({ products: { nodes: products.filter(product => words.some(word => product.title.toLowerCase().includes(word))), pageInfo: { hasNextPage: false, endCursor: null } } });
+    }
+    if (query.includes("WishlistImportVariants")) return reply({ nodes: variables.ids.map(id => {
+      const product = products.find(row => row.variants.nodes[0].id === id);
+      return product ? { id, title: "Default Title", price: "50.00", inventoryQuantity: 1, inventoryPolicy: "DENY", inventoryItem: { tracked: true }, image: null, selectedOptions: [], product: { id: product.id, title: product.title, handle: product.handle, tags: [], featuredImage: null } } : null;
+    }) });
+    if (query.includes("WishlistImportCustomers")) {
+      emailQueries.push(variables.query);
+      return reply({ customers: { nodes: [["32", "b@example.test"], ["33", "old@example.test"]].filter(([, email]) => variables.query.includes(email)).map(([id, email]) => ({ id: `gid://shopify/Customer/${id}`, defaultEmailAddress: { emailAddress: email } })) } });
+    }
+    if (query.includes("getCustomersByIds")) return reply({ nodes: variables.ids.map(id => id.endsWith("/31") ? { id } : null) });
+    throw new Error(`unexpected query ${query.slice(0, 60)}`);
+  } };
+  const db = {
+    wishlist: { findFirst: async ({ where }) => { assert.equal(where.shop, SHOP); return null; }, create: async ({ data }) => { created.push(data); return { id: `w-${data.customerId}` }; } },
+    wishlistItem: { createMany: async ({ data }) => { items.push(...data); return { count: data.length }; } },
+  };
+  const transfer = await load("app/utils/customer-transfer.server.js", {}, { TextEncoder });
+  const text = ["Name,Email,Phone,Marketing consent,Wishlist items,Wishlist value (minor units),Last wishlisted,Captured on,Wishlisted products,Shopify customer ID",
+    'A,a@example.test,,no,3,100,2026-11-21,2026-11-01,"KASH; Gul rukh; Missing Dress",31',
+    "B,b@example.test,,yes,2,100,,2026-10-01,Twin; Rose,",
+    "C,guest@example.test,,no,1,100,2026-10-01,,KASH,",
+    "D,old@example.test,,no,2,100,2026-09-01,,KASH; kash,99"].join("\n");
+  const result = await transfer.importCustomerWishlists({ db, admin, shop: SHOP, text, now: NOW });
+  assert.equal(result.imported, 4); assert.equal(result.customers, 3); assert.equal(result.byProduct, 4);
+  assert.deepEqual(plain(result.skipped.map(row => [row.line, row.reason])), [
+    [2, "\"Missing Dress\": no such product in this store"], [3, "More than one active product is named \"Twin\""],
+    [4, "Customer not found in this store (by customer ID or email)"], [5, "\"kash\" is listed twice for this customer"]]);
+  assert.deepEqual(plain(items.map(row => [row.wishlistId, row.variantId, row.productId, row.status])), [
+    ["w-31", "501", "1", "imported"], ["w-31", "502", "3", "imported"], ["w-32", "504", "6", "imported"], ["w-33", "501", "1", "imported"]],
+    "exact names only (not Kash Silk Saree), the active Rose rather than the archived one, the first variant of each");
+  assert.equal(items[0].createdAt.toISOString(), "2026-11-21T00:00:00.000Z");
+  assert.deepEqual(plain(created.map(row => row.customerId)), ["31", "32", "33"], "customer 99 no longer exists, so the row's email found customer 33");
+  assert.ok(emailQueries.every(query => !query.includes("a@example.test")), "a customer found by ID is not looked up by email");
 });
 
 test("import restores saved items for this store's customers without counting as new saves", async () => {
@@ -89,7 +144,7 @@ test("import restores saved items for this store's customers without counting as
     "Saved item,,missing@example.test,100,,", "Saved item,3,,100,,", "Saved item,1,,999,,", "Saved item,1,,100,77,"].join("\n");
   const result = await transfer.importCustomerWishlists({ db, admin, shop: SHOP, text, now: NOW });
   assert.equal(result.imported, 2); assert.equal(result.alreadySaved, 1); assert.equal(result.customers, 2);
-  assert.deepEqual(plain(result.skipped.map(row => [row.line, row.reason])), [[4, "Duplicate of an earlier row"], [6, "Customer not found in this store"], [7, "Customer not found in this store"],
+  assert.deepEqual(plain(result.skipped.map(row => [row.line, row.reason])), [[4, "Duplicate of an earlier row"], [6, "Customer not found in this store (by customer ID or email)"], [7, "Customer not found in this store (by customer ID or email)"],
     [8, "Product variant not found in this store"], [9, "Product variant not found in this store"]]);
   assert.deepEqual(plain(created), [{ shop: SHOP, customerId: "2" }], "new wishlists use the raw customer ID");
   assert.ok(items.every(row => row.status === "imported"));

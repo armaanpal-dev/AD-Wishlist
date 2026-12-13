@@ -26,10 +26,11 @@ function memoryDb({ automations = [], wishlists = [], items = [], purchases = []
     }
     return isDate(condition) ? +new Date(value) === +condition : value === condition;
   });
-  const apply = (row, data) => { for (const [key, value] of Object.entries(data)) row[key] = value && typeof value === "object" && "increment" in value ? (row[key] || 0) + value.increment : value; };
+  const apply = (row, data) => { for (const [key, value] of Object.entries(data)) row[key] = value && typeof value === "object" && "increment" in value ? (row[key] || 0) + value.increment
+    : value && typeof value === "object" && "decrement" in value ? (row[key] || 0) - value.decrement : value; };
   const table = (rows, { unique } = {}) => ({
-    findMany: async ({ where, take, distinct } = {}) => {
-      let found = rows().filter(row => matches(row, where));
+    findMany: async ({ where, take, skip = 0, distinct } = {}) => {
+      let found = rows().filter(row => matches(row, where)).slice(skip);
       if (distinct) { const seen = new Set(); found = found.filter(row => { const key = distinct.map(field => row[field]).join("|"); return !seen.has(key) && seen.add(key); }); }
       return (take ? found.slice(0, take) : found).map(row => ({ ...row }));
     },
@@ -167,13 +168,19 @@ test("Brevo requests carry unsubscribe headers and an idempotency key", async ()
 test("restocks queue one back-in-stock email per signed-in saved item, and retries do not duplicate", async () => {
   const client = memoryDb({ automations: [{ id: "a", shop: SHOP, kind: "back_in_stock", active: true }],
     wishlists: [{ id: "w1", shop: SHOP, customerId: "11" }, { id: "guest", shop: SHOP, customerId: null }, { id: "other", shop: "other.myshopify.com", customerId: "12" }],
-    items: [{ id: "i1", wishlistId: "w1", productId: "1", variantId: "100", lastInventoryCount: 0 }, { id: "i2", wishlistId: "guest", productId: "1", variantId: "100", lastInventoryCount: 0 },
-      { id: "i3", wishlistId: "other", productId: "1", variantId: "100", lastInventoryCount: 0 }, { id: "i4", wishlistId: "w1", productId: "1", variantId: "101", lastInventoryCount: 4 }] });
+    items: [{ id: "i1", wishlistId: "w1", productId: "1", variantId: "100", lastInventoryCount: 0, status: "added" }, { id: "i2", wishlistId: "guest", productId: "1", variantId: "100", lastInventoryCount: 0, status: "added" },
+      { id: "i3", wishlistId: "other", productId: "1", variantId: "100", lastInventoryCount: 0, status: "added" }, { id: "i4", wishlistId: "w1", productId: "1", variantId: "101", lastInventoryCount: 4, status: "added" },
+      { id: "i5", wishlistId: "w2", productId: "1", variantId: "100", lastInventoryCount: 0, status: "imported" }, { id: "i6", wishlistId: "w1", productId: "1", variantId: "103", lastInventoryCount: 0, status: "added" },
+      { id: "i7", wishlistId: "w1", productId: "1", variantId: "104", lastInventoryCount: 0, status: "added" }] });
+  client.state.wishlists.push({ id: "w2", shop: SHOP, customerId: "13" });
   const { queueBackInStockEmails } = await load("app/utils/marketing-queue.server.js");
-  const product = { updated_at: "2026-12-13T11:59:00Z", variants: [{ id: 100, inventory_management: "shopify", inventory_quantity: 3 }, { id: 101, inventory_management: "shopify", inventory_quantity: 5 }, { id: 102, inventory_management: null, inventory_quantity: 9 }] };
-  assert.equal(await queueBackInStockEmails(client, SHOP, product, NOW), 1);
+  // Variant 103 has the 2026-07 payload shape, with no inventory_management field. 104 keeps selling when out of stock.
+  const product = { updated_at: "2026-12-13T11:59:00Z", variants: [{ id: 100, inventory_management: "shopify", inventory_quantity: 3 }, { id: 101, inventory_management: "shopify", inventory_quantity: 5 },
+    { id: 102, inventory_management: null, inventory_quantity: 9 }, { id: 103, inventory_policy: "deny", inventory_quantity: 2, old_inventory_quantity: 0 }, { id: 104, inventory_policy: "continue", inventory_quantity: 2 }] };
+  assert.equal(await queueBackInStockEmails(client, SHOP, product, NOW), 2);
   assert.equal(await queueBackInStockEmails(client, SHOP, product, NOW), 0, "same webhook retried");
-  assert.deepEqual(client.state.jobs.map(job => [job.itemId, job.kind, job.triggerKey]), [["i1", "back_in_stock", "restock:2026-12-13T11:59:00Z"]]);
+  assert.deepEqual(client.state.jobs.map(job => [job.itemId, job.kind, job.triggerKey]), [["i1", "back_in_stock", "restock:2026-12-13T11:59:00Z"], ["i6", "back_in_stock", "restock:2026-12-13T11:59:00Z"]],
+    "imported items and guests are left out");
   client.state.automations[0].active = false;
   assert.equal(await queueBackInStockEmails(client, SHOP, { ...product, updated_at: "later" }, NOW), 0, "inactive email queues nothing");
 });
@@ -209,10 +216,10 @@ test("reminders go once per customer to subscribed customers, leaving out bought
   const [email] = sent;
   assert.equal(email.body.to[0].email, "ana@example.test");
   assert.match(email.body.htmlContent, /Product &lt;101&gt;[\s\S]*Product &lt;102&gt;|Product &lt;102&gt;[\s\S]*Product &lt;101&gt;/);
-  assert.match(email.body.htmlContent, /Product &lt;103&gt;/, "per-customer emails list every item still saved");
-  assert.match(email.body.headers["List-Unsubscribe"], /^<https:\/\/fixture\.myshopify\.com\/apps\/wishlist\/unsubscribe\?token=[0-9a-f]{48}>$/);
+  assert.doesNotMatch(email.body.htmlContent, /Product &lt;103&gt;/, "an item saved 30 minutes ago waits for its own one-hour reminder");
+  assert.match(email.body.headers["List-Unsubscribe"], /^<https:\/\/fixture\.example\/apps\/wishlist\/unsubscribe\?token=[0-9a-f]{48}>$/, "the primary domain, so no redirect");
   const status = id => client.state.jobs.filter(job => job.itemId === id).map(job => `${job.status}:${job.reason || ""}`);
-  assert.deepEqual(status("i1"), ["sent:"]); assert.deepEqual(status("i3"), ["sent:"]);
+  assert.deepEqual(status("i1"), ["sent:"]); assert.deepEqual(status("i3"), [], "not due yet");
   assert.deepEqual(status("i4"), ["skipped:not_subscribed"]);
   assert.deepEqual(status("i5"), ["skipped:purchased"]);
   assert.deepEqual(status("i6"), [], "guests have no customer to email");
@@ -220,6 +227,24 @@ test("reminders go once per customer to subscribed customers, leaving out bought
   const again = await api.runMarketingEmails(SHOP, new Date(NOW.getTime() + 60000), { client, environment: SHARED, transport });
   assert.equal(again.sent, 0); assert.equal(sent.length, 1, "nothing is sent twice");
   assert.equal(planCalls.count, 1, "idle runs stop before the plan and Shopify lookups");
+  const due = await api.runMarketingEmails(SHOP, new Date(NOW.getTime() + 31 * 60000), { client, environment: SHARED, transport });
+  assert.equal(due.sent, 1); assert.match(sent[1].body.htmlContent, /Product &lt;103&gt;/); assert.deepEqual(status("i3"), ["sent:"], "its own reminder once due");
+});
+
+test("items bought outside the wishlist button are left out of reminders; cancelled orders do not count", async () => {
+  const client = reminderStore();
+  const orders = { nodes: [
+    { createdAt: ago(10).toISOString(), cancelledAt: null, lineItems: { nodes: [{ product: { id: "gid://shopify/Product/2" }, variant: { id: "gid://shopify/ProductVariant/999" } }] } },
+    { createdAt: ago(5).toISOString(), cancelledAt: ago(1).toISOString(), lineItems: { nodes: [{ product: { id: "gid://shopify/Product/1" }, variant: { id: "gid://shopify/ProductVariant/101" } }] } },
+    { createdAt: ago(500).toISOString(), cancelledAt: null, lineItems: { nodes: [{ product: { id: "gid://shopify/Product/1" }, variant: null }] } }] };
+  const { admin } = shopifyAdmin({ customers: { ...people, 11: { ...people[11], orders } } });
+  const api = await sender({ admin });
+  const { sent, transport } = brevo();
+  await api.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport });
+  const status = id => client.state.jobs.filter(job => job.itemId === id).map(job => `${job.status}:${job.reason || ""}`);
+  assert.deepEqual(status("i2"), ["skipped:purchased"], "bought another size of the same product after saving it");
+  assert.deepEqual(status("i1"), ["sent:"], "a cancelled order and an order from before the save do not count");
+  assert.equal(sent.length, 1); assert.doesNotMatch(sent[0].body.htmlContent, /Product &lt;102&gt;/);
 });
 
 test("one email per item, unsubscribe and list membership are respected", async () => {
@@ -261,8 +286,21 @@ test("unconfigured sending waits, overdue emails expire and provider failures re
     const result = await api.runMarketingEmails(SHOP, at, { client: failing, environment: SHARED, transport: provider.transport });
     assert.equal(result.failed, 1, `attempt ${attempt + 1}`);
   }
-  const ana = failing.state.jobs.filter(job => job.wishlistId === "w11");
-  assert.ok(ana.every(job => job.status === "failed" && job.reason === "provider_error"), JSON.stringify(ana.map(job => [job.status, job.attempts])));
+  const ana = failing.state.jobs.filter(job => job.wishlistId === "w11" && job.itemId !== "i3");
+  assert.ok(ana.length === 2 && ana.every(job => job.status === "failed" && job.reason === "provider_error"), JSON.stringify(ana.map(job => [job.status, job.attempts])));
+  const later3 = failing.state.jobs.find(job => job.itemId === "i3");
+  assert.ok(later3.status === "pending" && later3.attempts < 3, "the item that became due later keeps its own retries");
+});
+
+test("the shared daily limit defers emails to the next day without using up a retry", async () => {
+  const client = reminderStore({ jobs: [{ id: "earlier", shop: SHOP, kind: "first_reminder", wishlistId: "w12", itemId: "old", status: "sent", sentAt: NOW, messageId: "m0", attempts: 1, triggerKey: "saved" }] });
+  const { admin } = shopifyAdmin({ customers: people });
+  const api = await sender({ admin });
+  const { sent, transport } = brevo();
+  const result = await api.runMarketingEmails(SHOP, NOW, { client, environment: { ...SHARED, MARKETING_SHARED_DAILY_LIMIT: "1" }, transport });
+  assert.equal(result.deferred, 1); assert.equal(sent.length, 0);
+  const ana = client.state.jobs.filter(job => job.wishlistId === "w11");
+  assert.ok(ana.length && ana.every(job => job.status === "pending" && job.attempts === 0 && +new Date(job.nextAttemptAt) === Date.UTC(2026, 11, 14)), JSON.stringify(ana.map(job => [job.status, job.attempts, job.nextAttemptAt])));
 });
 
 test("free plans and inactive emails send nothing", async () => {

@@ -4,6 +4,8 @@ import { roadmapForShop } from "./rollout.server.js";
 const originalProxyPaths = new Set([
   "/api/wishlist", "/api/customization", "/api/plan-status",
   "/api/handle/wishlist/page",
+  // Wishlist emails go out from every installed store, so their unsubscribe link must too.
+  "/api/unsubscribe",
 ]);
 
 // Shopify signs both the shop and logged-in customer. Never trust body IDs.

@@ -53,7 +53,8 @@ export const action = async ({ request }) => {
     }
     await ensureAutomations(db, shop);
     // Turning an email on starts from now: items saved while it was off are not emailed.
-    await db.emailAutomation.updateMany({ where: { shop, kind }, data: { active, ...(active ? { activatedAt: new Date() } : {}) } });
+    // Turning on an email that is already on (for example from an old tab) keeps its start time.
+    await db.emailAutomation.updateMany({ where: { shop, kind, active: !active }, data: { active, ...(active ? { activatedAt: new Date() } : {}) } });
     return { success: `${KIND_INFO[kind].label} is ${active ? "on" : "off"}.` };
   }
   if (intent === "sending") {
@@ -86,7 +87,6 @@ export default function MarketingPage() {
       <div className="adw-page">
         <header className="adw-header">
           <div>
-            <p className="adw-header__eyebrow">Marketing</p>
             <h1>Wishlist emails</h1>
             <p className="adw-header__subtitle">Automatic emails that bring shoppers back to the products they saved. Each email has its own timing, audience and design, and goes only to signed-in customers subscribed to email marketing.</p>
           </div>

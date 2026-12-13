@@ -36,11 +36,11 @@ test("roadmap proxy endpoints are hidden while original proxy endpoints remain s
   const api = await load("app/utils/storefront.server.js", { [path.join(root, "app/shopify.server.js")]: { authenticate: { public: { appProxy: async () => { authenticated++; return { session: { shop: "a.myshopify.com" }, admin: {} }; } } } } });
   await assert.rejects(api.authenticateStorefront(new Request("https://app.test/api/campaign")), error => error.status === 404);
   assert.equal(authenticated, 1);
-  for (const route of ["wishlist", "customization", "plan-status", "handle/wishlist/page"]) {
+  for (const route of ["wishlist", "customization", "plan-status", "handle/wishlist/page", "unsubscribe"]) {
     const context = await api.authenticateStorefront(new Request(`https://app.test/api/${route}`));
     assert.equal(context.shop, "a.myshopify.com");
   }
-  assert.equal(authenticated, 5);
+  assert.equal(authenticated, 6);
 });
 for (const [method, contentType, body, status] of [["PUT", "application/json", "{}", 405], ["POST", "text/plain", "{}", 415], ["POST", "application/json", "{", 400], ["POST", "application/json", '{"status":"unknown"}', 400]]) {
   test(`wishlist rejects ${method}/${contentType}/${body}`, async () => {

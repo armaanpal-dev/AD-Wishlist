@@ -216,3 +216,24 @@ test("customer page totals show people, saved items, saved value and wishlist pu
   assert.match(html, /Dec 1, 2026/);
   assert.match(html, /Export CSV/); assert.match(html, /Export Excel/);
 });
+
+test("unpaid wishlist orders count at their order value and say payment is pending", async () => {
+  const insights = await load("app/utils/customer-insights.server.js");
+  assert.equal(insights.purchaseValue({ financialStatus: "pending", revenue: "1500.00", netRevenue: "0.000000" }), "1500.00", "cash on delivery not yet paid");
+  assert.equal(insights.purchaseValue({ financialStatus: "paid", revenue: "30.00", netRevenue: "25.00" }), "25.00", "refunds taken off once paid");
+  assert.equal(insights.purchaseValue({ financialStatus: "voided", revenue: "30.00", netRevenue: "0.000000" }), "0.000000", "cancelled orders count as zero");
+  const events = [{ quantity: 1, currency: "INR", revenue: "1500.00", netRevenue: "0.000000", financialStatus: "pending" }, { quantity: 1, currency: "INR", revenue: "500.00", netRevenue: "0.000000", financialStatus: "voided" }];
+  const db = { wishlistItem: { aggregate: async () => ({ _count: { _all: 0 }, _sum: { lastPrice: null } }), count: async () => 0 }, wishlist: { count: async () => 0 },
+    analytics: { findMany: async ({ select }) => { assert.equal(select.financialStatus, true); return events; } } };
+  const totals = await insights.storeTotals(db, SHOP, new Map());
+  assert.deepEqual(plain(totals.bought), [{ currency: "INR", amount: "1500.00" }]);
+  assert.equal(totals.unpaidPurchases, 1);
+  const format = await load("app/utils/customer-format.js");
+  assert.equal(format.paymentLabel("pending", null), "Payment pending");
+  assert.equal(format.paymentLabel("voided", null), "Cancelled or refunded");
+  assert.equal(format.paymentLabel("partially_refunded", "5.00"), null, "the page shows the refunded amount instead");
+  assert.equal(format.paymentLabel("paid", null), "Paid");
+  assert.equal(format.plural(1, "item"), "1 item"); assert.equal(format.plural(2, "item"), "2 items");
+  const html = await renderAdmin("app.customers", { ...pageData, totals: { ...pageData.totals, boughtItems: 1, purchaseEvents: 1, unpaidPurchases: 1 } });
+  assert.match(html, /1 item in 1 wishlist purchase · 1 not paid yet/);
+});

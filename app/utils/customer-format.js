@@ -17,5 +17,17 @@ export function formatDate(value) {
   const date = value ? new Date(value) : null;
   return date && Number.isFinite(date.getTime()) ? date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "—";
 }
+// "1 item", "2 items".
+export const plural = (count, one, many = `${one}s`) => `${formatCount(count)} ${Number(count) === 1 ? one : many}`;
+
+// Payment state of one wishlist purchase, from Shopify's order financial status.
+export const UNPAID_STATUSES = ["pending", "authorized", "unpaid", "partially_paid"];
+export function paymentLabel(status, refunded) {
+  if (["voided", "refunded"].includes(status)) return "Cancelled or refunded";
+  if (Number(refunded) > 0) return null;
+  if (status === "partially_paid") return "Partly paid";
+  if (UNPAID_STATUSES.includes(status)) return "Payment pending";
+  return "Paid";
+}
 export const formatCount = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString("en-US") : "—";
 export const initials = name => String(name || "").split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join("") || "?";

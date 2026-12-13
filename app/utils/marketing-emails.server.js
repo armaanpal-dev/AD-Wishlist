@@ -153,15 +153,23 @@ export async function sendTestEmail({ client = db, admin, shop, kind, design, to
   return result.ok ? { success: `Test email accepted by Brevo for ${String(to).trim()}. Check the inbox (and spam folder) in a minute.` } : { error: "Brevo did not accept the test email. Check the sending account and try again." };
 }
 
+const DISCOVERY_PAGE = 500, DISCOVERY_PAGES = 20;
 async function discoverReminders(client, shop, automations, now) {
   for (const automation of automations.filter(row => row.kind !== "back_in_stock" && row.activatedAt)) {
     const dueBefore = new Date(now.getTime() - automation.delayMinutes * 60000);
     const since = new Date(Math.max(new Date(automation.activatedAt).getTime(), dueBefore.getTime() - REMINDER_LOOKBACK_MS));
     if (since > dueBefore) continue;
-    const items = await client.wishlistItem.findMany({ where: { status: "added", createdAt: { gte: since, lte: dueBefore }, wishlist: { shop, customerId: { not: null } } },
-      select: { id: true, wishlistId: true, productId: true, variantId: true, createdAt: true }, orderBy: { createdAt: "asc" }, take: 500 });
-    if (items.length) await client.marketingEmailJob.createMany({ data: items.map(item => ({ shop, kind: automation.kind, wishlistId: item.wishlistId, itemId: item.id,
-      productId: item.productId, variantId: item.variantId, triggerKey: "saved", baseAt: item.createdAt, nextAttemptAt: now })), skipDuplicates: true });
+    // Items that already have this email's job are passed over, so a busy store's newer
+    // saves are not stuck behind the oldest 500 of the window.
+    for (let page = 0; page < DISCOVERY_PAGES; page++) {
+      const items = await client.wishlistItem.findMany({ where: { status: "added", createdAt: { gte: since, lte: dueBefore }, wishlist: { shop, customerId: { not: null } } },
+        select: { id: true, wishlistId: true, productId: true, variantId: true, createdAt: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], skip: page * DISCOVERY_PAGE, take: DISCOVERY_PAGE });
+      const known = new Set((await client.marketingEmailJob.findMany({ where: { shop, kind: automation.kind, itemId: { in: items.map(item => item.id) } }, select: { itemId: true } })).map(row => row.itemId));
+      const fresh = items.filter(item => !known.has(item.id));
+      if (fresh.length) await client.marketingEmailJob.createMany({ data: fresh.map(item => ({ shop, kind: automation.kind, wishlistId: item.wishlistId, itemId: item.id,
+        productId: item.productId, variantId: item.variantId, triggerKey: "saved", baseAt: item.createdAt, nextAttemptAt: now })), skipDuplicates: true });
+      if (items.length < DISCOVERY_PAGE) break;
+    }
   }
 }
 
@@ -172,8 +180,16 @@ async function sentToday(client, shop, now) {
   return (await client.marketingEmailJob.findMany({ where: { shop, status: "sent", sentAt: { gte: start } }, distinct: ["messageId"], select: { messageId: true } })).length;
 }
 
+// Recent orders catch items bought without the wishlist button (for example from the
+// product page), which the app's own purchase records do not see.
 const CUSTOMER = `#graphql
-  query MarketingCustomer($id: ID!) { customer(id: $id) { firstName lastName defaultEmailAddress { emailAddress marketingState } } }`;
+  query MarketingCustomer($id: ID!) {
+    customer(id: $id) {
+      firstName lastName defaultEmailAddress { emailAddress marketingState }
+      orders(first: 10, sortKey: CREATED_AT, reverse: true) { nodes { createdAt cancelledAt lineItems(first: 20) { nodes { product { id } variant { id } } } } }
+    }
+  }`;
+const lastPart = value => String(value || "").split("/").pop();
 
 async function deliverGroup({ client, admin, shop, automation, jobs, profile, account, now, transport }) {
   const skip = (list, reason) => finish(client, list.map(job => job.id), { status: "skipped", reason });
@@ -182,9 +198,15 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
   if (!/^\d+$/.test(customerId)) { await skip(jobs, "no_customer"); return { skipped: jobs.length }; }
   if (wishlist.emailPreference?.subscribed === false) { await skip(jobs, "unsubscribed"); return { skipped: jobs.length }; }
   if (automation.listId && !await customerInList(client, shop, automation.listId, customerId, now)) { await skip(jobs, "not_in_list"); return { skipped: jobs.length }; }
+  const json = await (await admin.graphql(CUSTOMER, { variables: { id: `gid://shopify/Customer/${customerId}` } })).json();
+  if (json.errors?.length) throw new Error("Customer unavailable");
+  const customer = json.data?.customer;
   const items = new Map(wishlist.items.map(item => [item.id, item]));
   const purchases = await client.analytics.findMany({ where: { shop, wishlistId: wishlist.id, eventType: "PURCHASE" }, select: { variantId: true, createdAt: true } });
-  const bought = item => purchases.some(event => String(event.variantId) === String(item.variantId) && new Date(event.createdAt) >= new Date(item.createdAt));
+  // Bought after saving, through the wishlist (any variant record) or in any order that was not cancelled (same product).
+  const orderLines = (customer?.orders?.nodes || []).filter(order => !order.cancelledAt).flatMap(order => (order.lineItems?.nodes || []).map(line => ({ at: new Date(order.createdAt), product: lastPart(line.product?.id), variant: lastPart(line.variant?.id) })));
+  const bought = item => purchases.some(event => String(event.variantId) === String(item.variantId) && new Date(event.createdAt) >= new Date(item.createdAt))
+    || orderLines.some(line => line.at >= new Date(item.createdAt) && ((line.product && line.product === String(item.productId)) || (line.variant && line.variant === String(item.variantId))));
   const keep = [], removed = [], purchased = [];
   for (const job of jobs) {
     const item = items.get(job.itemId);
@@ -196,16 +218,16 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
   // One email per customer gathers every other eligible saved item that this email has not covered yet.
   if (automation.grouping === "customer" && automation.kind !== "back_in_stock") {
     const covered = new Set((await client.marketingEmailJob.findMany({ where: { shop, kind: automation.kind, wishlistId: wishlist.id }, select: { itemId: true } })).map(row => row.itemId));
-    const extras = wishlist.items.filter(item => item.status === "added" && !covered.has(item.id) && new Date(item.createdAt) >= new Date(automation.activatedAt) && !bought(item));
+    const dueBefore = new Date(now.getTime() - automation.delayMinutes * 60000);
+    const extras = wishlist.items.filter(item => item.status === "added" && !covered.has(item.id) && new Date(item.createdAt) >= new Date(automation.activatedAt)
+      && new Date(item.createdAt) <= dueBefore && !bought(item));
     if (extras.length) {
       await client.marketingEmailJob.createMany({ data: extras.map(item => ({ shop, kind: automation.kind, wishlistId: wishlist.id, itemId: item.id, productId: item.productId,
-        variantId: item.variantId, triggerKey: "saved", baseAt: item.createdAt, status: "sending", attempts: 1, lockedUntil: new Date(now.getTime() + 300000), nextAttemptAt: now })), skipDuplicates: true });
-      keep.push(...await client.marketingEmailJob.findMany({ where: { shop, kind: automation.kind, wishlistId: wishlist.id, itemId: { in: extras.map(item => item.id) }, status: "sending" } }));
+        variantId: item.variantId, triggerKey: "saved", baseAt: item.createdAt, status: "sending", attempts: 1, lockedUntil: jobs[0].lockedUntil, nextAttemptAt: now })), skipDuplicates: true });
+      // Only rows this run created and holds; an overlapping run's rows carry its own lock time.
+      keep.push(...await client.marketingEmailJob.findMany({ where: { shop, kind: automation.kind, wishlistId: wishlist.id, itemId: { in: extras.map(item => item.id) }, status: "sending", lockedUntil: jobs[0].lockedUntil } }));
     }
   }
-  const json = await (await admin.graphql(CUSTOMER, { variables: { id: `gid://shopify/Customer/${customerId}` } })).json();
-  if (json.errors?.length) throw new Error("Customer unavailable");
-  const customer = json.data?.customer;
   const email = customer?.defaultEmailAddress?.emailAddress;
   if (!customer || !validEmail(email || "")) { await skip(keep, "no_email"); return { skipped: skipped + keep.length }; }
   if (customer.defaultEmailAddress.marketingState !== "SUBSCRIBED") { await skip(keep, "not_subscribed"); return { skipped: skipped + keep.length }; }
@@ -216,11 +238,13 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
   skipped += unavailable.length;
   if (!ready.length) return { skipped };
   if (account.dailyLimit && await sentToday(client, shop, now) >= account.dailyLimit) {
-    await finish(client, ready.map(job => job.id), { status: "pending", nextAttemptAt: nextUtcDay(now) });
+    // A daily-limit deferral is not a failed attempt.
+    await finish(client, ready.map(job => job.id), { status: "pending", nextAttemptAt: nextUtcDay(now), attempts: { decrement: 1 } });
     return { skipped, deferred: true };
   }
   const preference = wishlist.emailPreference || await client.emailPreference.upsert({ where: { wishlistId: wishlist.id }, update: {}, create: { wishlistId: wishlist.id, unsubscribeToken: randomBytes(24).toString("hex") } });
-  const unsubscribeUrl = `https://${shop}/apps/wishlist/unsubscribe?token=${preference.unsubscribeToken}`;
+  // The primary domain: myshopify.com redirects there, and one-click unsubscribe requests do not follow redirects.
+  const unsubscribeUrl = `${profile.url || `https://${shop}`}/apps/wishlist/unsubscribe?token=${preference.unsubscribeToken}`;
   const message = renderMarketingEmail({ design: automation.design, kind: automation.kind, shopName: profile.name, shopUrl: profile.url, unsubscribeUrl,
     customer: { firstName: customer.firstName, lastName: customer.lastName }, items: ready.map(job => variants.get(String(job.variantId))) });
   const messageId = randomUUID();

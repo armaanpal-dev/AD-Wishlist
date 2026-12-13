@@ -1,13 +1,17 @@
 import { money, decimal } from "./revenue.server.js";
+import { UNPAID_STATUSES } from "./customer-format.js";
 
 // Wishlist-app facts about signed-in customers. Everything here comes from this
 // store's own wishlist records; nothing reads the customer's full Shopify order history.
 export const rawCustomerId = value => String(value || "").replace(/^gid:\/\/shopify\/Customer\//, "");
 const customerKeys = ids => ids.flatMap(id => [String(id), `gid://shopify/Customer/${id}`]);
 
-// Amount paid for one purchase event: the reconciled value after refunds when Shopify
-// has reported it, otherwise the attributed order amount.
+// Value of one wishlist purchase. Orders not paid yet (for example cash on delivery)
+// count at their order value: revenue reports keep them at zero until payment, but here
+// the question is what the customer bought. Cancelled and refunded orders count as zero,
+// and partial refunds are taken off once Shopify reports them.
 export function purchaseValue(event) {
+  if (UNPAID_STATUSES.includes(event?.financialStatus) && event?.revenue != null) return event.revenue;
   return event?.netRevenue != null ? event.netRevenue : event?.revenue;
 }
 
@@ -37,7 +41,7 @@ export async function customerStats(db, shop, { customerIds } = {}) {
   const scope = customerIds ? { wishlistId: { in: ownerIds } } : { wishlist: { shop, customerId: { not: null } } };
   const [adds, purchases] = await Promise.all([
     db.analytics.groupBy({ by: ["wishlistId", "variantId"], where: { shop, eventType: "ADD", ...scope } }),
-    db.analytics.findMany({ where: { shop, eventType: "PURCHASE", ...scope }, select: { wishlistId: true, quantity: true, currency: true, revenue: true, netRevenue: true } }),
+    db.analytics.findMany({ where: { shop, eventType: "PURCHASE", ...scope }, select: { wishlistId: true, quantity: true, currency: true, revenue: true, netRevenue: true, financialStatus: true } }),
   ]);
   const byWishlist = new Map();
   const stats = new Map();
@@ -95,12 +99,13 @@ export async function storeTotals(db, shop, stats) {
     db.wishlistItem.aggregate({ where: { wishlist: { shop } }, _count: { _all: true }, _sum: { lastPrice: true } }),
     db.wishlistItem.count({ where: { wishlist: { shop }, lastPrice: null } }),
     db.wishlist.count({ where: { shop, customerId: null, items: { some: {} } } }),
-    db.analytics.findMany({ where: { shop, eventType: "PURCHASE" }, select: { quantity: true, currency: true, revenue: true, netRevenue: true } }),
+    db.analytics.findMany({ where: { shop, eventType: "PURCHASE" }, select: { quantity: true, currency: true, revenue: true, netRevenue: true, financialStatus: true } }),
   ]);
   const totals = new Map();
-  let boughtItems = 0, unpricedPurchases = 0;
+  let boughtItems = 0, unpricedPurchases = 0, unpaidPurchases = 0;
   for (const event of purchases) {
     boughtItems += Number.isSafeInteger(event.quantity) && event.quantity > 0 ? event.quantity : 1;
+    if (UNPAID_STATUSES.includes(event.financialStatus)) unpaidPurchases++;
     if (!addMoney(totals, event.currency, purchaseValue(event))) unpricedPurchases++;
   }
   return {
@@ -114,6 +119,7 @@ export async function storeTotals(db, shop, stats) {
     purchaseEvents: purchases.length,
     bought: moneyList(totals),
     unpricedPurchases,
+    unpaidPurchases,
   };
 }
 

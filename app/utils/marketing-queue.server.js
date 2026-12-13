@@ -9,8 +9,13 @@ export async function queueBackInStockEmails(client, shop, product, now = new Da
   const triggerKey = `restock:${String(product.updated_at || now.toISOString()).slice(0, 40)}`;
   let queued = 0;
   for (const variant of product.variants) {
-    if (!variant?.inventory_management || !Number.isFinite(Number(variant.inventory_quantity))) continue;
-    const items = await client.wishlistItem.findMany({ where: { variantId: String(variant.id).split("/").pop(), wishlist: { shop, customerId: { not: null } } }, select: { id: true, wishlistId: true, productId: true, variantId: true, lastInventoryCount: true } });
+    // Current webhook payloads (2026-07) no longer include inventory_management; only an
+    // explicit "not tracked" value rules a variant out. Variants that keep selling when out
+    // of stock were never unavailable. The sender re-checks availability with Shopify.
+    if (!variant || ("inventory_management" in variant && !variant.inventory_management) || variant.inventory_policy === "continue") continue;
+    if (!Number.isFinite(Number(variant.inventory_quantity))) continue;
+    // Imported items never trigger emails, as the import page promises.
+    const items = await client.wishlistItem.findMany({ where: { status: "added", variantId: String(variant.id).split("/").pop(), wishlist: { shop, customerId: { not: null } } }, select: { id: true, wishlistId: true, productId: true, variantId: true, lastInventoryCount: true } });
     const restocked = items.filter(item => {
       const previous = item.lastInventoryCount ?? variant.old_inventory_quantity ?? variant.inventory_quantity;
       return stockTransitions(previous, Number(variant.inventory_quantity)).includes("back_in_stock");

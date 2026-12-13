@@ -12,7 +12,7 @@ import { csv } from "../utils/reports";
 import { spreadsheet } from "../utils/spreadsheet.server";
 import { AdminDownload } from "../components/AdminDownload";
 import { AdwIcon } from "../components/AdwIcon";
-import { formatMoney, formatMoneyList, formatDate, formatCount, initials, marketingLabel, MARKETING_TONES } from "../utils/customer-format";
+import { formatMoney, formatMoneyList, formatDate, formatCount, initials, marketingLabel, paymentLabel, plural, MARKETING_TONES } from "../utils/customer-format";
 
 const FILE_TYPES = { csv: "text/csv; charset=utf-8", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
 
@@ -68,7 +68,7 @@ export const action = async ({ request }) => {
     try {
       return { intent, result: await importCustomerWishlists({ db, admin, shop, text: await file.text() }) };
     } catch (error) {
-      return { intent, error: error instanceof Response ? await error.text() : "The file could not be imported. Check that it is the CSV exported from this page and try again." };
+      return { intent, error: error instanceof Response ? await error.text() : "The file could not be imported. Check that it is a CSV file and try again." };
     }
   }
   if (intent === "addToList") {
@@ -126,7 +126,6 @@ export default function CustomersPage() {
       <div className="adw-page">
         <header className="adw-header">
           <div>
-            <p className="adw-header__eyebrow">Customers</p>
             <h1>Wishlist customers</h1>
             <p className="adw-header__subtitle">Signed-in customers of {shop} who saved products. Guests appear in aggregate analytics and in the totals, but have no customer profile to open.</p>
           </div>
@@ -142,13 +141,13 @@ export default function CustomersPage() {
             hint={totals ? `${formatCount(totals.customers)} signed in · ${formatCount(totals.guests)} guests` : "Totals could not be loaded"} />
           <Stat icon="heart" tone="" label="Items in wishlists" value={totals ? formatCount(totals.savedItems) : "Unavailable"} hint="Saved right now, across every wishlist" />
           <Stat icon="tag" tone="blue" label="Value of wishlisted items" value={totals ? formatMoney(totals.savedValue, shopCurrency) || formatCount(totals.savedValue) : "Unavailable"}
-            hint={totals?.unpricedItems ? `${formatCount(totals.unpricedItems)} items have no recorded price yet` : "At each item's last recorded price"} />
+            hint={totals?.unpricedItems ? `${plural(totals.unpricedItems, "item has", "items have")} no recorded price yet` : "At each item's last recorded price"} />
           <Stat icon="bag" tone="green" label="Bought through wishlists" value={totals ? formatMoneyList(totals.bought, formatMoney(0, shopCurrency) || "0") : "Unavailable"}
-            hint={totals ? `${formatCount(totals.boughtItems)} items in ${formatCount(totals.purchaseEvents)} wishlist purchases` : "Totals could not be loaded"} />
+            hint={totals ? [`${plural(totals.boughtItems, "item")} in ${plural(totals.purchaseEvents, "wishlist purchase")}`, totals.unpaidPurchases ? `${formatCount(totals.unpaidPurchases)} not paid yet` : ""].filter(Boolean).join(" · ") : "Totals could not be loaded"} />
         </section>
 
         {showImport && <ImportCard fetcher={importFetcher} result={importResult} onClose={() => setShowImport(false)} />}
-        {!showImport && importResult?.result && <div className="adw-banners"><div className="adw-banner adw-banner--success" role="status"><span>Imported {formatCount(importResult.result.imported)} saved items.</span></div></div>}
+        {!showImport && importResult?.result && <div className="adw-banners"><div className="adw-banner adw-banner--success" role="status"><span>Imported {plural(importResult.result.imported, "saved item")}.</span></div></div>}
 
         <div className="adw-card">
           <div className="adw-toolbar">
@@ -259,14 +258,14 @@ function ImportCard({ fetcher, result, onClose }) {
   return (
     <div className="adw-card" style={{ marginBottom: 16 }}>
       <div className="adw-card__header">
-        <div><h2 className="adw-card__title">Import customer wishlists</h2><p className="adw-card__subtitle">Restore saved items from a file exported on this page, for example after moving stores.</p></div>
+        <div><h2 className="adw-card__title">Import customer wishlists</h2><p className="adw-card__subtitle">Bring in saved items from this page’s export or from another wishlist app’s customer export, such as Simpll.</p></div>
         <button type="button" className="adw-btn adw-btn--plain" onClick={onClose}>Close</button>
       </div>
       <div className="adw-card__body adw-grid-2">
         <ol className="adw-steps">
-          <li><strong>Use the exported file.</strong> Only its “Saved item” rows are read; customer and purchase rows are ignored.</li>
-          <li><strong>Customers must already exist in this store.</strong> They are matched by customer ID, then email.</li>
-          <li><strong>Products must exist in this store.</strong> Rows for unknown variants are skipped and listed below.</li>
+          <li><strong>Use a CSV file.</strong> From this page’s export only “Saved item” rows are read. Other apps’ files need an email or customer ID column and a products column: variant ID, product ID, handle, or product names separated by “;”.</li>
+          <li><strong>Customers must already exist in this store.</strong> They are matched by customer ID, then email. Guests and unknown emails are skipped.</li>
+          <li><strong>Products must exist in this store.</strong> Names are matched exactly (capitals ignored) and saved as the product’s first option. Anything not found is listed below.</li>
           <li><strong>Imported items don’t trigger emails</strong> and don’t count toward your plan’s monthly saves.</li>
         </ol>
         <fetcher.Form method="post" encType="multipart/form-data" className="adw-stack">
@@ -277,11 +276,13 @@ function ImportCard({ fetcher, result, onClose }) {
           {result?.result && (
             <div className="adw-banner adw-banner--success" role="status">
               <div>
-                <strong>Imported {formatCount(result.result.imported)} saved items for {formatCount(result.result.customers)} customers.</strong>
-                {result.result.alreadySaved > 0 && <p>{formatCount(result.result.alreadySaved)} were already in their wishlists.</p>}
+                <strong>Imported {plural(result.result.imported, "saved item")} for {plural(result.result.customers, "customer")}.</strong>
+                {result.result.alreadySaved > 0 && <p>{plural(result.result.alreadySaved, "item was", "items were")} already in their wishlists.</p>}
+                {result.result.empty > 0 && <p>{plural(result.result.empty, "customer in the file has", "customers in the file have")} no saved products.</p>}
+                {result.result.byProduct > 0 && <p>{plural(result.result.byProduct, "item was", "items were")} listed by product, so each was saved as the product’s first option.</p>}
                 {result.result.skipped.length > 0 && (
                   <details style={{ marginTop: 6 }}>
-                    <summary>{formatCount(result.result.skipped.length)} rows skipped</summary>
+                    <summary>{plural(result.result.skipped.length, "entry", "entries")} skipped</summary>
                     <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{result.result.skipped.slice(0, 50).map(row => <li key={`${row.line}-${row.reason}`}>Line {row.line}: {row.reason}</li>)}</ul>
                     {result.result.skipped.length > 50 && <p>Showing the first 50.</p>}
                   </details>
@@ -348,7 +349,7 @@ function CustomerDetails({ customer, currency, onClose }) {
                   {tab === "saved" ? (
                     <><div className="adw-strong">{formatMoney(item.currentPrice, currency) || "Unavailable"}</div><div className="adw-muted adw-small">Current price</div></>
                   ) : (
-                    <><div className="adw-strong">{formatMoney(item.paid, item.currency) || "Unavailable"}</div><div className="adw-muted adw-small">{item.refunded ? `${formatMoney(item.refunded, item.currency)} refunded` : "Paid"}</div></>
+                    <><div className="adw-strong">{formatMoney(item.paid, item.currency) || "Unavailable"}</div><div className="adw-muted adw-small">{paymentLabel(item.financialStatus, item.refunded) || `${formatMoney(item.refunded, item.currency)} refunded`}</div></>
                   )}
                 </div>
               </div>

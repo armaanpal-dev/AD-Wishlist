@@ -122,7 +122,6 @@ export default function CustomerListsPage() {
       <div className="adw-page">
         <header className="adw-header">
           <div>
-            <p className="adw-header__eyebrow">Marketing</p>
             <h1>Customer lists</h1>
             <p className="adw-header__subtitle">Choose who receives each wishlist email. A list can add customers automatically with rules, and you can add or remove anyone by hand.</p>
           </div>
@@ -136,7 +135,7 @@ export default function CustomerListsPage() {
           <div className="adw-banners"><div className={`adw-banner adw-banner--${result.error ? "critical" : "success"}`} role={result.error ? "alert" : "status"}>{result.error || result.success}</div></div>
         )}
 
-        {editing && <ListEditor list={editing} busy={busy} onCancel={() => setEditing(null)} />}
+        {editing && <ListEditor key={editing.id || "new"} list={editing} busy={busy} onCancel={() => setEditing(null)} />}
 
         <div className="adw-card">
           <div className="adw-card__header">
