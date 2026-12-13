@@ -1059,6 +1059,71 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:5ef7cee22c68a8c29083e2bdb5f0aa1d1734841f -->
+### Push 5ef7cee: recorded 2026-12-13T11:59:43.948Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/5ef7cee22c68a8c29083e2bdb5f0aa1d1734841f).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/6bf2196e18dc837530f48f18e15f1e271714c081...5ef7cee22c68a8c29083e2bdb5f0aa1d1734841f).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [5ef7cee](https://github.com/armaanpal-dev/AD-Wishlist/commit/5ef7cee22c68a8c29083e2bdb5f0aa1d1734841f) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [7c7b7e3](https://github.com/armaanpal-dev/AD-Wishlist/commit/7c7b7e37b65fe1c49d9a8b2111e87efbd67210f2) Add comprehensive tests for marketing emails and pages functionality
+- [abc506b](https://github.com/armaanpal-dev/AD-Wishlist/commit/abc506b2013f8bdb792647e2fa90c7e9cb031501) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/components/AdwIcon.js](<app/components/AdwIcon.js>).
+- Changed: [app/graphQl/query.js](<app/graphQl/query.js>).
+- Changed: [app/routes/api.unsubscribe.jsx](<app/routes/api.unsubscribe.jsx>).
+- Added: [app/routes/app.customer-lists.jsx](<app/routes/app.customer-lists.jsx>).
+- Added: [app/routes/app.customers.download.jsx](<app/routes/app.customers.download.jsx>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Added: [app/routes/app.email-editor.jsx](<app/routes/app.email-editor.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Added: [app/routes/app.marketing.jsx](<app/routes/app.marketing.jsx>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Changed: [app/styles/admin-ui.css](<app/styles/admin-ui.css>).
+- Changed: [app/utils/admin-download.js](<app/utils/admin-download.js>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Added: [app/utils/customer-format.js](<app/utils/customer-format.js>).
+- Added: [app/utils/customer-insights.server.js](<app/utils/customer-insights.server.js>).
+- Added: [app/utils/customer-lists.server.js](<app/utils/customer-lists.server.js>).
+- Added: [app/utils/customer-transfer.server.js](<app/utils/customer-transfer.server.js>).
+- Changed: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Added: [app/utils/marketing-email.js](<app/utils/marketing-email.js>).
+- Added: [app/utils/marketing-emails.server.js](<app/utils/marketing-emails.server.js>).
+- Added: [app/utils/marketing-queue.server.js](<app/utils/marketing-queue.server.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Changed: [app/utils/wishlist-customers.server.js](<app/utils/wishlist-customers.server.js>).
+- Added: [prisma/migrations/20261213090000\_marketing\_emails\_and\_lists/migration.sql](<prisma/migrations/20261213090000_marketing_emails_and_lists/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [scripts/start-services.mjs](<scripts/start-services.mjs>).
+- Changed: [tests/access-and-retention.test.mjs](<tests/access-and-retention.test.mjs>).
+- Changed: [tests/admin-download-routes.test.mjs](<tests/admin-download-routes.test.mjs>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Changed: [tests/customer-and-privacy.test.mjs](<tests/customer-and-privacy.test.mjs>).
+- Added: [tests/customer-lists-and-transfer.test.mjs](<tests/customer-lists-and-transfer.test.mjs>).
+- Changed: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Changed: [tests/internal-jobs.test.mjs](<tests/internal-jobs.test.mjs>).
+- Added: [tests/marketing-emails.test.mjs](<tests/marketing-emails.test.mjs>).
+- Added: [tests/marketing-pages.test.mjs](<tests/marketing-pages.test.mjs>).
+- Changed: [tests/report-schedules.test.mjs](<tests/report-schedules.test.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+- Changed: [tests/wishlist-customers.test.mjs](<tests/wishlist-customers.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:6bf2196e18dc837530f48f18e15f1e271714c081 -->
 ### Push 6bf2196: recorded 2026-12-12T19:22:32.123Z
 
