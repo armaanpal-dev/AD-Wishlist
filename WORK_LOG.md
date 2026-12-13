@@ -1059,6 +1059,42 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:6560e1acbc5af355d68eb841452ecabe1632dd44 -->
+### Push 6560e1a: recorded 2026-12-13T12:53:24.926Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/6560e1acbc5af355d68eb841452ecabe1632dd44).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/5ef7cee22c68a8c29083e2bdb5f0aa1d1734841f...6560e1acbc5af355d68eb841452ecabe1632dd44).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [6560e1a](https://github.com/armaanpal-dev/AD-Wishlist/commit/6560e1acbc5af355d68eb841452ecabe1632dd44) Enhance marketing email functionality and improve wishlist handling
+- [929f201](https://github.com/armaanpal-dev/AD-Wishlist/commit/929f20183199b2b23c7f962986fb9aff524efd40) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.customer-lists.jsx](<app/routes/app.customer-lists.jsx>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Changed: [app/routes/app.marketing.jsx](<app/routes/app.marketing.jsx>).
+- Changed: [app/utils/customer-format.js](<app/utils/customer-format.js>).
+- Changed: [app/utils/customer-insights.server.js](<app/utils/customer-insights.server.js>).
+- Changed: [app/utils/customer-transfer.server.js](<app/utils/customer-transfer.server.js>).
+- Changed: [app/utils/marketing-emails.server.js](<app/utils/marketing-emails.server.js>).
+- Changed: [app/utils/marketing-queue.server.js](<app/utils/marketing-queue.server.js>).
+- Changed: [app/utils/storefront.server.js](<app/utils/storefront.server.js>).
+- Changed: [tests/customer-lists-and-transfer.test.mjs](<tests/customer-lists-and-transfer.test.mjs>).
+- Changed: [tests/marketing-emails.test.mjs](<tests/marketing-emails.test.mjs>).
+- Changed: [tests/marketing-pages.test.mjs](<tests/marketing-pages.test.mjs>).
+- Changed: [tests/wishlist-customers.test.mjs](<tests/wishlist-customers.test.mjs>).
+- Changed: [tests/wishlist-failures.test.mjs](<tests/wishlist-failures.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:5ef7cee22c68a8c29083e2bdb5f0aa1d1734841f -->
 ### Push 5ef7cee: recorded 2026-12-13T11:59:43.948Z
 
