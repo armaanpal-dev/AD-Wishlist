@@ -48,8 +48,13 @@ test("customer export gathers only the requested shop and customer", async () =>
     channelDispatch: { findMany: async () => [], deleteMany: async () => {} },
     adConsent: { findUnique: async () => null, deleteMany: async () => {} }, adMembership: { updateMany: async () => {} }, adConnection: { updateMany: async () => {} },
     guestRecovery: { findMany: async () => [] }, guestEmailProof: { findMany: async () => [], deleteMany: async () => {} },
+    marketingEmailJob: { findMany: async input => { calls.push(input); return [{ kind: "first_reminder", status: "sent" }]; } },
+    customerListMember: { findMany: async input => { calls.push(input); return [{ mode: "include", list: { name: "VIP" } }]; } },
   } } });
   const result = await api.exportCustomer("a.myshopify.com", "42");
+  assert.equal(result.marketingEmails.length, 1); assert.equal(result.customerLists[0].list.name, "VIP");
+  for (const input of calls.slice(-2)) assert.equal(input.where.shop, "a.myshopify.com");
+  assert.deepEqual(Array.from(calls.at(-2).where.wishlistId.in), ["w1"]);
   assert.equal(result.customerId, "42");
   assert.equal(calls[0].where.shop, "a.myshopify.com");
   assert.equal(calls[0].where.customerId.in[1], "gid://shopify/Customer/42");
@@ -60,7 +65,7 @@ test("customer export gathers only the requested shop and customer", async () =>
 test("customer export includes only requested order metadata from an in-progress forecast", async () => {
   const empty = { findMany: async () => [] };
   const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: {
-    wishlist: empty, wishlistEvent: empty, notificationHistory: empty, guestRecovery: empty, giftOrder: empty, recoveryOffer: empty, creator: empty, pushSubscription: empty, channelDispatch: empty, guestEmailProof: empty, adConsent: { findUnique: async () => null },
+    wishlist: empty, wishlistEvent: empty, notificationHistory: empty, guestRecovery: empty, giftOrder: empty, recoveryOffer: empty, creator: empty, pushSubscription: empty, channelDispatch: empty, guestEmailProof: empty, adConsent: { findUnique: async () => null }, marketingEmailJob: empty, customerListMember: empty,
     forecastJob: { findUnique: async ({ where }) => { assert.equal(where.shop, "fixture.myshopify.com"); return { id: "job1", status: "running", requestedAt: "2026-11-30", state: { page: { nodes: [{ id: "gid://shopify/Order/1", createdAt: "2026-11-01" }, { id: "gid://shopify/Order/2", createdAt: "other-order" }] } } }; } },
     forecastOrderSeen: { findMany: async ({ where }) => { assert.equal(where.jobId, "job1"); assert.deepEqual(Array.from(where.orderId.in), ["gid://shopify/Order/1"]); return [{ orderId: "gid://shopify/Order/1" }]; } },
   } } });
@@ -87,6 +92,7 @@ test("customer redaction removes orphan order guards and retains guards used by 
     guestRecovery: { findMany: async () => [] }, guestEmailProof: { findMany: async () => [], deleteMany: async () => {} },
     brandPortal: { deleteMany: async () => {} }, agencyClient: { deleteMany: async () => {} },
     wishlistEvent: { findMany: async () => [] }, notificationHistory: { deleteMany: async () => {} }, dataRequest: { deleteMany: async () => {} }, wishlist: { deleteMany: async () => {} }, recoveryOffer: { deleteMany: async () => {} },
+    marketingEmailJob: { deleteMany: async () => {} }, customerListMember: { deleteMany: async () => {} },
   };
   const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: { $transaction: operation => operation(tx) } } });
   await api.redactCustomer("a.myshopify.com", "42");

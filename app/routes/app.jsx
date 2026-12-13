@@ -46,7 +46,7 @@ export default function App() {
       {access?.configured && access.role === "unassigned" && <s-banner tone="info">Ask the app owner to assign a role to Shopify staff ID {access.staffId || "unavailable"}.</s-banner>}
       {activeGroup && activeGroup.pages.length > 1 && <nav className="admin-category-nav" aria-label={`${activeGroup.label} pages`}>
         <p className="admin-category-nav__label">{activeGroup.label}</p>
-        <div className="admin-category-nav__links">{activeGroup.pages.map(item => <Link key={item.href} className="admin-category-nav__link" to={item.href} aria-current={pathname.replace(/\/+$/, "") === item.href ? "page" : undefined}>{item.label}</Link>)}</div>
+        <div className="admin-category-nav__links">{activeGroup.pages.map(item => <Link key={item.href} className="admin-category-nav__link" to={item.href} aria-current={pathname.replace(/\/+$/, "") === item.href || item.also?.includes(pathname.replace(/\/+$/, "")) ? "page" : undefined}>{item.label}</Link>)}</div>
       </nav>}
       <Outlet />
     </AppProvider>

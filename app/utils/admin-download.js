@@ -1,6 +1,6 @@
 /* global globalThis */
 const MAX_BYTES = 25 * 1024 * 1024;
-const exportPages = new Set(["reports", "collection-reports", "customer-value", "campaigns", "campaign-profit", "segments", "agency", "data-requests"].map(page => `/app/${page}`));
+const exportPages = new Set(["reports", "collection-reports", "customer-value", "campaigns", "campaign-profit", "segments", "agency", "data-requests", "customers"].map(page => `/app/${page}`));
 const extensions = new Map([
   ["text/csv", "csv"],
   ["application/json", "json"],

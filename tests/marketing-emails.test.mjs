@@ -1,0 +1,292 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import test from "node:test";
+import { load, root } from "./helpers/modules.mjs";
+import * as design from "../app/utils/marketing-email.js";
+
+const SHOP = "fixture.myshopify.com";
+const NOW = new Date("2026-12-13T12:00:00Z");
+const ago = minutes => new Date(NOW.getTime() - minutes * 60000);
+const isDate = value => Object.prototype.toString.call(value) === "[object Date]";
+
+// A tiny in-memory stand-in for the Prisma calls the sender makes.
+function memoryDb({ automations = [], wishlists = [], items = [], purchases = [], jobs = [], settings = null, preferences = [] } = {}) {
+  const state = { automations, wishlists, items, purchases, jobs, settings: settings ? [{ shop: SHOP, ...settings }] : [], preferences, lists: [], members: [] };
+  let sequence = 0;
+  const matches = (row, where = {}) => Object.entries(where).every(([key, condition]) => {
+    if (key === "wishlist") return matches(state.wishlists.find(wishlist => wishlist.id === row.wishlistId) || {}, condition);
+    const value = row[key];
+    if (condition && typeof condition === "object" && !isDate(condition)) {
+      if ("in" in condition && !condition.in.includes(value)) return false;
+      if ("not" in condition && (condition.not === null ? value == null : value === condition.not)) return false;
+      if ("lte" in condition && !(value != null && +new Date(value) <= +new Date(condition.lte))) return false;
+      if ("lt" in condition && !(value != null && (typeof value === "number" ? value < condition.lt : +new Date(value) < +new Date(condition.lt)))) return false;
+      if ("gte" in condition && !(value != null && +new Date(value) >= +new Date(condition.gte))) return false;
+      return true;
+    }
+    return isDate(condition) ? +new Date(value) === +condition : value === condition;
+  });
+  const apply = (row, data) => { for (const [key, value] of Object.entries(data)) row[key] = value && typeof value === "object" && "increment" in value ? (row[key] || 0) + value.increment : value; };
+  const table = (rows, { unique } = {}) => ({
+    findMany: async ({ where, take, distinct } = {}) => {
+      let found = rows().filter(row => matches(row, where));
+      if (distinct) { const seen = new Set(); found = found.filter(row => { const key = distinct.map(field => row[field]).join("|"); return !seen.has(key) && seen.add(key); }); }
+      return (take ? found.slice(0, take) : found).map(row => ({ ...row }));
+    },
+    findFirst: async ({ where } = {}) => { const row = rows().find(entry => matches(entry, where)); return row ? { ...row } : null; },
+    findUnique: async ({ where } = {}) => { const row = rows().find(entry => matches(entry, where)); return row ? { ...row } : null; },
+    count: async ({ where } = {}) => rows().filter(row => matches(row, where)).length,
+    updateMany: async ({ where, data }) => { let count = 0; for (const row of rows()) if (matches(row, where)) { apply(row, data); count++; } return { count }; },
+    createMany: async ({ data }) => {
+      let count = 0;
+      for (const entry of data) {
+        if (unique && rows().some(row => unique.every(field => row[field] === entry[field]))) continue;
+        rows().push({ id: `row-${++sequence}`, status: "pending", attempts: 0, reason: null, lockedUntil: null, messageId: null, sentAt: null, createdAt: NOW, ...entry }); count++;
+      }
+      return { count };
+    },
+    upsert: async ({ where, create, update }) => {
+      const row = rows().find(entry => matches(entry, where));
+      if (row) { apply(row, update); return { ...row }; }
+      const created = { id: `row-${++sequence}`, ...create }; rows().push(created); return { ...created };
+    },
+  });
+  const client = {
+    state,
+    emailAutomation: table(() => state.automations),
+    marketingEmailJob: table(() => state.jobs, { unique: ["shop", "kind", "itemId", "triggerKey"] }),
+    wishlistItem: table(() => state.items),
+    analytics: table(() => state.purchases),
+    settings: { ...table(() => state.settings), upsert: async ({ where, create }) => { if (!state.settings.some(row => row.shop === where.shop)) state.settings.push({ marketingTestDate: "", marketingTestCount: 0, ...create }); return state.settings[0]; } },
+    emailPreference: table(() => state.preferences),
+    customerList: { ...table(() => state.lists), findFirst: async ({ where, include }) => {
+      const list = state.lists.find(row => matches(row, where));
+      return list ? { ...list, members: include?.members ? state.members.filter(member => member.listId === list.id && matches(member, include.members.where)) : undefined } : null;
+    } },
+    customerListMember: table(() => state.members),
+    wishlist: {
+      findFirst: async ({ where }) => {
+        const wishlist = state.wishlists.find(row => matches(row, where));
+        return wishlist ? { ...wishlist, items: state.items.filter(item => item.wishlistId === wishlist.id).map(item => ({ ...item })), emailPreference: state.preferences.find(row => row.wishlistId === wishlist.id) || null } : null;
+      },
+      findMany: async ({ where }) => state.wishlists.filter(row => matches(row, where)).map(row => ({ ...row, items: state.items.filter(item => item.wishlistId === row.id) })),
+    },
+  };
+  client.analytics.groupBy = async () => [];
+  return client;
+}
+
+function shopifyAdmin({ customers = {}, unavailable = [] } = {}) {
+  const calls = [];
+  const admin = { graphql: async (query, options = {}) => {
+    calls.push(query);
+    const reply = data => ({ json: async () => ({ data }) });
+    if (query.includes("MarketingShopProfile")) return reply({ shop: { name: "Fixture & Co", contactEmail: "owner@example.test", currencyCode: "USD", primaryDomain: { url: "https://fixture.example" } } });
+    if (query.includes("MarketingCustomer")) return reply({ customer: customers[options.variables.id.split("/").pop()] || null });
+    if (query.includes("MarketingVariants")) return reply({ nodes: options.variables.ids.map(id => ({ id, title: "Default Title", price: "40.00", availableForSale: !unavailable.includes(id.split("/").pop()), image: null,
+      product: { title: `Product <${id.split("/").pop()}>`, handle: `product-${id.split("/").pop()}`, status: "ACTIVE", featuredImage: null } })) });
+    if (query.includes("MarketingSampleProducts")) return reply({ products: { nodes: [{ title: "Sample dress", handle: "sample", featuredImage: null, variants: { nodes: [{ id: "gid://shopify/ProductVariant/9", title: "M", price: "10.00" }] } }] } });
+    throw new Error(`Unexpected query ${query.slice(0, 60)}`);
+  } };
+  return { admin, calls };
+}
+
+function brevo({ fail = false } = {}) {
+  const sent = [];
+  const transport = async (url, options) => { sent.push({ url, ...options, body: JSON.parse(options.body) }); return fail ? new Response("{}", { status: 400 }) : Response.json({ messageId: `<m${sent.length}@brevo>` }, { status: 201 }); };
+  return { sent, transport };
+}
+
+async function sender({ planCalls = { count: 0 }, paid = true, admin } = {}) {
+  return load("app/utils/marketing-emails.server.js", {
+    [path.join(root, "app/db.server.js")]: { default: {} },
+    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async shop => { assert.equal(shop, SHOP); return { admin }; } } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async shop => { assert.equal(shop, SHOP); planCalls.count++; return paid; } },
+  }, { AbortSignal });
+}
+const SHARED = { MARKETING_BREVO_API_KEY: "test-key-not-real", MARKETING_SENDER_EMAIL: "wishlist@example.test" };
+const subscribed = (first, email) => ({ firstName: first, lastName: "Test", defaultEmailAddress: { emailAddress: email, marketingState: "SUBSCRIBED" } });
+
+test("designs are validated: unsafe links, colors and HTML never reach the email", () => {
+  const unsafe = design.defaultDesign("first_reminder");
+  unsafe.style.accentColor = "red;background:url(x)";
+  unsafe.blocks.find(block => block.type === "button").url = "javascript:alert(1)";
+  unsafe.blocks.find(block => block.type === "heading").text = "<script>alert(1)</script> Hi {{customer_first_name}}";
+  unsafe.blocks.find(block => block.type === "footer").visible = false;
+  unsafe.blocks.push({ id: "extra", type: "text", text: "after footer" });
+  const safe = design.normalizeDesign(unsafe, "first_reminder");
+  assert.equal(safe.style.accentColor, "#111827");
+  assert.equal(safe.blocks.find(block => block.type === "button").url, "{{shop_url}}");
+  assert.equal(safe.blocks.at(-1).type, "footer", "footer with the unsubscribe link stays last");
+  assert.equal(safe.blocks.at(-1).visible, true, "footer cannot be hidden");
+  const email = design.renderMarketingEmail({ design: unsafe, shopName: "A&B", shopUrl: "https://shop.example", unsubscribeUrl: "https://shop.example/apps/wishlist/unsubscribe?token=abc",
+    customer: { firstName: "<b>Jo</b>" }, items: [{ title: "Dress \"<img>\"", price: "$5.00", url: "https://shop.example/products/dress" }] });
+  assert.doesNotMatch(email.html, /<script>|<b>Jo|javascript:|<img>/);
+  assert.match(email.html, /&lt;script&gt;alert\(1\)&lt;\/script&gt; Hi &lt;b&gt;Jo&lt;\/b&gt;/);
+  assert.match(email.html, /token=abc/);
+  assert.match(email.text, /Unsubscribe: https:\/\/shop\.example\/apps\/wishlist\/unsubscribe\?token=abc/);
+  const removed = design.normalizeDesign({ blocks: [{ id: "only", type: "text", text: "x" }] }, "back_in_stock");
+  for (const type of ["logo", "navigation", "products", "social", "footer"]) assert.ok(removed.blocks.some(block => block.type === type), `${type} restored`);
+  assert.equal(design.normalizeDesign({ blocks: Array.from({ length: 50 }, (_, i) => ({ id: `t${i}`, type: "spacer" })) }).blocks.filter(block => block.type === "spacer").length, 30);
+});
+
+test("placeholders fill subject, links and product details", () => {
+  const email = design.renderMarketingEmail({ design: design.defaultDesign("back_in_stock"), kind: "back_in_stock", shopName: "Fixture", shopUrl: "https://shop.example",
+    customer: {}, items: [{ title: "Linen Dress", variantTitle: "Blue / M", price: "$80.00", url: "https://shop.example/products/linen?variant=1" }] });
+  assert.equal(email.subject, "Good news: Linen Dress is back in stock");
+  assert.match(email.html, /Hi there/);
+  assert.match(email.html, /href="https:\/\/shop\.example\/products\/linen\?variant=1"/);
+  assert.match(email.html, /Blue \/ M/);
+  assert.equal(design.delayMinutes(3, "days"), 4320); assert.equal(design.describeDelay(60), "1 hour"); assert.equal(design.describeDelay(0), "immediately");
+  assert.deepEqual({ ...design.delayParts(4320) }, { amount: 3, unit: "days" });
+});
+
+test("sending account: a store's own Brevo account never falls back to the shared one", async () => {
+  const api = await sender();
+  assert.equal(api.sendingAccount({ marketingUseOwnBrevo: true, brevoApiKey: "k" }, {}, SHARED), null, "own account chosen but no verified sender");
+  assert.equal(api.sendingAccount({ marketingUseOwnBrevo: true, brevoApiKey: "k", emailSender: "me@store.test" }, {}, SHARED).mode, "own");
+  const shared = api.sendingAccount({ marketingSenderName: "Fixture <Shop>" }, { contactEmail: "owner@example.test" }, { ...SHARED, MARKETING_SHARED_DAILY_LIMIT: "5" });
+  assert.equal(shared.mode, "shared"); assert.equal(shared.dailyLimit, 5); assert.equal(shared.senderName, "Fixture Shop"); assert.equal(shared.replyTo, "owner@example.test");
+  assert.equal(api.sendingAccount({}, {}, {}), null);
+  assert.equal(api.sendingStatus({}, SHARED).ready, true); assert.equal(api.sendingStatus({ marketingUseOwnBrevo: true }, SHARED).ready, false);
+});
+
+test("Brevo requests carry unsubscribe headers and an idempotency key", async () => {
+  const api = await sender();
+  const { sent, transport } = brevo();
+  const result = await api.sendBrevoMarketing({ apiKey: "k", senderEmail: "s@example.test", senderName: "Shop", replyTo: "r@example.test" },
+    { to: "c@example.test", toName: "C", subject: "Hi", html: "<p>Hi</p>", text: "Hi", unsubscribeUrl: "https://shop/apps/wishlist/unsubscribe?token=t", idempotencyKey: "abc" }, transport);
+  assert.equal(result.ok, true); assert.equal(result.messageId, "<m1@brevo>");
+  assert.equal(sent[0].url, "https://api.brevo.com/v3/smtp/email");
+  assert.equal(sent[0].body.headers["List-Unsubscribe"], "<https://shop/apps/wishlist/unsubscribe?token=t>");
+  assert.equal(sent[0].body.headers.IdempotencyKey, "abc");
+  assert.equal(sent[0].body.replyTo.email, "r@example.test");
+  assert.equal((await api.sendBrevoMarketing({ apiKey: "k", senderEmail: "s@example.test" }, { to: "not-an-email", subject: "x", html: "x" }, transport)).ok, false);
+});
+
+test("restocks queue one back-in-stock email per signed-in saved item, and retries do not duplicate", async () => {
+  const client = memoryDb({ automations: [{ id: "a", shop: SHOP, kind: "back_in_stock", active: true }],
+    wishlists: [{ id: "w1", shop: SHOP, customerId: "11" }, { id: "guest", shop: SHOP, customerId: null }, { id: "other", shop: "other.myshopify.com", customerId: "12" }],
+    items: [{ id: "i1", wishlistId: "w1", productId: "1", variantId: "100", lastInventoryCount: 0 }, { id: "i2", wishlistId: "guest", productId: "1", variantId: "100", lastInventoryCount: 0 },
+      { id: "i3", wishlistId: "other", productId: "1", variantId: "100", lastInventoryCount: 0 }, { id: "i4", wishlistId: "w1", productId: "1", variantId: "101", lastInventoryCount: 4 }] });
+  const { queueBackInStockEmails } = await load("app/utils/marketing-queue.server.js");
+  const product = { updated_at: "2026-12-13T11:59:00Z", variants: [{ id: 100, inventory_management: "shopify", inventory_quantity: 3 }, { id: 101, inventory_management: "shopify", inventory_quantity: 5 }, { id: 102, inventory_management: null, inventory_quantity: 9 }] };
+  assert.equal(await queueBackInStockEmails(client, SHOP, product, NOW), 1);
+  assert.equal(await queueBackInStockEmails(client, SHOP, product, NOW), 0, "same webhook retried");
+  assert.deepEqual(client.state.jobs.map(job => [job.itemId, job.kind, job.triggerKey]), [["i1", "back_in_stock", "restock:2026-12-13T11:59:00Z"]]);
+  client.state.automations[0].active = false;
+  assert.equal(await queueBackInStockEmails(client, SHOP, { ...product, updated_at: "later" }, NOW), 0, "inactive email queues nothing");
+});
+
+function reminderStore(overrides = {}) {
+  return memoryDb({
+    automations: [{ id: "a1", shop: SHOP, kind: "first_reminder", active: true, delayMinutes: 60, grouping: "customer", listId: null, activatedAt: ago(10 * 1440), design: design.defaultDesign("first_reminder") }],
+    wishlists: [{ id: "w11", shop: SHOP, customerId: "11" }, { id: "w12", shop: SHOP, customerId: "gid://shopify/Customer/12" }, { id: "w13", shop: SHOP, customerId: "13" }, { id: "guest", shop: SHOP, customerId: null }],
+    items: [
+      { id: "i1", wishlistId: "w11", productId: "1", variantId: "101", status: "added", createdAt: ago(120) },
+      { id: "i2", wishlistId: "w11", productId: "2", variantId: "102", status: "added", createdAt: ago(180) },
+      { id: "i3", wishlistId: "w11", productId: "3", variantId: "103", status: "added", createdAt: ago(30) },
+      { id: "i4", wishlistId: "w12", productId: "4", variantId: "104", status: "added", createdAt: ago(120) },
+      { id: "i5", wishlistId: "w13", productId: "5", variantId: "105", status: "added", createdAt: ago(120) },
+      { id: "i6", wishlistId: "guest", productId: "6", variantId: "106", status: "added", createdAt: ago(120) },
+      { id: "i7", wishlistId: "w13", productId: "7", variantId: "107", status: "imported", createdAt: ago(120) },
+    ],
+    purchases: [{ shop: SHOP, wishlistId: "w13", eventType: "PURCHASE", variantId: "105", createdAt: ago(60) }],
+    ...overrides,
+  });
+}
+const people = { 11: subscribed("Ana", "ana@example.test"), 12: { firstName: "Ben", defaultEmailAddress: { emailAddress: "ben@example.test", marketingState: "NOT_SUBSCRIBED" } }, 13: subscribed("Cy", "cy@example.test") };
+
+test("reminders go once per customer to subscribed customers, leaving out bought, guest and imported items", async () => {
+  const client = reminderStore();
+  const { admin } = shopifyAdmin({ customers: people });
+  const planCalls = { count: 0 };
+  const api = await sender({ admin, planCalls });
+  const { sent, transport } = brevo();
+  const result = await api.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport });
+  assert.equal(result.sent, 1);
+  assert.equal(sent.length, 1);
+  const [email] = sent;
+  assert.equal(email.body.to[0].email, "ana@example.test");
+  assert.match(email.body.htmlContent, /Product &lt;101&gt;[\s\S]*Product &lt;102&gt;|Product &lt;102&gt;[\s\S]*Product &lt;101&gt;/);
+  assert.match(email.body.htmlContent, /Product &lt;103&gt;/, "per-customer emails list every item still saved");
+  assert.match(email.body.headers["List-Unsubscribe"], /^<https:\/\/fixture\.myshopify\.com\/apps\/wishlist\/unsubscribe\?token=[0-9a-f]{48}>$/);
+  const status = id => client.state.jobs.filter(job => job.itemId === id).map(job => `${job.status}:${job.reason || ""}`);
+  assert.deepEqual(status("i1"), ["sent:"]); assert.deepEqual(status("i3"), ["sent:"]);
+  assert.deepEqual(status("i4"), ["skipped:not_subscribed"]);
+  assert.deepEqual(status("i5"), ["skipped:purchased"]);
+  assert.deepEqual(status("i6"), [], "guests have no customer to email");
+  assert.deepEqual(status("i7"), [], "imported items never trigger reminders");
+  const again = await api.runMarketingEmails(SHOP, new Date(NOW.getTime() + 60000), { client, environment: SHARED, transport });
+  assert.equal(again.sent, 0); assert.equal(sent.length, 1, "nothing is sent twice");
+  assert.equal(planCalls.count, 1, "idle runs stop before the plan and Shopify lookups");
+});
+
+test("one email per item, unsubscribe and list membership are respected", async () => {
+  const client = reminderStore();
+  client.state.automations[0].grouping = "item";
+  client.state.preferences.push({ wishlistId: "w13", subscribed: false, unsubscribeToken: "x".repeat(48) });
+  const { admin } = shopifyAdmin({ customers: people });
+  const api = await sender({ admin });
+  const { sent, transport } = brevo();
+  await api.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport });
+  assert.equal(sent.length, 2, "Ana's two due items each get an email; the third is not due yet");
+  assert.ok(sent.every(email => email.body.to[0].email === "ana@example.test"));
+  assert.deepEqual(client.state.jobs.filter(job => job.wishlistId === "w13").map(job => job.reason), ["unsubscribed"]);
+
+  const listed = reminderStore();
+  listed.state.lists.push({ id: "vip", shop: SHOP, useRules: false, rules: {} });
+  listed.state.members.push({ listId: "vip", shop: SHOP, customerId: "13", mode: "include" });
+  listed.state.automations[0].listId = "vip";
+  const second = brevo();
+  await api.runMarketingEmails(SHOP, NOW, { client: listed, environment: SHARED, transport: second.transport });
+  assert.equal(second.sent.length, 0);
+  assert.deepEqual(listed.state.jobs.filter(job => job.wishlistId === "w11").map(job => job.reason), ["not_in_list", "not_in_list"]);
+});
+
+test("unconfigured sending waits, overdue emails expire and provider failures retry then fail", async () => {
+  const { admin } = shopifyAdmin({ customers: people });
+  const api = await sender({ admin });
+  const waiting = reminderStore();
+  assert.equal((await api.runMarketingEmails(SHOP, NOW, { client: waiting, environment: {}, transport: brevo().transport })).disabled, "sender");
+  assert.ok(waiting.state.jobs.length && waiting.state.jobs.every(job => job.status === "pending"));
+  const later = new Date(NOW.getTime() + 4 * 86400000);
+  await api.runMarketingEmails(SHOP, later, { client: waiting, environment: {}, transport: brevo().transport });
+  assert.ok(waiting.state.jobs.every(job => job.status === "skipped" && job.reason === "expired"), "not sent days late");
+
+  const failing = reminderStore();
+  const provider = brevo({ fail: true });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const at = new Date(NOW.getTime() + attempt * 31 * 60000);
+    const result = await api.runMarketingEmails(SHOP, at, { client: failing, environment: SHARED, transport: provider.transport });
+    assert.equal(result.failed, 1, `attempt ${attempt + 1}`);
+  }
+  const ana = failing.state.jobs.filter(job => job.wishlistId === "w11");
+  assert.ok(ana.every(job => job.status === "failed" && job.reason === "provider_error"), JSON.stringify(ana.map(job => [job.status, job.attempts])));
+});
+
+test("free plans and inactive emails send nothing", async () => {
+  const { admin } = shopifyAdmin({ customers: people });
+  const free = await sender({ admin, paid: false });
+  const client = reminderStore();
+  assert.equal((await free.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport: brevo().transport })).disabled, "plan");
+  client.state.automations[0].active = false;
+  assert.equal((await free.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport: brevo().transport })).disabled, "inactive");
+});
+
+test("test emails need a valid address and a sending account, and are capped per day", async () => {
+  const { admin } = shopifyAdmin();
+  const api = await sender({ admin });
+  const client = memoryDb({ settings: { marketingTestDate: "", marketingTestCount: 0 } });
+  const { sent, transport } = brevo();
+  const args = { client, admin, shop: SHOP, kind: "first_reminder", design: design.defaultDesign("first_reminder"), now: NOW, environment: SHARED, transport };
+  assert.match((await api.sendTestEmail({ ...args, to: "nope" })).error, /valid email/);
+  assert.match((await api.sendTestEmail({ ...args, to: "me@example.test", environment: {} })).error, /not set up/);
+  assert.match((await api.sendTestEmail({ ...args, to: "me@example.test" })).success, /accepted/);
+  assert.equal(sent[0].body.subject, "[Test] You left something you love");
+  assert.match(sent[0].body.htmlContent, /Sample dress/, "previews use the store's own products");
+  for (let i = 1; i < api.TEST_SENDS_PER_DAY; i++) await api.sendTestEmail({ ...args, to: "me@example.test" });
+  assert.match((await api.sendTestEmail({ ...args, to: "me@example.test" })).error, /up to 20 test emails/);
+  assert.equal(sent.length, 20);
+  assert.match((await api.sendTestEmail({ ...args, to: "me@example.test", now: new Date(NOW.getTime() + 86400000) })).success, /accepted/, "the allowance resets the next day");
+});

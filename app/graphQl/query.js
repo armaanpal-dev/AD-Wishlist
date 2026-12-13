@@ -86,6 +86,7 @@ export const GET_CUSTOMERS_BY_IDS = `#graphql
         lastName
         defaultEmailAddress {
           emailAddress
+          marketingState
         }
         defaultPhoneNumber {
           phoneNumber
@@ -108,6 +109,7 @@ export const SEARCH_CUSTOMERS = `#graphql
           lastName
           defaultEmailAddress {
             emailAddress
+            marketingState
           }
           defaultPhoneNumber {
             phoneNumber

@@ -103,9 +103,13 @@ test("customer redaction deletes personal records only within the shop", async (
     headlessNonce: { deleteMany: async () => {} },
     adConsent: { deleteMany: async () => {} }, adMembership: { updateMany: async () => {} }, adConnection: { updateMany: async () => {} },
     guestRecovery: { findMany: async () => [] }, guestEmailProof: { deleteMany: async () => {} },
+    marketingEmailJob: { deleteMany: async input => calls.push(["marketingEmails", input]) },
+    customerListMember: { deleteMany: async input => calls.push(["listMembers", input]) },
   };
   const api = await load("app/utils/privacy.server.js", { [path.join(root, "app/db.server.js")]: { default: { $transaction: operation => operation(tx) } } });
   await api.redactCustomer("a.myshopify.com", "42");
+  assert.deepEqual(Array.from(calls.find(([name]) => name === "listMembers")[1].where.customerId.in), ["42", "gid://shopify/Customer/42"]);
+  assert.ok(calls.findIndex(([name]) => name === "marketingEmails") < calls.findIndex(([name]) => name === "wishlists"));
   for (const [name, input] of calls) {
     if (name !== "notifications") assert.equal(input.where.shop, "a.myshopify.com");
     else assert.deepEqual(Array.from(input.where.eventId.in), ["event-a"]);
@@ -123,12 +127,13 @@ test("shop redaction removes analytics before wishlists and sessions last", asyn
   tx.adConnection.findUnique = async () => null;
   tx.adCampaignDraft = { deleteMany: async input => { assert.equal(input.where.shop, "a.myshopify.com"); } };
   tx.adOAuthAttempt = { deleteMany: async input => { assert.equal(input.where.shop, "a.myshopify.com"); } };
-  for (const name of ["notificationHistory", "orderReconciliation", "teamMember", "dataPolicy", "auditEntry", "reportSchedule", "giftOrder", "recoveryOffer", "pushSubscription", "channelDispatch", "headlessNonce", "affiliatePayout", "creator", "campaign", "analytics", "wishlist", "dataRequest", "plan", "wishlistPage", "settings", "customization", "session"]) tx[name] = { deleteMany: async input => calls.push([name, input]) };
+  for (const name of ["notificationHistory", "orderReconciliation", "teamMember", "dataPolicy", "auditEntry", "reportSchedule", "giftOrder", "recoveryOffer", "pushSubscription", "channelDispatch", "headlessNonce", "affiliatePayout", "creator", "marketingEmailJob", "emailAutomation", "customerListMember", "customerList", "campaign", "analytics", "wishlist", "dataRequest", "plan", "wishlistPage", "settings", "customization", "session"]) tx[name] = { deleteMany: async input => calls.push([name, input]) };
   const api = await load("app/utils/privacy.server.js", { [path.join(root, "app/db.server.js")]: { default: { $transaction: operation => operation(tx) } } });
   await api.redactShop("a.myshopify.com");
   assert.ok(calls.findIndex(([name]) => name === "analytics") < calls.findIndex(([name]) => name === "wishlist"));
   assert.equal(calls.at(-1)[0], "session");
   assert.deepEqual(Array.from(calls[0][1].where.eventId.in), ["event-a"]);
+  for (const name of ["marketingEmailJob", "emailAutomation", "customerListMember", "customerList"]) assert.equal(calls.find(([table]) => table === name)[1].where.shop, "a.myshopify.com", name);
 });
 
 test("paid usage windows use 30 days and annual quotas use the current UTC month", async () => {

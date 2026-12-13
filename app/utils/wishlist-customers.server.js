@@ -1,56 +1,76 @@
 import { GET_CUSTOMERS_BY_IDS, SEARCH_CUSTOMERS } from "../graphQl/query.js";
+import { customerStats, purchaseValue, rawCustomerId } from "./customer-insights.server.js";
 
-const rawId = value => String(value || "").replace(/^gid:\/\/shopify\/(Customer|ProductVariant)\//, "");
+const rawVariantId = value => String(value || "").replace(/^gid:\/\/shopify\/ProductVariant\//, "");
+export const PAGE_SIZE = 10;
+
+const VARIANT_DETAILS = `#graphql
+  query WishlistCustomerVariants($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on ProductVariant { id title price image { url } product { id title handle featuredImage { url } } }
+    }
+  }`;
+
+// Current Shopify details for variants. Missing entries mean deleted or unavailable.
+export async function variantDetails(admin, variantIds) {
+  const ids = [...new Set(variantIds.map(rawVariantId))].filter(id => /^\d+$/.test(id));
+  const details = new Map();
+  for (let start = 0; start < ids.length; start += 100) {
+    try {
+      const response = await admin.graphql(VARIANT_DETAILS, { variables: { ids: ids.slice(start, start + 100).map(id => `gid://shopify/ProductVariant/${id}`) } });
+      const json = await response.json();
+      for (const node of json.data?.nodes || []) {
+        if (!node?.id) continue;
+        details.set(rawVariantId(node.id), {
+          // Single-variant products are named "Default Title" in Shopify; show no variant for them.
+          productTitle: node.product?.title || "", variantTitle: node.title === "Default Title" ? "" : node.title || "", price: node.price ?? null,
+          imageUrl: node.image?.url || node.product?.featuredImage?.url || "", handle: node.product?.handle || "",
+        });
+      }
+    } catch { /* Shown as unavailable instead of inventing product details. */ }
+  }
+  return details;
+}
+
+function customerRow(node, stats) {
+  const name = `${node.firstName || ""} ${node.lastName || ""}`.trim() || "Unnamed customer";
+  const email = node.defaultEmailAddress?.emailAddress || "";
+  return {
+    id: rawCustomerId(node.id), name, email,
+    marketing: node.defaultEmailAddress?.marketingState || (email ? "UNKNOWN" : "NO_EMAIL"),
+    savedNow: stats.savedNow, everSaved: stats.everSaved, boughtItems: stats.boughtItems, purchaseEvents: stats.purchaseEvents,
+    bought: stats.bought, savedValue: stats.savedValue, lastSavedAt: stats.lastSavedAt?.toISOString?.() || null,
+    items: [], purchases: [],
+  };
+}
 
 // Begin with this store's wishlist owners, never the general customer directory.
 // Shopify nodes also verifies that a customer still exists in the current store.
-export async function wishlistCustomers({ db, admin, shop, search = "", page = 1 }) {
-  const where = { shop, customerId: { not: null }, OR: [
-    { items: { some: {} } }, { analytics: { some: { shop, eventType: { in: ["ADD", "PURCHASE"] } } } },
-  ] };
-  const owners = await db.wishlist.findMany({ where, select: {
-    customerId: true,
-    _count: { select: { items: true, analytics: { where: { shop, eventType: "PURCHASE" } } } },
-  } });
-  const stats = new Map();
-  for (const owner of owners) {
-    const id = rawId(owner.customerId);
-    if (!/^\d+$/.test(id)) continue;
-    const value = stats.get(id) || { wishlistCount: 0, purchased: 0 };
-    value.wishlistCount += owner._count.items;
-    value.purchased += owner._count.analytics;
-    stats.set(id, value);
-  }
-  const totals = [...stats.values()].reduce((sum, value) => ({
-    totalWishlists: sum.totalWishlists + value.wishlistCount,
-    purchasedFromWishlist: sum.purchasedFromWishlist + value.purchased,
-  }), { totalWishlists: 0, purchasedFromWishlist: 0 });
+export async function wishlistCustomers({ db, admin, shop, search = "", page = 1, pageSize = PAGE_SIZE, stats: knownStats }) {
+  const stats = knownStats || await customerStats(db, shop);
   const countSearch = /^\d+$/.test(search);
   const ids = [...stats.keys()].filter(id => !countSearch ||
-    stats.get(id).wishlistCount === Number(search) || stats.get(id).purchased === Number(search)
-  ).sort((a, b) => stats.get(b).wishlistCount - stats.get(a).wishlistCount || a.localeCompare(b));
-  const offset = (page - 1) * 10;
+    [stats.get(id).savedNow, stats.get(id).everSaved, stats.get(id).boughtItems].includes(Number(search))
+  ).sort((a, b) => stats.get(b).savedNow - stats.get(a).savedNow || stats.get(b).everSaved - stats.get(a).everSaved || a.localeCompare(b));
+  const offset = (page - 1) * pageSize;
   const found = [];
   const foundIds = new Set();
   const needle = search.toLocaleLowerCase();
   const addCustomer = node => {
-    const id = rawId(node?.id);
+    const id = rawCustomerId(node?.id);
     if (!stats.has(id) || foundIds.has(id)) return;
-    const name = `${node.firstName || ""} ${node.lastName || ""}`.trim() || "Unnamed customer";
-    const email = node.defaultEmailAddress?.emailAddress || "No email";
-    if (search && !countSearch && !`${name} ${email}`.toLocaleLowerCase().includes(needle)) return;
+    const row = customerRow(node, stats.get(id));
+    if (search && !countSearch && !`${row.name} ${row.email}`.toLocaleLowerCase().includes(needle)) return;
     foundIds.add(id);
-    found.push({ id, name, email, ...stats.get(id), items: [], purchases: [] });
+    found.push(row);
   };
   if (search && !countSearch && ids.length) {
     // Let Shopify narrow contact searches; never render a match without a shop-owned
     // wishlist. Quote the literal phrase so search operators cannot broaden it.
     let after = null;
     const seenCursors = new Set();
-    while (found.length <= offset + 10) {
-      const response = await admin.graphql(SEARCH_CUSTOMERS, {
-        variables: { first: 100, after, query: JSON.stringify(search) },
-      });
+    while (found.length <= offset + pageSize) {
+      const response = await admin.graphql(SEARCH_CUSTOMERS, { variables: { first: 100, after, query: JSON.stringify(search) } });
       const json = await response.json();
       const connection = json.data?.customers;
       if (json.errors?.length || !Array.isArray(connection?.edges) || !connection.pageInfo) throw new Error("Customer search unavailable");
@@ -61,53 +81,58 @@ export async function wishlistCustomers({ db, admin, shop, search = "", page = 1
       seenCursors.add(next);
       after = next;
     }
-  } else for (let start = 0; start < ids.length && found.length <= offset + 10; start += 100) {
+  } else for (let start = 0; start < ids.length && found.length <= offset + pageSize; start += 100) {
     const batch = ids.slice(start, start + 100);
-    const response = await admin.graphql(GET_CUSTOMERS_BY_IDS, {
-      variables: { ids: batch.map(id => `gid://shopify/Customer/${id}`) },
-    });
+    const response = await admin.graphql(GET_CUSTOMERS_BY_IDS, { variables: { ids: batch.map(id => `gid://shopify/Customer/${id}`) } });
     const json = await response.json();
     if (json.errors?.length || !Array.isArray(json.data?.nodes)) throw new Error("Customer lookup unavailable");
-    const nodes = new Map(json.data.nodes.filter(node => node?.id).map(node => [rawId(node.id), node]));
-    for (const id of batch) {
-      const node = nodes.get(id);
-      if (!node) continue;
-      addCustomer(node);
-    }
+    const nodes = new Map(json.data.nodes.filter(node => node?.id).map(node => [rawCustomerId(node.id), node]));
+    for (const id of batch) if (nodes.get(id)) addCustomer(nodes.get(id));
   }
-  const customers = found.slice(offset, offset + 10);
-  if (customers.length) {
-    const customerIds = customers.flatMap(customer => [customer.id, `gid://shopify/Customer/${customer.id}`]);
-    const details = await db.wishlist.findMany({
-      where: { shop, customerId: { in: customerIds } },
-      include: { items: true, analytics: { where: { shop, eventType: "PURCHASE" } } },
-    });
-    const byId = new Map(customers.map(customer => [customer.id, customer]));
-    for (const wishlist of details) {
-      const customer = byId.get(rawId(wishlist.customerId));
-      if (!customer) continue;
-      customer.items.push(...wishlist.items);
-      customer.purchases.push(...wishlist.analytics.map(event => ({ ...event,
-        variantItem: wishlist.items.find(item => item.variantId === event.variantId)?.variantItem || null,
-      })));
-    }
-    const variantIds = [...new Set(customers.flatMap(customer => customer.items.map(item => rawId(item.variantId))))].filter(id => /^\d+$/.test(id));
-    const prices = new Map();
-    for (let start = 0; start < variantIds.length; start += 100) {
-      try {
-        const response = await admin.graphql(`query WishlistCustomerPrices($ids: [ID!]!) {
-          nodes(ids: $ids) { ... on ProductVariant { id price } }
-        }`, { variables: { ids: variantIds.slice(start, start + 100).map(id => `gid://shopify/ProductVariant/${id}`) } });
-        const json = await response.json();
-        for (const node of json.data?.nodes || []) if (node?.id) prices.set(rawId(node.id), node.price);
-      } catch { /* The UI shows current price unavailable rather than inventing a price/currency. */ }
-    }
-    for (const customer of customers) for (const item of [...customer.items, ...customer.purchases]) {
-      item.realPrice = prices.get(rawId(item.variantId)) ?? null;
-    }
-  }
-  return { ...totals, customers, pageInfo: {
-    hasPreviousPage: page > 1, hasNextPage: found.length > offset + 10,
+  const customers = found.slice(offset, offset + pageSize);
+  if (customers.length) await attachCustomerItems({ db, admin, shop, customers });
+  return { customers, pageInfo: {
+    hasPreviousPage: page > 1, hasNextPage: found.length > offset + pageSize,
     startCursor: String(Math.max(1, page - 1)), endCursor: String(page + 1),
   } };
+}
+
+// Saved items and wishlist purchases for the shown customers. Purchases get their
+// product details from Shopify by variant, so they still show after the item has
+// been removed from the wishlist or the wishlist was cleared.
+export async function attachCustomerItems({ db, admin, shop, customers }) {
+  const customerIds = customers.flatMap(customer => [customer.id, `gid://shopify/Customer/${customer.id}`]);
+  const details = await db.wishlist.findMany({
+    where: { shop, customerId: { in: customerIds } },
+    include: { items: true, analytics: { where: { shop, eventType: "PURCHASE" }, orderBy: { createdAt: "desc" } } },
+  });
+  const byId = new Map(customers.map(customer => [customer.id, customer]));
+  for (const wishlist of details) {
+    const customer = byId.get(rawCustomerId(wishlist.customerId));
+    if (!customer) continue;
+    for (const item of wishlist.items) customer.items.push({
+      variantId: rawVariantId(item.variantId), productId: item.productId, savedAt: item.createdAt, lastPrice: item.lastPrice ?? null, variantItem: item.variantItem || {},
+    });
+    for (const event of wishlist.analytics) customer.purchases.push({
+      variantId: rawVariantId(event.variantId), productId: event.productId, orderId: event.orderId || null, purchasedAt: event.createdAt,
+      quantity: event.quantity ?? null, currency: event.currency || null, paid: purchaseValue(event) == null ? null : String(purchaseValue(event)),
+      refunded: event.refundedRevenue != null && Number(event.refundedRevenue) > 0 ? String(event.refundedRevenue) : null, financialStatus: event.financialStatus || null,
+    });
+  }
+  const shopify = await variantDetails(admin, customers.flatMap(customer => [...customer.items, ...customer.purchases].map(item => item.variantId)));
+  for (const customer of customers) {
+    customer.items = customer.items.map(item => {
+      const live = shopify.get(item.variantId), saved = typeof item.variantItem === "object" && item.variantItem ? item.variantItem : {};
+      return { variantId: item.variantId, productId: item.productId, savedAt: item.savedAt,
+        productTitle: live?.productTitle || saved.product_title || saved.title || "Product no longer available",
+        variantTitle: live?.variantTitle || saved.variant_title || "", imageUrl: live?.imageUrl || saved.product_image || saved.featured_image || saved.image || "",
+        currentPrice: live?.price ?? null, available: Boolean(live) };
+    });
+    customer.purchases = customer.purchases.map(item => {
+      const live = shopify.get(item.variantId), saved = customer.items.find(entry => entry.variantId === item.variantId);
+      return { ...item, productTitle: live?.productTitle || saved?.productTitle || "Product no longer available", variantTitle: live?.variantTitle || saved?.variantTitle || "",
+        imageUrl: live?.imageUrl || saved?.imageUrl || "", available: Boolean(live) };
+    });
+  }
+  return customers;
 }

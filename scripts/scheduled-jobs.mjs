@@ -16,7 +16,7 @@ while (!stopped) {
       await db.adOAuthAttempt.deleteMany({ where: { expiresAt: { lte: new Date() } } });
       await db.forecastJob.deleteMany({ where: { requestedAt: { lt: new Date(Date.now() - 7 * 86400000) } } });
       const enabledShops = { in: roadmapShops(process.env) };
-      const [recovery, reports, retention, alerts, audiences, forecasts, campaignStops, rollbackCampaigns] = await Promise.all([
+      const [recovery, reports, retention, alerts, audiences, forecasts, campaignStops, rollbackCampaigns, marketing] = await Promise.all([
         db.settings.findMany({ where: { shop: enabledShops, recoveryEnabled: true }, select: { shop: true } }),
         db.reportSchedule.findMany({ where: { shop: enabledShops, enabled: true }, distinct: ["shop"], select: { shop: true } }),
         db.dataPolicy.findMany({ where: { shop: enabledShops, enabled: true }, select: { shop: true } }),
@@ -25,8 +25,10 @@ while (!stopped) {
         db.forecastJob.findMany({ where: { shop: enabledShops, status: { in: ["queued", "running"] }, nextAttemptAt: { lte: new Date() } }, select: { shop: true } }),
         db.metaCampaignStop.findMany({ where: { nextAttemptAt: { lte: new Date() } }, distinct: ["shop"], select: { shop: true } }),
         db.adCampaignDraft.findMany({ where: { shop: { notIn: enabledShops.in }, provider: "meta", status: { in: ["active", "controlling", "control_uncertain"] } }, distinct: ["shop"], select: { shop: true } }),
+        // Marketing emails belong to the original app, so every store with an active email runs.
+        db.emailAutomation.findMany({ where: { active: true }, distinct: ["shop"], select: { shop: true } }),
       ]);
-      const tasks = [...[...new Set([...campaignStops, ...rollbackCampaigns].map(row => row.shop))].map(shop => ({ shop, task: "campaign-stops" })), ...forecasts.map(row => ({ shop: row.shop, task: "forecasts" })), ...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...alerts.map(row => ({ shop: row.shop, task: "alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" }))];
+      const tasks = [...[...new Set([...campaignStops, ...rollbackCampaigns].map(row => row.shop))].map(shop => ({ shop, task: "campaign-stops" })), ...forecasts.map(row => ({ shop: row.shop, task: "forecasts" })), ...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...alerts.map(row => ({ shop: row.shop, task: "alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" })), ...marketing.map(row => ({ shop: row.shop, task: "marketing-emails" }))];
       const batch = Array.from({ length: Math.min(20, tasks.length) }, (_, i) => tasks[(offset + i) % tasks.length]);
       offset = tasks.length ? (offset + batch.length) % tasks.length : 0;
       for (const task of batch) {

@@ -67,11 +67,11 @@ test("service bootstrap shares a private runtime key and supports an explicit sc
   assert.throws(() => serviceEnvironment({ RECOVERY_CRON_SECRET: "short" }), /32/);
   const children = []; const spawn = (_exe, args, options) => { const child = { killed: false, kill() { this.killed = true; }, args, options }; children.push(child); return child; };
   const services = startServices({ PORT: "3001" }, spawn);
-  assert.equal(children.length, 1); assert.equal(children[0].options.windowsHide, true);
+  assert.equal(children.length, 2, "the worker runs for every store so marketing emails are delivered"); assert.equal(children[0].options.windowsHide, true);
   services.stop(); assert.ok(children.every(child => child.killed));
   children.length = 0; startServices({ APP_JOBS_DISABLED: "true" }, spawn); assert.equal(children.length, 1);
   children.length = 0; const enabled = startServices({ APP_ROADMAP_SHOPS: "fixture.myshopify.com" }, spawn); assert.equal(children.length, 2); enabled.stop();
   children.length = 0; startServices({ APP_ROADMAP_SHOPS: "fixture.myshopify.com", APP_JOBS_DISABLED: "true" }, spawn); assert.equal(children.length, 1);
-  children.length = 0; startServices({ APP_ROADMAP_SHOPS: "*" }, spawn); assert.equal(children.length, 1);
+  children.length = 0; startServices({ APP_ROADMAP_SHOPS: "*" }, spawn); assert.equal(children.length, 2);
   children.length = 0; startServices({ APP_ROADMAP_CLEANUP: "true" }, spawn); assert.equal(children.length, 2);
 });

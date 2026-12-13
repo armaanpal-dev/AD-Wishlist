@@ -1,0 +1,303 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import db from "../db.server";
+import { unauthenticated } from "../shopify.server";
+import { hasIntegrationAccess } from "./planLimit.server";
+import { validEmail } from "./email.server";
+import { customerInList } from "./customer-lists.server";
+import { rawCustomerId } from "./customer-insights.server";
+import { EMAIL_KINDS, KIND_INFO, SAMPLE_ITEMS, defaultDesign, normalizeDesign, renderMarketingEmail } from "./marketing-email.js";
+
+export const MAX_ATTEMPTS = 3;
+export const TEST_SENDS_PER_DAY = 20;
+const REMINDER_LOOKBACK_MS = 2 * 86400000;
+// An email that could not go out within three days of its send time is dropped, not sent late.
+export const EXPIRE_AFTER_MS = 3 * 86400000;
+const BATCH_MESSAGES = 50;
+
+const senderName = value => String(value || "").replace(/["<>\r\n]/g, "").trim().slice(0, 70);
+const dayKey = now => now.toISOString().slice(0, 10);
+const nextUtcDay = now => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+
+// Which Brevo account sends for this store. A store that chose its own account but has
+// not finished connecting it gets nothing, rather than silently using the shared one.
+export function sendingAccount(settings, profile = {}, environment = process.env) {
+  const name = senderName(settings?.marketingSenderName) || senderName(profile.name) || "Your store";
+  const replyTo = validEmail(settings?.marketingReplyTo) ? settings.marketingReplyTo : validEmail(profile.contactEmail) ? profile.contactEmail : "";
+  if (settings?.marketingUseOwnBrevo) {
+    return settings.brevoApiKey && validEmail(settings.emailSender)
+      ? { mode: "own", apiKey: settings.brevoApiKey, senderEmail: settings.emailSender, senderName: name, replyTo, dailyLimit: null } : null;
+  }
+  if (environment.MARKETING_BREVO_API_KEY && validEmail(environment.MARKETING_SENDER_EMAIL)) {
+    const limit = Number(environment.MARKETING_SHARED_DAILY_LIMIT || 100);
+    return { mode: "shared", apiKey: environment.MARKETING_BREVO_API_KEY, senderEmail: environment.MARKETING_SENDER_EMAIL, senderName: name, replyTo,
+      dailyLimit: Number.isSafeInteger(limit) && limit > 0 ? limit : 100 };
+  }
+  return null;
+}
+
+export function sendingStatus(settings, environment = process.env) {
+  const shared = Boolean(environment.MARKETING_BREVO_API_KEY && validEmail(environment.MARKETING_SENDER_EMAIL));
+  const own = Boolean(settings?.brevoApiKey && validEmail(settings?.emailSender));
+  return { shared, own, usingOwn: Boolean(settings?.marketingUseOwnBrevo), ready: settings?.marketingUseOwnBrevo ? own : shared };
+}
+
+export async function sendBrevoMarketing(account, { to, toName, subject, html, text, unsubscribeUrl, idempotencyKey }, transport = fetch) {
+  if (!account?.apiKey || !validEmail(account.senderEmail) || !validEmail(to) || !subject || !html) return { ok: false };
+  try {
+    const response = await transport("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      signal: AbortSignal.timeout(15000),
+      headers: { "api-key": account.apiKey, "Content-Type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { email: account.senderEmail, name: account.senderName },
+        ...(validEmail(account.replyTo) ? { replyTo: { email: account.replyTo } } : {}),
+        to: [{ email: to, ...(toName ? { name: senderName(toName) } : {}) }],
+        subject, htmlContent: html, textContent: text,
+        headers: { ...(unsubscribeUrl ? { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : {}), ...(idempotencyKey ? { IdempotencyKey: idempotencyKey } : {}) },
+      }),
+    });
+    // Never log provider response bodies, recipient email or credentials.
+    let messageId = null;
+    if (response.ok) { try { messageId = (await response.json())?.messageId || null; } catch { /* Accepted without a body. */ } }
+    return { ok: response.ok, messageId };
+  } catch { return { ok: false }; }
+}
+
+export async function ensureAutomations(client, shop) {
+  const existing = await client.emailAutomation.findMany({ where: { shop } });
+  const missing = EMAIL_KINDS.filter(kind => !existing.some(row => row.kind === kind));
+  if (missing.length) {
+    await client.emailAutomation.createMany({ data: missing.map(kind => ({ shop, kind, active: false, delayMinutes: KIND_INFO[kind].defaultDelayMinutes, grouping: "customer", design: defaultDesign(kind) })), skipDuplicates: true });
+    return client.emailAutomation.findMany({ where: { shop } }).then(rows => EMAIL_KINDS.map(kind => rows.find(row => row.kind === kind)).filter(Boolean));
+  }
+  return EMAIL_KINDS.map(kind => existing.find(row => row.kind === kind)).filter(Boolean);
+}
+
+const SHOP_PROFILE = `#graphql
+  query MarketingShopProfile { shop { name contactEmail currencyCode primaryDomain { url } } }`;
+export async function shopProfile(admin, shop) {
+  try {
+    const json = await (await admin.graphql(SHOP_PROFILE)).json();
+    const value = json.data?.shop;
+    if (value) return { name: value.name || shop, contactEmail: value.contactEmail || "", currency: value.currencyCode || "USD", url: (value.primaryDomain?.url || `https://${shop}`).replace(/\/$/, "") };
+  } catch { /* Fall back to the myshopify domain. */ }
+  return { name: shop, contactEmail: "", currency: "USD", url: `https://${shop}` };
+}
+
+const formatPrice = (amount, currency) => {
+  const number = Number(amount);
+  if (!Number.isFinite(number)) return "";
+  try { return new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(number); }
+  catch { return `${number.toFixed(2)} ${currency}`; }
+};
+
+const SEND_VARIANTS = `#graphql
+  query MarketingVariants($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on ProductVariant { id title price availableForSale image { url } product { title handle status featuredImage { url } } }
+    }
+  }`;
+async function sendableVariants(admin, variantIds, profile) {
+  const ids = [...new Set(variantIds.map(String))].filter(id => /^\d+$/.test(id));
+  const result = new Map();
+  for (let start = 0; start < ids.length; start += 100) {
+    const json = await (await admin.graphql(SEND_VARIANTS, { variables: { ids: ids.slice(start, start + 100).map(id => `gid://shopify/ProductVariant/${id}`) } })).json();
+    if (json.errors?.length) throw new Error("Product details unavailable");
+    for (const node of json.data?.nodes || []) {
+      if (!node?.id || !node.product) continue;
+      const id = node.id.split("/").pop();
+      result.set(id, { available: Boolean(node.availableForSale) && node.product.status === "ACTIVE", title: node.product.title, variantTitle: node.title,
+        imageUrl: node.image?.url || node.product.featuredImage?.url || "", price: formatPrice(node.price, profile.currency),
+        url: `${profile.url}/products/${encodeURIComponent(node.product.handle)}?variant=${id}` });
+    }
+  }
+  return result;
+}
+
+const SAMPLE_PRODUCTS = `#graphql
+  query MarketingSampleProducts { products(first: 3, sortKey: UPDATED_AT, reverse: true, query: "status:active") { nodes { title handle featuredImage { url } variants(first: 1) { nodes { id title price } } } } }`;
+export async function sampleItems(admin, profile) {
+  try {
+    const json = await (await admin.graphql(SAMPLE_PRODUCTS)).json();
+    const items = (json.data?.products?.nodes || []).map(product => {
+      const variant = product.variants?.nodes?.[0];
+      return { title: product.title, variantTitle: variant?.title || "", imageUrl: product.featuredImage?.url || "", price: variant ? formatPrice(variant.price, profile.currency) : "",
+        url: `${profile.url}/products/${encodeURIComponent(product.handle)}${variant ? `?variant=${variant.id.split("/").pop()}` : ""}` };
+    }).filter(item => item.title);
+    if (items.length) return items.slice(0, 2);
+  } catch { /* Use neutral samples. */ }
+  return SAMPLE_ITEMS.map(item => ({ ...item, url: profile.url }));
+}
+
+// Atomic per-store daily allowance for test emails.
+export async function reserveTestSend(client, shop, now = new Date()) {
+  const today = dayKey(now);
+  await client.settings.upsert({ where: { shop }, create: { shop }, update: {} });
+  const fresh = await client.settings.updateMany({ where: { shop, marketingTestDate: { not: today } }, data: { marketingTestDate: today, marketingTestCount: 1 } });
+  if (fresh.count) return true;
+  const counted = await client.settings.updateMany({ where: { shop, marketingTestDate: today, marketingTestCount: { lt: TEST_SENDS_PER_DAY } }, data: { marketingTestCount: { increment: 1 } } });
+  return counted.count > 0;
+}
+
+export async function sendTestEmail({ client = db, admin, shop, kind, design, to, now = new Date(), environment = process.env, transport = fetch }) {
+  if (!EMAIL_KINDS.includes(kind)) return { error: "Choose an email to test." };
+  if (!validEmail(String(to || "").trim())) return { error: "Enter a valid email address for the test." };
+  const settings = await client.settings.findUnique({ where: { shop } });
+  const profile = await shopProfile(admin, shop);
+  const account = sendingAccount(settings, profile, environment);
+  if (!account) return { error: settings?.marketingUseOwnBrevo ? "Finish connecting your Brevo account (API key and verified sender email) before sending." : "Email sending is not set up on this app server yet. The app operator must add the shared Brevo account." };
+  if (!await reserveTestSend(client, shop, now)) return { error: `You can send up to ${TEST_SENDS_PER_DAY} test emails per day. Try again tomorrow.` };
+  const message = renderMarketingEmail({ design: normalizeDesign(design, kind), kind, shopName: profile.name, shopUrl: profile.url, unsubscribeUrl: profile.url,
+    customer: { firstName: "Alex", lastName: "Sample" }, items: await sampleItems(admin, profile) });
+  const result = await sendBrevoMarketing(account, { to: String(to).trim(), subject: `[Test] ${message.subject}`, html: message.html, text: message.text, unsubscribeUrl: profile.url }, transport);
+  return result.ok ? { success: `Test email accepted by Brevo for ${String(to).trim()}. Check the inbox (and spam folder) in a minute.` } : { error: "Brevo did not accept the test email. Check the sending account and try again." };
+}
+
+async function discoverReminders(client, shop, automations, now) {
+  for (const automation of automations.filter(row => row.kind !== "back_in_stock" && row.activatedAt)) {
+    const dueBefore = new Date(now.getTime() - automation.delayMinutes * 60000);
+    const since = new Date(Math.max(new Date(automation.activatedAt).getTime(), dueBefore.getTime() - REMINDER_LOOKBACK_MS));
+    if (since > dueBefore) continue;
+    const items = await client.wishlistItem.findMany({ where: { status: "added", createdAt: { gte: since, lte: dueBefore }, wishlist: { shop, customerId: { not: null } } },
+      select: { id: true, wishlistId: true, productId: true, variantId: true, createdAt: true }, orderBy: { createdAt: "asc" }, take: 500 });
+    if (items.length) await client.marketingEmailJob.createMany({ data: items.map(item => ({ shop, kind: automation.kind, wishlistId: item.wishlistId, itemId: item.id,
+      productId: item.productId, variantId: item.variantId, triggerKey: "saved", baseAt: item.createdAt, nextAttemptAt: now })), skipDuplicates: true });
+  }
+}
+
+const finish = (client, ids, data) => ids.length ? client.marketingEmailJob.updateMany({ where: { id: { in: ids } }, data: { lockedUntil: null, ...data } }) : null;
+
+async function sentToday(client, shop, now) {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  return (await client.marketingEmailJob.findMany({ where: { shop, status: "sent", sentAt: { gte: start } }, distinct: ["messageId"], select: { messageId: true } })).length;
+}
+
+const CUSTOMER = `#graphql
+  query MarketingCustomer($id: ID!) { customer(id: $id) { firstName lastName defaultEmailAddress { emailAddress marketingState } } }`;
+
+async function deliverGroup({ client, admin, shop, automation, jobs, profile, account, now, transport }) {
+  const skip = (list, reason) => finish(client, list.map(job => job.id), { status: "skipped", reason });
+  const wishlist = await client.wishlist.findFirst({ where: { id: jobs[0].wishlistId, shop }, include: { items: true, emailPreference: true } });
+  const customerId = rawCustomerId(wishlist?.customerId);
+  if (!/^\d+$/.test(customerId)) { await skip(jobs, "no_customer"); return { skipped: jobs.length }; }
+  if (wishlist.emailPreference?.subscribed === false) { await skip(jobs, "unsubscribed"); return { skipped: jobs.length }; }
+  if (automation.listId && !await customerInList(client, shop, automation.listId, customerId, now)) { await skip(jobs, "not_in_list"); return { skipped: jobs.length }; }
+  const items = new Map(wishlist.items.map(item => [item.id, item]));
+  const purchases = await client.analytics.findMany({ where: { shop, wishlistId: wishlist.id, eventType: "PURCHASE" }, select: { variantId: true, createdAt: true } });
+  const bought = item => purchases.some(event => String(event.variantId) === String(item.variantId) && new Date(event.createdAt) >= new Date(item.createdAt));
+  const keep = [], removed = [], purchased = [];
+  for (const job of jobs) {
+    const item = items.get(job.itemId);
+    if (!item) removed.push(job); else if (bought(item)) purchased.push(job); else keep.push(job);
+  }
+  await skip(removed, "removed"); await skip(purchased, "purchased");
+  let skipped = removed.length + purchased.length;
+  if (!keep.length) return { skipped };
+  // One email per customer gathers every other eligible saved item that this email has not covered yet.
+  if (automation.grouping === "customer" && automation.kind !== "back_in_stock") {
+    const covered = new Set((await client.marketingEmailJob.findMany({ where: { shop, kind: automation.kind, wishlistId: wishlist.id }, select: { itemId: true } })).map(row => row.itemId));
+    const extras = wishlist.items.filter(item => item.status === "added" && !covered.has(item.id) && new Date(item.createdAt) >= new Date(automation.activatedAt) && !bought(item));
+    if (extras.length) {
+      await client.marketingEmailJob.createMany({ data: extras.map(item => ({ shop, kind: automation.kind, wishlistId: wishlist.id, itemId: item.id, productId: item.productId,
+        variantId: item.variantId, triggerKey: "saved", baseAt: item.createdAt, status: "sending", attempts: 1, lockedUntil: new Date(now.getTime() + 300000), nextAttemptAt: now })), skipDuplicates: true });
+      keep.push(...await client.marketingEmailJob.findMany({ where: { shop, kind: automation.kind, wishlistId: wishlist.id, itemId: { in: extras.map(item => item.id) }, status: "sending" } }));
+    }
+  }
+  const json = await (await admin.graphql(CUSTOMER, { variables: { id: `gid://shopify/Customer/${customerId}` } })).json();
+  if (json.errors?.length) throw new Error("Customer unavailable");
+  const customer = json.data?.customer;
+  const email = customer?.defaultEmailAddress?.emailAddress;
+  if (!customer || !validEmail(email || "")) { await skip(keep, "no_email"); return { skipped: skipped + keep.length }; }
+  if (customer.defaultEmailAddress.marketingState !== "SUBSCRIBED") { await skip(keep, "not_subscribed"); return { skipped: skipped + keep.length }; }
+  const variants = await sendableVariants(admin, keep.map(job => job.variantId), profile);
+  const ready = [], unavailable = [];
+  for (const job of keep) (variants.get(String(job.variantId))?.available ? ready : unavailable).push(job);
+  await skip(unavailable, "not_available");
+  skipped += unavailable.length;
+  if (!ready.length) return { skipped };
+  if (account.dailyLimit && await sentToday(client, shop, now) >= account.dailyLimit) {
+    await finish(client, ready.map(job => job.id), { status: "pending", nextAttemptAt: nextUtcDay(now) });
+    return { skipped, deferred: true };
+  }
+  const preference = wishlist.emailPreference || await client.emailPreference.upsert({ where: { wishlistId: wishlist.id }, update: {}, create: { wishlistId: wishlist.id, unsubscribeToken: randomBytes(24).toString("hex") } });
+  const unsubscribeUrl = `https://${shop}/apps/wishlist/unsubscribe?token=${preference.unsubscribeToken}`;
+  const message = renderMarketingEmail({ design: automation.design, kind: automation.kind, shopName: profile.name, shopUrl: profile.url, unsubscribeUrl,
+    customer: { firstName: customer.firstName, lastName: customer.lastName }, items: ready.map(job => variants.get(String(job.variantId))) });
+  const messageId = randomUUID();
+  const result = await sendBrevoMarketing(account, { to: email, toName: `${customer.firstName || ""} ${customer.lastName || ""}`.trim(), subject: message.subject, html: message.html,
+    text: message.text, unsubscribeUrl, idempotencyKey: `wishlist-${automation.kind}-${ready.map(job => job.id).sort().join("-").slice(0, 120)}` }, transport);
+  if (!result.ok) throw Object.assign(new Error("Brevo rejected the email"), { jobs: ready });
+  await finish(client, ready.map(job => job.id), { status: "sent", sentAt: now, messageId: result.messageId ? String(result.messageId).slice(0, 200) : messageId, reason: null });
+  return { skipped, sent: 1 };
+}
+
+export async function runMarketingEmails(shop, now = new Date(), { client = db, environment = process.env, transport = fetch } = {}) {
+  const result = { sent: 0, skipped: 0, failed: 0, deferred: 0 };
+  const automations = await client.emailAutomation.findMany({ where: { shop, active: true } });
+  if (!automations.length) return { ...result, disabled: "inactive" };
+  // A worker that stopped mid-send releases its claim after five minutes.
+  await client.marketingEmailJob.updateMany({ where: { shop, status: "sending", lockedUntil: { lte: now } }, data: { status: "pending", lockedUntil: null } });
+  for (const automation of automations) {
+    await client.marketingEmailJob.updateMany({ where: { shop, kind: automation.kind, status: "pending", baseAt: { lt: new Date(now.getTime() - automation.delayMinutes * 60000 - EXPIRE_AFTER_MS) } },
+      data: { status: "skipped", reason: "expired", lockedUntil: null } });
+  }
+  await discoverReminders(client, shop, automations, now);
+  const dueWhere = automation => ({ shop, kind: automation.kind, status: "pending", nextAttemptAt: { lte: now }, baseAt: { lte: new Date(now.getTime() - automation.delayMinutes * 60000) } });
+  // Idle stores stop here, before any Shopify or plan lookups.
+  if (!(await Promise.all(automations.map(automation => client.marketingEmailJob.count({ where: dueWhere(automation) })))).some(Boolean)) return result;
+  if (!await hasIntegrationAccess(shop)) return { ...result, disabled: "plan" };
+  const settings = await client.settings.findUnique({ where: { shop } });
+  const { admin } = await unauthenticated.admin(shop);
+  const profile = await shopProfile(admin, shop);
+  const account = sendingAccount(settings, profile, environment);
+  if (!account) return { ...result, disabled: "sender" };
+  const deadline = Date.now() + 60000;
+  for (const automation of automations) {
+    const due = await client.marketingEmailJob.findMany({ where: dueWhere(automation), orderBy: { baseAt: "asc" }, take: 200 });
+    const groups = new Map();
+    for (const job of due) {
+      const key = automation.grouping === "customer" ? job.wishlistId : job.id;
+      groups.set(key, [...(groups.get(key) || []), job]);
+    }
+    for (const jobs of groups.values()) {
+      if (Date.now() >= deadline || result.sent + result.failed >= BATCH_MESSAGES) return result;
+      const lockedUntil = new Date(now.getTime() + 300000);
+      const claimed = await client.marketingEmailJob.updateMany({ where: { id: { in: jobs.map(job => job.id) }, status: "pending" }, data: { status: "sending", lockedUntil, attempts: { increment: 1 } } });
+      if (!claimed.count) continue;
+      const mine = await client.marketingEmailJob.findMany({ where: { id: { in: jobs.map(job => job.id) }, status: "sending", lockedUntil } });
+      try {
+        const outcome = await deliverGroup({ client, admin, shop, automation, jobs: mine, profile, account, now, transport });
+        result.sent += outcome.sent || 0; result.skipped += outcome.skipped || 0;
+        if (outcome.deferred) { result.deferred++; return result; }
+      } catch (error) {
+        result.failed++;
+        // Only rows still claimed here; rows already skipped inside the group keep their reason.
+        const failedJobs = error?.jobs || mine;
+        const release = (list, data) => list.length ? client.marketingEmailJob.updateMany({ where: { id: { in: list.map(job => job.id) }, status: "sending" }, data: { lockedUntil: null, ...data } }) : null;
+        await release(failedJobs.filter(job => job.attempts >= MAX_ATTEMPTS), { status: "failed", reason: "provider_error" });
+        await release(failedJobs.filter(job => job.attempts < MAX_ATTEMPTS), { status: "pending", nextAttemptAt: new Date(now.getTime() + 1800000), reason: "retrying" });
+      }
+    }
+  }
+  return result;
+}
+
+export const SKIP_REASONS = {
+  no_customer: "No signed-in customer", unsubscribed: "Unsubscribed from wishlist emails", not_in_list: "Not on the chosen list",
+  removed: "Item removed before sending", purchased: "Already bought", no_email: "No email address", not_subscribed: "Not subscribed to marketing email",
+  not_available: "Sold out or unavailable", provider_error: "Brevo rejected it", retrying: "Retrying", expired: "Could not be sent in time",
+};
+
+export async function marketingActivity(client, shop, now = new Date()) {
+  const since = new Date(now.getTime() - 30 * 86400000);
+  const [statuses, messages] = await Promise.all([
+    client.marketingEmailJob.groupBy({ by: ["kind", "status"], where: { shop, createdAt: { gte: since } }, _count: { _all: true } }),
+    client.marketingEmailJob.findMany({ where: { shop, status: "sent", sentAt: { gte: since } }, distinct: ["messageId"], select: { kind: true } }),
+  ]);
+  return Object.fromEntries(EMAIL_KINDS.map(kind => [kind, {
+    emails: messages.filter(row => row.kind === kind).length,
+    pending: statuses.filter(row => row.kind === kind && ["pending", "sending"].includes(row.status)).reduce((sum, row) => sum + row._count._all, 0),
+    skipped: statuses.filter(row => row.kind === kind && row.status === "skipped").reduce((sum, row) => sum + row._count._all, 0),
+    failed: statuses.filter(row => row.kind === kind && row.status === "failed").reduce((sum, row) => sum + row._count._all, 0),
+  }]));
+}

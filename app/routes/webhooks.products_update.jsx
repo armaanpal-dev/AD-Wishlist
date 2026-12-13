@@ -7,6 +7,7 @@ import { triggerShopifyFlowEvent } from "../utils/flow.server";
 import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
 import { SET_CUSTOMER_METAFIELDS } from "../graphQl/mutations";
 import { queueProductAlerts } from "../utils/product-alerts.server";
+import { queueBackInStockEmails } from "../utils/marketing-queue.server";
 
 // Helper function to handle the entire event flow
 async function handleWishlistEvent({
@@ -336,6 +337,9 @@ export const action = async ({ request }) => {
 
 
   const product = payload;
+  // Queue the app's own back-in-stock emails before the stock baselines below change.
+  try { await queueBackInStockEmails(db, shop, product); }
+  catch { console.error("Back-in-stock email queueing failed"); }
   const settings = await db.settings.findUnique({ where: { shop } }) || {};
   const integrationAccess = await hasIntegrationAccess(shop);
 

@@ -21,12 +21,14 @@ const groups = [
     page("/app/data-requests", "Data requests", { plan: false }),
   ] },
   { id: "marketing", label: "Marketing", pages: [
+    page("/app/marketing", "Email marketing", { also: ["/app/email-editor"] }),
+    page("/app/customer-lists", "Customer lists"),
     page("/app/recovery", "Recovery", { roadmap: true }),
     page("/app/offers", "Recovery offers", { roadmap: true }),
     page("/app/segments", "Segments", { roadmap: true }),
     page("/app/advertising", "Ad audiences", { roadmap: true }),
     page("/app/ad-campaigns", "Ad campaigns", { roadmap: true }),
-    page("/app/template_customize", "Email templates"),
+    page("/app/template_customize", "Shopify Flow templates"),
   ] },
   { id: "storefront", label: "Storefront", pages: [
     page("/app/customization", "Appearance"),
@@ -53,15 +55,15 @@ export function adminNavigation({ access, hasPlan, roadmapFeaturesEnabled }) {
   return groups.map(group => ({ ...group, pages: group.pages.filter(item =>
     (!item.plan || hasPlan) && (!item.roadmap || roadmapFeaturesEnabled) &&
     (permissionForPath(item.href) === "pricing.read" || canRole(role, permissionForPath(item.href)) || item.unconfigured && !access?.configured)
-  ).map(({ href, label }) => ({ href, label })) })).filter(group => group.pages.length);
+  ).map(({ href, label, also }) => ({ href, label, ...(also ? { also } : {}) })) })).filter(group => group.pages.length);
 }
 
 export function activeAdminGroup(navigation, pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
-  return navigation.find(group => group.pages.some(item => item.href === path)) || null;
+  return navigation.find(group => group.pages.some(item => item.href === path || item.also?.includes(path))) || null;
 }
 
 export function adminGroupHref(group, pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
-  return group.pages.find(item => item.href === path)?.href || group.pages[0].href;
+  return group.pages.find(item => item.href === path || item.also?.includes(path))?.href || group.pages[0].href;
 }

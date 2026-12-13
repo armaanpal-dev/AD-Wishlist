@@ -54,6 +54,7 @@ model Wishlist {
   campaignTouches CampaignTouch[]
   guestRecovery GuestRecovery?
   guestEmailProofs GuestEmailProof[]
+  marketingEmails MarketingEmailJob[]
 
   @@unique([shop, customerId])
   @@unique([shop, sessionId])
@@ -294,6 +295,14 @@ model Settings {
   footerNav2Url               String   @default("/policies/privacy-policy")
   footerNav3Label             String   @default("Unsubscribe")
   footerNav3Url               String   @default("#")
+
+  // Marketing emails sent by the app through Brevo. An empty sender name means the
+  // store name; the merchant's own Brevo account reuses brevoApiKey/emailSender above.
+  marketingSenderName         String   @default("")
+  marketingReplyTo            String   @default("")
+  marketingUseOwnBrevo        Boolean  @default(false)
+  marketingTestDate           String   @default("")
+  marketingTestCount          Int      @default(0)
 }
 
 model BrandPortal {
@@ -810,5 +819,75 @@ model GiftPurchase {
   @@index([entryId])
 }
 
+// One row per store and email kind: first_reminder, second_reminder, back_in_stock.
+model EmailAutomation {
+  id           String        @id @default(cuid())
+  shop         String
+  kind         String
+  active       Boolean       @default(false)
+  delayMinutes Int           @default(60)
+  grouping     String        @default("customer")
+  listId       String?
+  design       Json
+  activatedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  list         CustomerList? @relation(fields: [listId], references: [id], onDelete: SetNull)
 
+  @@unique([shop, kind])
+  @@index([shop, active])
+}
 
+// One row per saved item and trigger. Items sent together share messageId.
+model MarketingEmailJob {
+  id            String    @id @default(cuid())
+  shop          String
+  kind          String
+  wishlistId    String
+  itemId        String
+  productId     String
+  variantId     String
+  triggerKey    String
+  baseAt        DateTime
+  status        String    @default("pending")
+  reason        String?
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lockedUntil   DateTime?
+  messageId     String?
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+  wishlist      Wishlist  @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+
+  @@unique([shop, kind, itemId, triggerKey])
+  @@index([shop, status, nextAttemptAt])
+  @@index([wishlistId])
+}
+
+model CustomerList {
+  id          String               @id @default(cuid())
+  shop        String
+  name        String
+  useRules    Boolean              @default(false)
+  rules       Json
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  members     CustomerListMember[]
+  automations EmailAutomation[]
+
+  @@index([shop])
+}
+
+// mode "include" adds a customer by hand; "exclude" removes a rule match by hand.
+model CustomerListMember {
+  id         String       @id @default(cuid())
+  listId     String
+  shop       String
+  customerId String
+  mode       String       @default("include")
+  createdAt  DateTime     @default(now())
+  list       CustomerList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@unique([listId, customerId])
+  @@index([shop, customerId])
+}

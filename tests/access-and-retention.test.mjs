@@ -17,6 +17,10 @@ test("role matrix grants explicit privileges and rejects inherited object names"
   assert.equal(permissionForPath("/app/campaigns", "GET"), "reports.read"); assert.equal(permissionForPath("/app/campaigns", "POST"), "marketing.manage"); assert.equal(permissionForPath("/app/collection-reports"), "reports.read");
   assert.equal(permissionForPath("/app/customer-value"), "reports.read");
   assert.equal(permissionForPath("/app/organization", "POST"), "marketing.manage");
+  // Customers stay readable for support staff; imports and list changes need marketing access.
+  assert.equal(permissionForPath("/app/customers", "GET"), "customers.read"); assert.equal(permissionForPath("/app/customers/download"), "customers.read");
+  assert.equal(permissionForPath("/app/customers", "POST"), "marketing.manage");
+  for (const path of ["/app/marketing", "/app/email-editor", "/app/customer-lists"]) for (const method of ["GET", "POST"]) assert.equal(permissionForPath(path, method), "marketing.manage", path);
 });
 test("offline installer IDs never impersonate the current Shopify staff member", async () => {
   const api = await accessModule();
