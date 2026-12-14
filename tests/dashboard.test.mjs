@@ -64,6 +64,11 @@ test("empty dashboard offers setup and billing; restricted staff only see author
   assert.match(html, /href="\/app\/analytics">View analytics/);
   assert.match(html, /value="2" max="100"/);
   const restricted = await dashboard({ role: "unassigned" });
+  // Home uses the same design system as Customers and Email marketing.
+  assert.match(html, /class="adw-page"/); assert.match(html, /class="adw-stats"/);
+  assert.doesNotMatch(html, /class="[^"]*\bdashboard-/);
+  assert.match(html, /href="\/app\/settings"[^>]*>[\s\S]*?wishlist alerts/i);
+  assert.match(html, /href="\/app\/loyalty"/);
   const restrictedHtml = await renderAdmin("app._index", restricted.data);
   assert.doesNotMatch(restrictedHtml, /Wishlist overview|href="\/app\/customization"|href="\/app\/analytics"/);
   assert.match(restrictedHtml, /href="\/app\/pricing"/);

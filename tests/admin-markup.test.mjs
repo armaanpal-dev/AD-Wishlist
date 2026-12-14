@@ -80,8 +80,9 @@ test("customizer renders an accessible reset modal and identified color editors"
 });
 
 test("integration switches have meaningful accessible names", async () => {
-  const html = await renderRoute("app.settings", { isFreePlan: false, currentPlan: "Starter Monthly", limitStatus: null });
-  for (const label of ["Enable price drop notifications", "Enable back-in-stock notifications", "Enable Shopify Flow triggers"]) assert.ok(html.includes(`aria-label="${label}"`));
+  const html = await renderRoute("app.settings", { isFreePlan: false, currentPlan: "Starter Monthly", limitStatus: null,
+    alerts: { price_drop: { active: false }, low_stock: { active: false }, back_in_stock: { active: false }, priceDropMinPercent: 10, lowStockThreshold: 5, sendingReady: true, paid: true } });
+  for (const label of ["Price drop emails", "Low stock emails", "Back in stock emails", "Send price-drop events", "Send stock events", "Send Shopify Flow triggers"]) assert.ok(html.includes(`aria-label="${label}"`), label);
 });
 
 test("email template code has an accessible name and field id", async () => {

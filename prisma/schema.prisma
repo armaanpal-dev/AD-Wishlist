@@ -186,6 +186,8 @@ model WishlistItem {
   status             String
   lastPrice          Float?
   lastInventoryCount Int?
+  // Price-drop emails compare with this: the price when saved, then the price in the last alert.
+  alertPrice         Float?
   createdAt          DateTime @default(now())
   wishlist           Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
   listEntries        SavedListEntry[]
@@ -303,6 +305,9 @@ model Settings {
   marketingUseOwnBrevo        Boolean  @default(false)
   marketingTestDate           String   @default("")
   marketingTestCount          Int      @default(0)
+  // Wishlist alert emails: smallest price drop (percent) and the "low stock" unit count.
+  priceDropMinPercent         Int      @default(10)
+  lowStockThreshold           Int      @default(5)
 }
 
 model BrandPortal {
@@ -889,5 +894,71 @@ model CustomerListMember {
   list       CustomerList @relation(fields: [listId], references: [id], onDelete: Cascade)
 
   @@unique([listId, customerId])
+  @@index([shop, customerId])
+}
+
+// One loyalty program per store. Points are earned on paid orders and spent on
+// single-use, customer-only discount codes.
+model LoyaltyProgram {
+  id                 String    @id @default(cuid())
+  shop               String    @unique
+  enabled            Boolean   @default(false)
+  pointsPerUnit      Int       @default(5)
+  rewardPoints       Int       @default(500)
+  rewardValue        Int       @default(5)
+  pendingDays        Int       @default(14)
+  wishlistBonus      Int       @default(0)
+  rewardExpiryDays   Int       @default(90)
+  // Points expire after this many months without earning or spending; 0 = never.
+  pointsExpiryMonths Int       @default(12)
+  // Where shoppers see the program on the store: "widget" (floating button on every
+  // page), "page" (the Rewards page below) or "none" (customer accounts only).
+  storefrontDisplay  String    @default("widget")
+  widgetPosition     String    @default("left")
+  rewardsPageId      String?
+  rewardsPageHandle  String?
+  lastExpiryRunAt    DateTime?
+  currency           String    @default("USD")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+// The points ledger. An order row always holds what that order earns now, so refunds
+// and cancellations lower it in place; redeem and adjust rows are written once.
+model LoyaltyTransaction {
+  id           String    @id @default(cuid())
+  shop         String
+  customerId   String
+  kind         String
+  sourceId     String
+  points       Int
+  // For order rows: what the order first earned and its subtotal then, so refunds
+  // take back points in proportion and a later change of earn rate never re-prices it.
+  earnedPoints Int?
+  amountCents  Int?
+  availableAt  DateTime
+  sourceAt     DateTime?
+  note         String    @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([shop, kind, sourceId])
+  @@index([shop, customerId])
+}
+
+model LoyaltyReward {
+  id         String   @id @default(cuid())
+  shop       String
+  customerId String
+  points     Int
+  value      Int
+  currency   String
+  code       String
+  discountId String?
+  status     String   @default("pending")
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@unique([shop, code])
   @@index([shop, customerId])
 }

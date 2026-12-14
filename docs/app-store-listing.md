@@ -118,6 +118,27 @@ Annual billing does not turn Starter's monthly allowance into an annual allowanc
 Enable Free for partners and developers if needed for testing on other partners' stores.
 No action overage charges are used. Prices belong only in designated pricing fields.
 
+### Plan features (Pricing content → top features)
+
+Updated 2026-12-14 to match `app/billingPlanText/text.js`. The alert emails and the loyalty
+program are local changes until deployed; add them to the listing only after checking them
+on an installed store. Plan names stay under 18 characters.
+
+| Plan | Features to enter |
+| --- | --- |
+| Free | Wishlist buttons on product and collection pages; Guest wishlists, no account needed; Wishlist in customer accounts; Share wishlists and add saved items to cart; Wishlist analytics |
+| Starter | Everything in Free; Wishlist reminder emails; Price drop, low stock and back in stock emails; Emails sent for you, nothing to connect; Loyalty points and reward codes; Klaviyo and Shopify Flow events |
+| Pro | Everything in Starter; No monthly wishlist limit; Priority support |
+
+Keep "Priority support" only while support really answers Pro stores first. Starter and
+Pro unlock the same features; Pro differs by allowance and support.
+
+Possible extra feature-field lines once verified live (each under 80 characters):
+
+- Email shoppers when saved items drop in price, run low or are back in stock.
+- Reward repeat buyers with loyalty points they turn into discount codes.
+- Show rewards in a floating button, a Rewards page or customer accounts.
+
 ## AI-release draft requested by the user
 
 Draft only: the original launch hides `/app/insights` behind shop-specific roadmap

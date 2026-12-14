@@ -1,3 +1,22 @@
 {
-  "earnPoints": "Vous avez gagné 1,000 points avec cette commande. Vous avez été promu au niveau Platine."
+  "loyalty": {
+    "title": "Vos récompenses",
+    "loading": "Chargement de vos points…",
+    "loadError": "Impossible de charger vos points. Veuillez réessayer.",
+    "tryAgain": "Réessayer",
+    "balance": "Vous avez {{points}} points",
+    "pending": "{{points}} points de plus en route",
+    "progress": "Plus que {{points}} points pour une récompense de {{reward}}",
+    "ready": "Vous pouvez échanger {{points}} points contre {{reward}} de réduction.",
+    "progressLabel": "Points vers votre prochaine récompense",
+    "expiresOn": "Vos points expirent le {{date}} si vous n’en gagnez ou n’en utilisez pas d’ici là.",
+    "redeem": "Obtenir {{reward}} de réduction pour {{points}} points",
+    "redeemed": "Votre code de récompense est prêt. Utilisez-le au paiement.",
+    "error": "Une erreur s’est produite. Veuillez réessayer.",
+    "codeValue": "{{reward}} de réduction",
+    "useBy": "À utiliser avant le {{date}}",
+    "copy": "Copier le code",
+    "earn": "Gagnez {{points}} points pour chaque {{amount}} dépensé. {{rewardPoints}} points = {{reward}} de réduction.",
+    "learnMore": "Voir comment fonctionne le programme de récompenses"
+  }
 }

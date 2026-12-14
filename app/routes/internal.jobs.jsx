@@ -10,16 +10,18 @@ import { runForecastJob } from "../utils/forecast-jobs.server";
 import { runMetaCampaignStops } from "../utils/meta-campaign-stops.server";
 import { roadmapEnabledForShop } from "../utils/launch-mode";
 import { runMarketingEmails } from "../utils/marketing-emails.server";
+import { runLoyaltyExpiry } from "../utils/loyalty-jobs.server";
 export async function action({ request }) {
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
   if (!validJobAuthorization(request.headers.get("Authorization"), process.env.RECOVERY_CRON_SECRET)) return new Response("Unauthorized", { status: 401 });
   let body; try { body = await request.json(); } catch { return new Response("Invalid JSON", { status: 400 }); }
   const { shop, task } = body || {};
-  if (typeof shop !== "string" || !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop) || !["recovery", "reports", "retention", "alerts", "audiences", "forecasts", "campaign-stops", "marketing-emails"].includes(task)) return new Response("Invalid job", { status: 400 });
+  if (typeof shop !== "string" || !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop) || !["recovery", "reports", "retention", "alerts", "audiences", "forecasts", "campaign-stops", "marketing-emails", "loyalty-expiry"].includes(task)) return new Response("Invalid job", { status: 400 });
   // Marketing emails are an original-app feature: every installed store, no rollout flag.
-  if (task === "marketing-emails") {
+  // Loyalty points expiry is also an original-app feature.
+  if (task === "marketing-emails" || task === "loyalty-expiry") {
     if (!await db.session.findFirst({ where: { shop, isOnline: false }, select: { id: true } })) return new Response("Shop not installed", { status: 404 });
-    return Response.json(await runMarketingEmails(shop), { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json(task === "marketing-emails" ? await runMarketingEmails(shop) : await runLoyaltyExpiry(shop), { headers: { "Cache-Control": "private, no-store" } });
   }
   const enabled = roadmapEnabledForShop(shop, process.env);
   if (task === "campaign-stops") {

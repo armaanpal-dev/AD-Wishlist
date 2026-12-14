@@ -1,0 +1,70 @@
+.wishlist-loyalty {
+  width: min(100%, var(--wishlist-grid-width-desktop, 1336px));
+  margin: 24px auto 0;
+  padding: 18px 20px;
+  border: 1px solid var(--wishlist-card-border-color, #e8e8e8);
+  border-radius: var(--wishlist-card-border-radius, 8px);
+  background: var(--wishlist-card-bg, #fff);
+  box-sizing: border-box;
+}
+.wishlist-loyalty[hidden] { display: none; }
+.wishlist-loyalty__title { margin: 0 0 6px; font-size: 1.15em; }
+.wishlist-loyalty__line { margin: 2px 0; }
+.wishlist-loyalty__bar { height: 8px; margin: 12px 0; overflow: hidden; border-radius: 999px; background: rgba(0, 0, 0, 0.08); }
+.wishlist-loyalty__fill { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+.wishlist-loyalty__redeem { margin-top: 8px; cursor: pointer; }
+.wishlist-loyalty__redeem[disabled] { cursor: progress; opacity: 0.6; }
+.wishlist-loyalty__message { margin: 10px 0 0; font-weight: 600; }
+.wishlist-loyalty__code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(0, 0, 0, 0.15); }
+.wishlist-loyalty__code-text { font-family: monospace; font-weight: 700; letter-spacing: 0.04em; }
+.wishlist-loyalty__code-expiry { opacity: 0.7; font-size: 0.9em; }
+.wishlist-loyalty__copy { padding: 4px 10px; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) { .wishlist-loyalty__fill { transition: width 0.4s ease; } }
+.wishlist-loyalty__sign-in { display: inline-block; margin-top: 10px; }
+.wishlist-loyalty__how { margin: 16px 0 6px; font-size: 1em; }
+.wishlist-loyalty__rules { margin: 0; padding-left: 1.2em; }
+.wishlist-loyalty__rules li { margin: 3px 0; }
+
+/* Rewards page */
+.wishlist-loyalty--page { max-width: 720px; margin: 24px auto 40px; padding: 24px; }
+.wishlist-loyalty--page[hidden] { display: none; }
+
+/* Floating Rewards button and its panel. Colors follow the merchant's wishlist button. */
+.adw-loyalty-launcher {
+  position: fixed; bottom: 20px; z-index: 900;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--wishlist-pdp-btn-bg, #1f2a24); color: var(--wishlist-pdp-btn-text, #fff);
+  font: inherit; font-size: 15px; font-weight: 600; line-height: 1;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.adw-loyalty-launcher--left { left: 20px; }
+.adw-loyalty-launcher--right { right: 20px; }
+.adw-loyalty-launcher:focus-visible, .adw-loyalty-panel__close:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.adw-loyalty-launcher__icon {
+  width: 18px; height: 18px; background: currentColor; flex: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.adw-loyalty-panel {
+  position: fixed; bottom: 76px; z-index: 901;
+  width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 560px); overflow: auto;
+  border-radius: 14px; background: #fff; color: #1a1a1a;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
+}
+.adw-loyalty-panel[hidden] { display: none; }
+.adw-loyalty-panel--left { left: 16px; }
+.adw-loyalty-panel--right { right: 16px; }
+.adw-loyalty-panel .wishlist-loyalty { width: auto; margin: 0; border: 0; border-radius: 0; background: transparent; }
+.adw-loyalty-panel__close {
+  position: sticky; top: 8px; float: right; margin: 8px 8px 0 0;
+  width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.06); color: inherit;
+  font-size: 22px; line-height: 1; cursor: pointer;
+}
+@media (max-width: 480px) {
+  .adw-loyalty-launcher { bottom: 14px; }
+  .adw-loyalty-launcher--left { left: 14px; }
+  .adw-loyalty-launcher--right { right: 14px; }
+  .adw-loyalty-panel { bottom: 70px; }
+}
+@media print { .adw-loyalty-launcher, .adw-loyalty-panel { display: none !important; } }

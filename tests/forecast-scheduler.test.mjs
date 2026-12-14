@@ -8,6 +8,13 @@ test("scheduled worker selects only due allowlisted forecasts and dispatches thr
   const db = { metaCampaignStop: { findMany: async query => { assert.ok(query.where.nextAttemptAt.lte); return [{ shop: "uninstalled.myshopify.com" }]; } }, adCampaignDraft: { findMany: async query => { assert.deepEqual(Array.from(query.where.shop.notIn), ["fixture.myshopify.com"]); return [{ shop: "rollback.myshopify.com" }]; } }, settings: empty, reportSchedule: empty, dataPolicy: empty, productAlertJob: empty, adConnection: empty, adOAuthAttempt: { deleteMany: async () => {} },
     // Marketing emails run for any store with an active email, rollout or not.
     emailAutomation: { findMany: async query => { assert.equal(query.where.active, true); assert.equal(query.where.shop, undefined); return [{ shop: "original.myshopify.com" }]; } },
+    // Loyalty points expiry runs once a day for stores with the program on and an expiry set.
+    loyaltyProgram: { findMany: async query => {
+      assert.equal(query.where.enabled, true); assert.equal(query.where.pointsExpiryMonths.gt, 0); assert.equal(query.where.shop, undefined);
+      const daily = query.where.OR.find(condition => condition.lastExpiryRunAt?.lte).lastExpiryRunAt.lte;
+      assert.ok(Math.abs(Date.now() - 86400000 - new Date(daily)) < 60000);
+      return [{ shop: "loyal.myshopify.com" }];
+    } },
     forecastJob: {
       deleteMany: async query => { assert.ok(new Date(query.where.requestedAt.lt) < new Date()); purged = true; },
       findMany: async query => {
@@ -27,5 +34,5 @@ test("scheduled worker selects only due allowlisted forecasts and dispatches thr
       assert.equal(url.pathname, "/internal/jobs"); assert.equal(options.headers.Authorization, `Bearer ${"x".repeat(40)}`); requests.push(JSON.parse(options.body)); return new Response("{}");
     },
   });
-  assert.deepEqual(requests, [{ shop: "uninstalled.myshopify.com", task: "campaign-stops" }, { shop: "rollback.myshopify.com", task: "campaign-stops" }, { shop: "fixture.myshopify.com", task: "forecasts" }, { shop: "original.myshopify.com", task: "marketing-emails" }]); assert.ok(disconnected && purged);
+  assert.deepEqual(requests, [{ shop: "uninstalled.myshopify.com", task: "campaign-stops" }, { shop: "rollback.myshopify.com", task: "campaign-stops" }, { shop: "fixture.myshopify.com", task: "forecasts" }, { shop: "original.myshopify.com", task: "marketing-emails" }, { shop: "loyal.myshopify.com", task: "loyalty-expiry" }]); assert.ok(disconnected && purged);
 });

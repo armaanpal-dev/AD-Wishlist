@@ -30,6 +30,9 @@ const groups = [
     page("/app/ad-campaigns", "Ad campaigns", { roadmap: true }),
     page("/app/template_customize", "Shopify Flow templates"),
   ] },
+  { id: "loyalty", label: "Loyalty", pages: [
+    page("/app/loyalty", "Loyalty program"),
+  ] },
   { id: "storefront", label: "Storefront", pages: [
     page("/app/customization", "Appearance"),
     page("/app/experience", "Experience", { roadmap: true }),
@@ -41,11 +44,14 @@ const groups = [
     page("/app/team", "Team", { roadmap: true, plan: false, unconfigured: true }),
   ] },
   { id: "settings", label: "Settings", pages: [
-    page("/app/settings", "Integrations"),
+    page("/app/settings", "Alerts & integrations"),
     page("/app/settings-transfer", "Import / Export"),
     page("/app/connections", "Hydrogen", { roadmap: true, plan: false }),
     page("/app/security", "Data retention", { roadmap: true, plan: false }),
     page("/app/audit", "Audit history", { roadmap: true, plan: false }),
+  ] },
+  // Plans have their own sidebar destination so merchants find billing without opening Settings.
+  { id: "plans", label: "Plans", pages: [
     page("/app/pricing", "Plans & billing", { plan: false }),
   ] },
 ];

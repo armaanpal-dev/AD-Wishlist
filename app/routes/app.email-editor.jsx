@@ -7,7 +7,7 @@ import db from "../db.server";
 import { hasIntegrationAccess } from "../utils/planLimit.server";
 import { ensureAutomations, sampleItems, sendTestEmail, sendingStatus, shopProfile } from "../utils/marketing-emails.server";
 import {
-  ADDABLE_BLOCKS, BLOCK_TYPES, EMAIL_KINDS, FONT_OPTIONS, KIND_INFO, PLACEHOLDERS, SOCIAL_NETWORKS,
+  ADDABLE_BLOCKS, ALERT_KINDS, BLOCK_TYPES, EMAIL_KINDS, FONT_OPTIONS, KIND_INFO, PLACEHOLDERS, SOCIAL_NETWORKS,
   defaultDesign, delayMinutes, delayParts, newBlock, normalizeDesign, renderMarketingEmail,
 } from "../utils/marketing-email";
 import { AdwIcon } from "../components/AdwIcon";
@@ -57,7 +57,7 @@ export const action = async ({ request }) => {
   if (listId && !await db.customerList.findFirst({ where: { id: listId, shop }, select: { id: true } })) return { intent, error: "That customer list no longer exists. Choose another audience." };
   const grouping = form.get("grouping") === "item" ? "item" : "customer";
   const delay = delayMinutes(form.get("delayAmount"), String(form.get("delayUnit") || "minutes"));
-  if (kind !== "back_in_stock" && delay < 5) return { intent, error: "Reminders must wait at least 5 minutes after an item is saved." };
+  if (!ALERT_KINDS.includes(kind) && delay < 5) return { intent, error: "Reminders must wait at least 5 minutes after an item is saved." };
   const [current] = await ensureAutomations(db, shop).then(rows => rows.filter(row => row.kind === kind));
   let active = form.get("active") === "true", warning = "";
   if (active && !current.active) {
@@ -181,7 +181,7 @@ function Editor({ data }) {
                   <select className="adw-select" style={{ width: 120 }} value={unit} onChange={event => setUnit(event.target.value)} aria-label="Wait unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select>
                   <span className="adw-muted adw-small">{KIND_INFO[kind].trigger}</span>
                 </div>
-                <span className="adw-help">{kind === "back_in_stock" ? "Use 0 to send as soon as the item is available again." : "Reminders wait at least 5 minutes. Items bought or removed before the send are left out."}</span>
+                <span className="adw-help">{ALERT_KINDS.includes(kind) ? "Use 0 to send as soon as the change happens. Price and stock are checked again just before sending." : "Reminders wait at least 5 minutes. Items bought or removed before the send are left out."}</span>
               </div>
               <div className="adw-field">
                 <span className="adw-label">Send to</span>

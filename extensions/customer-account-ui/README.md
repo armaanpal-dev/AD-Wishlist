@@ -2,10 +2,23 @@
 
 ## AD Wishlist setup and behavior
 
-This extension targets the customer account Profile page. Publishing the extension
-does not add the block to a store automatically. In Shopify's checkout and customer
-account editor, open Profile, add the AD Wishlist app block and save. A staff
-account with permission to edit these pages must complete this step.
+This extension has two blocks:
+
+- **Wishlist** (`src/OrderStatusBlock.jsx`, target `customer-account.profile.block.render`)
+  for the Profile page.
+- **Loyalty points** (`src/LoyaltyBlock.jsx`, target
+  `customer-account.order-index.block.render`) for the Orders page, the page customers
+  see first after signing in. It shows the customer's points, points on the way,
+  progress to the next reward, when points expire, a button to turn points into a
+  discount code, unused codes with a Copy button and, when the store uses a Rewards
+  page, a link to it. It shows nothing while the store's loyalty program is off. It
+  reads and redeems through `/api/customer/loyalty` with the customer-account session
+  token, so a customer only ever sees their own points.
+
+Publishing the extension does not add either block to a store automatically. In
+Shopify admin, open Settings > Customer accounts > Customize, choose the page (Profile
+or Orders), add the AD Wishlist app block and save. A staff account with permission
+to edit these pages must complete this step. The app's Loyalty page links there.
 
 Release the backend and extension together. The block authenticates reads with a
 Shopify customer-account session token; identities in URL parameters are ignored.
@@ -19,6 +32,11 @@ Verify the same customer's saved variants on Profile and the storefront, empty
 states, loading failure/retry, exhausted save quota, sold-out cart controls and
 the View and manage wishlist link. Test with a designated customer; do not record
 session tokens or customer data in fixtures or logs.
+
+For the Loyalty points block, check: program off (block hidden), a customer with no
+points, a customer with pending points, a customer with enough points (Redeem creates
+a code once the store has allowed discount codes), Copy code, the expiry line, and the
+Rewards page link when the store shows the program on a page.
 
 ## Prerequisites
 

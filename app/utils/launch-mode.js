@@ -13,7 +13,7 @@ export function roadmapEnabledForShop(shop, environment = {}) {
 const originalAdminPaths = new Set([
   "/app", "/app/pricing", "/app/analytics", "/app/customers", "/app/settings", "/app/settings-transfer",
   "/app/customization", "/app/template_customize", "/app/data-requests", "/app/data-requests/download",
-  "/app/customers/download", "/app/customer-lists", "/app/marketing", "/app/email-editor",
+  "/app/customers/download", "/app/customer-lists", "/app/marketing", "/app/email-editor", "/app/loyalty",
 ]);
 
 export function isOriginalAdminPath(pathname) {

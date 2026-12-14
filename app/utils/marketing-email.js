@@ -2,7 +2,10 @@
 // delivered email are produced by the same code. Everything a merchant enters is
 // validated here and escaped when rendered; nothing is inserted into HTML raw.
 
-export const EMAIL_KINDS = ["first_reminder", "second_reminder", "back_in_stock"];
+export const EMAIL_KINDS = ["first_reminder", "second_reminder", "back_in_stock", "price_drop", "low_stock"];
+// Reminders are timed from the save; alerts are triggered by a product change.
+export const REMINDER_KINDS = ["first_reminder", "second_reminder"];
+export const ALERT_KINDS = ["back_in_stock", "price_drop", "low_stock"];
 
 export const KIND_INFO = {
   first_reminder: {
@@ -21,6 +24,18 @@ export const KIND_INFO = {
     label: "Back in stock",
     summary: "Sent when an out-of-stock wishlist item can be bought again.",
     trigger: "after the item is back in stock",
+    defaultDelayMinutes: 0,
+  },
+  price_drop: {
+    label: "Price drop",
+    summary: "Sent when a saved item's price falls by at least the percentage set in Settings.",
+    trigger: "after the price drops",
+    defaultDelayMinutes: 0,
+  },
+  low_stock: {
+    label: "Low stock",
+    summary: "Sent when a saved item is running low, at the stock level set in Settings.",
+    trigger: "after stock runs low",
     defaultDelayMinutes: 0,
   },
 };
@@ -61,6 +76,8 @@ export const PLACEHOLDERS = [
   ["{{wishlist_url}}", "Link to the customer's wishlist page"],
   ["{{shop_url}}", "Link to your storefront"],
   ["{{product_url}}", "Link to the first product"],
+  ["{{product_price}}", "First product's current price"],
+  ["{{product_old_price}}", "First product's earlier price (price drop emails)"],
 ];
 
 const MAX_BLOCKS = 30;
@@ -140,6 +157,22 @@ const DEFAULT_COPY = {
     button: "Shop my wishlist",
     productButton: "Shop now",
   },
+  price_drop: {
+    subject: "Price drop: {{product_title}} now costs less",
+    preheader: "Something on your wishlist just got cheaper.",
+    heading: "A price just dropped",
+    text: "Hi {{customer_first_name}}, an item on your wishlist at {{shop_name}} now costs less than when you saved it.",
+    button: "Shop the new price",
+    productButton: "Buy now",
+  },
+  low_stock: {
+    subject: "Running low: {{product_title}}",
+    preheader: "An item on your wishlist is almost gone.",
+    heading: "Almost gone",
+    text: "Hi {{customer_first_name}}, an item on your wishlist at {{shop_name}} is running low. Get it before it sells out.",
+    button: "Get it now",
+    productButton: "Buy now",
+  },
   back_in_stock: {
     subject: "Good news: {{product_title}} is back in stock",
     preheader: "Something on your wishlist is available again.",
@@ -165,7 +198,7 @@ export function defaultDesign(kind) {
       { id: "heading", type: "heading", visible: true, text: copy.heading, size: 28, align: "center", color: "" },
       { id: "text", type: "text", visible: true, text: copy.text, size: 16, align: "center", color: "" },
       { id: "products", type: "products", visible: true, layout: "list", showPrice: true, showVariant: true, showButton: true, buttonLabel: copy.productButton, maxItems: 6 },
-      { id: "button", type: "button", visible: true, label: copy.button, url: kind === "back_in_stock" ? "{{product_url}}" : "{{wishlist_url}}", align: "center", background: "", textColor: "" },
+      { id: "button", type: "button", visible: true, label: copy.button, url: ALERT_KINDS.includes(kind) ? "{{product_url}}" : "{{wishlist_url}}", align: "center", background: "", textColor: "" },
       ...TAIL_BLOCKS(),
     ],
   };
@@ -264,11 +297,13 @@ function button({ label, href, background, textColor, radius, align, font }) {
 function productCell(item, block, style, font, values) {
   const image = item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" width="${block.layout === "grid" ? 240 : 110}" style="display:block;width:100%;max-width:${block.layout === "grid" ? 240 : 110}px;height:auto;border-radius:${Math.min(style.radius, 12)}px;border:0;">` : `<div style="width:${block.layout === "grid" ? 240 : 110}px;max-width:100%;height:${block.layout === "grid" ? 240 : 110}px;background:#f3f4f6;border-radius:${Math.min(style.radius, 12)}px;"></div>`;
   const variant = block.showVariant && item.variantTitle && item.variantTitle !== "Default Title" ? `<div style="margin-top:4px;font-family:${font};font-size:13px;color:${style.mutedColor};">${escapeHtml(item.variantTitle)}</div>` : "";
-  const price = block.showPrice && item.price ? `<div style="margin-top:6px;font-family:${font};font-size:15px;font-weight:600;color:${style.textColor};">${escapeHtml(item.price)}</div>` : "";
+  const was = item.oldPrice ? `<span style="margin-right:8px;font-weight:400;color:${style.mutedColor};text-decoration:line-through;">${escapeHtml(item.oldPrice)}</span>` : "";
+  const price = block.showPrice && item.price ? `<div style="margin-top:6px;font-family:${font};font-size:15px;font-weight:600;color:${style.textColor};">${was}${escapeHtml(item.price)}</div>` : "";
+  const note = item.note ? `<div style="margin-top:6px;font-family:${font};font-size:13px;font-weight:600;color:#b42318;">${escapeHtml(item.note)}</div>` : "";
   const cta = block.showButton && item.url ? `<div style="margin-top:12px;"><a href="${escapeHtml(item.url)}" style="font-family:${font};font-size:14px;font-weight:600;color:${style.linkColor};text-decoration:underline;">${escapeHtml(fillText(block.buttonLabel, values))}</a></div>` : "";
   const title = `<div style="font-family:${font};font-size:16px;font-weight:600;line-height:1.35;color:${style.headingColor};">${item.url ? `<a href="${escapeHtml(item.url)}" style="color:${style.headingColor};text-decoration:none;">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</div>`;
-  if (block.layout === "grid") return `<td valign="top" width="50%" style="padding:8px;"><a href="${escapeHtml(item.url || values.shop_url)}" style="text-decoration:none;">${image}</a><div style="padding-top:10px;">${title}${variant}${price}${cta}</div></td>`;
-  return `<tr><td style="padding:10px 0;border-bottom:1px solid #eef0f2;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="110" valign="top" style="padding-right:16px;">${item.url ? `<a href="${escapeHtml(item.url)}">${image}</a>` : image}</td><td valign="middle">${title}${variant}${price}${cta}</td></tr></table></td></tr>`;
+  if (block.layout === "grid") return `<td valign="top" width="50%" style="padding:8px;"><a href="${escapeHtml(item.url || values.shop_url)}" style="text-decoration:none;">${image}</a><div style="padding-top:10px;">${title}${variant}${price}${note}${cta}</div></td>`;
+  return `<tr><td style="padding:10px 0;border-bottom:1px solid #eef0f2;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="110" valign="top" style="padding-right:16px;">${item.url ? `<a href="${escapeHtml(item.url)}">${image}</a>` : image}</td><td valign="middle">${title}${variant}${price}${note}${cta}</td></tr></table></td></tr>`;
 }
 
 function renderBlock(block, context) {
@@ -327,7 +362,7 @@ function renderBlock(block, context) {
   }
 }
 
-// items: [{ title, variantTitle, imageUrl, price (already formatted), url }]
+// items: [{ title, variantTitle, imageUrl, price (already formatted), oldPrice?, note?, url }]
 export function renderMarketingEmail({ design, kind = "first_reminder", shopName = "Your store", shopUrl = "https://example.com", wishlistUrl, unsubscribeUrl = "#", customer = {}, items = [] }) {
   const safe = normalizeDesign(design, kind);
   const first = String(customer.firstName || "").trim();
@@ -340,6 +375,8 @@ export function renderMarketingEmail({ design, kind = "first_reminder", shopName
     wishlist_url: wishlistUrl || `${shopUrl.replace(/\/$/, "")}/pages/wishlist`,
     shop_url: shopUrl,
     product_url: items[0]?.url || "",
+    product_price: items[0]?.price || "",
+    product_old_price: items[0]?.oldPrice || "",
   };
   const style = safe.style;
   const font = FONT_OPTIONS[style.font].css;
@@ -350,7 +387,7 @@ export function renderMarketingEmail({ design, kind = "first_reminder", shopName
   const textParts = [];
   for (const block of safe.blocks.filter(block => block.visible)) {
     if (block.type === "heading" || block.type === "text") textParts.push(fillText(block.text, values));
-    if (block.type === "products") for (const item of items.slice(0, block.maxItems)) textParts.push(`- ${item.title}${block.showVariant && item.variantTitle && item.variantTitle !== "Default Title" ? ` (${item.variantTitle})` : ""}${block.showPrice && item.price ? ` ${item.price}` : ""}${item.url ? `\n  ${item.url}` : ""}`);
+    if (block.type === "products") for (const item of items.slice(0, block.maxItems)) textParts.push(`- ${item.title}${block.showVariant && item.variantTitle && item.variantTitle !== "Default Title" ? ` (${item.variantTitle})` : ""}${block.showPrice && item.price ? ` ${item.price}${item.oldPrice ? ` (was ${item.oldPrice})` : ""}` : ""}${item.note ? ` - ${item.note}` : ""}${item.url ? `\n  ${item.url}` : ""}`);
     if (block.type === "button") textParts.push(`${fillText(block.label, values)}: ${resolveUrl(block.url, values)}`);
     if (block.type === "discount" && block.code) textParts.push(`${fillText(block.title, values)} ${block.code}`.trim());
     if (block.type === "footer") textParts.push(`${fillText(block.text, values)}\n${block.unsubscribeLabel}: ${unsubscribeUrl}`);

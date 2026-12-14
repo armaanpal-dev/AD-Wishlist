@@ -16,6 +16,28 @@
     "empty_message": "Sua lista de desejos está vazia.",
     "shop_now": "Compre Agora",
     "sold_out": "Esgotado",
-    "remove_error": "Não foi possível remover este item. Tente novamente."
+    "remove_error": "Não foi possível remover este item. Tente novamente.",
+    "loyalty": {
+      "title": "Suas recompensas",
+      "balance": "Você tem {points} pontos",
+      "pending": "Mais {points} pontos a caminho",
+      "progress": "Faltam {points} pontos para uma recompensa de {reward}",
+      "earn": "Ganhe {points} pontos a cada {amount} gasto.",
+      "sign_in": "Entre na sua conta para ganhar pontos em cada pedido.",
+      "redeem": "Ganhe {reward} de desconto por {points} pontos",
+      "code": "{reward} de desconto: {code}",
+      "expires": "Use até {date}",
+      "copy": "Copiar código",
+      "copied": "Copiado",
+      "error": "Algo deu errado. Tente novamente.",
+      "button": "Recompensas",
+      "close": "Fechar",
+      "how_title": "Como funciona",
+      "rule_reward": "{points} pontos = {reward} de desconto no seu pedido",
+      "rule_pending": "Os pontos podem ser usados {days} dias depois que o seu pedido for pago.",
+      "rule_expiry": "Os pontos expiram após {months} meses sem ganhar nem usar pontos.",
+      "expires_on": "Seus pontos expiram em {date}, a menos que você ganhe ou use pontos antes disso.",
+      "sign_in_link": "Entre ou crie uma conta"
+    }
   }
 }

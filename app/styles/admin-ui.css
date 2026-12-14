@@ -26,7 +26,6 @@ s-page :is(h1, h2, h3, h4, h5, h6) { color: var(--adw-ink); font-family: inherit
 
 s-page > .analytics-dashboard,
 s-page > .settings-dashboard-container,
-s-page > .wishlist-dashboard,
 s-page > .pricing-page-container {
   box-sizing: border-box;
   width: min(100% - 40px, 1180px);
@@ -36,7 +35,6 @@ s-page > .pricing-page-container {
 
 .analytics-dashboard,
 .settings-dashboard-container,
-.wishlist-dashboard,
 .pricing-page-container {
   color: var(--adw-ink);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -76,8 +74,7 @@ s-page > .pricing-page-container {
 .analytics-dashboard .table-card,
 .analytics-dashboard .sidebar-card,
 .settings-dashboard-container .config-card,
-.settings-dashboard-container .premium-split-lock-card,
-.wishlist-dashboard .dashboard-card {
+.settings-dashboard-container .premium-split-lock-card {
   border: 1px solid var(--adw-line);
   border-radius: var(--adw-radius);
   background: var(--adw-surface);
@@ -165,8 +162,7 @@ s-page > .pricing-page-container {
 
 .settings-dashboard-container .input-label { color: #465c50; font-size: 0.78rem; letter-spacing: 0.035em; }
 .settings-dashboard-container .config-card { box-shadow: none; }
-.analytics-dashboard a:not(.quick-link-btn),
-.wishlist-dashboard .dashboard-link { color: var(--adw-accent-strong); }
+.analytics-dashboard a:not(.quick-link-btn) { color: var(--adw-accent-strong); }
 
 .admin-category-nav { max-width: 1180px; border-color: var(--adw-line); }
 .admin-category-nav__link { border-radius: 9px; color: #46535d; transition: background 140ms ease, color 140ms ease, border-color 140ms ease; }
@@ -186,7 +182,6 @@ s-page > .pricing-page-container {
 @media (max-width: 700px) {
   s-page > .analytics-dashboard,
   s-page > .settings-dashboard-container,
-  s-page > .wishlist-dashboard,
   s-page > .pricing-page-container { width: min(100% - 28px, 1180px); padding: 16px 0 32px; }
   .analytics-dashboard .dashboard-layout { grid-template-columns: minmax(0, 1fr); }
   .analytics-dashboard .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -224,7 +219,7 @@ s-page h3 { font-size: 1rem; font-weight: 640; letter-spacing: -.015em; }
 s-page p { line-height: 1.6; }
 
 s-page :is(.table-card, .sidebar-card, .config-card, .stat-card,
-  .dashboard-card, .premium-split-lock-card, .panel-card, .report-card,
+  .premium-split-lock-card, .panel-card, .report-card,
   .settings-panel, .section-card) {
   border-color: var(--adw-line);
   border-radius: var(--adw-radius);
@@ -483,6 +478,25 @@ s-page > .adw-page { box-sizing: border-box; width: min(100% - 40px, 1160px); ma
 .adw-chip { padding: 3px 8px; border: 1px solid var(--adw-line); border-radius: 6px; background: #f7f8f9; color: var(--adw-ink); cursor: pointer; font: 500 .74rem ui-monospace, SFMono-Regular, Menlo, monospace; }
 .adw-chip:hover { background: #eef0f2; transform: none !important; }
 .adw-divider { height: 1px; margin: 16px 0; background: var(--adw-line); }
+/* Home dashboard (2026-12-14): plan usage bar, grouped shortcuts and task cards. */
+.adw-grid-2 > .adw-card + .adw-card, .adw-grid-3 > .adw-card + .adw-card { margin-top: 0; }
+.adw-grid-2 + .adw-group, .adw-stats + .adw-grid-2 { margin-top: 16px; }
+.adw-group { margin-top: 24px; }
+.adw-group__title { margin-bottom: 12px !important; font-size: 1rem; font-weight: 650; }
+.adw-progress { display: block; width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 99px; background: #eef0f2; appearance: none; }
+.adw-progress::-webkit-progress-bar { border-radius: 99px; background: #eef0f2; }
+.adw-progress::-webkit-progress-value { border-radius: 99px; background: var(--adw-green); }
+.adw-progress::-moz-progress-bar { border-radius: 99px; background: var(--adw-green); }
+.adw-task { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; color: inherit; text-decoration: none; transition: box-shadow 140ms ease; }
+.adw-task:hover { box-shadow: var(--adw-card-shadow-hover); }
+.adw-task:focus-visible { outline: 2px solid var(--adw-blue); outline-offset: 2px; }
+.adw-task .adw-stat__icon { flex: 0 0 auto; }
+.adw-task__body { display: grid; gap: 2px; min-width: 0; }
+.adw-task__title { color: var(--adw-ink); font-weight: 650; }
+.adw-task__text { color: var(--adw-muted); font-size: .82rem; }
+.adw-task__action { margin-top: 6px; color: var(--adw-blue); font-size: .82rem; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .adw-task { transition: none; } }
+
 .adw-steps { display: grid; gap: 10px; margin: 0; padding: 0; counter-reset: step; list-style: none; }
 .adw-steps li { position: relative; padding-left: 34px; color: var(--adw-muted); font-size: .84rem; counter-increment: step; }
 .adw-steps li::before { position: absolute; top: -1px; left: 0; display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #eef0f2; color: var(--adw-ink); content: counter(step); font-size: .72rem; font-weight: 700; }
@@ -504,8 +518,8 @@ s-page > .adw-page { box-sizing: border-box; width: min(100% - 40px, 1160px); ma
 @media (max-width: 420px) { .adw-stats { grid-template-columns: minmax(0, 1fr); } }
 
 /* Refresh for the older pages so the whole app shares one look. */
-s-page > :is(.analytics-dashboard, .settings-dashboard-container, .wishlist-dashboard, .pricing-page-container) { width: min(100% - 40px, 1160px); }
-s-page :is(.table-card, .sidebar-card, .config-card, .stat-card, .dashboard-card, .panel-card, .report-card, .settings-panel, .section-card, .analytics-chart-card) { border: 0 !important; border-radius: 12px !important; background: #fff !important; box-shadow: var(--adw-card-shadow) !important; }
+s-page > :is(.analytics-dashboard, .settings-dashboard-container, .pricing-page-container) { width: min(100% - 40px, 1160px); }
+s-page :is(.table-card, .sidebar-card, .config-card, .stat-card, .panel-card, .report-card, .settings-panel, .section-card, .analytics-chart-card) { border: 0 !important; border-radius: 12px !important; background: #fff !important; box-shadow: var(--adw-card-shadow) !important; }
 s-page :is(.stat-card, .analytics-chart-card):hover { box-shadow: var(--adw-card-shadow-hover) !important; }
 .analytics-dashboard .luxury-table { border-collapse: collapse; border-spacing: 0; }
 .analytics-dashboard .luxury-table th { padding: 10px 14px; border-bottom: 1px solid var(--adw-line); background: #f7f8f9; font-size: .76rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
@@ -517,3 +531,13 @@ s-page :is(.stat-card, .analytics-chart-card):hover { box-shadow: var(--adw-card
 .settings-dashboard-container .premium-action-btn:hover { background: var(--adw-primary-hover) !important; transform: none !important; }
 s-page :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select) { min-height: 36px; border-color: #d4d8dc; }
 .admin-category-nav__link[aria-current="page"] { border-color: transparent; background: #fff; box-shadow: var(--adw-card-shadow); color: var(--adw-ink); }
+
+/* Loyalty display choices (2026-12-14) */
+.adw-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.adw-page .adw-choices { min-width: 0; margin: 0; border: 0; }
+.adw-page .adw-choice { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; align-items: start; padding: 10px 12px; border: 1px solid var(--adw-line); border-radius: 10px; cursor: pointer; }
+.adw-page .adw-choice:has(input:checked) { border-color: var(--adw-primary); background: var(--adw-soft); }
+.adw-page .adw-choice input { grid-row: span 2; width: 16px; height: 16px; margin-top: 2px; accent-color: var(--adw-primary); }
+.adw-page .adw-choice > strong { font-size: .86rem; }
+.adw-page .adw-choice > .adw-help { grid-column: 2; }
+.adw-page .adw-choice:focus-within { outline: 2px solid #c9d8f2; outline-offset: 1px; }

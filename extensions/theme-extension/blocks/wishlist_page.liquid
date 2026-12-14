@@ -1,8 +1,11 @@
 {{ 'wishlist.css' | asset_url | stylesheet_tag }}
+{{ 'loyalty.css' | asset_url | stylesheet_tag }}
 <script src="{{ 'markets.js' | asset_url }}" defer="defer"></script>
 {% render 'wishlist-roadmap' %}
 
 <div class="wishlist-page-wrapper ">
+  {%- comment -%} Loyalty points and rewards; stays hidden unless the store's program is on. {%- endcomment -%}
+  <section id="wishlist-loyalty" class="wishlist-loyalty" aria-live="polite" hidden></section>
   <div id="wishlist-grid-container">
     <div class="wishlist__loader">
         <div class="wishlist-spinner"></div>
@@ -37,6 +40,8 @@
     })();
 </script>
 <script src="{{ 'wishlist.js' | asset_url }}" defer="defer"></script>
+{% render 'loyalty-config' %}
+<script src="{{ 'loyalty.js' | asset_url }}" defer="defer"></script>
 
 <style>
   .wishlist-page-wrapper {

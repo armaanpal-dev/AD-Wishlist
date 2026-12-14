@@ -39,6 +39,8 @@ export async function redactCustomer(shop, customerId, requestedOrders = []) {
     // Marketing email history and hand-picked list membership belong to this customer.
     await tx.marketingEmailJob.deleteMany({ where: { shop, wishlist: ownerScope } });
     await tx.customerListMember.deleteMany({ where: { shop, customerId: { in: customerIds } } });
+    await tx.loyaltyTransaction.deleteMany({ where: { shop, customerId: { in: customerIds } } });
+    await tx.loyaltyReward.deleteMany({ where: { shop, customerId: { in: customerIds } } });
     await tx.wishlist.deleteMany({ where: { shop, ...ownerScope } });
   }, ERASURE_TRANSACTION);
 }
@@ -72,6 +74,9 @@ export async function redactShop(shop) {
     await tx.emailAutomation.deleteMany({ where: { shop } });
     await tx.customerListMember.deleteMany({ where: { shop } });
     await tx.customerList.deleteMany({ where: { shop } });
+    await tx.loyaltyTransaction.deleteMany({ where: { shop } });
+    await tx.loyaltyReward.deleteMany({ where: { shop } });
+    await tx.loyaltyProgram.deleteMany({ where: { shop } });
     await tx.analytics.deleteMany({ where: { shop } });
     await tx.wishlist.deleteMany({ where: { shop } });
     await tx.campaign.deleteMany({ where: { shop } });
@@ -120,5 +125,7 @@ export async function exportCustomer(shop, customerId, requestedOrders = []) {
   const guestEmailRequests = await db.guestEmailProof.findMany({ where: { shop, customerId: { in: customerIds } }, select: { createdAt: true, expiresAt: true, consumedAt: true } });
   const marketingEmails = wishlists.length ? await db.marketingEmailJob.findMany({ where: { shop, wishlistId: { in: wishlists.map(row => row.id) } }, select: { kind: true, productId: true, variantId: true, status: true, reason: true, sentAt: true, createdAt: true } }) : [];
   const customerLists = await db.customerListMember.findMany({ where: { shop, customerId: { in: customerIds } }, select: { mode: true, createdAt: true, list: { select: { name: true } } } });
-  return { shop, customerId: String(customerId), wishlists, notifications, orderReconciliations, giftOrders, recoveryOffers, creatorPrograms, browserReminders, channelAttempts, advertisingConsent, guestEmailRequests, marketingEmails, customerLists, forecastProcessing };
+  const loyaltyPoints = await db.loyaltyTransaction.findMany({ where: { shop, customerId: { in: customerIds } }, select: { kind: true, sourceId: true, points: true, availableAt: true, note: true, createdAt: true } });
+  const loyaltyRewards = await db.loyaltyReward.findMany({ where: { shop, customerId: { in: customerIds } }, select: { code: true, points: true, value: true, currency: true, status: true, expiresAt: true, createdAt: true } });
+  return { shop, customerId: String(customerId), wishlists, notifications, orderReconciliations, giftOrders, recoveryOffers, creatorPrograms, browserReminders, channelAttempts, advertisingConsent, guestEmailRequests, marketingEmails, customerLists, loyaltyPoints, loyaltyRewards, forecastProcessing };
 }

@@ -1,0 +1,32 @@
+{%- comment -%}
+  Loyalty program settings for loyalty.js: store paths, the sign-in link for guests and
+  every visible text in the shopper's language. Rendered by the app embed and the
+  wishlist page block; loyalty.js itself is only loaded when the store shows the program.
+{%- endcomment -%}
+<script>
+  window.wishlist_root_url = window.wishlist_root_url || {{ routes.root_url | json }};
+  window.wishlist_locale_iso = window.wishlist_locale_iso || {{ request.locale.iso_code | json }};
+  window.wishlist_loyalty_login_url = {% if customer %}null{% else %}{{ routes.account_login_url | json }}{% endif %};
+  window.wishlist_loyalty_translations = {
+    title: {{ 'wishlist.loyalty.title' | t | json }},
+    balance: {{ 'wishlist.loyalty.balance' | t | json }},
+    pending: {{ 'wishlist.loyalty.pending' | t | json }},
+    progress: {{ 'wishlist.loyalty.progress' | t | json }},
+    earn: {{ 'wishlist.loyalty.earn' | t | json }},
+    sign_in: {{ 'wishlist.loyalty.sign_in' | t | json }},
+    redeem: {{ 'wishlist.loyalty.redeem' | t | json }},
+    code: {{ 'wishlist.loyalty.code' | t | json }},
+    expires: {{ 'wishlist.loyalty.expires' | t | json }},
+    copy: {{ 'wishlist.loyalty.copy' | t | json }},
+    copied: {{ 'wishlist.loyalty.copied' | t | json }},
+    error: {{ 'wishlist.loyalty.error' | t | json }},
+    button: {{ 'wishlist.loyalty.button' | t | json }},
+    close: {{ 'wishlist.loyalty.close' | t | json }},
+    how_title: {{ 'wishlist.loyalty.how_title' | t | json }},
+    rule_reward: {{ 'wishlist.loyalty.rule_reward' | t | json }},
+    rule_pending: {{ 'wishlist.loyalty.rule_pending' | t | json }},
+    rule_expiry: {{ 'wishlist.loyalty.rule_expiry' | t | json }},
+    expires_on: {{ 'wishlist.loyalty.expires_on' | t | json }},
+    sign_in_link: {{ 'wishlist.loyalty.sign_in_link' | t | json }}
+  };
+</script>

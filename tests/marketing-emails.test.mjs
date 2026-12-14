@@ -77,14 +77,17 @@ function memoryDb({ automations = [], wishlists = [], items = [], purchases = []
   return client;
 }
 
-function shopifyAdmin({ customers = {}, unavailable = [] } = {}) {
+function shopifyAdmin({ customers = {}, unavailable = [], inventory = {}, untracked = [] } = {}) {
   const calls = [];
   const admin = { graphql: async (query, options = {}) => {
     calls.push(query);
     const reply = data => ({ json: async () => ({ data }) });
     if (query.includes("MarketingShopProfile")) return reply({ shop: { name: "Fixture & Co", contactEmail: "owner@example.test", currencyCode: "USD", primaryDomain: { url: "https://fixture.example" } } });
     if (query.includes("MarketingCustomer")) return reply({ customer: customers[options.variables.id.split("/").pop()] || null });
+    // InventoryItem needs read_inventory OR read_products (Shopify docs), and the app has read_products.
+    if (query.includes("MarketingVariants")) assert.match(query, /inventoryItem \{ tracked \}/, "low stock needs to know whether stock is tracked");
     if (query.includes("MarketingVariants")) return reply({ nodes: options.variables.ids.map(id => ({ id, title: "Default Title", price: "40.00", availableForSale: !unavailable.includes(id.split("/").pop()), image: null,
+      inventoryQuantity: inventory[id.split("/").pop()] ?? 50, inventoryPolicy: "DENY", inventoryItem: { tracked: !untracked.includes(id.split("/").pop()) },
       product: { title: `Product <${id.split("/").pop()}>`, handle: `product-${id.split("/").pop()}`, status: "ACTIVE", featuredImage: null } })) });
     if (query.includes("MarketingSampleProducts")) return reply({ products: { nodes: [{ title: "Sample dress", handle: "sample", featuredImage: null, variants: { nodes: [{ id: "gid://shopify/ProductVariant/9", title: "M", price: "10.00" }] } }] } });
     throw new Error(`Unexpected query ${query.slice(0, 60)}`);
@@ -142,14 +145,18 @@ test("placeholders fill subject, links and product details", () => {
   assert.deepEqual({ ...design.delayParts(4320) }, { amount: 3, unit: "days" });
 });
 
-test("sending account: a store's own Brevo account never falls back to the shared one", async () => {
+test("sending account: every store sends through the app's Brevo account, with no daily cap unless the operator sets one", async () => {
   const api = await sender();
-  assert.equal(api.sendingAccount({ marketingUseOwnBrevo: true, brevoApiKey: "k" }, {}, SHARED), null, "own account chosen but no verified sender");
-  assert.equal(api.sendingAccount({ marketingUseOwnBrevo: true, brevoApiKey: "k", emailSender: "me@store.test" }, {}, SHARED).mode, "own");
+  // Merchants never connect their own email service; old own-account settings are ignored.
+  assert.equal(api.sendingAccount({ marketingUseOwnBrevo: true, brevoApiKey: "k", emailSender: "me@store.test" }, {}, SHARED).mode, "shared");
+  assert.equal(api.sendingAccount({ marketingUseOwnBrevo: true, brevoApiKey: "k", emailSender: "me@store.test" }, {}, SHARED).apiKey, SHARED.MARKETING_BREVO_API_KEY);
+  assert.equal(api.sendingAccount({}, {}, SHARED).dailyLimit, null, "unlimited by default");
   const shared = api.sendingAccount({ marketingSenderName: "Fixture <Shop>" }, { contactEmail: "owner@example.test" }, { ...SHARED, MARKETING_SHARED_DAILY_LIMIT: "5" });
   assert.equal(shared.mode, "shared"); assert.equal(shared.dailyLimit, 5); assert.equal(shared.senderName, "Fixture Shop"); assert.equal(shared.replyTo, "owner@example.test");
+  for (const value of ["0", "-3", "abc", ""]) assert.equal(api.sendingAccount({}, {}, { ...SHARED, MARKETING_SHARED_DAILY_LIMIT: value }).dailyLimit, null, value);
   assert.equal(api.sendingAccount({}, {}, {}), null);
-  assert.equal(api.sendingStatus({}, SHARED).ready, true); assert.equal(api.sendingStatus({ marketingUseOwnBrevo: true }, SHARED).ready, false);
+  assert.equal(api.sendingStatus({}, SHARED).ready, true); assert.equal(api.sendingStatus({ marketingUseOwnBrevo: true }, SHARED).ready, true);
+  assert.equal(api.sendingStatus({}, {}).ready, false);
 });
 
 test("Brevo requests carry unsubscribe headers and an idempotency key", async () => {
@@ -183,6 +190,111 @@ test("restocks queue one back-in-stock email per signed-in saved item, and retri
     "imported items and guests are left out");
   client.state.automations[0].active = false;
   assert.equal(await queueBackInStockEmails(client, SHOP, { ...product, updated_at: "later" }, NOW), 0, "inactive email queues nothing");
+});
+
+test("price-drop and low-stock emails have their own designs, show the old price and a low-stock note", () => {
+  assert.ok(design.EMAIL_KINDS.includes("price_drop") && design.EMAIL_KINDS.includes("low_stock"));
+  assert.match(design.defaultDesign("price_drop").subject, /\{\{product_title\}\}/);
+  assert.match(design.defaultDesign("low_stock").subject, /\{\{product_title\}\}/);
+  const dropped = design.renderMarketingEmail({ design: design.defaultDesign("price_drop"), kind: "price_drop", shopName: "Fixture", shopUrl: "https://shop.example",
+    items: [{ title: "Linen Dress", variantTitle: "Blue / M", price: "$80.00", oldPrice: "$100.00", url: "https://shop.example/products/linen?variant=1" }] });
+  assert.match(dropped.html, /<s(?:pan)?[^>]*line-through[^>]*>\$100\.00/, "the old price is struck through");
+  assert.match(dropped.html, /\$80\.00/);
+  assert.match(dropped.text, /\$100\.00/);
+  assert.equal(design.renderMarketingEmail({ design: { ...design.defaultDesign("price_drop"), subject: "Now {{product_price}}, was {{product_old_price}}" }, kind: "price_drop",
+    items: [{ title: "A", price: "$80.00", oldPrice: "$100.00" }] }).subject, "Now $80.00, was $100.00");
+  const low = design.renderMarketingEmail({ design: design.defaultDesign("low_stock"), kind: "low_stock", shopName: "Fixture", shopUrl: "https://shop.example",
+    items: [{ title: "Linen Dress", price: "$80.00", note: "Only a few left", url: "https://shop.example/products/linen?variant=1" }] });
+  assert.match(low.html, /Only a few left/);
+  assert.match(design.defaultDesign("price_drop").blocks.find(block => block.type === "button").url, /product_url/);
+});
+
+test("price drops and low stock queue alert emails using the store's thresholds, once per item per week", async () => {
+  const client = memoryDb({ automations: ["price_drop", "low_stock", "back_in_stock"].map(kind => ({ id: kind, shop: SHOP, kind, active: true })),
+    wishlists: [{ id: "w1", shop: SHOP, customerId: "11" }, { id: "guest", shop: SHOP, customerId: null }],
+    items: [
+      { id: "i1", wishlistId: "w1", productId: "1", variantId: "200", lastPrice: 100, alertPrice: null, lastInventoryCount: 20, status: "added" },
+      { id: "i2", wishlistId: "w1", productId: "1", variantId: "201", lastPrice: 100, alertPrice: null, lastInventoryCount: 20, status: "added" },
+      { id: "i3", wishlistId: "w1", productId: "1", variantId: "202", lastPrice: 50, alertPrice: null, lastInventoryCount: 10, status: "added" },
+      { id: "i4", wishlistId: "w1", productId: "1", variantId: "203", lastPrice: 50, alertPrice: null, lastInventoryCount: 4, status: "added" },
+      { id: "i5", wishlistId: "w1", productId: "1", variantId: "204", lastPrice: 50, alertPrice: null, lastInventoryCount: 10, status: "added" },
+      { id: "i6", wishlistId: "guest", productId: "1", variantId: "200", lastPrice: 100, alertPrice: null, lastInventoryCount: 20, status: "added" },
+      { id: "i7", wishlistId: "w1", productId: "1", variantId: "205", lastPrice: 100, alertPrice: 120, lastInventoryCount: 20, status: "added" },
+    ] });
+  const { queueWishlistAlertEmails } = await load("app/utils/marketing-queue.server.js");
+  const settings = { priceDropMinPercent: 10, lowStockThreshold: 5 };
+  // 2026-07 payload shape: no inventory_management field.
+  const product = { updated_at: "2026-12-13T11:59:00Z", variants: [
+    { id: 200, price: "80.00", inventory_policy: "deny", inventory_quantity: 20 }, // 20% below the saved price
+    { id: 201, price: "95.00", inventory_policy: "deny", inventory_quantity: 20 }, // only 5%
+    { id: 202, price: "50.00", inventory_policy: "deny", inventory_quantity: 3 },  // crosses the threshold
+    { id: 203, price: "50.00", inventory_policy: "deny", inventory_quantity: 3 },  // was already low
+    { id: 204, price: "50.00", inventory_policy: "continue", inventory_quantity: 3 }, // keeps selling when out of stock
+    { id: 205, price: "105.00", inventory_policy: "deny", inventory_quantity: 20 }, // 12.5% below the price last alerted
+  ] };
+  assert.equal(await queueWishlistAlertEmails(client, SHOP, product, settings, NOW), 3);
+  const jobs = () => client.state.jobs.map(job => [job.itemId, job.kind, job.triggerKey]);
+  assert.deepEqual(jobs(), [["i1", "price_drop", "price:100>80"], ["i3", "low_stock", "low:2026-12-13T11:59:00Z"], ["i7", "price_drop", "price:120>105"]]);
+  assert.equal(client.state.items.find(item => item.id === "i1").alertPrice, 80, "the next alert needs a further drop");
+  assert.equal(client.state.items.find(item => item.id === "i2").alertPrice, 100, "the saved price is kept as the reference");
+  assert.equal(await queueWishlistAlertEmails(client, SHOP, product, settings, NOW), 0, "same webhook retried");
+  // A further drop within a week is not emailed again; after a week it is.
+  const deeper = { updated_at: "later", variants: [{ id: 200, price: "60.00", inventory_policy: "deny", inventory_quantity: 20 }] };
+  assert.equal(await queueWishlistAlertEmails(client, SHOP, deeper, settings, new Date(NOW.getTime() + 2 * 86400000)), 0);
+  assert.equal(await queueWishlistAlertEmails(client, SHOP, { ...deeper, updated_at: "much later" }, settings, new Date(NOW.getTime() + 8 * 86400000)), 1);
+  client.state.automations.find(row => row.kind === "price_drop").active = false;
+  assert.equal(await queueWishlistAlertEmails(client, SHOP, { updated_at: "x", variants: [{ id: 201, price: "10.00", inventory_policy: "deny", inventory_quantity: 20 }] }, settings, NOW), 0, "inactive emails queue nothing");
+});
+
+test("price-drop and low-stock emails re-check Shopify before sending and go at most once a day per customer", async () => {
+  const alertDesigns = kind => ({ id: kind, shop: SHOP, kind, active: true, delayMinutes: 0, grouping: "customer", listId: null, activatedAt: ago(1440), design: design.defaultDesign(kind) });
+  const client = memoryDb({ automations: [alertDesigns("price_drop"), alertDesigns("low_stock")], settings: { lowStockThreshold: 5 },
+    wishlists: [{ id: "w11", shop: SHOP, customerId: "11" }],
+    items: [{ id: "i1", wishlistId: "w11", productId: "1", variantId: "301", status: "added", createdAt: ago(5000) },
+      { id: "i2", wishlistId: "w11", productId: "2", variantId: "302", status: "added", createdAt: ago(5000) },
+      { id: "i3", wishlistId: "w11", productId: "3", variantId: "303", status: "added", createdAt: ago(5000) }],
+    jobs: [
+      { id: "j1", shop: SHOP, kind: "price_drop", wishlistId: "w11", itemId: "i1", productId: "1", variantId: "301", triggerKey: "price:100>40", baseAt: ago(1), nextAttemptAt: ago(1), status: "pending", attempts: 0, createdAt: ago(1) },
+      { id: "j2", shop: SHOP, kind: "price_drop", wishlistId: "w11", itemId: "i2", productId: "2", variantId: "302", triggerKey: "price:35>30", baseAt: ago(1), nextAttemptAt: ago(1), status: "pending", attempts: 0, createdAt: ago(1) },
+      { id: "j3", shop: SHOP, kind: "low_stock", wishlistId: "w11", itemId: "i3", productId: "3", variantId: "303", triggerKey: "low:x", baseAt: ago(1), nextAttemptAt: ago(1), status: "pending", attempts: 0, createdAt: ago(1) },
+    ] });
+  const { admin } = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") }, inventory: { 303: 3 } });
+  const api = await sender({ admin });
+  const { sent, transport } = brevo();
+  const result = await api.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport });
+  assert.equal(result.sent, 2);
+  const status = id => client.state.jobs.filter(job => job.id === id).map(job => `${job.status}:${job.reason || ""}`)[0];
+  assert.equal(status("j1"), "sent:");
+  assert.equal(status("j2"), "skipped:price_back_up", "the price is no longer below the alerted price");
+  assert.equal(status("j3"), "sent:");
+  const drop = sent.find(email => /Product &lt;301&gt;/.test(email.body.htmlContent));
+  assert.match(drop.body.htmlContent, /\$100\.00/); assert.match(drop.body.htmlContent, /\$40\.00/);
+  assert.match(sent.find(email => /Product &lt;303&gt;/.test(email.body.htmlContent)).body.htmlContent, /Only a few left/);
+
+  // A second price drop the same day waits until a day after the first email.
+  client.state.items.push({ id: "i4", wishlistId: "w11", productId: "4", variantId: "304", status: "added", createdAt: ago(5000) });
+  client.state.jobs.push({ id: "j4", shop: SHOP, kind: "price_drop", wishlistId: "w11", itemId: "i4", productId: "4", variantId: "304", triggerKey: "price:100>40", baseAt: NOW, nextAttemptAt: NOW, status: "pending", attempts: 0, createdAt: NOW });
+  const later = new Date(NOW.getTime() + 3600000);
+  assert.equal((await api.runMarketingEmails(SHOP, later, { client, environment: SHARED, transport })).sent, 0);
+  const waiting = client.state.jobs.find(job => job.id === "j4");
+  assert.equal(waiting.status, "pending"); assert.equal(+new Date(waiting.nextAttemptAt), NOW.getTime() + 86400000); assert.equal(waiting.attempts, 0, "waiting is not a failed attempt");
+
+  // Restocked above the threshold before sending: no low-stock email.
+  const restocked = memoryDb({ automations: [alertDesigns("low_stock")], settings: { lowStockThreshold: 5 }, wishlists: [{ id: "w11", shop: SHOP, customerId: "11" }],
+    items: [{ id: "i3", wishlistId: "w11", productId: "3", variantId: "303", status: "added", createdAt: ago(5000) }],
+    jobs: [{ id: "j5", shop: SHOP, kind: "low_stock", wishlistId: "w11", itemId: "i3", productId: "3", variantId: "303", triggerKey: "low:y", baseAt: ago(1), nextAttemptAt: ago(1), status: "pending", attempts: 0, createdAt: ago(1) }] });
+  const stocked = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") }, inventory: { 303: 40 } });
+  const restockedApi = await sender({ admin: stocked.admin });
+  await restockedApi.runMarketingEmails(SHOP, NOW, { client: restocked, environment: SHARED, transport });
+  assert.equal(restocked.state.jobs[0].status, "skipped"); assert.equal(restocked.state.jobs[0].reason, "not_low");
+
+  // Stock that Shopify does not track has no real count, so a low number is not "running low".
+  const untrackedStore = memoryDb({ automations: [alertDesigns("low_stock")], settings: { lowStockThreshold: 5 }, wishlists: [{ id: "w11", shop: SHOP, customerId: "11" }],
+    items: [{ id: "i3", wishlistId: "w11", productId: "3", variantId: "303", status: "added", createdAt: ago(5000) }],
+    jobs: [{ id: "j6", shop: SHOP, kind: "low_stock", wishlistId: "w11", itemId: "i3", productId: "3", variantId: "303", triggerKey: "low:z", baseAt: ago(1), nextAttemptAt: ago(1), status: "pending", attempts: 0, createdAt: ago(1) }] });
+  const untracked = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") }, inventory: { 303: 2 }, untracked: ["303"] });
+  await (await sender({ admin: untracked.admin })).runMarketingEmails(SHOP, NOW, { client: untrackedStore, environment: SHARED, transport });
+  assert.equal(untrackedStore.state.jobs[0].status, "skipped"); assert.equal(untrackedStore.state.jobs[0].reason, "not_low");
 });
 
 function reminderStore(overrides = {}) {
@@ -319,7 +431,7 @@ test("test emails need a valid address and a sending account, and are capped per
   const { sent, transport } = brevo();
   const args = { client, admin, shop: SHOP, kind: "first_reminder", design: design.defaultDesign("first_reminder"), now: NOW, environment: SHARED, transport };
   assert.match((await api.sendTestEmail({ ...args, to: "nope" })).error, /valid email/);
-  assert.match((await api.sendTestEmail({ ...args, to: "me@example.test", environment: {} })).error, /not set up/);
+  assert.match((await api.sendTestEmail({ ...args, to: "me@example.test", environment: {} })).error, /isn’t available yet/);
   assert.match((await api.sendTestEmail({ ...args, to: "me@example.test" })).success, /accepted/);
   assert.equal(sent[0].body.subject, "[Test] You left something you love");
   assert.match(sent[0].body.htmlContent, /Sample dress/, "previews use the store's own products");

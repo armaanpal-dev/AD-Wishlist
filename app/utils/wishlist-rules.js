@@ -18,11 +18,24 @@ export function validateWishlistInput(body) {
   return [{ variantId: normalizeId(body.variantId), ...(body.status === "added" ? { productId: normalizeId(body.productId) } : {}) }];
 }
 
-export function stockTransitions(previous, current) {
+// lowThreshold: "low stock" means 1..lowThreshold units left, entered from above it.
+export function stockTransitions(previous, current, lowThreshold = 5) {
   if (!Number.isFinite(previous) || !Number.isFinite(current)) return [];
+  const threshold = Number.isFinite(lowThreshold) && lowThreshold > 0 ? lowThreshold : 5;
   const events = [];
   if (previous > 0 && current <= 0) events.push("out_of_stock");
   if (previous <= 0 && current > 0) events.push("back_in_stock");
-  if (previous > 5 && current > 0 && current <= 5) events.push("low_stock");
+  if (previous > threshold && current > 0 && current <= threshold) events.push("low_stock");
   return events;
 }
+
+// Wishlist alert thresholds a store can change in Settings, with safe defaults.
+export const ALERT_DEFAULTS = { priceDropMinPercent: 10, lowStockThreshold: 5 };
+const whole = (value, min, max, fallback) => Number.isInteger(Number(value)) && value !== null && value !== "" && Number(value) >= min && Number(value) <= max ? Number(value) : fallback;
+export function alertThresholds(settings) {
+  return { priceDropMinPercent: whole(settings?.priceDropMinPercent, 1, 90, ALERT_DEFAULTS.priceDropMinPercent),
+    lowStockThreshold: whole(settings?.lowStockThreshold, 1, 100, ALERT_DEFAULTS.lowStockThreshold) };
+}
+// Payloads from 2026-07 on no longer carry inventory_management, so only an explicit
+// "not tracked" value rules stock events out.
+export const tracksStock = variant => Boolean(variant) && !("inventory_management" in variant && !variant.inventory_management);

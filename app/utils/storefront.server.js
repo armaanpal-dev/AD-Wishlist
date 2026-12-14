@@ -6,6 +6,8 @@ const originalProxyPaths = new Set([
   "/api/handle/wishlist/page",
   // Wishlist emails go out from every installed store, so their unsubscribe link must too.
   "/api/unsubscribe",
+  // Loyalty points and rewards on the storefront wishlist page.
+  "/api/loyalty",
 ]);
 
 // Shopify signs both the shop and logged-in customer. Never trust body IDs.

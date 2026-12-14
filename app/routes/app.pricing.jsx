@@ -77,7 +77,7 @@ export default function Pricing() {
             tone="success"
           >
             <s-text>
-              This store has been granted complimentary <b>VIP Full Access</b>. All premium features, advanced engagement tools, and unlimited wishlist actions are unlocked with no billing required.
+              This store has been granted complimentary <b>VIP Full Access</b>. All paid features and unlimited wishlist actions are unlocked with no billing required.
             </s-text>
           </s-banner>
         </s-section>

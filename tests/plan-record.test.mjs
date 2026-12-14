@@ -69,7 +69,7 @@ function homePage(db) {
     [dbPath]: { default: db },
     [path.join(root, "app/utils/rollout.server.js")]: { roadmapForShop: () => false },
     "react-router": { Link() {}, useLoaderData() {} },
-    react: { useState() {}, useEffect() {} },
+    react: { useState() {}, useEffect() {}, createElement() {} },
   }, {}, { transform: (source, filename) => !filename.endsWith("app._index.jsx") ? source
     : source.slice(0, source.indexOf("export default function")).replace(/import styles from [^\n]*\n/, "const styles = \"\";\n") });
 }

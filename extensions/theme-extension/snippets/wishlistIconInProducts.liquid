@@ -306,6 +306,9 @@
         try {
           const res = await fetch(`${APP_URL}/customization`);
           const data = await res.json();
+          // Tell the app embed whether and where to show the loyalty program.
+          window.ADWishlistLoyaltyConfig = data.loyalty || null;
+          document.dispatchEvent(new CustomEvent('adwishlist:loyalty', { detail: window.ADWishlistLoyaltyConfig }));
           if (data.id) {
             customConfig = data;
             const root = document.documentElement;

@@ -1,13 +1,13 @@
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { hasIntegrationAccess } from "../utils/planLimit.server";
-import { stockTransitions } from "../utils/wishlist-rules";
+import { alertThresholds, stockTransitions, tracksStock } from "../utils/wishlist-rules";
 import { trackKlaviyoEvent } from "../utils/klaviyo.server";
 import { triggerShopifyFlowEvent } from "../utils/flow.server";
 import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
 import { SET_CUSTOMER_METAFIELDS } from "../graphQl/mutations";
 import { queueProductAlerts } from "../utils/product-alerts.server";
-import { queueBackInStockEmails } from "../utils/marketing-queue.server";
+import { queueBackInStockEmails, queueWishlistAlertEmails } from "../utils/marketing-queue.server";
 
 // Helper function to handle the entire event flow
 async function handleWishlistEvent({
@@ -328,6 +328,34 @@ async function handleWishlistEvent({
   });
 }
 
+// Shopify's own answer for saved variants. availableForSale already covers untracked stock
+// and "keep selling when out of stock"; 2026-07 payloads no longer say whether stock is tracked.
+const VARIANT_STOCK = `#graphql
+  query WishlistVariantStock($ids: [ID!]!) { nodes(ids: $ids) { ... on ProductVariant { id availableForSale inventoryItem { tracked } } } }`;
+async function savedVariantStock(admin, shop, variants) {
+  const stock = new Map();
+  const ids = variants.map(variant => String(variant?.id ?? "").split("/").pop()).filter(id => /^\d+$/.test(id));
+  if (!admin || !ids.length) return stock;
+  const saved = await db.wishlistItem.findMany({ where: { variantId: { in: ids }, wishlist: { shop } }, select: { variantId: true }, distinct: ["variantId"] });
+  const savedIds = [...new Set(saved.map(row => String(row.variantId)))];
+  for (let start = 0; start < savedIds.length; start += 250) {
+    try {
+      const json = await (await admin.graphql(VARIANT_STOCK, { variables: { ids: savedIds.slice(start, start + 250).map(id => `gid://shopify/ProductVariant/${id}`) } })).json();
+      for (const node of json.data?.nodes || []) {
+        if (node?.id) stock.set(node.id.split("/").pop(), { available: node.availableForSale === true, tracked: node.inventoryItem?.tracked !== false });
+      }
+    } catch { console.error("Saved variant stock lookup failed; using the webhook payload"); }
+  }
+  return stock;
+}
+// Without Shopify's answer: trust an explicit inventory_management; otherwise keep what was
+// saved, because an untracked variant can show 0 or less and still be for sale.
+function payloadAvailability(variant, previous, inventory) {
+  if ("inventory_management" in variant) return !variant.inventory_management || variant.inventory_policy === "continue" || inventory > 0;
+  if (typeof previous === "boolean") return previous;
+  return variant.inventory_policy === "continue" || inventory > 0;
+}
+
 export const action = async ({ request }) => {
   const { topic, shop, payload, admin } = await authenticate.webhook(request);
 
@@ -337,10 +365,13 @@ export const action = async ({ request }) => {
 
 
   const product = payload;
-  // Queue the app's own back-in-stock emails before the stock baselines below change.
+  const settings = await db.settings.findUnique({ where: { shop } }) || {};
+  // Queue the app's own alert emails before the price and stock baselines below change.
   try { await queueBackInStockEmails(db, shop, product); }
   catch { console.error("Back-in-stock email queueing failed"); }
-  const settings = await db.settings.findUnique({ where: { shop } }) || {};
+  try { await queueWishlistAlertEmails(db, shop, product, settings); }
+  catch { console.error("Price-drop and low-stock email queueing failed"); }
+  const { lowStockThreshold } = alertThresholds(settings);
   const integrationAccess = await hasIntegrationAccess(shop);
 
   if (!integrationAccess) { settings.priceDropAlerts = false; settings.restockAlerts = false; }
@@ -348,10 +379,13 @@ export const action = async ({ request }) => {
     await queueProductAlerts(shop, product); return new Response();
   }
 
+  const liveStock = await savedVariantStock(admin, shop, product.variants || []);
   for (const variant of product.variants) {
     const variantId = variant.id.toString();
     const newPrice = parseFloat(variant.price);
     const newInventory = variant.inventory_quantity;
+    const live = liveStock.get(variantId.split("/").pop());
+    const tracked = live ? live.tracked : tracksStock(variant);
 
     const wishlistItems = await db.wishlistItem.findMany({
       where: { 
@@ -372,11 +406,11 @@ export const action = async ({ request }) => {
         ? item.lastInventoryCount 
         : (variant.old_inventory_quantity !== undefined ? variant.old_inventory_quantity : newInventory);
 
-      const transitions = stockTransitions(lastInventory, newInventory);
+      const transitions = stockTransitions(lastInventory, newInventory, lowStockThreshold);
       const persistVariant = () => db.wishlistItem.update({ where: { id: item.id }, data: {
         lastPrice: newPrice, lastInventoryCount: newInventory,
         variantItem: { ...(item.variantItem || {}), price: Math.round(newPrice * 100),
-          available: !variant.inventory_management || variant.inventory_policy === "continue" || newInventory > 0 },
+          available: live ? live.available : payloadAvailability(variant, item.variantItem?.available, newInventory) },
       } });
       const customerId = item.wishlist.customerId;
       if (!customerId || !admin || (!settings.priceDropAlerts && !settings.restockAlerts) ||
@@ -419,7 +453,7 @@ export const action = async ({ request }) => {
       }
 
       // 2. Out of Stock Logic
-      if (settings.restockAlerts && !!variant.inventory_management && transitions.includes("out_of_stock")) {
+      if (settings.restockAlerts && tracked && transitions.includes("out_of_stock")) {
         if (settings.klaviyoPrivateKey) await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Out of Stock", {
           productTitle: product.title,
           variantTitle: variant.title,
@@ -439,7 +473,7 @@ export const action = async ({ request }) => {
       }
 
       // 3. Low Stock Logic
-      if (settings.restockAlerts && !!variant.inventory_management && transitions.includes("low_stock")) {
+      if (settings.restockAlerts && tracked && transitions.includes("low_stock")) {
         if (settings.klaviyoPrivateKey) await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Low Stock", {
           productTitle: product.title,
           variantTitle: variant.title,
@@ -460,7 +494,7 @@ export const action = async ({ request }) => {
       }
 
       // 4. Back in Stock Logic
-      if (settings.restockAlerts && !!variant.inventory_management && transitions.includes("back_in_stock")) {
+      if (settings.restockAlerts && tracked && transitions.includes("back_in_stock")) {
         if (settings.klaviyoPrivateKey) await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Back in Stock", {
           productTitle: product.title,
           variantTitle: variant.title,

@@ -56,7 +56,7 @@ There are **two different frontends**. Editing one does not necessarily change t
 | --- | --- | --- | --- |
 | Admin frontend | Store staff | Shopify Admin -> Apps -> Wishlist Growth | `app/routes/app.*.jsx` and `app/styles/` |
 | Storefront frontend | Shoppers | Hearts on product cards, product-page buttons, header counter, and wishlist page | `extensions/theme-extension/` |
-| Customer account frontend | Signed-in shoppers | Customer account profile block | `extensions/customer-account-ui/` |
+| Customer account frontend | Signed-in shoppers | Customer account Profile block (wishlist) and Orders page block (loyalty points) | `extensions/customer-account-ui/` |
 | Backend | The app and Shopify | Runs on the production server; verifies requests and saves data | Server functions in `app/routes/` and `app/utils/` |
 | Database | The backend | PostgreSQL storage; not a webpage | Structure in `prisma/schema.prisma` |
 | Automations | Store staff and subscribed customers | Shopify Flow and Klaviyo | `extensions/wishlist-*`, event handlers, and integration utilities |
@@ -93,14 +93,14 @@ separate delivery paths; see the deployment section before publishing.
 
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
-| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; Analytics is the visible label for the overview category; client links within the active category; Plans & billing under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
+| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Nine categories (Analytics, Reports, Customers, Marketing, Loyalty, Storefront, Workspace, Settings, Plans) with role/plan/rollout-filtered destinations; Analytics is the visible label for the overview category; client links within the active category. Since 2026-12-14 Plans & billing is its own last category, not part of Settings, and Loyalty program has its own category | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
 | Shared admin app visual style | `app/styles/admin-ui.css`, loaded by `app/routes/app.jsx`; icons in `app/components/AdwIcon.js` | Shared typography/headings, page surfaces, cards, tables, forms, buttons, chart colors, focus states, reduced-motion support and mobile overflow handling across embedded admin routes. The `adw-*` classes at the end of the file (2026-12-13) are the design system used by Customers, Customer lists, Email marketing and the email editor; the same section also refreshes cards, tables, inputs and buttons on older pages | Backend/admin release; visually review Analytics, Customers, settings, reports, pricing and narrow layouts |
-| App landing dashboard, usage and setup links | `app/routes/app._index.jsx`, `app/styles/dashboard.css` | `/app` is the home destination; shop-scoped wishlist counts and all-time save/purchase-event summary obey reports permissions; activity table and full-card quick actions; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles, keyboard focus and return from billing |
+| App landing dashboard, usage and setup links | `app/routes/app._index.jsx`; styles in the "Home dashboard (2026-12-14)" block of `app/styles/admin-ui.css` (`app/styles/dashboard.css` was deleted on 2026-12-14) | `/app` is the home destination; uses the same `adw-*` cards, stats and tables as the other redesigned pages; shop-scoped wishlist counts and all-time save/purchase-event summary obey reports permissions; activity table; task cards link to wishlist alerts (`/app/settings`) and the loyalty program; refreshes Shopify plan after billing approval | Backend/admin release; check new stores, empty/populated counts, restricted roles, keyboard focus and return from billing |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx`, `app/routes/app.pricing.jsx` | Parent reads stored plan; dashboard and pricing read the plan live from the store (or the Partner API when configured) through `app/utils/app-pricing.server.js`; `webhooks.app.subscriptions_update.jsx` re-reads it when Shopify signals a change | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
-| Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `/app/pricing`, also linked under Settings; plan links navigate Shopify's hosted pricing page in the top-level window, outside the embedded frame | Backend release; view Free, monthly, annual, active-plan states and narrow embedded widths |
+| Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `/app/pricing`, reached from the separate Plans category in the navigation; plan links navigate Shopify's hosted pricing page in the top-level window, outside the embedded frame | Backend release; view Free, monthly, annual, active-plan states and narrow embedded widths |
 | App Store listing copy, category tags and public plan setup | `docs/app-store-listing.md` | Original launch features only; introduction/details limits, feature fields, five search terms and Shopify public plans | Manually update Partner Dashboard; verify advertised behavior on an installed store before submission |
-| Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
+| Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction. List only features the plan really has; `tests/pricing.test.mjs` checks the paid feature lines and rejects vague claims. Keep the "Plan features" table in `docs/app-store-listing.md` the same | Backend release; compare displayed features with server rules |
 | Plan prices, annual discount and free-trial length | The Partner Dashboard: app listing → Pricing content (Shopify App Pricing) | In-app `PLAN_PRICES`, `ANNUAL_DISCOUNT_PERCENT` and `TRIAL_DAYS` in `app/billingPlanText/planDetails.js` match the three public plans shown in the 2026-12-13 screenshot; the prior plan-page screenshot still shows none available to its unidentified store, so store eligibility/propagation remains unverified | Confirm the plan page now lists plans for the affected store; if it is still empty, check the store's development/partner eligibility; keep amounts aligned if changed |
 | Which Shopify plan maps to which app plan | `planNameForSubscription` in `app/utils/app-pricing.server.js` | Plans whose handle or description contains the word `starter` or `pro` map to Starter/Pro; yearly billing selects Annual; anything else is Free | Backend release; select each plan on a development store and check the pricing page |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
@@ -118,7 +118,7 @@ separate delivery paths; see the deployment section before publishing.
 | Cross-store portfolio | `app/routes/app.organization.jsx`, `app/utils/workspace.server.js` | Same verified staff identity, reporting role, installed session and unexpired proof in each store | Migrate/release; authenticate each store; isolation and expiry |
 | Order-based sales, revenue potential and seven-day stock coverage | `app/routes/app.forecasts.jsx`, `app/utils/sales-forecast.js`, `app/utils/sales-forecast.server.js`, `app/utils/forecast-jobs.server.js` | Explicit Shopify history, resumable job/series/order keys, temporal holdout, currency separation, live tracked stock; `reports.read` | Apply background_forecasts migration; backend/worker release; complete 56-day order permissions, rollover/load/forward evaluation; see `integrations/forecasting/README.md` |
 | Evaluated intent model and save-demand estimates | `app/routes/app.insights.jsx`, `app/utils/intent-model.js` | Bounded shop events, temporal holdout, baseline/quality gates | Backend release; cold starts, leakage and quality rejection; never label save estimates sales forecasts |
-| Scheduled report links and automatic jobs | `app/routes/app.report-schedules.jsx`, `app/utils/report-schedules.server.js`, `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | ReportSchedule, internal.jobs route, wishlist-report-ready Flow extension, Docker start command | Migrate/release backend/extensions; publish staff Flow workflow; verify actual delivery |
+| Scheduled report links and automatic jobs | `app/routes/app.report-schedules.jsx`, `app/utils/report-schedules.server.js`, `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | ReportSchedule, internal.jobs route (tasks include `marketing-emails` and the daily `loyalty-expiry`), wishlist-report-ready Flow extension, Docker start command | Migrate/release backend/extensions; publish staff Flow workflow; verify actual delivery |
 | Mobile drawer, launcher, sticky controls, custom CSS | `app/routes/app.experience.jsx`, `extensions/theme-extension/assets/experience.js`, `experience.css` | New Customization fields and theme embed/page blocks | Migrate, release backend and theme extension; desktop/mobile browser checks |
 | Recovery sequence, provider, credentials, and queue | `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js`, `email.server.js`, `brevo-config.server.js`, `recovery-schedule.js` | `RecoveryJob`, `EmailPreference`, Settings, `internal.recovery.jsx`, `scripts/run-recovery.mjs` | Migrate/release backend; configure worker and provider; verify consent, suppression, unsubscribe, and actual test inbox delivery |
 | Optional Mailchimp/Omnisend reminders | `app/utils/recovery-providers.server.js`, `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js` | Secret Settings fields, provider membership/consent lookup, selected provider automation and job retry status | Apply recovery_providers migration; configure accounts later, publish automation, verify live subscription suppression and delivery |
@@ -155,9 +155,10 @@ separate delivery paths; see the deployment section before publishing.
 | Customer page totals (people, items, value, bought) | `storeTotals` in `app/utils/customer-insights.server.js`, cards in `app/routes/app.customers.jsx` | People = signed-in wishlist customers + guest wishlists with items; saved value uses each item's last recorded price (`WishlistItem.lastPrice`) in the store currency; bought value sums wishlist PURCHASE events per currency, net of refunds when known. Only purchases made through the wishlist are counted, never a customer's full order history | Backend release; compare with Analytics and a test order |
 | Export or import customer wishlists | `app/utils/customer-transfer.server.js`, `app/routes/app.customers.jsx` (Import button and `?download=` loader), `app/routes/app.customers.download.jsx` | One CSV/Excel file with "Customer", "Saved item" and "Purchase" rows, wishlist-app data only. Import reads "Saved item" rows of that file, or another wishlist app's export (email/customer ID plus variant ID, product ID, handle or ";"-separated product names, matched exactly and saved as the first variant), matches existing customers by ID then email, skips unknown customers/products with line-numbered reasons, stores items with status `imported` (no plan usage, never emailed) | Backend release; round-trip export → import on a second store, 2 MB/5,000-row limits, formula-looking values neutralized |
 | Customer lists used as email audiences | `app/routes/app.customer-lists.jsx`, `app/utils/customer-lists.server.js` | `CustomerList` + `CustomerListMember`. Members = rule matches (saved now/ever, bought or not, recent or stale saving, saved products) + customers added by hand − customers excluded by hand. Lists in use by an email cannot be deleted. Customers page "Add to list" uses `addCustomersToList` | Migration + backend release; rule edits, hand-picked add/remove, exclusion of rule matches, list deletion protection |
-| Wishlist email overview, on/off and sending account | `app/routes/app.marketing.jsx`, `sendingStatus`/`sendingAccount` in `app/utils/marketing-emails.server.js` | Three emails (first reminder, second reminder, back in stock), 30-day activity, sender name/reply-to, "Send from my own Brevo account" (reuses `Settings.brevoApiKey`/`emailSender`, key never sent to the browser). Turning an email on needs a working sending account and a paid plan, and starts from that moment | Migration + backend release + Railway variables; verify a real inbox |
-| Email design, timing, audience, grouping, preview and test send | `app/routes/app.email-editor.jsx`, `app/utils/marketing-email.js` | Every section is editable, hideable and reorderable; colors, font, width, rounding; placeholders such as `{{customer_first_name}}`; desktop/mobile preview built by the same renderer as the sent email; test emails ("[Test]" subject, 20 per store per day) use the unsaved design | Backend release; save/reload, unsafe links rejected, footer/unsubscribe always last, test inbox |
-| Integration settings screen or toggles | `app/routes/app.settings.jsx`, `app/styles/settings.css` | `Settings` database model and server plan checks | Backend release; save/reload and check enabled/disabled states |
+| Wishlist email overview, on/off and sender details | `app/routes/app.marketing.jsx`, `sendingStatus`/`sendingAccount` in `app/utils/marketing-emails.server.js` | Five emails (first reminder, second reminder, back in stock, price drop, low stock), 30-day activity, sender name and reply-to. Since 2026-12-14 every store sends through the app's own Brevo account; merchants connect nothing and the store's own Brevo option was removed from the page. Turning an email on needs the app's sending account to be configured and a paid plan, and starts from that moment | Migration + backend release + Railway variables; verify a real inbox |
+| Email design, timing, audience, grouping, preview and test send | `app/routes/app.email-editor.jsx`, `app/utils/marketing-email.js` | Every section is editable, hideable and reorderable; colors, font, width, rounding; placeholders such as `{{customer_first_name}}`; desktop/mobile preview built by the same renderer as the sent email; test emails ("[Test]" subject, 20 per store per day) use the unsaved design. Reminders wait at least 5 minutes; back in stock, price drop and low stock may use 0 (send at once) | Backend release; save/reload, unsafe links rejected, footer/unsubscribe always last, test inbox |
+| Alerts & integrations page (wishlist alert switches, alert levels, Klaviyo/Flow) | `app/routes/app.settings.jsx` | Shown as "Alerts & integrations" under Settings. The "Wishlist alerts" card has separate switches for price drop, low stock and back in stock emails (the same `EmailAutomation` rows as the Email marketing page), the price drop percentage (1-90, default 10) and the low stock level (1-100 units, default 5) stored in `Settings`. The optional Klaviyo/Flow card is locked on the Free plan. The page no longer imports `app/styles/settings.css` | Migration + backend release; save/reload, turn each alert on/off, check the Free-plan lock and the email page shows the same state |
+| Loyalty program settings, members and point adjustments | `app/routes/app.loyalty.jsx`, `app/utils/loyalty.server.js` | `/app/loyalty`, its own Loyalty category. Points per $1, points needed for a reward, reward value, pending days, wishlist purchase bonus and code lifetime; top members, recent activity, manual add/remove of points by customer email. Turning the program on needs a paid plan. Rewards need the optional `write_discounts` permission, requested on this page with an "Allow discount codes" button. Also: points expiry (0 = never, default 12 months), "Where shoppers see it" (floating button left/right, a Rewards page the app creates at `/pages/rewards`, or customer accounts only) and a "Customer accounts" card linking to the customer account editor | Migration + backend release; turn on, pay a test order, wait out or shorten the pending days, redeem, refund; switch each display choice |
 | Export/import transferable store settings | `app/routes/app.settings-transfer.jsx`, `app/utils/settings-transfer.server.js` | Versioned JSON backup of appearance, experience and safe preferences; secrets, identifiers, customer data, wishlists, analytics and billing excluded | Backend release; cross-store import, schema validation, credential exclusion, malicious input rejection and role access |
 | Customization editor controls or preview | `app/routes/app.customization.jsx` | Much of this screen's styling is the `PremiumStyles` block inside that same file; card heart, PDP wishlist button, wishlist page typography/background/card layout, share popup, and store CSS controls | Apply wishlist style migration and release backend + theme extension; check preview, reset/cancel, Save, reload and live rendering |
 | Which customization fields are saved | Action and loader in `app/routes/app.customization.jsx` | `Customization` model and storefront consumption of each field; wishlist page cards, card heart, PDP button, typography, page background, share popup and custom CSS are merchant-configurable | Apply the new wishlist style migration; release backend and theme extension; check preview, reset/cancel, Save, reload and responsive storefront layout |
@@ -182,11 +183,13 @@ separate delivery paths; see the deployment section before publishing.
 | Optional product recommendations | `app/routes/api.recommendations.jsx`, `app/utils/recommendations.js`, `experience.js` | Opt-in Experience setting; Shopify related/complementary recommendations; aggregate threshold | Migrate/release backend/theme; sold-out exclusion, shop identity, no peer data exposure |
 | Guest email consent and verified account capture | `app/routes/app.experience.jsx`, `extensions/theme-extension/snippets/wishlist-guest-capture.liquid`, `experience.js`, heart snippet | guestCaptureEnabled, native customer form and Shopify account login; guest merge after verified login | Migrate/release theme/backend; enable embed/customer accounts; test confirmation, login return and merge on installed store |
 | Wishlist page spacing, borders, colors, typography, image layout | `extensions/theme-extension/assets/wishlist.css` | The JS/snippet applies saved CSS variables and some inline styles | Extension release; test phone/tablet/desktop widths |
+| Loyalty on the online store: wishlist-page panel, floating Rewards button, Rewards page | `extensions/theme-extension/assets/loyalty.js`, `loyalty.css`, `snippets/loyalty-config.liquid` (texts, sign-in link), `blocks/wishlist_in_products.liquid` (loader), `blocks/wishlist_page.liquid`, `locales/*.json` (`wishlist.loyalty`) | Reads `/apps/wishlist/loyalty` (served by `app/routes/api.loyalty.jsx`). Where it shows comes from `/apps/wishlist/customization` (`loyalty` field, built by `storefrontConfig` in `loyalty.server.js`), which the heart snippet already loads and announces with the `adwishlist:loyalty` event. The app embed loads `loyalty.js`/`loyalty.css` only for the floating button or on the Rewards page. The wishlist-page panel hides when the program is off or set to customer accounts only. Guests see how to earn points and a sign-in link; signed-in customers see their balance, pending points, progress, expiry date, a Redeem button and unused codes with a Copy button | Theme-extension and backend release; app embed on; check guest, signed-in, not-enough-points, redeem, Escape/close, left/right, phone width and translated text |
 | Which HTML container loads on the wishlist page | `extensions/theme-extension/blocks/wishlist_page.liquid` or `extensions/theme-extension/blocks/wishlist_in_products.liquid` | The manually placed page block or the enabled app-embed fallback supplies Shopify shop/customer/currency information | Extension release; confirm the app embed is active and test automatic and manual page placement |
 | How the app embed starts | `extensions/theme-extension/blocks/wishlist_in_products.liquid` | It renders the `wishlistIconInProducts` snippet | Extension release; enable the app embed in the theme editor |
 | Toast text, empty-state text, button labels, ordinary appearance | First try **Admin -> Customization** | For defaults/code: `app.customization.jsx`, schema defaults, snippet, `wishlist.js`, and locale files | Existing settings need only Save; code changes may need both backend and extension releases |
 | Translations | `extensions/theme-extension/locales/*.json` | Snippet and JS translation lookups; custom labels can also come from saved settings | Extension release; change store language and verify visible text |
 | Retail/wholesale display rules, tags, guest price hiding | `wishlist.js` and the snippet | Saved `storeType`, `allowCustomer`, `hidePriceGuest` fields | Extension/backend releases as applicable; test guest, allowed, and disallowed customers |
+| Customer account loyalty points block (Orders page) | `extensions/customer-account-ui/src/LoyaltyBlock.jsx`, `app/routes/api.customer.loyalty.jsx`, `extensions/customer-account-ui/locales/*.json` (`loyalty`) | Target `customer-account.order-index.block.render`. Session-token request to `/api/customer/loyalty`: points, pending, progress, expiry date, Redeem (POST), unused codes with Copy, Rewards page link. Hidden while the program is off; shown whatever the storefront display choice | Backend + customer-account extension release; merchant adds the block in Settings > Customer accounts > Customize > Orders |
 | Customer account wishlist block | `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Token-authenticated API, saved store-currency prices, quota notice without hiding saved items, retry and storefront management link; README/setup instructions in Customization | Backend + customer-account extension release; add block to Profile; test errors, quota, currency and navigation |
 | Store theme header/menu outside app-owned elements | The merchant's Shopify theme, not this app repository | The app injects hearts but does not own the whole theme | Use the theme editor or theme repository |
 | `[CFP-IS]` messages or Collection Filter Pro search UI | The **Collection Filter Pro / AI Smart Search Filter project** | `instantSearch.js` belongs to that other app | Changes here will not update that other app |
@@ -205,20 +208,21 @@ separate delivery paths; see the deployment section before publishing.
 | Create/find the Wishlist page | `api.handle.wishlist.page.jsx` | `CREATE_PAGE` and `GET_WISHLIST_PAGE` in GraphQL files; `WishlistPage` table | Backend release; existing page, missing page, two stores |
 | Read wishlist in customer accounts | `api.customer.profile.wishlist.jsx` | Signed customer-account token; reads store-scoped records stored with either numeric customer IDs or Shopify Customer GIDs and deduplicates variants | Backend release; signed-in, legacy ID formats, duplicate rows, empty list and missing token |
 | Check wishlist membership in Flow | `api.flow.check-wishlist.jsx` | `extensions/check-item-in-wishlist/shopify.extension.toml` | Backend/extension release; exact variant, product-only, other shop |
-| Queue back-in-stock wishlist emails | `app/utils/marketing-queue.server.js`, called first in `webhooks.products_update.jsx` | Only when the store's Back in stock email is on; signed-in wishlists and items saved on the storefront only (not imported); variants are skipped only when explicitly untracked or set to keep selling (2026-07 payloads have no `inventory_management`); `restock:<product updated_at>` key stops Shopify retries from queuing twice | Backend release; restock a saved tracked variant and check `MarketingEmailJob` |
-| Wishlist email sending: due times, skips, grouping, Brevo | `runMarketingEmails` in `app/utils/marketing-emails.server.js` | `EmailAutomation`, `MarketingEmailJob`, `EmailPreference` (unsubscribe), `internal.jobs.jsx` task `marketing-emails`, `scripts/scheduled-jobs.mjs`. Skips: not subscribed to marketing, unsubscribed, not on the list, removed, already bought (through the wishlist or in any of the customer's 10 latest non-cancelled orders), sold out. One email per customer only gathers items that are due. Emails more than 3 days overdue expire instead of sending late. Failed sends retry after 30 minutes, up to 3 attempts | Migration + backend/worker release + Railway variables; verify actual inbox delivery and unsubscribe |
-| Detect price changes, out/low/back-in-stock | `webhooks.products_update.jsx`, `wishlist-rules.js` | `WishlistItem` price/inventory baseline, Settings, configured Klaviyo key or Flow, integration helpers | Backend release; known stock transitions, missing provider configuration, and repeated deliveries |
+| Queue back-in-stock, price drop and low stock wishlist emails | `app/utils/marketing-queue.server.js` (`queueBackInStockEmails`, `queueWishlistAlertEmails`), called by `webhooks.products_update.jsx` | Only for emails that are on; signed-in wishlists and items saved on the storefront only (not imported). Price drop: the price fell by at least the store's percentage below the price when saved, or below the price of the last alert. Low stock: tracked stock crossed down to the store's level or below (stores that keep selling when sold out are skipped). Each item gets at most one alert of each kind per 7 days. `restock:`/`price:`/`low:` keys stop Shopify retries from queuing twice. Variants are skipped only when explicitly untracked or set to keep selling (2026-07 payloads have no `inventory_management`) | Backend release; change a saved variant's price/stock and check `MarketingEmailJob` |
+| Wishlist email sending: due times, skips, grouping, Brevo | `runMarketingEmails` in `app/utils/marketing-emails.server.js` | `EmailAutomation`, `MarketingEmailJob`, `EmailPreference` (unsubscribe), `internal.jobs.jsx` task `marketing-emails`, `scripts/scheduled-jobs.mjs`. Skips: not subscribed to marketing, unsubscribed, not on the list, removed, already bought (through the wishlist or in any of the customer's 10 latest non-cancelled orders), sold out, price back up (`price_back_up`), no longer low (`not_low`). Price drop and low stock emails wait 24 hours when the same customer got one of that kind in the last day. One email per customer only gathers reminder items that are due. Emails more than 3 days overdue expire instead of sending late. Failed sends retry after 30 minutes, up to 3 attempts | Migration + backend/worker release + Railway variables; verify actual inbox delivery and unsubscribe |
+| Detect price changes, out/low/back-in-stock | `webhooks.products_update.jsx` (since 2026-12-14 asks Shopify for `availableForSale` and `inventoryItem.tracked` of saved variants, `WishlistVariantStock`), `wishlist-rules.js` (`stockTransitions`, `alertThresholds`, `tracksStock`) | `WishlistItem` price/inventory baseline, Settings (low stock level), configured Klaviyo key or Flow, integration helpers. Since 2026-12-14 Klaviyo/Flow stock events use `tracksStock`, so they also fire on 2026-07 payloads without `inventory_management` | Backend release; known stock transitions, missing provider configuration, and repeated deliveries |
+| Loyalty points: earning, refunds, rewards | `app/utils/loyalty.server.js`, `app/routes/webhooks.orders_updated.jsx`, `app/routes/api.loyalty.jsx` | `LoyaltyProgram`, `LoyaltyTransaction`, `LoyaltyReward`. A paid order earns points on its subtotal after discounts (not shipping or tax), usable after the pending days; refunds remove points in proportion and cancellations remove all of them. Redeeming creates a one-use Shopify discount code for that customer only (`discountCodeBasicCreate`); if Shopify refuses, the points are given back. Runs under the shop lock, separate from order reconciliation so a loyalty failure never blocks it. Points expire after the store's months without earning, spending or an adjustment (`expireInactivePoints`): checked when a customer redeems and by the daily `loyalty-expiry` task (`app/utils/loyalty-jobs.server.js`), each expiry is an `expire` ledger row | Migration + backend release; paid, refunded, cancelled and replayed orders; redeem with and without `write_discounts`; expiry with a short test period |
 | Klaviyo request format or delivery | `app/utils/klaviyo.server.js` | Wishlist/product-event call sites and saved Settings | Backend release; test credentials and event arrival |
 | Shopify Flow event format or delivery | `app/utils/flow.server.js` | Trigger definitions in `extensions/` and event call sites | Backend + extension releases if fields change; test an installed workflow |
 | Purchase attribution | `webhooks.order_create.jsx` | Cart properties added in `wishlist.js`, `Analytics` records | Backend/extension release as applicable; test purchase and duplicate webhook |
 | Shopify subscription updates | `webhooks.app.subscriptions_update.jsx` | `Plan`, pricing page/layout loaders | Backend/config release; cancelled and replaced test subscriptions |
-| Customer export contents | `app/utils/privacy.server.js` -> `exportCustomer` | Data-request webhook and download route; since 2026-12-13 also wishlist-email history and customer-list memberships | Backend release; test shop/customer isolation and exported content |
-| Customer/shop deletion or uninstall cleanup | `privacy.server.js`, redaction/uninstall webhook routes | Related database tables and deletion order, including `MarketingEmailJob`, `CustomerListMember`, `CustomerList` and `EmailAutomation` | Backend release; disposable test data only |
+| Customer export contents | `app/utils/privacy.server.js` -> `exportCustomer` | Data-request webhook and download route; since 2026-12-13 also wishlist-email history and customer-list memberships; since 2026-12-14 loyalty points history and reward codes | Backend release; test shop/customer isolation and exported content |
+| Customer/shop deletion or uninstall cleanup | `privacy.server.js`, redaction/uninstall webhook routes | Related database tables and deletion order, including `MarketingEmailJob`, `CustomerListMember`, `CustomerList`, `EmailAutomation` and (since 2026-12-14) `LoyaltyTransaction`, `LoyaltyReward`, `LoyaltyProgram` | Backend release; disposable test data only |
 | Add/rename/remove a database field or table | `prisma/schema.prisma` | Create a **new** migration; update every reader/writer and affected UI | Migration + backend release; back up first and test against staging data |
 | Connect to a different database | Runtime `DATABASE_URL` and `app/db.server.js` | Deployment environment, not a hardcoded password in source | Environment/deployment change; verify intended database before migrating |
 | App permissions, proxy mapping, webhook subscriptions | `shopify.app.toml` | Backend handlers, server configuration | `shopify app deploy`; reauthorize when Shopify asks |
-| Outside servers or link hosts the storefront or customer-account code uses (Shopify's network access declaration) | `shopify.app.toml` `[network_access]` (`allowed_sources`, `allowed_navigation_hosts`) | Theme extension assets and snippets, `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Add any new outside server before shipping code that calls it; `shopify app deploy`, then release the version |
-| Which Shopify app this code belongs to, or its public address (domain) | `shopify.app.toml` (`client_id`, `application_url`, `redirect_urls`); `APP_URL` in `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Railway variables `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`; the DNS record for the subdomain | All addresses must match exactly; redeploy Railway, then `shopify app deploy` |
+| Outside servers or link hosts the storefront or customer-account code uses (Shopify's network access declaration) | `shopify.app.toml` `[network_access]` (`allowed_sources`, `allowed_navigation_hosts`) | Theme extension assets and snippets, `extensions/customer-account-ui/src/OrderStatusBlock.jsx`, `LoyaltyBlock.jsx` | Add any new outside server before shipping code that calls it; `shopify app deploy`, then release the version |
+| Which Shopify app this code belongs to, or its public address (domain) | `shopify.app.toml` (`client_id`, `application_url`, `redirect_urls`); `APP_URL` in `extensions/customer-account-ui/src/OrderStatusBlock.jsx` and `LoyaltyBlock.jsx` | Railway variables `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`; the DNS record for the subdomain | All addresses must match exactly; redeploy Railway, then `shopify app deploy` |
 | Which API version the server uses | `app/shopify.server.js`, `.graphqlrc.js`, `scripts/check-admin-schema.mjs` | TOML webhook version, queries/mutations, customer-account extension's own version | Backend/config/extension releases as applicable; verify against each API |
 | Build/runtime, deployment, or startup failures | `Dockerfile`, `railway.json`, `package.json`, `.github/workflows/ci.yml` | Dependency lockfile, Prisma migration output, Railway build/deploy logs and deployment overlap/drain configuration | CI + Docker build + Railway healthcheck + installed-store verification |
 | Server log volume | `app/shopify.server.js`, runtime request logger, repeated handlers | Docker logging settings in deployment workflow / server configuration | Measure first; changing JS logging alone does not set disk rotation limits |
@@ -355,6 +359,10 @@ different transitions; see `stockTransitions` and its tests.
 Klaviyo calls require a saved private key. Without a key or enabled Flow,
 the handler still updates the saved baseline without looking up customer email.
 
+Since 2026-12-14 the same webhook first queues the app's own alert emails (back in stock,
+price drop, low stock) for the switches that are on in Settings > Alerts & integrations.
+These need no Klaviyo or Flow setup. See "Wishlist emails" below.
+
 Definitions in `extensions/added-to-wishlist`, `wishlist-item-to-cart`, and the stock/price
 trigger folders tell Shopify what events/fields exist. Flow-template folders provide
 installable workflows, including delayed recovery reminders. Having a template file in
@@ -367,21 +375,54 @@ an editor preview alone does not prove the next external email will use the new 
 
 ### Wishlist marketing emails (Brevo)
 
-Three emails, each off until the merchant turns it on: a first reminder (default 1 hour
-after a save), a second reminder (default 3 days) and back in stock (immediately). The
+Five emails, each off until the merchant turns it on: a first reminder (default 1 hour
+after a save), a second reminder (default 3 days), back in stock, price drop and low
+stock (the last three are sent as soon as the worker picks them up). The
 worker (`scripts/scheduled-jobs.mjs`, every 30 s) asks `/internal/jobs` to run the
 `marketing-emails` task for stores with an active email. Reminders are found from items
-saved after the email was turned on; back-in-stock jobs come from the product webhook.
+saved after the email was turned on; back-in-stock, price drop and low stock jobs come
+from the product webhook. Price drop compares against the price when the item was saved
+(then against the price of the last alert), using the store's percentage (default 10%).
+Low stock fires once when tracked stock crosses down to the store's level (default 5).
+Each saved item gets at most one alert of each kind per 7 days, and a customer gets at
+most one price drop and one low stock email per day; extra ones wait a day.
 Just before sending, each item is checked again: the customer must be signed in, subscribed
 to email marketing in Shopify, not unsubscribed from wishlist emails, on the chosen list,
-and the item must still be saved, not bought, and available. "One email per customer"
-gathers all of that customer's eligible saved items; "one per item" sends separately.
-Emails go through the app's shared Brevo account (`MARKETING_BREVO_API_KEY`,
-`MARKETING_SENDER_EMAIL`, daily cap `MARKETING_SHARED_DAILY_LIMIT`, default 100 per store)
-or the store's own Brevo account. A store that chose its own account but has not finished
-connecting it sends nothing (never silently through the shared account). Every email
+and the item must still be saved, not bought, and available. A price drop email is
+skipped if the price went back up, and a low stock email if stock is no longer low.
+"One email per customer" gathers all of that customer's eligible saved reminder items;
+"one per item" sends separately.
+Since 2026-12-14 every store's emails go through the app's own Brevo account
+(`MARKETING_BREVO_API_KEY`, `MARKETING_SENDER_EMAIL`), so merchants never connect an
+email service. There is no daily cap unless the operator sets
+`MARKETING_SHARED_DAILY_LIMIT` to a positive number. Any delivery limit then comes from
+the app's Brevo plan, which the operator must size for all stores. The old
+"own Brevo account" columns stay in the database but the app no longer uses them. Every email
 carries an unsubscribe link and List-Unsubscribe headers. Older recovery emails
 (`app.recovery.jsx`) are a separate system; the Email marketing page warns when both are on.
+
+### Loyalty program
+
+Added 2026-12-14 (local; see the dated entry). Off until the merchant turns it on at
+Loyalty > Loyalty program, and only on a paid plan. Signed-in customers earn points
+on paid orders: points per $1 of the subtotal after discounts (default 5), plus an
+optional bonus when the order includes a wishlist item. Points become usable after the
+pending days (default 14), so refunds inside the return window never leave spent
+points behind. A refund removes points in proportion; a cancellation removes them all.
+At the reward level (default 500 points = $5 off) the customer redeems on the wishlist
+page and gets a one-use Shopify discount code for their account only, valid for the code
+lifetime (default 90 days). Creating codes needs the optional `write_discounts`
+permission, which the merchant grants on the Loyalty page. Saving to the wishlist alone
+never earns points, because it is easy to repeat for free points. Staff can add or remove
+points by customer email; every change is a ledger row.
+
+Points expire after the store's expiry period (default 12 months, 0 = never) without any
+earning, spending or adjustment; a daily job and every redeem write the expiry as a ledger
+row, and customers see the date ahead of time. The merchant picks where shoppers see the
+program on the online store: a floating Rewards button (left or right), a Rewards page
+(the app creates `/pages/rewards`; the merchant adds it to a menu), or nowhere on the
+store. Whatever they pick, signed-in customers can see and spend points in customer
+accounts once the merchant adds the AD Wishlist "Loyalty points" block to the Orders page.
 
 ### Analytics and customer details
 
@@ -458,20 +499,22 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/planLimit.server.js` | Resolves plan/overrides, counts actions, and enforces integration eligibility |
 | `app/utils/plan-record.server.js` | `ensurePlanRecord(shop)`: returns the store's saved plan row and creates the Free row on its first visit without a duplicate error when the layout and page loaders run at the same time. Used by `app/routes/app.jsx`, `app/routes/app._index.jsx` and `app/routes/app.pricing.jsx` |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
-| `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
+| `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules (`stockTransitions` with a store low stock level), alert levels (`alertThresholds`) and the stock-tracked check (`tracksStock`) |
 | `app/utils/wishlist-store.server.js` | Database lock/transaction helper and guest/customer merging |
 | `app/utils/wishlist-customers.server.js` | Shop-scoped wishlist-owner pages: Shopify owner verification (with email-marketing state), ten-customer pages, Shopify-side contact search intersected with wishlist owners, count search, and `attachCustomerItems` (saved items and wishlist purchases with live Shopify product details). Also `variantDetails` |
 | `app/utils/customer-insights.server.js` | Per-customer wishlist facts (saved now, ever saved, bought items/value, saved value, last saved) and store totals for the Customers page; exact per-currency money sums; unpaid orders count at order value (`purchaseValue`) |
 | `app/utils/customer-format.js` | Browser-safe formatting shared by the Customers pages and export: money, dates (UTC), counts, initials, email-marketing labels/tones |
 | `app/utils/customer-transfer.server.js` | Wishlist customer export rows (CSV/Excel), CSV parsing, import of "Saved item" rows, and `customerIdsByEmail` |
 | `app/utils/customer-lists.server.js` | Customer list rules, member resolution (rules + hand-picked − excluded), counts, membership checks used before sending, add/remove members |
-| `app/utils/marketing-email.js` | Email kinds, default designs, design validation (`normalizeDesign`) and the HTML/text renderer shared by the editor preview and the sender |
-| `app/utils/marketing-emails.server.js` | Wishlist email sending: Brevo account choice, Brevo API call, default automations, reminder discovery, per-send checks, grouping, retries/expiry, test emails and 30-day activity |
-| `app/utils/marketing-queue.server.js` | Queues back-in-stock email jobs from the product webhook (kept separate so the webhook does not load the sender) |
+| `app/utils/marketing-email.js` | Email kinds (`EMAIL_KINDS`, `REMINDER_KINDS`, `ALERT_KINDS`), default designs including price drop and low stock, placeholders such as `{{product_price}}` and `{{product_old_price}}`, design validation (`normalizeDesign`) and the HTML/text renderer shared by the editor preview and the sender |
+| `app/utils/marketing-emails.server.js` | Wishlist email sending: the app's shared Brevo account, Brevo API call, default automations, reminder discovery, per-send checks (including the price drop and low stock re-check and the one-per-day alert limit), grouping, retries/expiry, test emails and 30-day activity |
+| `app/utils/marketing-queue.server.js` | Queues back-in-stock, price drop and low stock email jobs from the product webhook (kept separate so the webhook does not load the sender) |
+| `app/utils/loyalty.server.js` | Loyalty program rules: saved settings and their limits, points for an order, refund/cancel adjustments, balances, reward codes (Shopify discount code creation), manual adjustments, the admin summary, points expiry, storefront display choice (`storefrontConfig`, `loyaltyRules`, `customerLoyalty`) and the Rewards page (`ensureRewardsPage`). No database or Shopify imports; callers pass them in |
+| `app/utils/loyalty-jobs.server.js` | Daily `loyalty-expiry` task: expires points for inactive members in batches of 200 and records the run time when a store is done |
 | `app/components/AdwIcon.js` | Small line icons used by the redesigned admin pages |
 | `app/utils/klaviyo.server.js` | Sends Klaviyo events and reports delivery failure |
 | `app/utils/flow.server.js` | Sends Shopify Flow trigger events and validates mutation results |
-| `app/utils/privacy.server.js` | Builds customer exports (including wishlist-email history and list memberships) and deletes customer/shop records in order, including marketing email jobs, automations and customer lists. The erasure transactions use `ERASURE_TRANSACTION` (10 s to get a connection, 60 s to finish) instead of Prisma's 5 s default |
+| `app/utils/privacy.server.js` | Builds customer exports (including wishlist-email history, list memberships, loyalty points and reward codes) and deletes customer/shop records in order, including marketing email jobs, automations, customer lists and loyalty records. The erasure transactions use `ERASURE_TRANSACTION` (10 s to get a connection, 60 s to finish) instead of Prisma's 5 s default |
 | `app/utils/revenue.server.js` | Exact discounted order-value arithmetic, marked variant aggregation, and shop-scoped currency totals |
 | `app/utils/order-reconciliation.server.js` | Exact recorded refund arithmetic and ordered, shop-scoped payment/cancellation reconciliation; ambiguous states stay unknown |
 | `app/utils/collection-reports.server.js`, `app/routes/app.collection-reports.jsx` | Bounded live current collection mapping and precise overlapping revenue/event rollups; incomplete membership disables exports |
@@ -530,7 +573,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/campaigns.server.js`, `campaigns.js`, `app/routes/app.campaigns.jsx`, `api.campaign.jsx` | Source-label configuration, registered campaign links, seven-day consent-gated owner proofs and assisted-purchase reports |
 | `extensions/theme-extension/assets/campaign.js` | Browser Shopify analytics+marketing permission checks, bounded-wait proof retrieval and consent withdrawal revocation; never sets consent |
 | `app/utils/access.server.js`, `roles.js`, `app/routes/app.team.jsx` | Verified-current-staff role enforcement and protected owner/admin management |
-| `app/utils/admin-navigation.js` | Seven-category admin navigation catalogue, existing role/plan/rollout visibility, active category and sidebar destination selection; does not grant server access |
+| `app/utils/admin-navigation.js` | Nine-category admin navigation catalogue (Loyalty and Plans are their own categories since 2026-12-14), existing role/plan/rollout visibility, active category and sidebar destination selection; does not grant server access |
 | `app/utils/launch-mode.js` | Original-app route allowlist and current roadmap visibility setting |
 | `app/utils/retention.server.js`, `app/routes/app.security.jsx`, `app.audit.jsx` | Bounded opt-in data cleanup, policy management and paginated administrative audit history |
 | `app/utils/workspace.server.js`, `app/routes/app.organization.jsx` | Read-only cross-store summaries with short-lived per-store verified proof |
@@ -547,7 +590,7 @@ the uninstall handler deletes the store's saved app records.
 | `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | Web lifecycle and background worker. Since 2026-12-13 the worker always starts (unless `APP_JOBS_DISABLED=true`) because wishlist emails are available to every store; roadmap tasks inside it still run only for `APP_ROADMAP_SHOPS` |
 | `extensions/wishlist-report-ready/shopify.extension.toml` | Flow trigger for authenticated scheduled report links; merchant publishes fixed staff-recipient workflow |
 | `extensions/theme-extension/snippets/wishlist-guest-capture.liquid` | Native Shopify newsletter consent form, separate from verified wishlist ownership |
-| `app/routes/webhooks.orders_updated.jsx` | Signed orders/updated, orders/paid, and orders/cancelled handler with the existing shop transaction lock |
+| `app/routes/webhooks.orders_updated.jsx` | Signed orders/updated, orders/paid, and orders/cancelled handler with the existing shop transaction lock; afterwards settles loyalty points in a separate locked step whose errors are logged and do not fail the webhook |
 | `extensions/wishlist-reminder-ready/shopify.extension.toml` | Shopify Flow trigger for each due, consented recovery stage; merchant workflows select/publish the actual marketing emails |
 | `app/utils/launch-mode.js`, `app/utils/rollout.server.js`, `tests/rollout.test.mjs` | Pure exact-domain rollout configuration and server environment adapter; default off, authenticated shop boundary tests |
 | `extensions/theme-extension/assets/roadmap-loader.js`, `extensions/theme-extension/snippets/wishlist-roadmap.liquid` | Server-approved optional asset loader shared by embed/page, duplicate guard and native newsletter template |
@@ -584,26 +627,29 @@ usually returns data or processes an event instead of drawing a screen.
 | `auth.login/error.server.jsx` | Used by login route | Converts login errors into messages that point back to the Shopify admin; never asks anyone to type a store address |
 | `auth.$.jsx` | `/auth/*` | Shopify authentication callback/subpaths and required response headers |
 | `app.jsx` | `/app` layout | Authenticated wrapper, seven sidebar categories and client page links within the selected category; stored plan lookup and nested pages |
-| `app._index.jsx` | `/app` | App home dashboard: authorized shop counts, all-time save/purchase-event analytics and full report link, plan/usage, setup links, empty state, subscription refresh after approval |
+| `app._index.jsx` | `/app` | App home dashboard in the shared `adw-*` style: authorized shop counts, all-time save/purchase-event analytics and full report link, plan/usage, task cards (alerts, loyalty, appearance), empty state, subscription refresh after approval |
 | `app.pricing.jsx` | `/app/pricing` | Free/Starter/Pro plan comparison, monthly/annual tabs, current plan and Shopify-hosted plan selection/change/cancellation |
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
 | `app.customers.jsx` | `/app/customers` | Wishlist customers: totals cards, table with email-marketing status and saved/bought counts, details popup (still saved / bought), select and add to a customer list, CSV/Excel export (`?download=1&format=`) and CSV import |
 | `app.customers.download.jsx` | `/app/customers/download` | File endpoint for the customer export; delegates to the Customers page loader |
 | `app.customer-lists.jsx` | `/app/customer-lists` | Create/edit/delete customer lists (rules and hand-picked), view members, add by email, remove/exclude, restore exclusions |
-| `app.marketing.jsx` | `/app/marketing` | Wishlist email overview: on/off, timing/audience/grouping summary, 30-day activity, sending account settings |
+| `app.marketing.jsx` | `/app/marketing` | Wishlist email overview: on/off for all five emails, timing/audience/grouping summary, 30-day activity, sender name and reply-to |
 | `app.email-editor.jsx` | `/app/email-editor?kind=` | Full email editor with live desktop/mobile preview and test send |
 | `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
-| `app.settings.jsx` | `/app/settings` | Klaviyo/Flow preferences and integration settings |
+| `app.settings.jsx` | `/app/settings` | "Alerts & integrations": price drop, low stock and back in stock email switches and levels, plus optional Klaviyo/Flow settings |
+| `app.loyalty.jsx` | `/app/loyalty` | Loyalty program settings, totals, top members, recent activity and manual point changes |
+| `api.loyalty.jsx` | `/api/loyalty` (storefront `/apps/wishlist/loyalty`) | Signed storefront endpoint: program rules and display choice for guests, balance/pending/codes/expiry date for the signed-in customer, POST to redeem points for a code |
+| `api.customer.loyalty.jsx` | `/api/customer/loyalty` | Customer-account session-token endpoint for the Orders page block: the customer's points, codes, expiry date and Rewards page address; POST to redeem. Private, never cached |
 | `app.settings-transfer.jsx` | `/app/settings-transfer` | Export/import a versioned, allowlisted JSON backup of transferable store settings |
 | `app.template_customize.jsx` | `/app/template_customize` | Shopify Flow email HTML preview/copy and branding/navigation settings (navigation label: "Shopify Flow templates") |
 | `app.data-requests.jsx` | `/app/data-requests` | Lists the shop's privacy exports; `?id=...` downloads a record |
 | `api.wishlist.jsx` | `/api/wishlist` | Read/shared-read, add, remove, cart event, bulk import, merge, metadata sync |
-| `api.customization.jsx` | `/api/customization` | Read storefront appearance settings through signed proxy |
+| `api.customization.jsx` | `/api/customization` | Read storefront appearance settings through signed proxy; also returns `loyalty` (floating button side or Rewards page handle, or null) |
 | `api.plan-status.jsx` | `/api/plan-status` | Read usage/plan state through signed proxy |
 | `api.handle.wishlist.page.jsx` | `/api/handle/wishlist/page` | Read/provision the fixed wishlist page |
 | `api.customer.profile.wishlist.jsx` | `/api/customer/profile/wishlist` | Customer-account token-authenticated list read across numeric/GID customer ID formats, deduplicated by variant, plus quota state and optional store-currency lookup |
 | `api.flow.check-wishlist.jsx` | `/api/flow/check-wishlist` | Authenticated Flow membership check |
-| `webhooks.products_update.jsx` | `products/update` | Refresh product baselines and trigger eligible stock/price notifications |
+| `webhooks.products_update.jsx` | `products/update` | Refresh product baselines, queue the app's back-in-stock, price drop and low stock emails, and trigger eligible Klaviyo/Flow stock/price notifications |
 | `webhooks.order_create.jsx` | `orders/create` | Record attributed wishlist purchases, with replay protection |
 | `webhooks.app.subscriptions_update.jsx` | `app_subscriptions/update` | Signal only: re-reads the plan (store or Partner API); answers 503 so Shopify retries when it cannot verify |
 | `webhooks.app.scopes_update.jsx` | `app/scopes_update` | Update stored session permissions after scope changes |
@@ -620,28 +666,30 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 
 | File / folder | Responsibility |
 | --- | --- |
-| `app/styles/dashboard.css` | Responsive home dashboard, counts, plan usage and setup cards |
 | `docs/app-store-listing.md` | Proposed App Store introduction/details, feature lines, card subtitle, web title/meta description, category tags, search terms, search/AI clarity and matching Shopify App Pricing setup; not a record of submission |
 | `app/styles/pricing.css` | Pricing admin screen styles |
 | `app/styles/analytics.css` | Analytics and customer admin screen styles; analytics chart grid and responsive layout |
 | `app/styles/admin-navigation.css` | Responsive category page links, active/focus states and 44px touch targets in the shared admin layout |
-| `app/styles/settings.css` | Integration and email-template admin screen styles |
+| `app/styles/settings.css` | Email-template (Shopify Flow templates) and other older admin screen styles; the Alerts & integrations page stopped using it on 2026-12-14 |
 | `extensions/theme-extension/shopify.extension.toml` | Registers the theme app extension |
-| `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet and supplies the Wishlist Page runtime when the optional page block is absent; roadmap assets are currently omitted |
-| `extensions/theme-extension/blocks/wishlist_page.liquid` | Dedicated original wishlist page block and Shopify context; roadmap assets are currently omitted |
-| `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | Product/header hearts, card/PDP injection and merchant styles, selected variants, cache/session sync, toasts, click handling |
+| `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet and supplies the Wishlist Page runtime when the optional page block is absent; also loads `loyalty.js`/`loyalty.css` when the store shows the floating Rewards button or the shopper is on the Rewards page; roadmap assets are currently omitted |
+| `extensions/theme-extension/blocks/wishlist_page.liquid` | Dedicated original wishlist page block and Shopify context; loads the loyalty panel (`loyalty.css`, `loyalty.js`, `#wishlist-loyalty`, `loyalty-config` snippet); roadmap assets are currently omitted |
+| `extensions/theme-extension/snippets/loyalty-config.liquid` | Loyalty texts in the shopper's language, the store paths and the guest sign-in link for `loyalty.js`; rendered by the app embed and the wishlist page block |
+| `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | Product/header hearts, card/PDP injection and merchant styles, selected variants, cache/session sync, toasts, click handling; publishes the loyalty display choice (`window.ADWishlistLoyaltyConfig`, `adwishlist:loyalty` event) after loading customization |
 | `extensions/theme-extension/assets/wishlist.js` | Wishlist page rendering, live product enrichment, share/import, Remove, cart/drawer interaction; responsive item-count-aware grid and safe merchant style variables; loaded by either the optional page block or app-embed fallback |
 | `extensions/theme-extension/assets/wishlist.css` | Centered capped wishlist page/card layout, responsive grid and image presentation, merchant style variables and cached-data sync status |
+| `extensions/theme-extension/assets/loyalty.js`, `loyalty.css` | Loyalty on the online store in three forms: the wishlist-page panel, the floating Rewards button with its panel (loads on first open, Escape closes, focus returns to the button), and the Rewards page section with "How it works". Loads the customer's points, shows progress and expiry, redeems points and lists unused codes |
 | `extensions/theme-extension/assets/thumbs-up.png` | Static image asset; search references before replacing/removing it |
 | `extensions/theme-extension/locales/en.default.json` | Default storefront translations |
 | `extensions/theme-extension/locales/de.json`, `es.json`, `fr.json`, `it.json`, `pt.json` | Corresponding German, Spanish, French, Italian, and Portuguese translations |
 | `extensions/customer-account-ui/src/OrderStatusBlock.jsx` | Customer profile wishlist cards and navigation; the filename does not change its configured profile target |
-| `extensions/customer-account-ui/shopify.extension.toml` | Profile-block target, module, API version, capabilities |
+| `extensions/customer-account-ui/src/LoyaltyBlock.jsx` | Orders page loyalty points block: points, progress, expiry date, Redeem, codes with Copy, Rewards page link; hidden while the program is off |
+| `extensions/customer-account-ui/shopify.extension.toml` | Profile-block and Orders-page-block targets, modules, API version, capabilities |
 | `extensions/customer-account-ui/package.json` | Preact/Shopify UI extension dependencies |
 | `extensions/customer-account-ui/tsconfig.json` | Checks extension source and excludes generated output |
-| `extensions/customer-account-ui/shopify.d.ts` | Shopify CLI-generated declarations; may be regenerated |
+| `extensions/customer-account-ui/shopify.d.ts` | Shopify CLI-generated declarations (one per module, including `LoyaltyBlock.jsx`); may be regenerated |
 | `extensions/customer-account-ui/locales/en.default.json`, `fr.json` | Customer-account extension translation resources |
-| `extensions/customer-account-ui/README.md` | Profile block installation, authentication/display behavior, release and test checklist, plus upstream references |
+| `extensions/customer-account-ui/README.md` | Profile and Orders page block installation, authentication/display behavior, release and test checklist, plus upstream references |
 | `extensions/added-to-wishlist/` | Flow trigger definition for a saved item |
 | `extensions/wishlist-item-to-cart/` | Flow trigger definition for moving an item to cart |
 | `extensions/check-item-in-wishlist/` | Flow action definition pointing to the membership-check backend |
@@ -659,22 +707,26 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `review-fixes.test.mjs` | Original security, merging, quota, privacy, billing, and stock regressions |
 | `wishlist-customers.test.mjs` | Customers page data: store-scoped owners, legacy IDs, purchase details after a cleared wishlist, search/pagination, totals, export/import/add-to-list actions and rendering |
 | `customer-lists-and-transfer.test.mjs` | List rules and membership, exclusions, CSV parsing, import skip reasons and `imported` status, export rows and formula neutralizing |
-| `marketing-emails.test.mjs` | Email design validation/escaping, Brevo request, account choice, back-in-stock queue, reminder delivery and skips, grouping, list/unsubscribe checks, expiry, retries, plan gate and test-send cap (in-memory database) |
+| `marketing-emails.test.mjs` | Email design validation/escaping, Brevo request, shared sending account, back-in-stock/price drop/low stock queues (levels, 7-day limit, replays), send-time re-check, one alert per kind per day, reminder delivery and skips, grouping, list/unsubscribe checks, expiry, retries, plan gate and test-send cap (in-memory database) |
 | `marketing-pages.test.mjs` | Email marketing, email editor and customer lists pages: actions, store scoping, key never returned, activation rules and rendering |
 | `rules-and-plans.test.mjs` | Invalid input, import boundaries, stock rules, plans, prices, and usage limits |
-| `pricing.test.mjs` | Displayed prices, trial and Free limit; no Billing API config, charge creation/cancellation or hardcoded price/trial remains |
+| `pricing.test.mjs` | Displayed prices, trial, Free limit and plan feature lines (paid features listed, vague claims rejected); no Billing API config, charge creation/cancellation or hardcoded price/trial remains |
 | `app-pricing.test.mjs` | Shopify App Pricing: plan-page URL and handle lookup, choosing the store or Partner API check, Partner API request and failures, plan-name mapping, and what is saved to `Plan` |
 | `wishlist-failures.test.mjs` | Authentication failure, malformed requests, Shopify/database failures, mocked rollback, quota contention |
 | `integrations.test.mjs` | Flow and Klaviyo success/failure response handling |
 | `billing-and-pages.test.mjs` | Subscription webhook, pricing-page plan redirect and plan loading, and wishlist-page provisioning |
 | `app-store-install.test.mjs` | App Store requirement 2.3.1: the login page and its error messages never ask for a shop domain, the login route has no form action, and `/` has no landing page but still forwards Shopify's launch parameters |
+| `alert-settings.test.mjs` | Alerts & integrations page: alert switches, level validation, paid-plan and sending checks, Klaviyo/Flow save path |
+| `loyalty.test.mjs` | Loyalty rules: settings limits, order points, pending period, refunds/cancellations, stale deliveries, balances, rewards (success, Shopify failure returns points, missing permission), manual adjustments, summary, display choice, points expiry (on redeem and the daily job) |
+| `loyalty-pages.test.mjs` | Loyalty admin page loader/action: paid-plan gate, settings save, adjust by email, display choice and Rewards page creation, unknown action; rendered page |
+| `loyalty-storefront.test.mjs` | Storefront loyalty endpoint (guest, signed-in, redeem, closed program), customization `loyalty` field, customer-account endpoint (read, redeem, no token), the floating button and Rewards page run in a sandbox page, the app embed loader and every loyalty text in all six languages |
 | `customer-and-privacy.test.mjs` | Customer-account reads, privacy exports/deletions, webhook authentication |
 | `wishlist-customers.test.mjs` | Wishlist-only customer list, authenticated shop boundaries, raw/GID identity merging, search/pagination and empty/error page rendering |
 | `product-card-click.test.mjs`, `preview-product-cards.mjs` | Capturing product-card/PDP handler, scoped variants, locale product endpoints, repeated-click suppression and failure rollback; real-snippet synthetic browser fixture |
-| `product-webhooks.test.mjs` | Product price/stock transitions, notification history, replay |
+| `product-webhooks.test.mjs` | Product price/stock transitions, store low stock level, payloads without `inventory_management`, saved availability from Shopify (and the fallback), alert queue calls, notification history, replay |
 | `tracking-and-orders.test.mjs` | Paid tracking, external-service outages, purchase attribution/replay |
 | `revenue.test.mjs` | Discounted money precision, currency isolation, invalid/unpriced amounts, split lines, overflow, and priced webhook replay |
-| `order-reconciliation.test.mjs` | Exact discounts/refunds/tax, unpaid/cancelled states, unmarked lines, replay/staleness/conflicts, currency changes, and webhook topic boundaries |
+| `order-reconciliation.test.mjs` | Exact discounts/refunds/tax, unpaid/cancelled states, unmarked lines, replay/staleness/conflicts, currency changes, webhook topic boundaries, and loyalty settlement in its own locked step |
 | `reports.test.mjs` | Report windows, segments, exact per-currency sums, inventory, exports, and shop isolation |
 | `saved-lists.test.mjs` | Owner/item isolation, list limits, public/private tokens, and guest-merge opt-outs/memberships |
 | `recovery.test.mjs` | Reminder timing, queue rollback, leasing, suppression, retries, missing consent, Brevo opt-outs, and cron rejection |
@@ -683,7 +735,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `spreadsheet.test.mjs` | OOXML ZIP structure, exact text, escaped XML, no formulas, and explicit Excel limits |
 | `database-migrations.test.mjs` | Entire SQL chain on test-only PGlite PostgreSQL, runtime column coverage, exact decimals, uniqueness, cascading cleanup |
 | `access-and-retention.test.mjs`, `workspace.test.mjs` | Roles, path normalization, installer-identity rejection, verified bootstrap, audit exclusion, retention and cross-store proof boundaries; hidden roadmap pages (including Agency, Creators and Ad campaigns) return "Not found" on stores outside `APP_ROADMAP_SHOPS` |
-| `team-management.test.mjs`, `internal-jobs.test.mjs`, `smoke-start-services.mjs` | Last-owner/admin privilege boundaries, private installed-shop task dispatch, and synthetic production startup smoke |
+| `team-management.test.mjs`, `internal-jobs.test.mjs`, `smoke-start-services.mjs` | Last-owner/admin privilege boundaries, private installed-shop task dispatch (including `loyalty-expiry`), and synthetic production startup smoke |
 | `collection-reports.test.mjs`, `campaigns.test.mjs`, `campaign-storefront.test.mjs` | Collection pagination/limits/overlap/large money, campaign validation/scope/proof conflicts, browser consent/owner/expiry/revocation and signed-context API ownership |
 | `customer-value.test.mjs` | Exact large lifetime amounts, separate app revenue, duplicate IDs, missing/invalid Shopify values, shop-owned pagination, bounded queries, node-ID mismatch and authenticated exports |
 | `recovery-providers.test.mjs`, `recovery-provider-settings.test.mjs` | Provider request contracts, contact suppression, credential validation/private loaders, preserved/removed keys and selected-provider configuration |
@@ -697,7 +749,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `preview-roadmap.mjs` | Localhost-only synthetic UI/browser fixtures; never connects to real stores or providers |
 | `preview-core.mjs` | Localhost-only actual theme-asset fixture for sharing overlays, clipboard/device denials, exact prices, outages and imports over 100 variants; run `node tests/preview-core.mjs` |
 | `route-boundaries.test.mjs` | Route restrictions, privacy handlers, lock behavior |
-| `admin-markup.test.mjs` | Rendered admin modal headings, accessible labels, editor IDs, and Analytics initial-render consistency across time zones |
+| `admin-markup.test.mjs` | Rendered admin modal headings, accessible labels (including the alert switches), editor IDs, and Analytics initial-render consistency across time zones |
 | `work-log-updates.test.mjs` | Automatic history updates, preserved manual content, duplicate protection, safe formatting |
 | `helpers/modules.mjs` | Isolated module loader and fake service/database fixtures used by tests |
 
@@ -717,7 +769,7 @@ comes from the private runtime `DATABASE_URL`, not from this guide.
 | `Session` | Store authorization, tokens, expiry, granted scopes | `shopify.server.js`, authentication/session storage, scope-update handler |
 | `WishlistPage` | The shop's Shopify page ID/handle and active state | `api.handle.wishlist.page.jsx` |
 | `Wishlist` | Owner of a list: shop plus customer or guest session | Wishlist API, merge helper, analytics/customer screens |
-| `WishlistItem` | Saved product variant, presentation data, last price/inventory baseline | Wishlist API, merge helper, product-update handler |
+| `WishlistItem` | Saved product variant, presentation data, last price/inventory baseline, `alertPrice` (price used for the next price drop alert) | Wishlist API, merge helper, product-update handler, alert queue |
 | `Analytics` | Add/remove/cart/purchase events and optional order/list link; nullable purchase quantity, currency, and discounted order amount | Wishlist/order handlers, analytics/customer screens, quota counting, currency revenue summaries |
 | `SavedList` / `SavedListEntry` | Named/gift lists, private/public visibility, revocable share tokens, canonical saved-item membership and requested quantity | Signed list API and experience dialog; cascades with wishlist/items |
 | `RecoveryJob` | Per-item 1/24/72/168-hour jobs, due time, attempts, sending lease, sent/skipped/failed state | Wishlist save transaction and recovery worker; cascades on item deletion |
@@ -731,17 +783,21 @@ comes from the private runtime `DATABASE_URL`, not from this guide.
 | `GiftOrder` / `GiftPurchase` | Order timestamp/fingerprint and entry-level retained paid quantities; unknown states remain null | Signed order handlers, aggregate registry API, requested-order privacy export/redaction and shop deletion |
 | `Campaign` / `CampaignTouch` | Merchant source label/public link, active flag, wishlist-owned random seven-day proof and revocation timestamp | Campaign screen, signed proxy, consent-aware cart markers; owner merge and privacy cleanup; Analytics.campaignId preserves refund-aware assisted attribution |
 | `CampaignCostReview` | Merchant-entered investment/goods/other costs for one campaign, currency and exact reporting period, source digest and revision | Campaign profit report; changed/unknown purchase data blocks ROI/export, campaign deletion cascades reviews; no customer or payment data stored |
-| `Settings` | Integration preferences/credentials and email branding/navigation settings | Settings/template screens, event delivery, privacy cleanup |
+| `Settings` | Integration preferences/credentials, email branding/navigation settings, `priceDropMinPercent` (default 10) and `lowStockThreshold` (default 5) | Settings/template screens, event delivery, alert queue/sender, privacy cleanup |
 | `Plan` | Selected/synchronized plan, subscription ID/status/period end | Pricing/layout/subscription handler, usage checks |
 | `Customization` | Storefront appearance, labels, layout, toast/display settings, wishlist page/card, heart, PDP button, share popup, and custom CSS | Customizer load/save, appearance API, frontend renderers; `wishlist_page_card_layout` migration |
 | `prisma/migrations/20261212170000_wishlist_page_card_layout/migration.sql` | Adds nineteen defaulted wishlist-page and storefront style settings to `Customization`; preserves existing rows and data |
 | `WishlistEvent` | Price/stock notification event details | Product-update handler and privacy cleanup |
 | `NotificationHistory` | Event/customer/channel delivery status | Product notification handler, privacy export/cleanup |
 | `DataRequest` | Shop-scoped privacy request and prepared export JSON | Customer-data-request webhook and request/download page |
-| `EmailAutomation` | One row per store and wishlist email (`first_reminder`, `second_reminder`, `back_in_stock`): on/off, delay in minutes, grouping, optional list, design JSON, time it was turned on | Email marketing page, email editor, sender; shop deletion |
+| `EmailAutomation` | One row per store and wishlist email (`first_reminder`, `second_reminder`, `back_in_stock`, `price_drop`, `low_stock`): on/off, delay in minutes, grouping, optional list, design JSON, time it was turned on | Email marketing page, email editor, sender; shop deletion |
 | `MarketingEmailJob` | One row per saved item and email trigger: due base time, status (pending/sending/sent/skipped/failed), skip reason, attempts, Brevo message ID | Sender, product webhook queue, activity counts; cascades with the wishlist; customer/shop privacy deletion and export |
 | `CustomerList` / `CustomerListMember` | Named email audiences with optional rules; members added (`include`) or removed (`exclude`) by hand | Customer lists page, Customers page "Add to list", sender; privacy deletion and export |
 | `prisma/migrations/20261213090000_marketing_emails_and_lists/migration.sql` | Adds the four tables above and the `Settings` fields `marketingSenderName`, `marketingReplyTo`, `marketingUseOwnBrevo`, `marketingTestDate`, `marketingTestCount` |
+| `LoyaltyProgram` | One row per store: on/off, points per $1, reward points/value, pending days, wishlist purchase bonus, code lifetime, currency, points expiry months, storefront display (`widget`/`page`/`none`), button side, Rewards page ID/handle, last expiry run | Loyalty page, order webhook, storefront endpoint; shop deletion |
+| `LoyaltyTransaction` | Points ledger: earn (one per order, adjusted on refund/cancel), redeem (negative), adjust, expire (negative, one per inactivity period); usable time and order time | Order webhook, redeem, manual adjustment, balances; customer/shop deletion and export |
+| `LoyaltyReward` | Reward codes: customer, points, value, code, Shopify discount ID, status (pending/active/failed), expiry | Redeem, storefront panel, loyalty page counts; customer/shop deletion and export |
+| `prisma/migrations/20261214090000_wishlist_alerts_and_loyalty/migration.sql` | Adds `Settings.priceDropMinPercent`, `Settings.lowStockThreshold`, `WishlistItem.alertPrice` and the three loyalty tables (including the expiry and display columns); existing rows keep their data |
 
 Tables frequently use `shop` to separate merchants. Never remove that filter because
 a record happens to have a customer ID or product ID too. `WishlistItem.variantItem` is
@@ -977,7 +1033,7 @@ Hostinger DNS for `anotherdev.in`, pointing to the Railway service `ad-wishlist`
 (Singapore region). The Railway address `ad-wishlist-production.up.railway.app` also
 reaches the service. The Supabase database is in `ap-northeast-1` (Tokyo). If the
 address changes, update `SHOPIFY_APP_URL`, `shopify.app.toml` (two places) and `APP_URL`
-in `extensions/customer-account-ui/src/OrderStatusBlock.jsx` together, then redeploy
+in `extensions/customer-account-ui/src/OrderStatusBlock.jsx` and `LoyaltyBlock.jsx` together, then redeploy
 Railway and run `shopify app deploy`. Keep auto-renewal on for `anotherdev.in`: if the
 domain expires, the app stops working in every installed store.
 
@@ -3424,8 +3480,8 @@ the shop context, and the `DataRequest` record rather than assuming the empty st
 
 ## Open items and next checks
 
-- [ ] Restore the shopper-facing **Back in Stock** feature across stores. The product-update webhook and stock-transition events already exist; first map which signup, consent, delivery and storefront pieces are reusable, then complete and verify the end-to-end feature.
-- [ ] Plan and build a **Customer Loyalty Rewards** feature for all stores. Define the merchant controls and customer experience, including how rewards are earned and redeemed, before implementation; no reward behavior is currently promised by this item.
+- [ ] Restore the shopper-facing **Back in Stock** feature across stores. The product-update webhook and stock-transition events already exist; first map which signup, consent, delivery and storefront pieces are reusable, then complete and verify the end-to-end feature. 2026-12-13/14 (local): the app now emails signed-in shoppers when a saved item is back in stock, its price drops or it runs low (switches in Settings > Alerts & integrations). Still needed: deploy and check a real inbox on an installed store.
+- [ ] Plan and build a **Customer Loyalty Rewards** feature for all stores. Define the merchant controls and customer experience, including how rewards are earned and redeemed, before implementation; no reward behavior is currently promised by this item. 2026-12-14 (local): built as points for paid orders and discount-code rewards (see that day's entry). Still needed: migration, deploy, `write_discounts` grant and an installed-store order/redeem/refund check.
 - [ ] Restore/complete Dylan Davids app authentication, then verify its storefront endpoints.
 - [x] Configure Docker log rotation: Dec 1 independent container inspection confirmed json-file max-size 10m/max-file 3; see run 46592174040.
 - [ ] Review whether successful product-update access logs need sampling or reduced verbosity.
@@ -9092,3 +9148,265 @@ The user asked for both review items to be fixed.
   screencast. Reviewers on that store would see the hidden features.
 - The self-review is a local code check. Shopify still reviews the app on submission.
 - Ticking the Partner Dashboard checklist items is a manual step.
+
+## 2026-12-14 - Wishlist alert emails, Alerts & integrations page, Loyalty program, Plans page, dashboard redesign
+
+**Requested.** The owner asked for:
+- shopper "notify" emails;
+- price drop and low stock as separate settings in Settings;
+- emails sent by the app itself, so merchants never connect an email service (keep Brevo);
+- Plans as its own navigation item;
+- a loyalty program in the navigation;
+- a dashboard that matches the other pages;
+- plan features updated to match;
+- everything researched and tested.
+
+**Research used (summary).** Wishlist and loyalty apps such as Swym, Wishlist Plus, Growave, Smile and Rivo were reviewed, along with Shopify's discount and webhook documentation. Choices that follow from it:
+
+Alerts:
+- Price drop compares against the price when the item was saved. The default is at least 10%.
+- Low stock fires once when stock crosses down to 5 units.
+- An item gets at most one alert of each kind per 7 days.
+- A customer gets at most one alert email per day of each kind.
+- Price and stock are checked again before sending.
+- Only shoppers subscribed to email marketing are emailed.
+
+Loyalty:
+- About 5 points per $1, with 500 points = $5 off (about 5% back).
+- Points count on the subtotal after discounts.
+- Points become usable after a 14-day pending period.
+- A refund removes points in proportion.
+- Rewards are one-use discount codes restricted to that customer.
+- Saving to the wishlist earns no points, since it is easy to repeat for free points.
+- An optional wishlist purchase bonus is allowed.
+
+**Before → after (by surface).**
+
+- **Admin frontend.**
+  - Navigation:
+    - Before: Plans & billing sat under Settings.
+    - After: Plans is the last navigation category, and Loyalty is a new category with Loyalty program (`/app/loyalty`).
+    - Settings is now labelled Alerts & integrations.
+  - Settings page:
+    - Before: Klaviyo/Flow switches only.
+    - After: a "Wishlist alerts" card with separate Price drop, Low stock and Back in stock email switches, each with an "Edit email" link, plus the price drop percentage (1-90) and the low stock level (1-100 units).
+    - Klaviyo/Flow moved to an "optional" card, locked on the Free plan.
+    - Turning an alert on needs a paid plan and the app's sending account.
+  - Email marketing:
+    - Five emails are now listed.
+    - The "Send from my own Brevo account" form was removed and replaced by "Sender details" (name and reply-to).
+  - Email editor: alert emails may use a delay of 0. Reminders still need at least 5 minutes.
+  - Dashboard: rebuilt with the shared `adw-*` cards, stats and tables. Task cards link to alerts and loyalty. `app/styles/dashboard.css` was deleted.
+  - Loyalty page:
+    - program settings with a live "N points = $X off (about P% back)" line;
+    - totals, top members and recent activity;
+    - add or remove points by customer email;
+    - an "Allow discount codes" button that asks Shopify for the optional discount permission.
+  - Pricing page: plan cards now list real features (alert emails, sent for you, loyalty). The VIP banner no longer says "advanced engagement tools".
+- **Storefront.** The wishlist page block shows a loyalty panel when the program is on:
+  - Guests see how to earn points.
+  - Signed-in customers see their balance, pending points and progress, a Redeem button once they have enough points, and unused codes with Copy.
+  - Text is translated in English, French, German, Spanish, Italian and Portuguese.
+- **Customer-account extension.** Unchanged. Loyalty is not shown there.
+- **Backend.**
+  - The product webhook queues price drop and low stock jobs as well as back in stock jobs.
+  - Klaviyo/Flow stock events now use `tracksStock`. Before, they required `inventory_management`, which 2026-07 payloads no longer send, so those events never fired.
+  - The sender:
+    - re-checks price and stock with Shopify (`inventoryQuantity`, `inventoryPolicy`; no `read_inventory` needed);
+    - skips with `price_back_up` or `not_low`;
+    - defers a second alert of the same kind to the same customer by 24 hours;
+    - shows the old price crossed out or "Only a few left".
+  - Shared sending is the only path, with no daily cap unless `MARKETING_SHARED_DAILY_LIMIT` is set.
+  - Order webhooks settle loyalty points after order reconciliation, in a separate locked step whose errors are logged and never fail the webhook.
+  - New signed storefront endpoint `/api/loyalty` (`/apps/wishlist/loyalty`), open to every store.
+  - Privacy: customer redaction deletes loyalty rows, shop redaction deletes all loyalty tables, and exports include points and codes.
+- **Database.** Migration `20261214090000_wishlist_alerts_and_loyalty`:
+  - adds `Settings.priceDropMinPercent` (default 10), `Settings.lowStockThreshold` (default 5) and `WishlistItem.alertPrice`;
+  - adds the `LoyaltyProgram`, `LoyaltyTransaction` and `LoyaltyReward` tables.
+  - The change is additive and existing rows keep their data.
+- **External services.**
+  - Brevo: the app's shared account is unchanged.
+  - Shopify `discountCodeBasicCreate` creates reward codes. It needs the optional `read_discounts`/`write_discounts` scopes, already listed under `optional_scopes` in `shopify.app.toml`. Each merchant grants them from the Loyalty page.
+
+**Files.**
+
+New:
+- `app/routes/app.loyalty.jsx`
+- `app/routes/api.loyalty.jsx`
+- `app/utils/loyalty.server.js`
+- `extensions/theme-extension/assets/loyalty.js`
+- `extensions/theme-extension/assets/loyalty.css`
+- `prisma/migrations/20261214090000_wishlist_alerts_and_loyalty/migration.sql`
+- `tests/alert-settings.test.mjs`
+- `tests/loyalty.test.mjs`
+- `tests/loyalty-pages.test.mjs`
+- `tests/loyalty-storefront.test.mjs`
+
+Changed:
+- `app/billingPlanText/text.js`
+- `app/components/AdwIcon.js`
+- `app/routes/app._index.jsx`
+- `app/routes/app.email-editor.jsx`
+- `app/routes/app.marketing.jsx`
+- `app/routes/app.pricing.jsx`
+- `app/routes/app.settings.jsx`
+- `app/routes/webhooks.orders_updated.jsx`
+- `app/routes/webhooks.products_update.jsx`
+- `app/styles/admin-ui.css`
+- `app/utils/admin-navigation.js`
+- `app/utils/launch-mode.js`
+- `app/utils/marketing-email.js`
+- `app/utils/marketing-emails.server.js`
+- `app/utils/marketing-queue.server.js`
+- `app/utils/privacy.server.js`
+- `app/utils/roles.js`
+- `app/utils/storefront.server.js`
+- `app/utils/wishlist-rules.js`
+- `docs/app-store-listing.md`
+- `extensions/theme-extension/blocks/wishlist_page.liquid`
+- the six `extensions/theme-extension/locales/*.json` files
+- `prisma/schema.prisma`
+- tests: `admin-markup`, `admin-navigation`, `browser-settings`, `customer-and-privacy`, `dashboard`, `helpers/render-admin`, `marketing-emails`, `marketing-pages`, `order-reconciliation`, `plan-record`, `pricing`, `product-webhooks`, `review-fixes`, `rollout`
+
+Deleted:
+- `app/styles/dashboard.css`
+
+**Checks actually run (local).**
+- `npm test`: 856 passed, 0 failed.
+  - The first full run failed 1 test: `plan-record` lacked `createElement` in its react mock after the dashboard started using `AdwIcon`. The mock was fixed and the suite rerun.
+- `eslint` on the changed app/extension JavaScript, `npm run typecheck` and `react-router build` passed.
+- `prisma validate` passed, run with a placeholder local `DATABASE_URL`.
+- `database-migrations.test.mjs` applied the whole migration chain to PGlite and passed.
+- Shopify's GraphQL validator accepted:
+  - the sender's variant query (2026-04 and 2026-07);
+  - `discountCodeBasicCreate`;
+  - the three loyalty admin queries.
+- The Liquid validator could not run locally (missing `@shopify/theme-check-common`), so `wishlist_page.liquid` was not validated.
+- Some tests were written alongside their code rather than run red first.
+
+**Configuration and release needs.**
+1. Run the migration.
+2. Release the backend and worker.
+3. Release the theme extension (`shopify app deploy`).
+4. Keep `MARKETING_BREVO_API_KEY`/`MARKETING_SENDER_EMAIL` set. Size the app's Brevo plan for every store, because there is no default per-store cap. Optionally set `MARKETING_SHARED_DAILY_LIMIT`.
+5. Merchants turn on alerts and the loyalty program themselves. Rewards need each merchant to grant discount access.
+6. Partner Dashboard plan features: see `docs/app-store-listing.md`.
+
+**Not verified / limitations.**
+- Not committed, pushed, deployed or viewed in a browser. No inbox, order or redeem has been tried on an installed store.
+- Low stock re-checks treat stock as tracked unless the variant keeps selling when sold out. The app has no `read_inventory`, so an untracked variant with a low stored count could get a low stock email. *(Fixed in the next entry.)*
+- `inventoryItem { tracked }` is still queried, without `read_inventory`, by:
+  - `customer-transfer.server.js` (customer import);
+  - `wishlist-actions.server.js` (headless);
+  - `product-alerts.server.js`;
+  - `sales-forecast.server.js`.
+
+  Shopify's validator reports that field needs `read_inventory`. Those paths should be checked on a store; they were not changed.
+
+  **Correction (later on 2026-12-14):** this was wrong. Shopify's documentation for `InventoryItem` says it needs `read_inventory` *or* `read_products`, and the app has `write_products`. Those four paths work; the validator lists both scopes without saying either one is enough.
+- `variantItem.available` in the product webhook still uses the old `inventory_management` check. *(Fixed in the next entry.)*
+- Loyalty:
+  - no points expiry;
+  - no customer-account display;
+  - points only for signed-in customers' orders;
+  - the admin summary counts members with database aggregates, which may be slow on very large stores;
+  - available on Starter and Pro alike.
+- The old `.wishlist-dashboard`/`.dashboard-card` selectors remain in `admin-ui.css` for older markup. *(Removed in the next entry; points expiry and customer accounts were also added there.)*
+
+## 2026-12-14 - Loyalty floating button, Rewards page, customer accounts, points expiry and stock fixes
+
+**Requested.** The owner asked to:
+- fix the open issues listed at the end of the previous entry;
+- show the loyalty program in customer accounts;
+- add a floating loyalty widget;
+- let the merchant choose a Rewards page, the floating widget, or neither, with customer accounts always showing points.
+
+**Problems found while fixing.**
+- The previous entry said customer import and three other paths were broken because `inventoryItem { tracked }` needs `read_inventory`. That was wrong: Shopify's documentation says `read_inventory` **or** `read_products`, and the app has `write_products`. Nothing was broken there, and those files were not changed.
+- The low stock re-check could email about a variant whose stock Shopify does not track.
+- The product webhook saved `variantItem.available` with the old `inventory_management` rule. 2026-07 payloads no longer send that field, so a saved item could be marked sold out or in stock wrongly.
+
+**Before → after (by surface).**
+
+- **Admin frontend (Loyalty page).**
+  - New "Points expire after" field. 0 means never; the default is 12 months.
+  - New "Where shoppers see it" card with three choices:
+    - Floating button: a Rewards button on every store page, left or right side.
+    - Rewards page: the app creates (or reuses) a published Shopify page at `/pages/rewards`. The card shows its address, or warns if the page was deleted. The merchant still adds it to a menu.
+    - Customer accounts only: nothing on the online store; the wishlist page panel hides too.
+  - A "Customer accounts" card explains how to add the "Loyalty points" block to the Orders page and links to Settings > Customer accounts.
+  - Activity shows "Expired" rows. "How it works" mentions expiry and redeeming anywhere.
+  - Old dashboard CSS selectors (`.wishlist-dashboard`, `.dashboard-card`, `.dashboard-link`) were removed from `admin-ui.css`.
+- **Storefront.**
+  - The heart snippet already loads `/apps/wishlist/customization` on every page. That response now carries `loyalty` (button side or Rewards page handle, or null), and the snippet publishes it as `window.ADWishlistLoyaltyConfig` and the `adwishlist:loyalty` event.
+  - The app embed loads `loyalty.js` and `loyalty.css` only when the store uses the floating button, or when the shopper is on the Rewards page. Other stores load nothing extra.
+  - Floating button: opens a panel with points, progress, expiry date, Redeem, codes with Copy, and "How it works". It loads data only on first open; Escape and the close button close it and return focus to the button; colours follow the merchant's wishlist button.
+  - Rewards page: the same content placed under the page title, with a sign-in link for guests.
+  - Wishlist page panel: unchanged, except it hides for "customer accounts only" and shows the expiry date.
+  - New texts in English, French, German, Spanish, Italian and Portuguese; the shared `loyalty-config` snippet now holds every loyalty text.
+- **Customer-account extension.** New Orders page block (`customer-account.order-index.block.render`): points, points on the way, progress bar, expiry date, Redeem, unused codes with Copy (`s-clipboard-item`), and a Rewards page link when the store uses one. Hidden while the program is off, and shown whatever the storefront choice. English and French texts. The unused sample text `earnPoints` was removed.
+- **Backend.**
+  - Sender: the low stock re-check also asks for `inventoryItem { tracked }` and skips untracked variants as `not_low`.
+  - Product webhook: one `WishlistVariantStock` query (250 IDs at a time) returns `availableForSale` and `tracked` for the saved variants only. Saved availability and the Klaviyo/Flow stock events use it. If that lookup fails: a payload that still sends `inventory_management` uses the old rule; otherwise the saved value is kept; a new item uses the payload's stock and sold-out policy.
+  - Points expiry: `expireInactivePoints` writes one `expire` row for the remaining points when nothing was earned, spent or adjusted for the store's months. It runs before every redeem and in the new daily `loyalty-expiry` task (batches of 200).
+  - New `/api/customer/loyalty` (session token, private, not cached) for reading and redeeming in customer accounts.
+  - `/api/loyalty` returns the display choice and expiry date.
+  - `/api/customization` returns the `loyalty` field.
+- **Database.** `LoyaltyProgram` gains `pointsExpiryMonths` (12), `storefrontDisplay` ("widget"), `widgetPosition` ("left"), `rewardsPageId`, `rewardsPageHandle` and `lastExpiryRunAt`. The new columns were added to the existing, not yet deployed migration `20261214090000_wishlist_alerts_and_loyalty` instead of a new one.
+- **External services.**
+  - Shopify Admin API: `pages` / `page` / `pageCreate` for the Rewards page (`write_online_store_pages`, already granted).
+  - Shopify Admin API: `nodes` for variant stock (`read_products`).
+  - Brevo: unchanged.
+
+**Files.**
+
+New:
+- `app/routes/api.customer.loyalty.jsx`
+- `app/utils/loyalty-jobs.server.js`
+- `extensions/customer-account-ui/src/LoyaltyBlock.jsx`
+- `extensions/theme-extension/snippets/loyalty-config.liquid`
+
+Changed:
+- `app/routes/api.customization.jsx`
+- `app/routes/api.loyalty.jsx`
+- `app/routes/app.loyalty.jsx`
+- `app/routes/internal.jobs.jsx`
+- `app/routes/webhooks.products_update.jsx`
+- `app/styles/admin-ui.css`
+- `app/utils/loyalty.server.js`
+- `app/utils/marketing-emails.server.js`
+- `docs/app-store-listing.md`
+- `extensions/customer-account-ui/README.md`, `shopify.extension.toml`, `shopify.d.ts`, `locales/en.default.json`, `locales/fr.json`
+- `extensions/theme-extension/assets/loyalty.js`, `assets/loyalty.css`
+- `extensions/theme-extension/blocks/wishlist_in_products.liquid`, `blocks/wishlist_page.liquid`
+- `extensions/theme-extension/snippets/wishlistIconInProducts.liquid`
+- the six `extensions/theme-extension/locales/*.json` files
+- `prisma/schema.prisma`
+- `prisma/migrations/20261214090000_wishlist_alerts_and_loyalty/migration.sql`
+- `scripts/scheduled-jobs.mjs`
+- tests: `forecast-scheduler`, `internal-jobs`, `loyalty`, `loyalty-pages`, `loyalty-storefront`, `marketing-emails`, `product-webhooks`
+- `WORK_LOG.md`
+
+**Checks actually run (local).**
+- `npm test`: 871 passed, 0 failed (includes the PGlite migration chain test).
+- `eslint` on the changed app, script and extension JavaScript: passed after one fix. The display choices on the Loyalty page failed the label rule until the radio text was made direct children of the label.
+- `npm run typecheck` (app and customer-account extension) and `react-router build`: passed. A deliberate wrong property (`color="bogus-color"`) was rejected by the extension type check, so it does check component properties.
+- `shopify theme check --path extensions/theme-extension`: 12 files, no offenses.
+- `prisma validate` (placeholder `DATABASE_URL`) and `prisma generate`: passed.
+- Shopify's GraphQL validator accepted `WishlistVariantStock`, `LoyaltyRewardsPage`, `LoyaltyRewardsPageByHandle` and `LoyaltyRewardsPageCreate`.
+- Shopify's customer-account component validator could not run locally (its bundled type data is missing), so the block was checked by the extension type check only.
+- The storefront button, page and loader tests were written first and failed (3 failing) before `loyalty.js` and the Liquid changes. Some backend tests were written alongside their code.
+
+**Configuration and release needs.**
+1. Run the migration (it now includes the new loyalty columns).
+2. Release the backend and worker (new `loyalty-expiry` task).
+3. `shopify app deploy` for the theme extension and the customer-account extension, then release the version.
+4. Merchants: turn on the app embed for the floating button or Rewards page; choose the display on the Loyalty page; add the Rewards page to a menu; add the "Loyalty points" block to the customer account Orders page.
+
+**Not verified / limitations.**
+- Not committed, pushed, deployed or viewed in a browser or on an installed store. The floating button, Rewards page and customer-account block were only tested in a simulated page and by type checks.
+- The Rewards page content is placed under the first page title the theme exposes (`#MainContent`/`main`, then `.main-page-title`, `.page-title` or `h1`). Themes with other markup get it at the top of the main area.
+- The floating button needs the app embed on, like the hearts. The loader waits for the customization response, so the button appears after that request.
+- No default placement is set for the Orders page block (the exact TOML field could not be confirmed); merchants add it themselves.
+- Expiry counts any earn, redeem or adjust as activity; refund corrections and earlier expiries do not reset the clock. Points still earned only by signed-in customers' orders.
+- The admin summary still counts members with database aggregates, which may be slow on very large stores.

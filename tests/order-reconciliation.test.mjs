@@ -95,7 +95,40 @@ for (const topic of ["ORDERS_UPDATED", "ORDERS_PAID", "ORDERS_CANCELLED", "UNREL
     [path.join(root, "app/utils/order-reconciliation.server.js")]: { reconcileOrder: async () => { calls++; } },
     [path.join(root, "app/utils/gifts.server.js")]: { reconcileGiftOrder: async () => {} },
     [path.join(root, "app/utils/affiliates.server.js")]: { reconcileAffiliateOrder: async () => {} },
+    [path.join(root, "app/db.server.js")]: { default: { loyaltyProgram: { findUnique: async () => null } } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
   });
   assert.equal((await api.action({ request: new Request("https://app.test", { method: "POST" }) })).status, 200);
   assert.equal(calls, topic === "UNRELATED" ? 0 : 1);
+});
+
+function loyaltyWebhook({ program = { enabled: true }, paid = true, failLoyalty = false } = {}) {
+  const seen = { loyalty: [], locks: 0 };
+  return load("app/routes/webhooks.orders_updated.jsx", {
+    [path.join(root, "app/shopify.server.js")]: { authenticate: { webhook: async () => ({ shop: "a.myshopify.com", session: {}, topic: "ORDERS_PAID", payload: order() }) } },
+    [path.join(root, "app/utils/wishlist-store.server.js")]: { withWishlistLock: async (shop, fn) => { seen.locks++; return fn({ tx: seen.locks }); } },
+    [path.join(root, "app/utils/order-reconciliation.server.js")]: { reconcileOrder: async () => {} },
+    [path.join(root, "app/utils/gifts.server.js")]: { reconcileGiftOrder: async () => {} },
+    [path.join(root, "app/utils/affiliates.server.js")]: { reconcileAffiliateOrder: async () => {} },
+    [path.join(root, "app/db.server.js")]: { default: { loyaltyProgram: { findUnique: async ({ where }) => { assert.equal(where.shop, "a.myshopify.com"); return program; } } } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => paid },
+    [path.join(root, "app/utils/loyalty.server.js")]: {
+      loyaltyProgram: row => ({ enabled: Boolean(row?.enabled), pointsPerUnit: 5 }),
+      reconcileLoyaltyOrder: async (tx, shop, payload, options) => { if (failLoyalty) throw new Error("loyalty failed"); seen.loyalty.push({ tx, shop, id: payload.id, canEarn: options.canEarn }); },
+    },
+  }).then(api => ({ api, seen, run: () => api.action({ request: new Request("https://app.test", { method: "POST" }) }) }));
+}
+
+test("order webhooks also settle loyalty points, in their own locked step", async () => {
+  const on = await loyaltyWebhook();
+  assert.equal((await on.run()).status, 200);
+  assert.equal(on.seen.loyalty.length, 1); assert.equal(on.seen.loyalty[0].canEarn, true); assert.equal(on.seen.loyalty[0].shop, "a.myshopify.com");
+  assert.equal(on.seen.loyalty[0].tx.tx, 2, "loyalty runs after the purchase records are saved, in a separate transaction");
+  for (const [options, label] of [[{ program: { enabled: false } }, "paused program"], [{ program: null }, "no program"], [{ paid: false }, "unpaid plan"]]) {
+    const f = await loyaltyWebhook(options);
+    await f.run();
+    assert.equal(f.seen.loyalty[0].canEarn, false, `${label}: no new points, but refunds still apply`);
+  }
+  const failing = await loyaltyWebhook({ failLoyalty: true });
+  assert.equal((await failing.run()).status, 200, "a loyalty error never fails the order webhook");
 });

@@ -3,12 +3,18 @@ import path from "node:path";
 import test from "node:test";
 import { load, root } from "./helpers/modules.mjs";
 
-async function productFixture({ previousInventory = 10, inventory = 10, previousPrice = 20, price = 20, customerId = "42", enabled = true, flow = false, klaviyoKey = "pk_test", tracked = true, email = "a@example.test", metafields = "success", flowSuccess = true, topic = "PRODUCTS_UPDATE", empty = false, settingsMode = "default" } = {}) {
-  const calls = { klaviyo: [], flow: [], history: [], updates: [], chunks: [], queries: [] };
-  const item = { id: "item-1", variantId: "22", lastPrice: previousPrice, lastInventoryCount: previousInventory, variantItem: { product_title: "Dress", price: 2000 }, wishlist: { customerId } };
-  const settings = { priceDropAlerts: true, restockAlerts: true, shopifyFlowEnabled: flow, klaviyoPrivateKey: klaviyoKey };
+async function productFixture({ previousInventory = 10, inventory = 10, previousPrice = 20, price = 20, customerId = "42", enabled = true, flow = false, klaviyoKey = "pk_test", tracked = true, email = "a@example.test", metafields = "success", flowSuccess = true, topic = "PRODUCTS_UPDATE", empty = false, settingsMode = "default", lowStockThreshold, live, previousAvailable } = {}) {
+  const calls = { klaviyo: [], flow: [], history: [], updates: [], chunks: [], queries: [], alerts: [], stock: [] };
+  const item = { id: "item-1", variantId: "22", lastPrice: previousPrice, lastInventoryCount: previousInventory, variantItem: { product_title: "Dress", price: 2000, ...(previousAvailable === undefined ? {} : { available: previousAvailable }) }, wishlist: { customerId } };
+  const settings = { priceDropAlerts: true, restockAlerts: true, shopifyFlowEnabled: flow, klaviyoPrivateKey: klaviyoKey, ...(lowStockThreshold ? { lowStockThreshold } : {}) };
   let settingsReads = 0;
   const admin = { graphql: async (query, options) => {
+    if (query.includes("WishlistVariantStock")) {
+      calls.stock.push(options.variables.ids);
+      if (live === "throw") throw new Error("Admin API unavailable");
+      // Shopify's own answer: availableForSale already covers untracked stock and "keep selling".
+      return { json: async () => ({ data: { nodes: options.variables.ids.map(id => ({ id, availableForSale: live?.available ?? (tracked === false || inventory > 0), inventoryItem: { tracked: live?.tracked ?? tracked !== false } })) } }) };
+    }
     if (query.includes("getCustomer")) {
       if (email === "error") throw new Error("Customer API unavailable");
       return { json: async () => ({ data: { customer: { email } } }) };
@@ -18,7 +24,9 @@ async function productFixture({ previousInventory = 10, inventory = 10, previous
     return { json: async () => metafields === "missing" ? { data: {} } : { data: { metafieldsSet: { userErrors: metafields === "error" ? [{ message: "Denied" }] : [] } } } };
   } };
   const api = await load("app/routes/webhooks.products_update.jsx", {
-    [path.join(root, "app/shopify.server.js")]: { authenticate: { webhook: async () => ({ shop: "a.myshopify.com", topic, admin, payload: { id: 11, title: "Dress", handle: "dress", variants: [{ id: 22, title: "Small", price: String(price), inventory_quantity: inventory, inventory_management: tracked ? "shopify" : null, inventory_policy: "deny" }] } }) } },
+    [path.join(root, "app/shopify.server.js")]: { authenticate: { webhook: async () => ({ shop: "a.myshopify.com", topic, admin, payload: { id: 11, title: "Dress", handle: "dress", variants: [{ id: 22, title: "Small", price: String(price), inventory_quantity: inventory, inventory_policy: "deny",
+      // "absent" is the 2026-07 payload shape, which no longer carries inventory_management.
+      ...(tracked === "absent" ? {} : { inventory_management: tracked ? "shopify" : null }) }] } }) } },
     [path.join(root, "app/db.server.js")]: { default: {
       settings: { findUnique: async () => {
         settingsReads++;
@@ -31,6 +39,7 @@ async function productFixture({ previousInventory = 10, inventory = 10, previous
       notificationHistory: { create: async input => calls.history.push(input.data) },
     } },
     [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => enabled },
+    [path.join(root, "app/utils/marketing-queue.server.js")]: { queueBackInStockEmails: async () => 0, queueWishlistAlertEmails: async (...args) => { calls.alerts.push(args); return 0; } },
     [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: async (...args) => { calls.klaviyo.push(args); return true; } },
     [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async (...args) => { calls.flow.push(args); return flowSuccess; } },
   });
@@ -52,6 +61,10 @@ for (const [name, input, event] of [
   ["missing customer email", { email: null, inventory: 0 }, null],
   ["customer API failure", { email: "error", inventory: 0 }, null],
   ["missing inventory baseline", { previousInventory: null, inventory: 0 }, null],
+  ["low stock without inventory_management (2026-07 payload)", { inventory: 5, tracked: "absent" }, "Wishlist Low Stock"],
+  ["restock without inventory_management (2026-07 payload)", { previousInventory: 0, inventory: 2, tracked: "absent" }, "Wishlist Back in Stock"],
+  ["the store's low-stock level: above it", { inventory: 5, lowStockThreshold: 3 }, null],
+  ["the store's low-stock level: at it", { inventory: 3, lowStockThreshold: 3 }, "Wishlist Low Stock"],
 ]) {
   test(`product webhook ${name}`, async () => {
     const f = await productFixture(input);
@@ -67,6 +80,34 @@ for (const [name, input, event] of [
     assert.equal(f.item.variantItem.available, input.tracked === false || (input.inventory ?? 10) > 0);
   });
 }
+test("saved variants take availability and tracking from Shopify, not the payload", async () => {
+  // 2026-07 payloads have no inventory_management: an untracked variant at 0 must stay available.
+  const untracked = await productFixture({ inventory: 0, tracked: "absent", live: { available: true, tracked: false } });
+  await untracked.run();
+  assert.equal(untracked.item.variantItem.available, true);
+  assert.equal(untracked.calls.klaviyo.length, 0, "no out-of-stock event for untracked stock");
+  assert.deepEqual(Array.from(untracked.calls.stock[0]), ["gid://shopify/ProductVariant/22"]);
+  // Shopify says it cannot be bought (for example, stock reserved elsewhere): trust Shopify.
+  const blocked = await productFixture({ inventory: 4, live: { available: false, tracked: true } });
+  await blocked.run();
+  assert.equal(blocked.item.variantItem.available, false);
+});
+test("when Shopify can't be asked, a payload without inventory_management keeps the saved availability", async () => {
+  // Sold out before, still 0, and the payload can't say whether stock is tracked: keep "sold out".
+  const f = await productFixture({ inventory: 0, tracked: "absent", live: "throw", previousAvailable: false });
+  assert.equal((await f.run()).status, 200);
+  assert.equal(f.item.variantItem.available, false);
+  assert.equal(f.item.lastInventoryCount, 0);
+  // Nothing saved before: count what the payload shows.
+  const fresh = await productFixture({ inventory: 3, tracked: "absent", live: "throw" });
+  await fresh.run();
+  assert.equal(fresh.item.variantItem.available, true);
+});
+test("products nobody saved don't cost a Shopify stock lookup", async () => {
+  const f = await productFixture({ empty: true, inventory: 0 });
+  await f.run();
+  assert.equal(f.calls.stock.length, 0);
+});
 test("product webhook replay does not repeat a delivered price drop", async () => {
   const f = await productFixture({ price: 15 });
   await f.run();
@@ -129,3 +170,14 @@ for (const [name, input, handle] of [
     assert.ok(f.calls.chunks.flat().some(field => field.key === "event_id" && field.value === "event-1"));
   });
 }
+
+test("product webhook queues the app's price-drop and low-stock emails with the store's settings", async () => {
+  const f = await productFixture({ price: 15, lowStockThreshold: 3 });
+  await f.run();
+  assert.equal(f.calls.alerts.length, 1);
+  const [, shop, product, settings] = f.calls.alerts[0];
+  assert.equal(shop, "a.myshopify.com");
+  assert.equal(product.variants[0].price, "15");
+  assert.equal(settings.lowStockThreshold, 3);
+  assert.equal(f.calls.updates.length, 1, "the baseline is still saved after queueing");
+});

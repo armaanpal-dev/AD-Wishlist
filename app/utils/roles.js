@@ -24,7 +24,7 @@ export function permissionForPath(path, method = "GET") {
   // Importing wishlists and adding customers to lists change data, so they need marketing access.
   if (/^\/app\/customers\/?$/.test(path) && method !== "GET") return "marketing.manage";
   if (/^\/app\/(customers|data-requests)(\/|$)/.test(path)) return "customers.read";
-  if (/^\/app\/(settings|settings-transfer|customization|experience|recovery|offers|template_customize|report-schedules|marketing|email-editor|customer-lists)(\/|$)/.test(path)) return "marketing.manage";
+  if (/^\/app\/(settings|settings-transfer|customization|experience|recovery|offers|template_customize|report-schedules|marketing|email-editor|customer-lists|loyalty)(\/|$)/.test(path)) return "marketing.manage";
   if (/^\/app\/team(\/|$)/.test(path)) return "team.manage";
   if (/^\/app\/security(\/|$)/.test(path)) return "security.manage";
   if (/^\/app\/connections(\/|$)/.test(path)) return "security.manage";

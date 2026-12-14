@@ -1,3 +1,22 @@
 {
-  "earnPoints": "You've earned 1,000 points from this order. You've been upgraded to Platinum tier."
+  "loyalty": {
+    "title": "Your rewards",
+    "loading": "Loading your points…",
+    "loadError": "We couldn't load your points. Please try again.",
+    "tryAgain": "Try again",
+    "balance": "You have {{points}} points",
+    "pending": "{{points}} more points on the way",
+    "progress": "{{points}} more points to a {{reward}} reward",
+    "ready": "You can turn {{points}} points into {{reward}} off.",
+    "progressLabel": "Points toward your next reward",
+    "expiresOn": "Your points expire on {{date}} unless you earn or spend some before then.",
+    "redeem": "Get {{reward}} off for {{points}} points",
+    "redeemed": "Your reward code is ready. Use it at checkout.",
+    "error": "Something went wrong. Please try again.",
+    "codeValue": "{{reward}} off",
+    "useBy": "Use by {{date}}",
+    "copy": "Copy code",
+    "earn": "Earn {{points}} points for every {{amount}} you spend. {{rewardPoints}} points = {{reward}} off.",
+    "learnMore": "See how the rewards program works"
+  }
 }

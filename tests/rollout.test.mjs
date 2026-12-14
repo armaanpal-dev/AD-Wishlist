@@ -24,3 +24,13 @@ test("storefront rollout uses the authenticated store instead of a spoofed query
   allowed.push("actual.myshopify.com"); const context = await api.authenticateStorefront(request);
   assert.equal(context.shop, "actual.myshopify.com"); assert.equal(context.customerId, "42");
 });
+
+test("the storefront loyalty panel is open to every installed store, like the wishlist itself", async () => {
+  const api = await load("app/utils/storefront.server.js", {
+    [path.join(root, "app/shopify.server.js")]: { authenticate: { public: { appProxy: async () => ({ session: { shop: "any.myshopify.com" }, admin: {} }) } } },
+    [path.join(root, "app/utils/rollout.server.js")]: { roadmapForShop: () => false },
+  });
+  const context = await api.authenticateStorefront(new Request("https://app.test/api/loyalty?logged_in_customer_id=42"));
+  assert.equal(context.shop, "any.myshopify.com"); assert.equal(context.customerId, "42");
+  await assert.rejects(api.authenticateStorefront(new Request("https://app.test/api/lists")), error => error.status === 404, "roadmap paths stay closed");
+});

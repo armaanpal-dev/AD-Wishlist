@@ -1,4 +1,4 @@
-import { stockTransitions } from "./wishlist-rules";
+import { alertThresholds, stockTransitions, tracksStock } from "./wishlist-rules";
 
 // Kept apart from the sender so the product webhook loads no email or Shopify client code.
 // Called from the product webhook before stored inventory baselines are updated.
@@ -26,4 +26,54 @@ export async function queueBackInStockEmails(client, shop, product, now = new Da
     queued += result.count;
   }
   return queued;
+}
+
+export { alertThresholds } from "./wishlist-rules";
+export const ALERT_COOLDOWN_MS = 7 * 86400000;
+const cents = value => Math.round(Number(value) * 100);
+const priceText = value => String(cents(value) / 100);
+// Explicitly untracked variants, and variants that keep selling at zero, never run low.
+const stockCounts = variant => tracksStock(variant) && variant.inventory_policy !== "continue";
+
+// Price-drop and low-stock emails, called from the product webhook before stored baselines change.
+// Price drops compare with the price when the item was saved (or the price in the last
+// alert), so a slow run of small cuts still adds up, and each alert needs a further drop.
+// Each saved item gets at most one email of each kind a week.
+export async function queueWishlistAlertEmails(client, shop, product, settings, now = new Date()) {
+  if (!Array.isArray(product?.variants) || !product.variants.length) return 0;
+  const active = new Set((await client.emailAutomation.findMany({ where: { shop, kind: { in: ["price_drop", "low_stock"] }, active: true }, select: { kind: true } })).map(row => row.kind));
+  if (!active.size) return 0;
+  const { priceDropMinPercent, lowStockThreshold } = alertThresholds(settings);
+  const variants = new Map(product.variants.filter(variant => variant && /^\d+$/.test(String(variant.id).split("/").pop())).map(variant => [String(variant.id).split("/").pop(), variant]));
+  // Imported items and guests never get emails.
+  const items = await client.wishlistItem.findMany({ where: { status: "added", variantId: { in: [...variants.keys()] }, wishlist: { shop, customerId: { not: null } } },
+    select: { id: true, wishlistId: true, productId: true, variantId: true, lastPrice: true, alertPrice: true, lastInventoryCount: true } });
+  if (!items.length) return 0;
+  const recent = new Set((await client.marketingEmailJob.findMany({ where: { shop, kind: { in: [...active] }, itemId: { in: items.map(item => item.id) }, baseAt: { gte: new Date(now.getTime() - ALERT_COOLDOWN_MS) } },
+    select: { kind: true, itemId: true } })).map(row => `${row.kind}:${row.itemId}`));
+  const stockKey = `low:${String(product.updated_at || now.toISOString()).slice(0, 40)}`;
+  const jobs = [];
+  for (const item of items) {
+    const variant = variants.get(String(item.variantId));
+    const job = (kind, triggerKey) => ({ shop, kind, wishlistId: item.wishlistId, itemId: item.id, productId: item.productId, variantId: item.variantId, triggerKey, baseAt: now, nextAttemptAt: now });
+    const price = Number(variant.price);
+    const reference = Number.isFinite(item.alertPrice) ? item.alertPrice : item.lastPrice;
+    if (active.has("price_drop") && Number.isFinite(price) && price >= 0 && Number.isFinite(reference) && reference > 0) {
+      const dropped = cents(price) * 100 <= cents(reference) * (100 - priceDropMinPercent);
+      if (dropped && !recent.has(`price_drop:${item.id}`)) {
+        jobs.push(job("price_drop", `price:${priceText(reference)}>${priceText(price)}`));
+        await client.wishlistItem.updateMany({ where: { id: item.id }, data: { alertPrice: price } });
+      } else if (item.alertPrice == null && cents(price) !== cents(reference)) {
+        // The stored price is about to move, so keep the saved price as the reference.
+        await client.wishlistItem.updateMany({ where: { id: item.id }, data: { alertPrice: reference } });
+      }
+    }
+    const inventory = Number(variant.inventory_quantity);
+    if (active.has("low_stock") && stockCounts(variant) && Number.isFinite(inventory) && !recent.has(`low_stock:${item.id}`)) {
+      const previous = item.lastInventoryCount ?? variant.old_inventory_quantity ?? inventory;
+      if (stockTransitions(previous, inventory, lowStockThreshold).includes("low_stock")) jobs.push(job("low_stock", stockKey));
+    }
+  }
+  if (!jobs.length) return 0;
+  return (await client.marketingEmailJob.createMany({ data: jobs, skipDuplicates: true })).count;
 }

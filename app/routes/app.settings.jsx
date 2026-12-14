@@ -1,363 +1,202 @@
-import {
-  useActionData,
-  useLoaderData,
-  useNavigation,
-  Form,
-  Link,
-} from "react-router";
+import { useActionData, useLoaderData, useNavigation, Form, Link } from "react-router";
+import { useState } from "react";
+import PropTypes from "prop-types";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { useEffect, useState } from "react";
-import { useAppBridge } from "@shopify/app-bridge-react";
-import styles from "../styles/settings.css?url";
-import { requireIntegrationAccess, checkPlanLimit } from "../utils/planLimit.server";
+import { requireIntegrationAccess, checkPlanLimit, hasIntegrationAccess } from "../utils/planLimit.server";
 import { browserSettings } from "../utils/browser-settings.server";
+import { ensureAutomations, sendingStatus } from "../utils/marketing-emails.server";
+import { ALERT_KINDS, KIND_INFO } from "../utils/marketing-email";
+import { alertThresholds } from "../utils/wishlist-rules";
+import { AdwIcon } from "../components/AdwIcon";
 
-export const links = () => [{ rel: "stylesheet", href: styles }];
+const ALERT_ICONS = { price_drop: "tag", low_stock: "bell", back_in_stock: "box" };
+// Shown first: the order shoppers usually care about.
+const ALERT_ORDER = ["price_drop", "low_stock", "back_in_stock"];
 
 export const loader = async ({ request }) => {
   const { session } = await authenticate.admin(request);
   const shop = session.shop;
-
-  const [settings, plan] = await Promise.all([
+  const [settings, plan, automations, paid] = await Promise.all([
     db.settings.findUnique({ where: { shop } }),
     db.plan.findUnique({ where: { shop } }),
+    ensureAutomations(db, shop),
+    hasIntegrationAccess(shop).catch(() => false),
   ]);
-
-  // Calculate Limit Status
-  let limitStatus = null;
-  if (plan) {
-    limitStatus = await checkPlanLimit(shop);
-  }
-
+  const limitStatus = plan ? await checkPlanLimit(shop) : null;
   const activePlanName = limitStatus?.planName || plan?.planName || "Free";
-  const isFreePlan = activePlanName === "Free";
-
+  const active = kind => Boolean(automations.find(row => row.kind === kind)?.active);
   return {
     ...browserSettings(settings || { shop }),
     currentPlan: activePlanName,
-    isFreePlan,
+    isFreePlan: activePlanName === "Free",
     limitStatus,
+    alerts: {
+      ...Object.fromEntries(ALERT_ORDER.map(kind => [kind, { active: active(kind) }])),
+      ...alertThresholds(settings),
+      sendingReady: sendingStatus(settings).ready,
+      paid,
+    },
   };
 };
 
+async function saveAlerts(shop, form) {
+  const minPercent = Number(form.get("priceDropMinPercent"));
+  const threshold = Number(form.get("lowStockThreshold"));
+  if (!Number.isInteger(minPercent) || minPercent < 1 || minPercent > 90) return { error: "Enter a price drop between 1% and 90%." };
+  if (!Number.isInteger(threshold) || threshold < 1 || threshold > 100) return { error: "Enter a low stock level between 1 and 100 units." };
+  const wanted = Object.fromEntries(ALERT_KINDS.map(kind => [kind, form.get(kind) === "on"]));
+  const current = await ensureAutomations(db, shop);
+  const turningOn = ALERT_KINDS.filter(kind => wanted[kind] && !current.find(row => row.kind === kind)?.active);
+  if (turningOn.length) {
+    const settings = await db.settings.findUnique({ where: { shop } });
+    if (!sendingStatus(settings).ready) return { error: "Email sending isn’t available yet. Please contact AD Wishlist support." };
+    if (!await hasIntegrationAccess(shop)) return { error: "Alert emails need an active paid plan with usage remaining." };
+  }
+  const levels = { priceDropMinPercent: minPercent, lowStockThreshold: threshold };
+  await db.settings.upsert({ where: { shop }, create: { shop, ...levels }, update: levels });
+  const now = new Date();
+  // An email turned on starts from now; one that is already on keeps its start time.
+  for (const kind of ALERT_KINDS) {
+    await db.emailAutomation.updateMany({ where: { shop, kind, active: !wanted[kind] }, data: { active: wanted[kind], ...(wanted[kind] ? { activatedAt: now } : {}) } });
+  }
+  return { success: "Alert settings saved." };
+}
 
 export const action = async ({ request }) => {
   const { session } = await authenticate.admin(request);
-  await requireIntegrationAccess(session.shop);
+  const shop = session.shop;
   const formData = await request.formData();
+  if (formData.get("intent") === "alerts") return saveAlerts(shop, formData);
+
+  // Optional Klaviyo and Shopify Flow events, for stores that also run their own flows.
+  await requireIntegrationAccess(shop);
   const data = Object.fromEntries(formData);
   const privateKey = String(data.klaviyoPrivateKey || "").trim();
   if (privateKey.length > 512 || /[\r\n]/.test(privateKey)) return { error: "Enter a valid Klaviyo private key." };
   const clear = formData.get("clearKlaviyoKey") === "on";
   if (clear && privateKey) return { error: "Choose either a replacement key or disconnect, then save." };
   const secretUpdate = clear ? { klaviyoPrivateKey: null } : privateKey ? { klaviyoPrivateKey: privateKey } : {};
-
-  const updatedSettings = await db.settings.upsert({
-    where: { shop: session.shop },
-    update: {
-      klaviyoPublicId: data.klaviyoPublicId,
-      ...secretUpdate,
-      priceDropAlerts: data.priceDropAlerts === "true",
-      restockAlerts: data.restockAlerts === "true",
-      shopifyFlowEnabled: data.shopifyFlowEnabled === "true",
-    },
-    create: {
-      shop: session.shop,
-      klaviyoPublicId: data.klaviyoPublicId,
-      ...secretUpdate,
-      priceDropAlerts: data.priceDropAlerts === "true",
-      restockAlerts: data.restockAlerts === "true",
-      shopifyFlowEnabled: data.shopifyFlowEnabled === "true",
-    },
-  });
-
-  return { success: true, settings: browserSettings(updatedSettings) };
+  const fields = {
+    klaviyoPublicId: String(data.klaviyoPublicId || "").trim().slice(0, 64),
+    ...secretUpdate,
+    priceDropAlerts: data.priceDropAlerts === "true",
+    restockAlerts: data.restockAlerts === "true",
+    shopifyFlowEnabled: data.shopifyFlowEnabled === "true",
+  };
+  const updatedSettings = await db.settings.upsert({ where: { shop }, update: fields, create: { shop, ...fields } });
+  return { success: true, message: "Integration settings saved.", settings: browserSettings(updatedSettings) };
 };
 
 export default function Settings() {
-  const { isFreePlan, limitStatus, ...settings } = useLoaderData();
-  const actionData = useActionData();
+  const { isFreePlan, limitStatus, alerts, ...settings } = useLoaderData();
+  const result = useActionData();
   const navigation = useNavigation();
-  const shopify = useAppBridge();
-
   const [showKey, setShowKey] = useState(false);
-  const isSaving = navigation.state === "submitting";
-
-  useEffect(() => {
-    if (actionData?.success) {
-      shopify.toast.show("Settings saved successfully!");
-    }
-  }, [actionData, shopify]);
+  const busy = navigation.state === "submitting";
+  const canTurnOn = alerts.paid && alerts.sendingReady;
+  const message = typeof result?.success === "string" ? result.success : result?.message;
 
   return (
-    <s-page heading="Klaviyo Settings">
-      {actionData?.error && <s-banner tone="critical">{actionData.error}</s-banner>}
-      {/* ── Limit Reached Banner ── */}
-      {limitStatus?.isExceeded && (
-        <s-section>
-          <s-banner heading="Wishlist Actions Paused" tone="warning">
-            <s-text>
-              Your wishlist limit has been reached. Please upgrade to a paid
-              plan to continue using the app features and integrations.
-            </s-text>
-            <s-button slot="secondary-actions" variant="secondary" href="/app/pricing">
-              Upgrade Now
-            </s-button>
-          </s-banner>
-        </s-section>
-      )}
-      <div className="settings-dashboard-container">
-        {/* Header Section */}
-        <div className="settings-header">
-          <h1 className="settings-title">Marketing Integrations</h1>
-          <p className="settings-subtitle">
-            Connect your boutique store with world-class marketing tools to
-            scale your relationship campaigns.
-          </p>
+    <s-page heading="Alerts & integrations">
+      <div className="adw-page">
+        <header className="adw-header">
+          <div>
+            <p className="adw-header__eyebrow">Settings</p>
+            <h1>Alerts &amp; integrations</h1>
+            <p className="adw-header__subtitle">Tell shoppers when something they saved gets cheaper, runs low or comes back. AD Wishlist sends the emails for you in your store’s name, with nothing to connect.</p>
+          </div>
+          <div className="adw-header__actions"><Link className="adw-btn" to="/app/marketing"><AdwIcon name="mail" />All wishlist emails</Link></div>
+        </header>
+
+        <div className="adw-banners">
+          {result?.error && <div className="adw-banner adw-banner--critical" role="alert">{result.error}</div>}
+          {message && <div className="adw-banner adw-banner--success" role="status">{message}</div>}
+          {limitStatus?.isExceeded && <div className="adw-banner adw-banner--warning"><span><strong>Wishlist actions are paused.</strong> This store reached its plan limit. <Link to="/app/pricing">See plans</Link></span></div>}
+          {!alerts.sendingReady && <div className="adw-banner adw-banner--warning"><span><strong>Email sending isn’t available yet.</strong> Alerts are sent by AD Wishlist, so there is nothing for you to connect. Please contact AD Wishlist support.</span></div>}
+          {!alerts.paid && <div className="adw-banner adw-banner--warning"><span><strong>Alert emails need a paid plan.</strong> You can set them up and edit their design now. <Link to="/app/pricing">See plans</Link></span></div>}
         </div>
 
-        <div className="settings-relative-wrapper">
-          {/* ── FREE PLAN OVERLAY: Show glass split-lock overlay on top ── */}
-          {isFreePlan && (
-            <div className="frosted-lock-overlay">
-              <div className="premium-split-lock-card">
-                {/* Left side: Interactive Visual */}
-                <div className="split-card-visual">
-                  <div className="visual-glow-orb"></div>
-                  <div className="lock-badge-icon">
-                    <span className="floating-sparkle sparkle-1">✦</span>
-                    <svg
-                      width="64"
-                      height="64"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="interactive-lock-svg"
-                    >
-                      <path d="M7 11V7a5 5 0 0 1 10 0v7" className="lock-shackle"></path>
-                      <rect x="3" y="11" width="18" height="11" rx="2.5" ry="2.5" className="lock-body"></rect>
-                      <circle cx="12" cy="15.5" r="1.2" className="lock-keyhole-circle" fill="currentColor"></circle>
-                      <path d="M12 16.5V18.5" className="lock-keyhole-stem"></path>
-                      <circle cx="17" cy="14" r="0.75" className="lock-status-dot"></circle>
-                    </svg>
-                    <span className="floating-sparkle sparkle-2">✦</span>
-                  </div>
-                  <div className="visual-badge">Premium Extension</div>
-                </div>
+        <div className="adw-card">
+          <Form method="post">
+            <input type="hidden" name="intent" value="alerts" />
+            <div className="adw-card__header"><div><h2 className="adw-card__title">Wishlist alerts</h2><p className="adw-card__subtitle">Each alert has its own switch. Price and stock are checked again just before an email goes out, so a change that was undone sends nothing.</p></div></div>
+            <AlertRow kind="price_drop" active={alerts.price_drop.active} canTurnOn={canTurnOn}
+              description="Email shoppers when a saved item’s price falls."
+              note="Compared with the price when the item was saved. After an alert, the next one needs a further drop. At most one price-drop email per item a week.">
+              <label className="adw-field" style={{ maxWidth: 220 }}><span className="adw-label">Smallest price drop (%)</span>
+                <input className="adw-input" type="number" name="priceDropMinPercent" min="1" max="90" step="1" required defaultValue={alerts.priceDropMinPercent} /></label>
+            </AlertRow>
+            <AlertRow kind="low_stock" active={alerts.low_stock.active} canTurnOn={canTurnOn}
+              description="Email shoppers when a saved item is running low."
+              note="Sent once when stock first drops to this level or below, for products that stop selling at zero. At most one low-stock email per item a week.">
+              <label className="adw-field" style={{ maxWidth: 220 }}><span className="adw-label">Low stock at (units)</span>
+                <input className="adw-input" type="number" name="lowStockThreshold" min="1" max="100" step="1" required defaultValue={alerts.lowStockThreshold} /></label>
+            </AlertRow>
+            <AlertRow kind="back_in_stock" active={alerts.back_in_stock.active} canTurnOn={canTurnOn}
+              description="Email shoppers when a sold-out saved item can be bought again."
+              note="Sent as soon as the item is available again." />
+            <div className="adw-card__footer">
+              <span className="adw-help">Alerts go only to signed-in customers who are subscribed to your email marketing, and each email has an unsubscribe link. A customer gets at most one price-drop and one low-stock email a day.</span>
+              <button type="submit" className="adw-btn adw-btn--primary" disabled={busy}>Save alerts</button>
+            </div>
+          </Form>
+        </div>
 
-                {/* Right side: Information and Action */}
-                <div className="split-card-content">
-                  <h2 className="lock-title">Unlock Klaviyo Flows</h2>
-                  <p className="lock-description">
-                    Synchronize shopper wishlists with your marketing campaigns.
-                    Automatically send personalized price-drop and back-in-stock
-                    alerts to drive conversions.
-                  </p>
-                  
-                  <div className="lock-features-list">
-                    <div className="feature-item">
-                      <svg className="feature-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                      <span>Automated Price-Drop Flows</span>
-                    </div>
-                    <div className="feature-item">
-                      <svg className="feature-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                      <span>Back-in-Stock Alerts</span>
-                    </div>
-                    <div className="feature-item">
-                      <svg className="feature-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                      <span>Real-time Profile Sync</span>
-                    </div>
+        <div className="adw-card">
+          <Form method="post">
+            <input type="hidden" name="intent" value="integrations" />
+            <div className="adw-card__header"><div><h2 className="adw-card__title">Klaviyo and Shopify Flow (optional)</h2><p className="adw-card__subtitle">Only needed if you also run your own flows. Wishlist alerts above work without them.</p></div>
+              {isFreePlan && <span className="adw-badge">Paid plans</span>}</div>
+            <fieldset disabled={isFreePlan || busy} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+              <div className="adw-card__body adw-grid-2">
+                <label className="adw-field"><span className="adw-label">Klaviyo public API key (site ID)</span>
+                  <input className="adw-input" id="klaviyoPublicId" name="klaviyoPublicId" defaultValue={settings.klaviyoPublicId || ""} placeholder="e.g. AB12CD" maxLength={64} /></label>
+                <div className="adw-field">
+                  <label className="adw-label" htmlFor="klaviyoPrivateKey">Klaviyo private API key</label>
+                  <div className="adw-row" style={{ flexWrap: "nowrap" }}>
+                    <input className="adw-input" id="klaviyoPrivateKey" name="klaviyoPrivateKey" type={showKey ? "text" : "password"} defaultValue="" autoComplete="new-password"
+                      placeholder={settings.klaviyoConnected ? "Saved - leave blank to keep" : "pk_xxxxxxxxxxxxxxxx"} />
+                    <button type="button" className="adw-btn" onClick={() => setShowKey(!showKey)}>{showKey ? "Hide" : "Show"}</button>
                   </div>
-
-                  <Link
-                    to="/app/pricing"
-                    className="premium-action-btn upgrade-btn"
-                    style={{ textDecoration: "none" }}
-                  >
-                    <span>Upgrade Plan to Unlock</span>
-                    <svg className="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                      <line x1="5" y1="12" x2="19" y2="12"></line>
-                      <polyline points="12 5 19 12 12 19"></polyline>
-                    </svg>
-                  </Link>
+                  <label className="adw-check"><input type="checkbox" name="clearKlaviyoKey" />Disconnect the saved Klaviyo key</label>
                 </div>
               </div>
-            </div>
-          )}
-
-          {/* ── SETTINGS CONFIGURATION PANEL (Blurred for Free Tier) ── */}
-          <div
-            className={`settings-layout ${isFreePlan ? "locked-layout-preview" : ""}`}
-            style={{
-              opacity: limitStatus?.isExceeded ? 0.6 : 1,
-              pointerEvents: (limitStatus?.isExceeded || isFreePlan) ? "none" : "auto",
-            }}
-          >
-            {/* Configuration Form */}
-            <div className="config-card">
-              <Form method="POST">
-                <h2 className="config-group-title">Klaviyo Connection Settings</h2>
-                <p className="config-group-desc">Connect your store using your secure API credentials generated in your Klaviyo Dashboard.</p>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  <div className="premium-field-wrapper">
-                    <label className="input-label" htmlFor="klaviyoPublicId">Klaviyo Public API Key (Site ID)</label>
-                    <input
-                      id="klaviyoPublicId"
-                      name="klaviyoPublicId"
-                      className="premium-settings-input"
-                      defaultValue={settings.klaviyoPublicId || ""}
-                      placeholder="e.g. AB12CD"
-                    />
-                  </div>
-
-                  <div className="premium-field-wrapper">
-                    <label className="input-label" htmlFor="klaviyoPrivateKey">Klaviyo Private API Key</label>
-                    <div className="private-key-input-wrapper">
-                      <input
-                        id="klaviyoPrivateKey"
-                        name="klaviyoPrivateKey"
-                        type={showKey ? "text" : "password"}
-                        className="premium-settings-input private-key-input"
-                        defaultValue=""
-                        autoComplete="new-password"
-                        placeholder={settings.klaviyoConnected ? "Saved - leave blank to keep" : "pk_xxxxxxxxxxxxxxxx"}
-                      />
-                      <button
-                        type="button"
-                        className="private-key-toggle-btn"
-                        onClick={() => setShowKey(!showKey)}
-                      >
-                        {showKey ? "Hide" : "Show"}
-                      </button>
-                    </div>
-                    <label><input type="checkbox" name="clearKlaviyoKey" /> Disconnect the saved Klaviyo key</label>
-                  </div>
-                </div>
-
-                <div className="section-divider"></div>
-
-                <h2 className="config-group-title">Automation Preferences</h2>
-                <p className="config-group-desc">Select which event logs to sync into your Klaviyo profile flow triggers.</p>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
-                  
-                  <div className="luxury-checkbox-row">
-                    <div className="checkbox-label-meta">
-                      <span className="checkbox-main-title">Enable Price Drop Notifications</span>
-                      <span className="checkbox-sub-title">Automatically log price drops to trigger discount campaigns</span>
-                    </div>
-                    <label className="settings-toggle-switch" aria-label="Enable price drop notifications">
-                      <input
-                        type="checkbox"
-                        id="priceDropAlerts"
-                        aria-label="Enable price drop notifications"
-                        name="priceDropAlerts"
-                        value="true"
-                        defaultChecked={settings.priceDropAlerts}
-                      />
-                      <span className="settings-toggle-slider"></span>
-                    </label>
-                  </div>
-
-                  <div className="luxury-checkbox-row">
-                    <div className="checkbox-label-meta">
-                      <span className="checkbox-main-title">Enable Back-in-Stock Notifications</span>
-                      <span className="checkbox-sub-title">Notify customer profiles when high-demand inventory restocks</span>
-                    </div>
-                    <label className="settings-toggle-switch" aria-label="Enable back-in-stock notifications">
-                      <input
-                        type="checkbox"
-                        id="restockAlerts"
-                        aria-label="Enable back-in-stock notifications"
-                        name="restockAlerts"
-                        value="true"
-                        defaultChecked={settings.restockAlerts}
-                      />
-                      <span className="settings-toggle-slider"></span>
-                    </label>
-                  </div>
-
-                </div>
-
-                <div className="section-divider"></div>
-
-                <h2 className="config-group-title">Shopify Flow Integration</h2>
-                <p className="config-group-desc">Emit events to Shopify Flow to create custom automation workflows.</p>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
-                  <div className="luxury-checkbox-row">
-                    <div className="checkbox-label-meta">
-                      <span className="checkbox-main-title">Enable Shopify Flow Triggers</span>
-                      <span className="checkbox-sub-title">Emit events like Added to Wishlist and Price Drops to Shopify Flow</span>
-                    </div>
-                    <label className="settings-toggle-switch" aria-label="Enable Shopify Flow triggers">
-                      <input
-                        type="checkbox"
-                        id="shopifyFlowEnabled"
-                        aria-label="Enable Shopify Flow triggers"
-                        name="shopifyFlowEnabled"
-                        value="true"
-                        defaultChecked={settings.shopifyFlowEnabled}
-                      />
-                      <span className="settings-toggle-slider"></span>
-                    </label>
-                  </div>
-                </div>
-
-                <button type="submit" className="premium-action-btn save-config-btn" disabled={isSaving}>
-                  {isSaving ? "Saving Credentials..." : "Save Configuration"}
-                </button>
-              </Form>
-            </div>
-
-            {/* Sidebar Setup Guide */}
-            <div className="guide-card">
-              <h3 className="guide-title">Integration Steps</h3>
-              <div className="guide-step-list">
-                <div className="guide-step">
-                  Log in to your <b>Klaviyo</b> dashboard.
-                </div>
-                <div className="guide-step">
-                  Navigate to <b>Settings &gt; API Keys</b>.
-                </div>
-                <div className="guide-step">
-                  Locate and copy your <b>Public API Key (Site ID)</b>.
-                </div>
-                <div className="guide-step">
-                  Click <b>Create Private API Key</b> and generate a key with full-access scope.
-                </div>
+              <div className="adw-card__body adw-stack">
+                <label className="adw-switch"><input type="checkbox" name="priceDropAlerts" value="true" aria-label="Send price-drop events" defaultChecked={settings.priceDropAlerts} /><span className="adw-switch__track" />Send price-drop events (Wishlist Price Drop)</label>
+                <label className="adw-switch"><input type="checkbox" name="restockAlerts" value="true" aria-label="Send stock events" defaultChecked={settings.restockAlerts} /><span className="adw-switch__track" />Send stock events (Wishlist Low Stock, Out of Stock and Back in Stock)</label>
+                <label className="adw-switch"><input type="checkbox" name="shopifyFlowEnabled" value="true" aria-label="Send Shopify Flow triggers" defaultChecked={settings.shopifyFlowEnabled} /><span className="adw-switch__track" />Send the same events to Shopify Flow</label>
               </div>
-
-              <div className="metrics-box">
-                <span className="metrics-box-title">Required Metric Flows</span>
-                <ul className="metrics-list">
-                  <li>Wishlist Price Drop</li>
-                  <li>Wishlist Back in Stock</li>
-                </ul>
-              </div>
-
-              <a href="https://help.klaviyo.com" target="_blank" rel="noreferrer" className="guide-link">
-                View Documentation
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                  <polyline points="12 5 19 12 12 19"></polyline>
-                </svg>
-              </a>
+            </fieldset>
+            <div className="adw-card__footer">
+              <span className="adw-help">{isFreePlan ? <>Available on paid plans. <Link to="/app/pricing">See plans</Link></> : "Events use the smallest price drop and low stock level set above."}</span>
+              <button type="submit" className="adw-btn" disabled={isFreePlan || busy}>Save integrations</button>
             </div>
-          </div>
+          </Form>
         </div>
       </div>
     </s-page>
   );
 }
+
+function AlertRow({ kind, active, canTurnOn, description, note, children }) {
+  const label = `${KIND_INFO[kind].label} emails`;
+  return (
+    <div className="adw-automation">
+      <span className="adw-automation__icon"><AdwIcon name={ALERT_ICONS[kind]} /></span>
+      <div style={{ minWidth: 0 }}>
+        <div className="adw-row"><h3 className="adw-automation__title">{label}</h3><span className={`adw-badge ${active ? "adw-badge--success" : ""}`}>{active ? "On" : "Off"}</span></div>
+        <p className="adw-muted adw-small" style={{ marginTop: 2 }}>{description}</p>
+        {children && <div style={{ marginTop: 10 }}>{children}</div>}
+        <p className="adw-help" style={{ marginTop: 6 }}>{note}</p>
+      </div>
+      <div className="adw-row" style={{ flexWrap: "nowrap" }}>
+        {/* An email that is off can only be turned on when sending works on a paid plan; one that is on can always be turned off. */}
+        <label className="adw-switch"><input type="checkbox" name={kind} aria-label={label} defaultChecked={active} disabled={!active && !canTurnOn} /><span className="adw-switch__track" /></label>
+        <Link className="adw-btn" to={`/app/email-editor?kind=${kind}`}><AdwIcon name="edit" />Edit email</Link>
+      </div>
+    </div>
+  );
+}
+
+AlertRow.propTypes = { kind: PropTypes.string.isRequired, active: PropTypes.bool, canTurnOn: PropTypes.bool, description: PropTypes.string.isRequired, note: PropTypes.string.isRequired, children: PropTypes.node };

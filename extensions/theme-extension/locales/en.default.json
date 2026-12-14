@@ -16,6 +16,28 @@
     "empty_message": "Your wishlist is empty.",
     "shop_now": "Shop Now",
     "sold_out": "Sold out",
-    "remove_error": "Couldn't remove this item. Please try again."
+    "remove_error": "Couldn't remove this item. Please try again.",
+    "loyalty": {
+      "title": "Your rewards",
+      "balance": "You have {points} points",
+      "pending": "{points} more points on the way",
+      "progress": "{points} more points to a {reward} reward",
+      "earn": "Earn {points} points for every {amount} you spend.",
+      "sign_in": "Sign in to earn points on every order.",
+      "redeem": "Get {reward} off for {points} points",
+      "code": "{reward} off: {code}",
+      "expires": "Use by {date}",
+      "copy": "Copy code",
+      "copied": "Copied",
+      "error": "Something went wrong. Please try again.",
+      "button": "Rewards",
+      "close": "Close",
+      "how_title": "How it works",
+      "rule_reward": "{points} points = {reward} off your order",
+      "rule_pending": "Points can be used {days} days after your order is paid.",
+      "rule_expiry": "Points expire after {months} months without earning or spending.",
+      "expires_on": "Your points expire on {date} unless you earn or spend some before then.",
+      "sign_in_link": "Sign in or create an account"
+    }
   }
 }

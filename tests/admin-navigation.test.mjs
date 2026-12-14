@@ -8,16 +8,16 @@ import { renderAdmin } from "./helpers/render-admin.mjs";
 const full = { hasPlan: true, roadmapFeaturesEnabled: true, access: { role: "owner", configured: true } };
 const pages = groups => groups.flatMap(group => group.pages.map(item => item.href));
 
-test("all existing admin destinations remain reachable through seven categories without duplicate pages", () => {
+test("all existing admin destinations remain reachable through nine categories without duplicate pages", () => {
   const groups = adminNavigation(full), hrefs = pages(groups);
-  assert.equal(groups.length, 7); assert.equal(hrefs.length, 32); assert.equal(new Set(hrefs).size, hrefs.length);
-  for (const href of ["/app/marketing", "/app/customer-lists", "/app/pricing", "/app/data-requests", "/app/analytics", "/app/reports", "/app/collection-reports", "/app/campaigns", "/app/campaign-profit", "/app/customer-value", "/app/creators", "/app/insights", "/app/forecasts", "/app/segments", "/app/advertising", "/app/ad-campaigns", "/app/organization", "/app/agency", "/app/experience", "/app/recovery", "/app/offers", "/app/report-schedules", "/app/settings", "/app/settings-transfer", "/app/customers", "/app/customization", "/app/template_customize", "/app/team", "/app/security", "/app/connections", "/app/branding", "/app/audit"]) assert.ok(hrefs.includes(href), href);
+  assert.equal(groups.length, 9); assert.equal(hrefs.length, 33); assert.equal(new Set(hrefs).size, hrefs.length);
+  for (const href of ["/app/marketing", "/app/customer-lists", "/app/pricing", "/app/data-requests", "/app/analytics", "/app/reports", "/app/collection-reports", "/app/campaigns", "/app/campaign-profit", "/app/customer-value", "/app/creators", "/app/insights", "/app/forecasts", "/app/segments", "/app/advertising", "/app/ad-campaigns", "/app/organization", "/app/agency", "/app/experience", "/app/recovery", "/app/offers", "/app/report-schedules", "/app/settings", "/app/settings-transfer", "/app/customers", "/app/customization", "/app/template_customize", "/app/team", "/app/security", "/app/connections", "/app/branding", "/app/audit", "/app/loyalty"]) assert.ok(hrefs.includes(href), href);
 });
 
 test("category entry points and secondary pages obey each staff role rather than routing to a forbidden first page", () => {
   for (const role of ["owner", "admin", "marketing", "analyst", "support", "unassigned", "constructor"]) {
     const groups = adminNavigation({ ...full, access: { role, configured: true } });
-    assert.ok(groups.length <= 7);
+    assert.ok(groups.length <= 9);
     for (const group of groups) {
       assert.ok(group.pages.length);
       const permitted = href => permissionForPath(href) === "pricing.read" || canRole(role, permissionForPath(href));
@@ -34,7 +34,7 @@ test("category entry points and secondary pages obey each staff role rather than
 test("disabled rollout hides every roadmap destination while preserving original pages, billing and team bootstrap visibility", () => {
   const original = adminNavigation({ ...full, roadmapFeaturesEnabled: false });
   assert.ok(pages(original).every(isOriginalAdminPath));
-  assert.deepEqual(new Set(pages(original)), new Set(["/app/pricing", "/app/analytics", "/app/customers", "/app/settings", "/app/settings-transfer", "/app/customization", "/app/template_customize", "/app/data-requests", "/app/marketing", "/app/customer-lists"]));
+  assert.deepEqual(new Set(pages(original)), new Set(["/app/pricing", "/app/analytics", "/app/customers", "/app/settings", "/app/settings-transfer", "/app/customization", "/app/template_customize", "/app/data-requests", "/app/marketing", "/app/customer-lists", "/app/loyalty"]));
   assert.equal(original.find(group => group.id === "marketing").pages[0].href, "/app/marketing");
   assert.ok(isOriginalAdminPath("/app/email-editor") && isOriginalAdminPath("/app/customers/download"));
   const noPlan = pages(adminNavigation({ ...full, hasPlan: false }));
@@ -46,7 +46,9 @@ test("direct page URLs resolve their category and keep the active sidebar destin
   const groups = adminNavigation(full);
   assert.equal(activeAdminGroup(groups, "/app/forecasts/").id, "overview");
   assert.equal(activeAdminGroup(groups, "/app/campaign-profit").id, "reports");
-  assert.equal(activeAdminGroup(groups, "/app/pricing").id, "settings");
+  assert.equal(activeAdminGroup(groups, "/app/pricing").id, "plans", "plans are their own sidebar destination, not part of Settings");
+  assert.equal(activeAdminGroup(groups, "/app/loyalty").id, "loyalty");
+  assert.ok(!activeAdminGroup(groups, "/app/settings").pages.some(item => item.href === "/app/pricing"));
   assert.equal(activeAdminGroup(groups, "/app"), null);
   assert.equal(activeAdminGroup(groups, "/app/cancel"), null);
   assert.equal(adminGroupHref(groups[0], "/app/forecasts"), "/app/forecasts");
@@ -56,13 +58,14 @@ test("direct page URLs resolve their category and keep the active sidebar destin
   assert.equal(adminGroupHref(activeAdminGroup(groups, "/app/email-editor"), "/app/email-editor"), "/app/marketing");
 });
 
-test("admin layout renders category links and an accessible current-page subnavigation, including plans under Settings", async () => {
+test("admin layout renders category links and an accessible current-page subnavigation, with Plans and Loyalty in the sidebar", async () => {
   const html = await renderAdmin("app", { ...full, apiKey: "synthetic", pathname: "/app/forecasts" });
   const sidebar = html.match(/<s-app-nav>(.*?)<\/s-app-nav>/s)[1];
-  assert.equal((sidebar.match(/<s-link/g) || []).length, 8); assert.match(sidebar, /href="\/app" rel="home"/);
+  assert.equal((sidebar.match(/<s-link/g) || []).length, 10); assert.match(sidebar, /href="\/app" rel="home"/);
+  assert.match(sidebar, /href="\/app\/pricing">Plans</); assert.match(sidebar, /href="\/app\/loyalty">Loyalty</);
   assert.match(sidebar, /href="\/app\/forecasts">Analytics/);
   assert.doesNotMatch(sidebar, />Recovery offers<|>Campaign attribution<|>Audit history</);
   assert.match(html, /aria-label="Analytics pages"/); assert.match(html, /aria-current="page" href="\/app\/forecasts">Sales forecasts/);
   const pricing = await renderAdmin("app", { ...full, apiKey: "synthetic", pathname: "/app/pricing" });
-  assert.match(pricing, /aria-label="Settings pages"/); assert.match(pricing, /Plans &amp; billing/);
+  assert.doesNotMatch(pricing, /aria-label="Settings pages"/);
 });

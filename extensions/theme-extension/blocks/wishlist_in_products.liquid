@@ -1,6 +1,40 @@
 {% render 'wishlistIconInProducts' %}
 {% render 'wishlist-roadmap' %}
 
+{%- comment -%}
+  Loyalty program: the storefront script above publishes the store's choice (from the
+  customization it already loads). Only a store showing a floating button, or a shopper on
+  the store's Rewards page, loads loyalty.js and loyalty.css.
+{%- endcomment -%}
+{% render 'loyalty-config' %}
+<script>
+  (function () {
+    if (window.ADWishlistLoyaltyBoot) return;
+    window.ADWishlistLoyaltyBoot = true;
+    var assets = { js: {{ 'loyalty.js' | asset_url | json }}, css: {{ 'loyalty.css' | asset_url | json }} };
+    var pageHandle = {% if request.page_type == 'page' %}{{ page.handle | json }}{% else %}null{% endif %};
+    function boot(config) {
+      if (!config || !config.display) return;
+      var onRewardsPage = config.display === 'page' && pageHandle && pageHandle === config.pageHandle;
+      if (config.display !== 'widget' && !onRewardsPage) return;
+      window.wishlist_loyalty_mode = { display: onRewardsPage ? 'page' : 'widget', position: config.position === 'right' ? 'right' : 'left' };
+      if (window.ADWishlistLoyalty) { window.ADWishlistLoyalty.start(); return; }
+      if (!document.querySelector('link[data-adw-loyalty]')) {
+        var style = document.createElement('link');
+        style.rel = 'stylesheet'; style.href = assets.css; style.setAttribute('data-adw-loyalty', '');
+        document.head.appendChild(style);
+      }
+      if (!document.querySelector('script[data-adw-loyalty]')) {
+        var script = document.createElement('script');
+        script.src = assets.js; script.defer = true; script.setAttribute('data-adw-loyalty', '');
+        document.head.appendChild(script);
+      }
+    }
+    if (window.ADWishlistLoyaltyConfig !== undefined) boot(window.ADWishlistLoyaltyConfig);
+    else document.addEventListener('adwishlist:loyalty', function (event) { boot(event.detail); }, { once: true });
+  })();
+</script>
+
 {% comment %}
   The wishlist page block is still available for merchants who want to place the list
   manually. The enabled app embed supplies a page-only fallback when that block is

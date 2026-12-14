@@ -5,7 +5,8 @@ import { hasIntegrationAccess } from "./planLimit.server";
 import { validEmail } from "./email.server";
 import { customerInList } from "./customer-lists.server";
 import { rawCustomerId } from "./customer-insights.server";
-import { EMAIL_KINDS, KIND_INFO, SAMPLE_ITEMS, defaultDesign, normalizeDesign, renderMarketingEmail } from "./marketing-email.js";
+import { EMAIL_KINDS, KIND_INFO, REMINDER_KINDS, SAMPLE_ITEMS, defaultDesign, normalizeDesign, renderMarketingEmail } from "./marketing-email.js";
+import { alertThresholds } from "./marketing-queue.server.js";
 
 export const MAX_ATTEMPTS = 3;
 export const TEST_SENDS_PER_DAY = 20;
@@ -13,32 +14,29 @@ const REMINDER_LOOKBACK_MS = 2 * 86400000;
 // An email that could not go out within three days of its send time is dropped, not sent late.
 export const EXPIRE_AFTER_MS = 3 * 86400000;
 const BATCH_MESSAGES = 50;
+const DAY_MS = 86400000;
+// Alert emails that a customer could get several times in a row are capped at one a day per kind.
+const DAILY_ALERT_KINDS = ["price_drop", "low_stock"];
 
 const senderName = value => String(value || "").replace(/["<>\r\n]/g, "").trim().slice(0, 70);
 const dayKey = now => now.toISOString().slice(0, 10);
 const nextUtcDay = now => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 
-// Which Brevo account sends for this store. A store that chose its own account but has
-// not finished connecting it gets nothing, rather than silently using the shared one.
+// Every store sends through the app's own Brevo account, so merchants never connect an
+// email service. Older "own Brevo account" settings are ignored. There is no daily cap
+// per store unless the app operator sets MARKETING_SHARED_DAILY_LIMIT to a positive number.
 export function sendingAccount(settings, profile = {}, environment = process.env) {
   const name = senderName(settings?.marketingSenderName) || senderName(profile.name) || "Your store";
   const replyTo = validEmail(settings?.marketingReplyTo) ? settings.marketingReplyTo : validEmail(profile.contactEmail) ? profile.contactEmail : "";
-  if (settings?.marketingUseOwnBrevo) {
-    return settings.brevoApiKey && validEmail(settings.emailSender)
-      ? { mode: "own", apiKey: settings.brevoApiKey, senderEmail: settings.emailSender, senderName: name, replyTo, dailyLimit: null } : null;
-  }
-  if (environment.MARKETING_BREVO_API_KEY && validEmail(environment.MARKETING_SENDER_EMAIL)) {
-    const limit = Number(environment.MARKETING_SHARED_DAILY_LIMIT || 100);
-    return { mode: "shared", apiKey: environment.MARKETING_BREVO_API_KEY, senderEmail: environment.MARKETING_SENDER_EMAIL, senderName: name, replyTo,
-      dailyLimit: Number.isSafeInteger(limit) && limit > 0 ? limit : 100 };
-  }
-  return null;
+  if (!environment.MARKETING_BREVO_API_KEY || !validEmail(environment.MARKETING_SENDER_EMAIL)) return null;
+  const limit = Number(environment.MARKETING_SHARED_DAILY_LIMIT);
+  return { mode: "shared", apiKey: environment.MARKETING_BREVO_API_KEY, senderEmail: environment.MARKETING_SENDER_EMAIL, senderName: name, replyTo,
+    dailyLimit: environment.MARKETING_SHARED_DAILY_LIMIT && Number.isSafeInteger(limit) && limit > 0 ? limit : null };
 }
 
 export function sendingStatus(settings, environment = process.env) {
   const shared = Boolean(environment.MARKETING_BREVO_API_KEY && validEmail(environment.MARKETING_SENDER_EMAIL));
-  const own = Boolean(settings?.brevoApiKey && validEmail(settings?.emailSender));
-  return { shared, own, usingOwn: Boolean(settings?.marketingUseOwnBrevo), ready: settings?.marketingUseOwnBrevo ? own : shared };
+  return { shared, ready: shared };
 }
 
 export async function sendBrevoMarketing(account, { to, toName, subject, html, text, unsubscribeUrl, idempotencyKey }, transport = fetch) {
@@ -91,10 +89,11 @@ const formatPrice = (amount, currency) => {
   catch { return `${number.toFixed(2)} ${currency}`; }
 };
 
+// InventoryItem needs read_inventory or read_products (Shopify docs); the app has read_products.
 const SEND_VARIANTS = `#graphql
   query MarketingVariants($ids: [ID!]!) {
     nodes(ids: $ids) {
-      ... on ProductVariant { id title price availableForSale image { url } product { title handle status featuredImage { url } } }
+      ... on ProductVariant { id title price availableForSale inventoryQuantity inventoryPolicy inventoryItem { tracked } image { url } product { title handle status featuredImage { url } } }
     }
   }`;
 async function sendableVariants(admin, variantIds, profile) {
@@ -107,7 +106,8 @@ async function sendableVariants(admin, variantIds, profile) {
       if (!node?.id || !node.product) continue;
       const id = node.id.split("/").pop();
       result.set(id, { available: Boolean(node.availableForSale) && node.product.status === "ACTIVE", title: node.product.title, variantTitle: node.title,
-        imageUrl: node.image?.url || node.product.featuredImage?.url || "", price: formatPrice(node.price, profile.currency),
+        imageUrl: node.image?.url || node.product.featuredImage?.url || "", price: formatPrice(node.price, profile.currency), amount: Number(node.price),
+        inventory: Number.isInteger(node.inventoryQuantity) ? node.inventoryQuantity : null, stockCounts: node.inventoryItem?.tracked !== false && node.inventoryPolicy !== "CONTINUE",
         url: `${profile.url}/products/${encodeURIComponent(node.product.handle)}?variant=${id}` });
     }
   }
@@ -145,7 +145,7 @@ export async function sendTestEmail({ client = db, admin, shop, kind, design, to
   const settings = await client.settings.findUnique({ where: { shop } });
   const profile = await shopProfile(admin, shop);
   const account = sendingAccount(settings, profile, environment);
-  if (!account) return { error: settings?.marketingUseOwnBrevo ? "Finish connecting your Brevo account (API key and verified sender email) before sending." : "Email sending is not set up on this app server yet. The app operator must add the shared Brevo account." };
+  if (!account) return { error: "Email sending isn’t available yet. Please contact AD Wishlist support." };
   if (!await reserveTestSend(client, shop, now)) return { error: `You can send up to ${TEST_SENDS_PER_DAY} test emails per day. Try again tomorrow.` };
   const message = renderMarketingEmail({ design: normalizeDesign(design, kind), kind, shopName: profile.name, shopUrl: profile.url, unsubscribeUrl: profile.url,
     customer: { firstName: "Alex", lastName: "Sample" }, items: await sampleItems(admin, profile) });
@@ -155,7 +155,7 @@ export async function sendTestEmail({ client = db, admin, shop, kind, design, to
 
 const DISCOVERY_PAGE = 500, DISCOVERY_PAGES = 20;
 async function discoverReminders(client, shop, automations, now) {
-  for (const automation of automations.filter(row => row.kind !== "back_in_stock" && row.activatedAt)) {
+  for (const automation of automations.filter(row => REMINDER_KINDS.includes(row.kind) && row.activatedAt)) {
     const dueBefore = new Date(now.getTime() - automation.delayMinutes * 60000);
     const since = new Date(Math.max(new Date(automation.activatedAt).getTime(), dueBefore.getTime() - REMINDER_LOOKBACK_MS));
     if (since > dueBefore) continue;
@@ -191,13 +191,37 @@ const CUSTOMER = `#graphql
   }`;
 const lastPart = value => String(value || "").split("/").pop();
 
-async function deliverGroup({ client, admin, shop, automation, jobs, profile, account, now, transport }) {
+// "price:100>80" holds the price the alert compared with and the price that triggered it.
+const alertPrices = triggerKey => {
+  const match = /^price:(\d+(?:\.\d+)?)>(\d+(?:\.\d+)?)$/.exec(String(triggerKey || ""));
+  return match ? { before: Number(match[1]), after: Number(match[2]) } : null;
+};
+// Price and stock are checked again just before sending, so a change that was undone sends nothing.
+function alertStillTrue(kind, job, variant, thresholds) {
+  if (kind === "price_drop") {
+    const prices = alertPrices(job.triggerKey);
+    return prices && Number.isFinite(variant.amount) && Math.round(variant.amount * 100) <= Math.round(prices.after * 100) ? "" : "price_back_up";
+  }
+  if (kind === "low_stock") return variant.stockCounts && variant.inventory > 0 && variant.inventory <= thresholds.lowStockThreshold ? "" : "not_low";
+  return "";
+}
+
+async function deliverGroup({ client, admin, shop, automation, jobs, profile, account, settings, now, transport }) {
   const skip = (list, reason) => finish(client, list.map(job => job.id), { status: "skipped", reason });
   const wishlist = await client.wishlist.findFirst({ where: { id: jobs[0].wishlistId, shop }, include: { items: true, emailPreference: true } });
   const customerId = rawCustomerId(wishlist?.customerId);
   if (!/^\d+$/.test(customerId)) { await skip(jobs, "no_customer"); return { skipped: jobs.length }; }
   if (wishlist.emailPreference?.subscribed === false) { await skip(jobs, "unsubscribed"); return { skipped: jobs.length }; }
   if (automation.listId && !await customerInList(client, shop, automation.listId, customerId, now)) { await skip(jobs, "not_in_list"); return { skipped: jobs.length }; }
+  if (DAILY_ALERT_KINDS.includes(automation.kind)) {
+    const recent = await client.marketingEmailJob.findMany({ where: { shop, kind: automation.kind, wishlistId: wishlist.id, status: "sent", sentAt: { gte: new Date(now.getTime() - DAY_MS) } }, select: { sentAt: true } });
+    if (recent.length) {
+      // Waiting for tomorrow's slot is not a failed attempt.
+      const last = Math.max(...recent.map(row => new Date(row.sentAt).getTime()));
+      await finish(client, jobs.map(job => job.id), { status: "pending", nextAttemptAt: new Date(last + DAY_MS), attempts: { decrement: 1 } });
+      return { skipped: 0 };
+    }
+  }
   const json = await (await admin.graphql(CUSTOMER, { variables: { id: `gid://shopify/Customer/${customerId}` } })).json();
   if (json.errors?.length) throw new Error("Customer unavailable");
   const customer = json.data?.customer;
@@ -216,7 +240,7 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
   let skipped = removed.length + purchased.length;
   if (!keep.length) return { skipped };
   // One email per customer gathers every other eligible saved item that this email has not covered yet.
-  if (automation.grouping === "customer" && automation.kind !== "back_in_stock") {
+  if (automation.grouping === "customer" && REMINDER_KINDS.includes(automation.kind)) {
     const covered = new Set((await client.marketingEmailJob.findMany({ where: { shop, kind: automation.kind, wishlistId: wishlist.id }, select: { itemId: true } })).map(row => row.itemId));
     const dueBefore = new Date(now.getTime() - automation.delayMinutes * 60000);
     const extras = wishlist.items.filter(item => item.status === "added" && !covered.has(item.id) && new Date(item.createdAt) >= new Date(automation.activatedAt)
@@ -232,10 +256,18 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
   if (!customer || !validEmail(email || "")) { await skip(keep, "no_email"); return { skipped: skipped + keep.length }; }
   if (customer.defaultEmailAddress.marketingState !== "SUBSCRIBED") { await skip(keep, "not_subscribed"); return { skipped: skipped + keep.length }; }
   const variants = await sendableVariants(admin, keep.map(job => job.variantId), profile);
-  const ready = [], unavailable = [];
-  for (const job of keep) (variants.get(String(job.variantId))?.available ? ready : unavailable).push(job);
+  const ready = [], unavailable = [], changed = new Map();
+  const thresholds = alertThresholds(settings);
+  for (const job of keep) {
+    const variant = variants.get(String(job.variantId));
+    const reason = variant?.available ? alertStillTrue(automation.kind, job, variant, thresholds) : "not_available";
+    if (!reason) ready.push(job);
+    else if (reason === "not_available") unavailable.push(job);
+    else changed.set(reason, [...(changed.get(reason) || []), job]);
+  }
   await skip(unavailable, "not_available");
   skipped += unavailable.length;
+  for (const [reason, list] of changed) { await skip(list, reason); skipped += list.length; }
   if (!ready.length) return { skipped };
   if (account.dailyLimit && await sentToday(client, shop, now) >= account.dailyLimit) {
     // A daily-limit deferral is not a failed attempt.
@@ -246,7 +278,13 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
   // The primary domain: myshopify.com redirects there, and one-click unsubscribe requests do not follow redirects.
   const unsubscribeUrl = `${profile.url || `https://${shop}`}/apps/wishlist/unsubscribe?token=${preference.unsubscribeToken}`;
   const message = renderMarketingEmail({ design: automation.design, kind: automation.kind, shopName: profile.name, shopUrl: profile.url, unsubscribeUrl,
-    customer: { firstName: customer.firstName, lastName: customer.lastName }, items: ready.map(job => variants.get(String(job.variantId))) });
+    customer: { firstName: customer.firstName, lastName: customer.lastName }, items: ready.map(job => {
+      const item = { ...variants.get(String(job.variantId)) };
+      const prices = automation.kind === "price_drop" ? alertPrices(job.triggerKey) : null;
+      if (prices) item.oldPrice = formatPrice(prices.before, profile.currency);
+      if (automation.kind === "low_stock") item.note = "Only a few left";
+      return item;
+    }) });
   const messageId = randomUUID();
   const result = await sendBrevoMarketing(account, { to: email, toName: `${customer.firstName || ""} ${customer.lastName || ""}`.trim(), subject: message.subject, html: message.html,
     text: message.text, unsubscribeUrl, idempotencyKey: `wishlist-${automation.kind}-${ready.map(job => job.id).sort().join("-").slice(0, 120)}` }, transport);
@@ -290,7 +328,7 @@ export async function runMarketingEmails(shop, now = new Date(), { client = db, 
       if (!claimed.count) continue;
       const mine = await client.marketingEmailJob.findMany({ where: { id: { in: jobs.map(job => job.id) }, status: "sending", lockedUntil } });
       try {
-        const outcome = await deliverGroup({ client, admin, shop, automation, jobs: mine, profile, account, now, transport });
+        const outcome = await deliverGroup({ client, admin, shop, automation, jobs: mine, profile, account, settings, now, transport });
         result.sent += outcome.sent || 0; result.skipped += outcome.skipped || 0;
         if (outcome.deferred) { result.deferred++; return result; }
       } catch (error) {
@@ -310,6 +348,7 @@ export const SKIP_REASONS = {
   no_customer: "No signed-in customer", unsubscribed: "Unsubscribed from wishlist emails", not_in_list: "Not on the chosen list",
   removed: "Item removed before sending", purchased: "Already bought", no_email: "No email address", not_subscribed: "Not subscribed to marketing email",
   not_available: "Sold out or unavailable", provider_error: "Brevo rejected it", retrying: "Retrying", expired: "Could not be sent in time",
+  price_back_up: "Price went back up", not_low: "No longer low in stock",
 };
 
 export async function marketingActivity(client, shop, now = new Date()) {

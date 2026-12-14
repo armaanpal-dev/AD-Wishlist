@@ -28,7 +28,7 @@ function marketingMocks({ settings = null, paid = true, updates = [], upserts = 
     [path.join(root, "app/utils/marketing-emails.server.js")]: {
       ensureAutomations: async () => automationRows(),
       marketingActivity: async () => Object.fromEntries(EMAIL_KINDS.map(kind => [kind, { emails: 2, pending: 1, skipped: 3, failed: 0 }])),
-      sendingStatus: value => ({ shared: false, own: Boolean(value?.brevoApiKey && value?.emailSender), usingOwn: Boolean(value?.marketingUseOwnBrevo), ready: Boolean(value?.marketingUseOwnBrevo && value?.brevoApiKey && value?.emailSender) }),
+      sendingStatus: value => ({ shared: Boolean(value?.sharedReady), ready: Boolean(value?.sharedReady) }),
     },
     "react-router": { useLoaderData() {}, useActionData() {}, useNavigation() {}, Form() {}, Link() {} },
     "@shopify/shopify-app-react-router/server": { boundary: {} },
@@ -41,13 +41,13 @@ test("email marketing page never returns the Brevo key and only turns emails on 
   const notReady = await load("app/routes/app.marketing.jsx", marketingMocks({ settings: { brevoApiKey: secret, marketingUseOwnBrevo: true }, updates }), {}, routeOnly("app.marketing"));
   const data = await notReady.loader({ request: new Request("https://app.test/app/marketing") });
   assert.doesNotMatch(JSON.stringify(data), new RegExp(secret));
-  assert.equal(data.sending.ownKeySaved, true);
+  assert.equal(data.sending.ownKeySaved, undefined, "merchants never connect their own email account");
   assert.deepEqual(plain(data.automations.map(row => row.kind)), EMAIL_KINDS);
-  assert.match((await post(notReady, { intent: "toggle", kind: "first_reminder", active: "true" })).error, /Set up email sending/);
+  assert.match((await post(notReady, { intent: "toggle", kind: "first_reminder", active: "true" })).error, /sending isn’t available/);
   assert.equal(updates.length, 0);
   assert.match((await post(notReady, { intent: "toggle", kind: "first_reminder", active: "false" })).success, /off/, "turning off always works");
 
-  const ready = await load("app/routes/app.marketing.jsx", marketingMocks({ settings: { brevoApiKey: secret, emailSender: "s@example.test", marketingUseOwnBrevo: true }, updates, upserts }), {}, routeOnly("app.marketing"));
+  const ready = await load("app/routes/app.marketing.jsx", marketingMocks({ settings: { sharedReady: true }, updates, upserts }), {}, routeOnly("app.marketing"));
   assert.match((await post(ready, { intent: "toggle", kind: "back_in_stock", active: "true" })).success, /Back in stock is on/);
   const activation = updates.at(-1);
   assert.equal(activation.where.shop, SHOP); assert.equal(activation.data.active, true); assert.ok(activation.data.activatedAt, "starts from now");
@@ -55,13 +55,12 @@ test("email marketing page never returns the Brevo key and only turns emails on 
   assert.match((await post(ready, { intent: "toggle", kind: "anything", active: "true" })).error, /Choose an email/);
 
   assert.match((await post(ready, { intent: "sending", replyTo: "not-an-email" })).error, /reply-to/);
-  assert.match((await post(ready, { intent: "sending", useOwnBrevo: "on", emailSender: "bad" })).error, /verified/);
-  assert.match((await post(ready, { intent: "sending", senderName: 'Shop "<x>"', replyTo: "help@example.test", useOwnBrevo: "on", emailSender: "s@example.test" })).success, /saved/);
+  assert.match((await post(ready, { intent: "sending", senderName: 'Shop "<x>"', replyTo: "help@example.test", useOwnBrevo: "on", brevoApiKey: "xkeysib-new", emailSender: "s@example.test" })).success, /saved/);
   const saved = upserts.at(-1);
-  assert.equal(saved.where.shop, SHOP); assert.equal(saved.update.marketingSenderName, "Shop x");
-  assert.equal(saved.update.brevoApiKey, undefined, "an empty key field keeps the saved key");
+  assert.equal(saved.where.shop, SHOP); assert.equal(saved.update.marketingSenderName, "Shop x"); assert.equal(saved.update.marketingReplyTo, "help@example.test");
+  for (const field of ["marketingUseOwnBrevo", "brevoApiKey", "emailSender"]) assert.equal(saved.update[field], undefined, `${field} is not accepted from the form`);
 
-  const free = await load("app/routes/app.marketing.jsx", marketingMocks({ settings: { brevoApiKey: secret, emailSender: "s@example.test", marketingUseOwnBrevo: true }, paid: false }), {}, routeOnly("app.marketing"));
+  const free = await load("app/routes/app.marketing.jsx", marketingMocks({ settings: { sharedReady: true }, paid: false }), {}, routeOnly("app.marketing"));
   assert.match((await post(free, { intent: "toggle", kind: "first_reminder", active: "true" })).error, /paid plan/);
 });
 
@@ -110,8 +109,9 @@ test("the email editor saves a validated design, checks the list belongs to the 
 
 test("marketing pages render their main controls", async () => {
   const automations = EMAIL_KINDS.map(kind => ({ kind, active: kind === "first_reminder", delay: "1 hour", grouping: "customer", audience: "All subscribed wishlist customers", subject: "Hello <there>", activity: { emails: 1, pending: 0, skipped: 2, failed: 0 } }));
-  const marketing = await renderAdmin("app.marketing", { automations, paid: true, recoveryEnabled: false, sending: { ready: false, shared: false, usingOwn: false, senderName: "", replyTo: "", ownSender: "", ownKeySaved: true } });
-  for (const text of ["Wishlist emails", "First reminder", "Second reminder", "Back in stock", "Turn on", "Turn off", "Email sending isn’t set up yet", "Send from my own Brevo account"]) assert.ok(marketing.includes(text), text);
+  const marketing = await renderAdmin("app.marketing", { automations, paid: true, recoveryEnabled: false, sending: { ready: false, shared: false, senderName: "", replyTo: "" } });
+  for (const text of ["Wishlist emails", "First reminder", "Second reminder", "Back in stock", "Turn on", "Turn off", "Email sending isn’t available yet"]) assert.ok(marketing.includes(text), text);
+  assert.doesNotMatch(marketing, /own Brevo|Brevo API key|name="brevoApiKey"|name="useOwnBrevo"/);
   assert.match(marketing, /href="\/app\/email-editor\?kind=back_in_stock"/);
   assert.match(marketing, /Hello &lt;there&gt;/);
 

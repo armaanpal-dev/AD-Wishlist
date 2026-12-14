@@ -19,6 +19,11 @@ uid = "9ebaa5f0-a0d8-25bf-6290-c55f579e4dfac7c7fcd2"
 module = "./src/OrderStatusBlock.jsx"
 target = "customer-account.profile.block.render"
 
+# Loyalty points block for the Orders page (the customer account home page).
+[[extensions.targeting]]
+module = "./src/LoyaltyBlock.jsx"
+target = "customer-account.order-index.block.render"
+
 [extensions.capabilities]
 # Gives your extension access to directly query Shopify’s storefront API.
 # https://shopify.dev/docs/api/customer-account-ui-extensions/unstable/configuration#api-access

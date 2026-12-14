@@ -16,6 +16,28 @@
     "empty_message": "Deine Wunschliste ist leer.",
     "shop_now": "Jetzt einkaufen",
     "sold_out": "Ausverkauft",
-    "remove_error": "Dieser Artikel konnte nicht entfernt werden. Bitte versuchen Sie es erneut."
+    "remove_error": "Dieser Artikel konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
+    "loyalty": {
+      "title": "Deine Prämien",
+      "balance": "Du hast {points} Punkte",
+      "pending": "{points} weitere Punkte sind unterwegs",
+      "progress": "Noch {points} Punkte bis zu einer Prämie von {reward}",
+      "earn": "Sammle {points} Punkte für jeden ausgegebenen Betrag von {amount}.",
+      "sign_in": "Melde dich an, um bei jeder Bestellung Punkte zu sammeln.",
+      "redeem": "{reward} Rabatt für {points} Punkte",
+      "code": "{reward} Rabatt: {code}",
+      "expires": "Gültig bis {date}",
+      "copy": "Code kopieren",
+      "copied": "Kopiert",
+      "error": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "button": "Prämien",
+      "close": "Schließen",
+      "how_title": "So funktioniert es",
+      "rule_reward": "{points} Punkte = {reward} Rabatt auf deine Bestellung",
+      "rule_pending": "Punkte kannst du {days} Tage nach Bezahlung deiner Bestellung einlösen.",
+      "rule_expiry": "Punkte verfallen nach {months} Monaten ohne Sammeln oder Einlösen.",
+      "expires_on": "Deine Punkte verfallen am {date}, wenn du bis dahin keine sammelst oder einlöst.",
+      "sign_in_link": "Anmelden oder Konto erstellen"
+    }
   }
 }

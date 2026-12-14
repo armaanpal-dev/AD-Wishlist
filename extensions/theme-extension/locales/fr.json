@@ -16,6 +16,28 @@
     "empty_message": "Votre liste de souhaits est vide.",
     "shop_now": "Acheter",
     "sold_out": "Épuisé",
-    "remove_error": "Impossible de retirer cet article. Veuillez réessayer."
+    "remove_error": "Impossible de retirer cet article. Veuillez réessayer.",
+    "loyalty": {
+      "title": "Vos récompenses",
+      "balance": "Vous avez {points} points",
+      "pending": "{points} points de plus en attente",
+      "progress": "Plus que {points} points pour une récompense de {reward}",
+      "earn": "Gagnez {points} points pour chaque {amount} dépensé.",
+      "sign_in": "Connectez-vous pour gagner des points à chaque commande.",
+      "redeem": "Obtenez {reward} de réduction pour {points} points",
+      "code": "{reward} de réduction : {code}",
+      "expires": "À utiliser avant le {date}",
+      "copy": "Copier le code",
+      "copied": "Copié",
+      "error": "Une erreur s'est produite. Veuillez réessayer.",
+      "button": "Récompenses",
+      "close": "Fermer",
+      "how_title": "Comment ça marche",
+      "rule_reward": "{points} points = {reward} de réduction sur votre commande",
+      "rule_pending": "Les points sont utilisables {days} jours après le paiement de votre commande.",
+      "rule_expiry": "Les points expirent après {months} mois sans en gagner ni en utiliser.",
+      "expires_on": "Vos points expirent le {date} si vous n’en gagnez ou n’en utilisez pas d’ici là.",
+      "sign_in_link": "Se connecter ou créer un compte"
+    }
   }
 }
