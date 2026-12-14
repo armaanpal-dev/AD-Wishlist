@@ -1059,6 +1059,35 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:73513c2f9dfe458702e76e0975f36d2698e003c2 -->
+### Push 73513c2: recorded 2026-12-14T15:26:41.596Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/73513c2f9dfe458702e76e0975f36d2698e003c2).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/6560e1acbc5af355d68eb841452ecabe1632dd44...73513c2f9dfe458702e76e0975f36d2698e003c2).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [73513c2](https://github.com/armaanpal-dev/AD-Wishlist/commit/73513c2f9dfe458702e76e0975f36d2698e003c2) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [84db183](https://github.com/armaanpal-dev/AD-Wishlist/commit/84db183646b9b2fb0234cbe0f9227dca6f874f00) Shopify Rules
+- [23bc859](https://github.com/armaanpal-dev/AD-Wishlist/commit/23bc859933fd1e572470edfb33db0c6dcac1a60f) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/\_index/route.jsx](<app/routes/_index/route.jsx>).
+- Deleted: app/routes/\_index/styles.module.css (file no longer exists).
+- Changed: [app/routes/auth.login/error.server.jsx](<app/routes/auth.login/error.server.jsx>).
+- Changed: [app/routes/auth.login/route.jsx](<app/routes/auth.login/route.jsx>).
+- Changed: [tests/access-and-retention.test.mjs](<tests/access-and-retention.test.mjs>).
+- Added: [tests/app-store-install.test.mjs](<tests/app-store-install.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:6560e1acbc5af355d68eb841452ecabe1632dd44 -->
 ### Push 6560e1a: recorded 2026-12-13T12:53:24.926Z
 
