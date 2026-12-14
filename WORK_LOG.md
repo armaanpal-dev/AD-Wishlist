@@ -579,10 +579,9 @@ usually returns data or processes an event instead of drawing a screen.
 
 | File under `app/routes/` | URL / trigger | Responsibility |
 | --- | --- | --- |
-| `_index/route.jsx` | `/` | Entry redirect into the app; retains template landing component code |
-| `_index/styles.module.css` | Landing component styling | Styles for that retained entry component |
-| `auth.login/route.jsx` | `/auth/login` | Store login form and authentication start |
-| `auth.login/error.server.jsx` | Used by login route | Converts login errors into display messages |
+| `_index/route.jsx` | `/` | Entry redirect only: forwards Shopify's launch parameters into `/app`; no landing page or shop-domain form (App Store requirement 2.3.1) |
+| `auth.login/route.jsx` | `/auth/login` | No shop-domain field or form action: tells people to open the app from Apps in the Shopify admin or install it from the App Store; a link that already carries `?shop=` is still forwarded to Shopify's install/sign-in page |
+| `auth.login/error.server.jsx` | Used by login route | Converts login errors into messages that point back to the Shopify admin; never asks anyone to type a store address |
 | `auth.$.jsx` | `/auth/*` | Shopify authentication callback/subpaths and required response headers |
 | `app.jsx` | `/app` layout | Authenticated wrapper, seven sidebar categories and client page links within the selected category; stored plan lookup and nested pages |
 | `app._index.jsx` | `/app` | App home dashboard: authorized shop counts, all-time save/purchase-event analytics and full report link, plan/usage, setup links, empty state, subscription refresh after approval |
@@ -668,6 +667,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `wishlist-failures.test.mjs` | Authentication failure, malformed requests, Shopify/database failures, mocked rollback, quota contention |
 | `integrations.test.mjs` | Flow and Klaviyo success/failure response handling |
 | `billing-and-pages.test.mjs` | Subscription webhook, pricing-page plan redirect and plan loading, and wishlist-page provisioning |
+| `app-store-install.test.mjs` | App Store requirement 2.3.1: the login page and its error messages never ask for a shop domain, the login route has no form action, and `/` has no landing page but still forwards Shopify's launch parameters |
 | `customer-and-privacy.test.mjs` | Customer-account reads, privacy exports/deletions, webhook authentication |
 | `wishlist-customers.test.mjs` | Wishlist-only customer list, authenticated shop boundaries, raw/GID identity merging, search/pagination and empty/error page rendering |
 | `product-card-click.test.mjs`, `preview-product-cards.mjs` | Capturing product-card/PDP handler, scoped variants, locale product endpoints, repeated-click suppression and failure rollback; real-snippet synthetic browser fixture |
@@ -682,7 +682,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `experience-routes.test.mjs` | Authenticated experience settings ownership/size validation and product-view API validation/method boundaries |
 | `spreadsheet.test.mjs` | OOXML ZIP structure, exact text, escaped XML, no formulas, and explicit Excel limits |
 | `database-migrations.test.mjs` | Entire SQL chain on test-only PGlite PostgreSQL, runtime column coverage, exact decimals, uniqueness, cascading cleanup |
-| `access-and-retention.test.mjs`, `workspace.test.mjs` | Roles, path normalization, installer-identity rejection, verified bootstrap, audit exclusion, retention and cross-store proof boundaries |
+| `access-and-retention.test.mjs`, `workspace.test.mjs` | Roles, path normalization, installer-identity rejection, verified bootstrap, audit exclusion, retention and cross-store proof boundaries; hidden roadmap pages (including Agency, Creators and Ad campaigns) return "Not found" on stores outside `APP_ROADMAP_SHOPS` |
 | `team-management.test.mjs`, `internal-jobs.test.mjs`, `smoke-start-services.mjs` | Last-owner/admin privilege boundaries, private installed-shop task dispatch, and synthetic production startup smoke |
 | `collection-reports.test.mjs`, `campaigns.test.mjs`, `campaign-storefront.test.mjs` | Collection pagination/limits/overlap/large money, campaign validation/scope/proof conflicts, browser consent/owner/expiry/revocation and signed-context API ownership |
 | `customer-value.test.mjs` | Exact large lifetime amounts, separate app revenue, duplicate IDs, missing/invalid Shopify values, shop-owned pagination, bounded queries, node-ID mismatch and authenticated exports |
@@ -8988,3 +8988,71 @@ changed: the older Klaviyo/Flow restock alerts in `webhooks.products_update.jsx`
 probably never fire on current payloads and store saved variants as available. Fixing
 them changes how untracked variants show on the storefront, so it needs a real webhook
 body checked first. Customer search still pages through every matching Shopify customer.
+
+## 2026-12-14 - App Store self-review: no typed shop domain, hidden pages locked by tests
+
+**Request.** The Partner Dashboard submission checklist asks for an AI self-review
+(`/shopify-app-store-review`). It was run against this codebase on 2026-12-14 using
+Shopify's current requirement list (fetched with `shopify doc fetch`): 32 requirements
+likely passing, 0 likely failing, 2 needing review, 9 groups skipped as not applicable.
+The user asked for both review items to be fixed.
+
+**Problem.**
+1. Requirement 2.3.1 says an app must never ask a merchant to type a myshopify.com
+   address. `/auth/login` still showed the starter template's "Shop domain" field
+   ("example.myshopify.com"). The `/` route also kept the template landing page, with
+   "[your app]" placeholder text and a second shop-domain form. That page never rendered,
+   because its loader always redirects, but it was still in the code.
+2. Requirement 1.1.14 forbids connecting merchants to agencies for hire. The code has an
+   "Agency & Reseller Workspace" page, plus creator-commission and Meta ad-spend pages.
+
+**Before → after (by surface).**
+
+- Admin frontend:
+  - `/auth/login` now shows "Open AD Wishlist from Shopify". It tells people to open the
+    app from Apps in the Shopify admin, or install it from the Shopify App Store. There
+    is no text field and no form. The route no longer has a form action, so a POST to
+    it is refused.
+  - A link with a valid `?shop=` still works. Shopify's `login()` forwards it to
+    Shopify's install page (`/admin/oauth/install`), because the app's distribution is
+    App Store. HEAD health probes are unchanged.
+  - Error wording for a bad `?shop=` link changed. Before: "Please enter a valid shop
+    domain to log in". After: "This store link isn't valid. Open AD Wishlist from your
+    Shopify admin to sign in."
+  - `/` is now a loader-only redirect that forwards Shopify's launch parameters to
+    `/app`. The unused landing component and `_index/styles.module.css` were deleted.
+  - Agency, Creators and Ad campaigns pages: no code change; investigation only.
+    `roadmapEnabledForShop` (`app/utils/launch-mode.js`) accepts only exact myshopify.com
+    domains listed in `APP_ROADMAP_SHOPS`, and wildcards are rejected (already tested).
+    `authorizeAdminContext` returns "Not found" for every non-original admin page on
+    any other store, so a Shopify reviewer's store never shows these pages. The Agency
+    page records an agency's own clients; it does not offer agencies for hire. The access
+    test now names `/app/agency`, `/app/agency/download`, `/app/creators`,
+    `/app/ad-campaigns` and `/app/advertising`.
+- Storefront, customer-account extension, database and external services: unchanged.
+- Shopify configuration: unchanged. `[auth] redirect_urls` in `shopify.app.toml` lists
+  `/api/auth`, which no route serves. `@shopify/shopify-app-react-router` 1.2.0 sends
+  `login()` to Shopify's managed install, and embedded sign-in uses token exchange; the
+  library never uses its OAuth callback path. The value therefore has no effect, and it
+  was left alone so no configuration deploy is needed.
+
+**Files.** `app/routes/auth.login/route.jsx`, `app/routes/auth.login/error.server.jsx`,
+`app/routes/_index/route.jsx`, deleted `app/routes/_index/styles.module.css`; tests
+`tests/app-store-install.test.mjs` (new) and `tests/access-and-retention.test.mjs`.
+
+**Checks actually run (local).**
+- 5 of the 6 new install tests failed before the change and passed after it. The
+  launch-parameter forwarding test passes on both old and new code; it guards existing
+  behavior.
+- The added hidden-page paths pass on unchanged code; they guard existing behavior.
+- `npm test`: 821 passed, 0 failed.
+- `eslint` on the changed files, `npm run typecheck` and `react-router build` passed.
+
+**Not verified / limitations.**
+- Not committed, pushed or deployed. The new login page has not been viewed in a browser.
+- Anyone who opens `/auth/login` directly can no longer sign in by typing a store
+  address. They must open the app from the Shopify admin.
+- Keep the roadmap verification store out of the submission's test instructions and
+  screencast. Reviewers on that store would see the hidden features.
+- The self-review is a local code check. Shopify still reviews the app on submission.
+- Ticking the Partner Dashboard checklist items is a manual step.

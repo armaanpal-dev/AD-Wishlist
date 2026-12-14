@@ -30,8 +30,10 @@ test("offline installer IDs never impersonate the current Shopify staff member",
 });
 test("roadmap admin pages reject direct requests while original pages stay available", async () => {
   const api = await accessModule();
-  const db = { teamMember: { count: async () => 0 }, auditEntry: { create: async () => {} } };
-  for (const path of ["/app/reports", "/app/recovery", "/app/campaigns", "/app/team", "/app/customer-value", "/app/branding"]) {
+  const db = { teamMember: { count: async () => 0 }, auditEntry: { create: async () => {} }, adCampaignDraft: { findFirst: async () => null } };
+  // Agency, creator-commission and ad-spend pages stay hidden from App Store reviewers'
+  // stores (App Store requirement 1.1.14 and paid-feature review exposure).
+  for (const path of ["/app/reports", "/app/recovery", "/app/campaigns", "/app/team", "/app/customer-value", "/app/branding", "/app/agency", "/app/agency/download", "/app/creators", "/app/ad-campaigns", "/app/advertising"]) {
     await assert.rejects(api.authorizeAdminContext(context, new Request(`https://app.test${path}`), db, {}), error => error.status === 404);
   }
   for (const path of ["/app", "/app/pricing", "/app/analytics", "/app/customers", "/app/settings", "/app/customization", "/app/template_customize", "/app/data-requests"]) {
