@@ -1116,6 +1116,30 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:e675bccdf3ab3daa439f0c4ee58a78c0437d9788 -->
+### Push e675bcc: recorded 2026-12-15T06:45:09.321Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/e675bccdf3ab3daa439f0c4ee58a78c0437d9788).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/004a01c7bacc945299bc0a9a98fc8eea2f56c6bc...e675bccdf3ab3daa439f0c4ee58a78c0437d9788).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [e675bcc](https://github.com/armaanpal-dev/AD-Wishlist/commit/e675bccdf3ab3daa439f0c4ee58a78c0437d9788) Fix Application Error on Settings and Email marketing
+- [ac1d7f4](https://github.com/armaanpal-dev/AD-Wishlist/commit/ac1d7f44a3153367fb7ec78cd8600cafd8d5d22f) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [prisma/migrations/20261215090000\_email\_alert\_kinds/migration.sql](<prisma/migrations/20261215090000_email_alert_kinds/migration.sql>).
+- Changed: [tests/database-migrations.test.mjs](<tests/database-migrations.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:004a01c7bacc945299bc0a9a98fc8eea2f56c6bc -->
 ### Push 004a01c: recorded 2026-12-14T18:30:59.607Z
 
