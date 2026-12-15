@@ -733,7 +733,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `email.test.mjs` | Brevo request/failure handling, scoped env fallback, unsubscribe content and shop isolation |
 | `experience-routes.test.mjs` | Authenticated experience settings ownership/size validation and product-view API validation/method boundaries |
 | `spreadsheet.test.mjs` | OOXML ZIP structure, exact text, escaped XML, no formulas, and explicit Excel limits |
-| `database-migrations.test.mjs` | Entire SQL chain on test-only PGlite PostgreSQL, runtime column coverage, exact decimals, uniqueness, cascading cleanup |
+| `database-migrations.test.mjs` | Entire SQL chain on test-only PGlite PostgreSQL, runtime column coverage, exact decimals, uniqueness, cascading cleanup, and an `EmailAutomation` row for every email kind in `EMAIL_KINDS` |
 | `access-and-retention.test.mjs`, `workspace.test.mjs` | Roles, path normalization, installer-identity rejection, verified bootstrap, audit exclusion, retention and cross-store proof boundaries; hidden roadmap pages (including Agency, Creators and Ad campaigns) return "Not found" on stores outside `APP_ROADMAP_SHOPS` |
 | `team-management.test.mjs`, `internal-jobs.test.mjs`, `smoke-start-services.mjs` | Last-owner/admin privilege boundaries, private installed-shop task dispatch (including `loyalty-expiry`), and synthetic production startup smoke |
 | `collection-reports.test.mjs`, `campaigns.test.mjs`, `campaign-storefront.test.mjs` | Collection pagination/limits/overlap/large money, campaign validation/scope/proof conflicts, browser consent/owner/expiry/revocation and signed-context API ownership |
@@ -798,6 +798,7 @@ comes from the private runtime `DATABASE_URL`, not from this guide.
 | `LoyaltyTransaction` | Points ledger: earn (one per order, adjusted on refund/cancel), redeem (negative), adjust, expire (negative, one per inactivity period); usable time and order time | Order webhook, redeem, manual adjustment, balances; customer/shop deletion and export |
 | `LoyaltyReward` | Reward codes: customer, points, value, code, Shopify discount ID, status (pending/active/failed), expiry | Redeem, storefront panel, loyalty page counts; customer/shop deletion and export |
 | `prisma/migrations/20261214090000_wishlist_alerts_and_loyalty/migration.sql` | Adds `Settings.priceDropMinPercent`, `Settings.lowStockThreshold`, `WishlistItem.alertPrice` and the three loyalty tables (including the expiry and display columns); existing rows keep their data |
+| `prisma/migrations/20261215090000_email_alert_kinds/migration.sql` | Replaces `EmailAutomation_config_check` so `price_drop` and `low_stock` rows are allowed (the 2026-12-13 check listed only the first three kinds). A new email kind needs this check widened in a migration too |
 
 Tables frequently use `shop` to separate merchants. Never remove that filter because
 a record happens to have a customer ID or product ID too. `WishlistItem.variantItem` is
@@ -9522,3 +9523,33 @@ Changed:
 - No default placement is set for the Orders page block (the exact TOML field could not be confirmed); merchants add it themselves.
 - Expiry counts any earn, redeem or adjust as activity; refund corrections and earlier expiries do not reset the clock. Points still earned only by signed-in customers' orders.
 - The admin summary still counts members with database aggregates, which may be slow on very large stores.
+
+## 2026-12-15 - Fix "Application Error" on Settings and Email marketing in production
+
+**Problem.** After the "Back In Stock And Loyalty" push, the owner saw "Application Error" and an empty page on Settings (Alerts & integrations), then on Email marketing.
+
+**Evidence (observed).**
+- Railway project `honest-warmth`, service `AD-Wishlist`, production. Live deployment `82b51745` (SUCCESS, 2026-12-14 18:31 UTC), built from `ac1d7f4`, which contains `460975e` "Back In Stock And Loyalty". Its log shows "No pending migrations to apply", so `20261214090000_wishlist_alerts_and_loyalty` was applied.
+- Failing requests: `GET /app/settings` 500 (twice), `GET /app/settings.data` 500 and `GET /app/marketing.data` 500, all on the development store.
+- Each failure: `prisma.emailAutomation.createMany()` → Postgres 23514, "new row for relation "EmailAutomation" violates check constraint "EmailAutomation_config_check"", failing row kind `price_drop`.
+- No other errors were in the logs. The regular `GET /auth/login` 200 every ~30 seconds is the health-check path from `railway.json`.
+
+**Root cause.** Both pages call `ensureAutomations`, which creates one `EmailAutomation` row per kind in `EMAIL_KINDS`. On 2026-12-14 the code added `price_drop` and `low_stock`. But migration `20261213090000_marketing_emails_and_lists` has a database check that allows only `first_reminder`, `second_reminder` and `back_in_stock`, and the 2026-12-14 migration did not widen it. Tests did not catch it: the page and sender tests use an in-memory database without that check, and the migration test only checked that columns exist.
+
+**Before → after.**
+- **Admin frontend.** Before: Settings and Email marketing crash for every store until the two new emails' rows exist, which they never could. After: both pages load. No markup change.
+- **Backend.** No code change. The background sender's `ensureAutomations` call hit the same error and is fixed by the same migration.
+- **Database.** New migration `20261215090000_email_alert_kinds` drops `EmailAutomation_config_check` and adds it back with `price_drop` and `low_stock` included. The other conditions (grouping, delay 0-525600 minutes) are unchanged. Existing rows already pass. No data is changed.
+- **Storefront, customer-account extension, external services.** No change.
+
+**Files.**
+- New: `prisma/migrations/20261215090000_email_alert_kinds/migration.sql`
+- Changed: `tests/database-migrations.test.mjs`, `WORK_LOG.md`
+
+**Checks actually run (local).**
+- `database-migrations.test.mjs` now saves an `EmailAutomation` row for every kind in `EMAIL_KINDS` after the full migration chain on PGlite. Before the new migration it failed with the same error as production; after it, it passes. An unknown kind is still rejected.
+- `npm test`: 871 passed, 0 failed.
+
+**Release.** Push to `main`. Railway runs `prisma migrate deploy` when the new version starts (`docker-start` → `start-services.mjs --migrate`). Then open Settings and Email marketing on the development store and confirm they load and the price drop and low stock rows appear.
+
+**Not verified yet.** Not committed, pushed or deployed when this entry was written; the pages have not been seen working in production.

@@ -5,6 +5,7 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { Prisma } from "@prisma/client";
 import { root } from "./helpers/modules.mjs";
+import { EMAIL_KINDS } from "../app/utils/marketing-email.js";
 
 test("complete PostgreSQL migration chain preserves exact revenue, uniqueness and dependent cleanup", async t => {
   const db = new PGlite();
@@ -106,4 +107,11 @@ test("complete PostgreSQL migration chain preserves exact revenue, uniqueness an
   await db.exec(`DELETE FROM "Campaign" WHERE "id"='c1'`);
   assert.equal((await db.query('SELECT count(*)::int AS count FROM "CampaignCostReview"')).rows[0].count, 0);
   assert.equal((await db.query('SELECT "campaignId" FROM "Analytics"')).rows[0].campaignId, null);
+
+  // The Settings and Email marketing pages create one row per email the app sends, so every
+  // kind must pass the table's check (production failed on price_drop on 2026-12-15).
+  for (const [index, kind] of EMAIL_KINDS.entries()) {
+    await db.query(`INSERT INTO "EmailAutomation" ("id","shop","kind","delayMinutes","design","updatedAt") VALUES ($1,'fixture.myshopify.com',$2,0,'{}',NOW())`, [`automation-${index}`, kind]);
+  }
+  await assert.rejects(db.query(`INSERT INTO "EmailAutomation" ("id","shop","kind","design","updatedAt") VALUES ('automation-unknown','fixture.myshopify.com','not_an_email','{}',NOW())`), /check/);
 });
