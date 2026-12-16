@@ -1,7 +1,8 @@
 import { customerStats } from "./customer-insights.server.js";
 
 // A list member is anyone added by hand, plus (when rules are on) every wishlist
-// customer matching all of the list's rules, minus anyone excluded by hand.
+// customer matching all of the list's rules, minus anyone excluded by hand. Someone added by
+// hand may have no wishlist yet: emails reach them once they save an item.
 export const BOUGHT_RULES = ["any", "yes", "no"];
 export const DEFAULT_RULES = { minSavedNow: null, minEverSaved: null, bought: "any", savedWithinDays: null, notSavedWithinDays: null, productIds: [] };
 export const MAX_LISTS = 50;
@@ -64,7 +65,7 @@ export function resolveMembers(list, stats, now = new Date()) {
   const include = new Set(), exclude = new Set();
   for (const member of list.members || []) (member.mode === "exclude" ? exclude : include).add(member.customerId);
   const members = new Set();
-  for (const id of include) if (stats.has(id)) members.add(id);
+  for (const id of include) members.add(id);
   if (list.useRules) for (const [id, row] of stats) if (matchesRules(row, list.rules, now)) members.add(id);
   for (const id of exclude) members.delete(id);
   return members;

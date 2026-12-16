@@ -136,10 +136,10 @@ test("a new list says what to do next, and an empty page offers the first step",
   assert.match(await renderAdmin("app.customer-lists", pageData()), /Create your first list/);
 });
 
-// Twenty customers with wishlists; every third one is not subscribed. Shopify also knows customer 900, who has no wishlist.
+// Twenty customers with wishlists; every third one is not subscribed. Shopify also knows customer 900, who has no wishlist; customer 999 belongs to another store.
 const shoppers = () => new Map(Array.from({ length: 20 }, (_, i) => [String(101 + i), { ...person({ savedNow: 20 - i }), everSaved: 20 - i, boughtItems: i % 2, purchaseEvents: i % 2, bought: [], savedValue: 0 }]));
 const shopifyCustomer = id => ({ id: `gid://shopify/Customer/${id}`, firstName: "Person", lastName: id, defaultEmailAddress: { emailAddress: `p${id}@example.test`, marketingState: Number(id) % 3 ? "SUBSCRIBED" : "NOT_SUBSCRIBED" } });
-const shopify = () => ({ graphql: async (_query, { variables }) => ({ json: async () => ({ data: variables.ids ? { nodes: variables.ids.map(id => shopifyCustomer(id.split("/").pop())) }
+const shopify = () => ({ graphql: async (_query, { variables }) => ({ json: async () => ({ data: variables.ids ? { nodes: variables.ids.map(id => id.endsWith("/999") ? null : shopifyCustomer(id.split("/").pop())) }
   : { customers: { edges: ["119", "900"].map(id => ({ node: shopifyCustomer(id) })), pageInfo: { hasNextPage: false } } } }) }) });
 const pick = async (api, params = {}) => plain(await api.loader({ request: new Request(`https://app.test/app/customer-lists?${new URLSearchParams({ pick: "1", ...params })}`) })).pick;
 
@@ -150,7 +150,7 @@ test("the picker shows every wishlist customer by page, with search and filters"
   assert.equal(new Set([...first.customers, ...second.customers].map(row => row.id)).size, 20, "everyone is listed once");
   assert.deepEqual(first.customers[0], { id: "101", name: "Person 101", email: "p101@example.test", marketing: "SUBSCRIBED", savedNow: 20, boughtItems: 0, inList: false });
 
-  assert.deepEqual((await pick(api, { search: "person" })).customers.map(row => row.id), ["119"], "a Shopify customer without a wishlist cannot be picked");
+  assert.deepEqual((await pick(api, { search: "person" })).customers.map(row => row.id), ["119"], "the table holds wishlist customers only");
   const subscribed = await pick(api, { subscribed: "1" });
   assert.ok(subscribed.customers.length === 13 && subscribed.customers.every(row => row.marketing === "SUBSCRIBED"), String(subscribed.customers.length));
   for (const group of PICK_GROUPS) {
@@ -165,21 +165,22 @@ test("the picker shows every wishlist customer by page, with search and filters"
 
 const send = (api, fields) => { const form = new FormData(); for (const [key, value] of Object.entries(fields)) form.set(key, value); return api.action({ request: new Request("https://app.test/app/customer-lists", { method: "POST", body: form }) }); };
 
-test("selected customers join a new or existing list, and only this store's wishlist customers count", async () => {
+test("selected customers join a new or existing list, and only this store's customers count", async () => {
   const created = [], added = [];
   const db = { customerList: { count: async () => 0, create: async ({ data }) => { created.push(data); return { id: "new1" }; }, findFirst: async ({ where }) => { assert.equal(where.shop, SHOP); return where.id === "l1" ? { id: "l1", name: "Friends", automations: [] } : null; } },
     customerListMember: { upsert: async ({ create }) => { added.push(create); } } };
-  const api = await route(db, shoppers());
-  assert.equal((await send(api, { intent: "create", name: "Friends", products: "[]", customerIds: "101,103,103,900,x" })).status, 302);
-  assert.deepEqual(plain(created[0].members), { create: ["101", "103"].map(customerId => ({ shop: SHOP, customerId, mode: "include" })) });
+  const api = await route(db, shoppers(), shopify());
+  assert.equal((await send(api, { intent: "create", name: "Friends", products: "[]", customerIds: "101,103,103,900,999,x" })).status, 302);
+  assert.deepEqual(plain(created[0].members), { create: ["101", "103", "900"].map(customerId => ({ shop: SHOP, customerId, mode: "include" })) }, "900 has no wishlist yet, 999 is not this store's");
   assert.equal(created[0].useRules, false);
   await send(api, { intent: "create", name: "Empty for now", products: "[]", customerIds: "" });
   assert.equal(created[1].members, undefined);
 
-  assert.match((await send(api, { intent: "addCustomers", listId: "l1", customerIds: "101,104,900" })).success, /Added 2 customers to Friends/);
+  assert.match((await send(api, { intent: "addCustomers", listId: "l1", customerIds: "101,104,999" })).success, /Added 2 customers to Friends/);
   assert.deepEqual(plain(added), ["101", "104"].map(customerId => ({ listId: "l1", shop: SHOP, customerId, mode: "include" })));
-  assert.match((await send(api, { intent: "addCustomers", listId: "l1", customerIds: "900" })).error, /Select at least one/);
+  assert.match((await send(api, { intent: "addCustomers", listId: "l1", customerIds: "999" })).error, /Select at least one/);
   assert.match((await send(api, { intent: "addCustomers", listId: "someone-elses", customerIds: "101" })).error, /no longer exists/);
+  assert.match((await send(await route(db, shoppers(), { graphql: async () => { throw new Error("offline"); } }), { intent: "addCustomers", listId: "l1", customerIds: "900" })).error, /could not be checked/);
   const many = Array.from({ length: MAX_PICKED + 1 }, (_, i) => i + 1).join(",");
   assert.match((await send(api, { intent: "create", name: "Too many", products: "[]", customerIds: many })).error, /up to 500/);
   assert.equal(created.length, 2, "nothing is created when too many are selected"); assert.equal(added.length, 2);
@@ -190,4 +191,36 @@ test("picking customers yourself opens the picker straight away", async () => {
   for (const text of ["Create a list", "Search by name or email", "All customers", "Subscribed only", "0 selected", "Saved, never bought", 'name="customerIds"', "Hand-picked customers"]) assert.ok(page.includes(text), text);
   assert.doesNotMatch(page, /name="useRules"/);
   assert.doesNotMatch(await renderAdmin("app.customer-lists", pageData()), /Search by name or email/);
+});
+
+// Shopify with one known customer (taken@example.test), recording every customer it is asked to create.
+function customerApi({ userErrors = [], fail = false } = {}) {
+  const created = [];
+  const admin = { graphql: async (query, { variables }) => {
+    if (fail) throw new Error("offline");
+    const reply = data => ({ json: async () => ({ data }) });
+    if (query.includes("customerCreate")) {
+      created.push(variables.input);
+      return reply({ customerCreate: { userErrors, customer: userErrors.length ? null : { id: "gid://shopify/Customer/555", firstName: variables.input.firstName, lastName: variables.input.lastName, defaultEmailAddress: { emailAddress: variables.input.email, marketingState: variables.input.emailMarketingConsent?.marketingState || "NOT_SUBSCRIBED" } } } });
+    }
+    if (variables.ids) return reply({ nodes: [{ id: "gid://shopify/Customer/77", firstName: "Known", lastName: "Person", defaultEmailAddress: { emailAddress: "taken@example.test", marketingState: "NOT_SUBSCRIBED" } }] });
+    return reply({ customers: { nodes: variables.query.includes("taken@example.test") ? [{ id: "gid://shopify/Customer/77", defaultEmailAddress: { emailAddress: "taken@example.test" } }] : [] } });
+  } };
+  return { admin, created };
+}
+
+test("a new customer is created in Shopify, subscribed only when they agreed", async () => {
+  const shop = customerApi(), api = await route({}, new Map(), shop.admin);
+  const make = fields => send(api, { intent: "createCustomer", firstName: " Ana ", lastName: "Silva", email: " Ana@Example.test ", subscribed: "true", ...fields });
+  assert.deepEqual(plain(await make()), { customer: { id: "555", name: "Ana Silva", email: "ana@example.test", subscribed: true }, existing: false });
+  assert.deepEqual(plain(shop.created[0]), { email: "ana@example.test", firstName: "Ana", lastName: "Silva", emailMarketingConsent: { marketingState: "SUBSCRIBED", marketingOptInLevel: "SINGLE_OPT_IN" } });
+  assert.equal((await make({ subscribed: "false" })).customer.subscribed, false); assert.equal(shop.created[1].emailMarketingConsent, undefined);
+
+  assert.deepEqual(plain(await make({ email: "TAKEN@example.test" })), { customer: { id: "77", name: "Known Person", email: "taken@example.test", subscribed: false }, existing: true });
+  assert.equal(shop.created.length, 2, "an existing customer is selected, never changed or subscribed");
+  assert.match((await make({ email: "nope" })).error, /valid email/); assert.equal(shop.created.length, 2);
+
+  const refused = await route({}, new Map(), customerApi({ userErrors: [{ field: ["email"], message: "Email has already been taken" }] }).admin);
+  assert.match((await send(refused, { intent: "createCustomer", email: "new@example.test" })).error, /Email has already been taken/);
+  assert.match((await send(await route({}, new Map(), customerApi({ fail: true }).admin), { intent: "createCustomer", email: "new@example.test" })).error, /Try again/);
 });

@@ -67,7 +67,7 @@ export async function wishlistCustomers({ db, admin, shop, search = "", page = 1
     const id = rawCustomerId(node?.id);
     if (!allowed(id) || foundIds.has(id)) return;
     // null: points could not be read, which must not look like zero points.
-    const row = { ...customerRow(node, stats.get(id)), hasWishlist: owners.has(id), loyalty: loyalty ? loyalty.get(id) || { points: 0, pending: 0 } : null };
+    const row = { ...customerRow(node, stats.get(id)), loyalty: loyalty ? loyalty.get(id) || { points: 0, pending: 0 } : null };
     if (search && !countSearch && !`${row.name} ${row.email}`.toLocaleLowerCase().includes(needle)) return;
     if (subscribed && row.marketing !== "SUBSCRIBED") return;
     foundIds.add(id);

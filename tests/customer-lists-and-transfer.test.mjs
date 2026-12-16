@@ -24,8 +24,8 @@ test("list members combine rule matches and hand-picked customers, minus exclusi
   const lists = await load("app/utils/customer-lists.server.js");
   const stats = new Map([stat("1", { savedNow: 5 }), stat("2", { savedNow: 1 }), stat("3", { savedNow: 4 }), stat("4", { savedNow: 0 })]);
   const list = { useRules: true, rules: { minSavedNow: 3 }, members: [{ customerId: "2", mode: "include" }, { customerId: "3", mode: "exclude" }, { customerId: "99", mode: "include" }] };
-  assert.deepEqual([...lists.resolveMembers(list, stats, NOW)].sort(), ["1", "2"], "99 has no wishlist activity, so it is never a member");
-  assert.deepEqual([...lists.resolveMembers({ ...list, useRules: false }, stats, NOW)], ["2"]);
+  assert.deepEqual([...lists.resolveMembers(list, stats, NOW)].sort(), ["1", "2", "99"], "99 was added by hand before saving anything");
+  assert.deepEqual([...lists.resolveMembers({ ...list, useRules: false }, stats, NOW)], ["2", "99"]);
 });
 
 test("removing a rule match records an exclusion; removing a hand-picked customer deletes the row", async () => {

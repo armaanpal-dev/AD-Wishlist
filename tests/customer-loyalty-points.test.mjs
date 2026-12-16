@@ -38,12 +38,12 @@ async function list(options = {}) {
   const admin = { graphql: async (query, { variables }) => ({ json: async () => ({ data: query.includes("searchCustomers") ? { customers: { edges: ["1", "2", "7", "8", "999"].map(id => ({ node: node(id) })), pageInfo: { hasNextPage: false } } } : { nodes: variables.ids.map(id => node(id.split("/").pop())) } }) }) };
   const result = await api.wishlistCustomers({ db: { wishlist: { findMany: async () => [] } }, admin, shop: SHOP, stats: new Map([["1", stats()], ["2", stats({ savedNow: 5 })], ["8", stats({ savedNow: 300 })]]),
     loyalty: await loyaltyBalances(ledger(LEDGER), SHOP, NOW), ...options });
-  return plain(result.customers).map(row => [row.id, row.loyalty, row.hasWishlist]);
+  return plain(result.customers).map(row => [row.id, row.loyalty]);
 }
 
 test("wishlist customers show their points and the points tab adds people without a wishlist", async () => {
-  assert.deepEqual(await list(), [["8", { points: 0, pending: 0 }, true], ["2", { points: 0, pending: 0 }, true], ["1", { points: 300, pending: 120 }, true]]);
-  assert.deepEqual(await list({ view: "points" }), [["1", { points: 300, pending: 120 }, true], ["7", { points: 50, pending: 0 }, false]], "most points first, nobody with zero");
+  assert.deepEqual(await list(), [["8", { points: 0, pending: 0 }], ["2", { points: 0, pending: 0 }], ["1", { points: 300, pending: 120 }]]);
+  assert.deepEqual(await list({ view: "points" }), [["1", { points: 300, pending: 120 }], ["7", { points: 50, pending: 0 }]], "most points first, nobody with zero");
   assert.deepEqual((await list({ view: "points", search: "person" })).map(row => row[0]).sort(), ["1", "7"], "a search never adds people without points");
   assert.deepEqual((await list({ view: "points", search: "300" })).map(row => row[0]), ["1"], "numbers search points here, not saved items");
   assert.deepEqual((await list({ search: "300" })).map(row => row[0]), ["8"]);
@@ -76,14 +76,14 @@ test("points appear once the program is on or someone has points, and never hide
 });
 
 const page = { shop: SHOP, pageInfo: {}, searchQuery: "", shopCurrency: "USD", customerError: null, lists: [], totals: null, view: "wishlist", showLoyalty: true, pointsCustomers: 2, customers: [
-  { id: "1", name: "Ana", email: "a@example.test", marketing: "SUBSCRIBED", savedNow: 1, everSaved: 1, boughtItems: 0, bought: [], lastSavedAt: null, items: [], purchases: [], hasWishlist: true, loyalty: { points: 1300, pending: 120 } },
-  { id: "7", name: "Bo", email: "b@example.test", marketing: "SUBSCRIBED", savedNow: 0, everSaved: 0, boughtItems: 0, bought: [], lastSavedAt: null, items: [], purchases: [], hasWishlist: false, loyalty: { points: 50, pending: 0 } }] };
+  { id: "1", name: "Ana", email: "a@example.test", marketing: "SUBSCRIBED", savedNow: 1, everSaved: 1, boughtItems: 0, bought: [], lastSavedAt: null, items: [], purchases: [], loyalty: { points: 1300, pending: 120 } },
+  { id: "7", name: "Bo", email: "b@example.test", marketing: "SUBSCRIBED", savedNow: 0, everSaved: 0, boughtItems: 0, bought: [], lastSavedAt: null, items: [], purchases: [], loyalty: { points: 50, pending: 0 } }] };
 
-test("the Customers page shows points, waiting points and who cannot join a list", async () => {
+test("the Customers page shows points, waiting points, and anyone can be selected for a list", async () => {
   const html = await renderAdmin("app.customers", page);
   assert.match(html, /<th[^>]*>Loyalty points<\/th>/); assert.match(html, />1,300<[\s\S]*120 still waiting/);
   assert.match(html, /With loyalty points \(2\)/);
-  assert.match(html, /<input type="checkbox" disabled=""[^>]*aria-label="Bo has no wishlist, so cannot join a list"/);
+  assert.match(html, /<input type="checkbox" aria-label="Select Bo"/);
   assert.doesNotMatch(await renderAdmin("app.customers", { ...page, showLoyalty: false }), /oyalty points/);
   assert.match(await renderAdmin("app.customers", { ...page, view: "points", customers: [] }), /No customers have loyalty points yet/);
 });

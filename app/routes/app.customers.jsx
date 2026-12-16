@@ -126,9 +126,7 @@ export default function CustomersPage() {
   useEffect(() => { if (listFetcher.data?.success) setNewListName(""); }, [listFetcher.data]);
 
   const go = cursor => navigate(`?${new URLSearchParams({ cursor, search: searchQuery, ...(view === "points" ? { view } : {}) })}`);
-  // Lists only ever contain wishlist customers, so others cannot be picked for one.
-  const selectable = customers.filter(customer => customer.hasWishlist !== false);
-  const allSelected = selectable.length > 0 && selected.length === selectable.length;
+  const allSelected = customers.length > 0 && selected.length === customers.length;
   const toggle = id => setSelected(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
   const addToList = () => listFetcher.submit({ intent: "addToList", listId: target, newListName, customerIds: selected.join(",") }, { method: "post" });
   const people = totals ? totals.customers + totals.guests : null;
@@ -209,7 +207,7 @@ export default function CustomersPage() {
               <table className="adw-table">
                 <thead>
                   <tr>
-                    <th className="adw-table__check"><input type="checkbox" disabled={!selectable.length} checked={allSelected} onChange={() => setSelected(allSelected ? [] : selectable.map(customer => customer.id))} aria-label="Select every customer on this page" /></th>
+                    <th className="adw-table__check"><input type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? [] : customers.map(customer => customer.id))} aria-label="Select every customer on this page" /></th>
                     <th>Customer</th>
                     <th>Email marketing</th>
                     <th className="adw-num">Saved now</th>
@@ -224,7 +222,7 @@ export default function CustomersPage() {
                 <tbody>
                   {customers.map(customer => (
                     <tr key={customer.id}>
-                      <td><input type="checkbox" disabled={customer.hasWishlist === false} checked={selected.includes(customer.id)} onChange={() => toggle(customer.id)} aria-label={customer.hasWishlist === false ? `${customer.name} has no wishlist, so cannot join a list` : `Select ${customer.name}`} /></td>
+                      <td><input type="checkbox" checked={selected.includes(customer.id)} onChange={() => toggle(customer.id)} aria-label={`Select ${customer.name}`} /></td>
                       <td>
                         <div className="adw-person">
                           <span className="adw-avatar" aria-hidden="true">{initials(customer.name)}</span>

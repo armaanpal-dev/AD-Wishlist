@@ -556,5 +556,6 @@ s-page :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):
 .adw-list-count { flex: 1 1 240px; font-size: .86rem; }
 .adw-picker { overflow: hidden; border: 1px solid var(--adw-line); border-radius: 10px; }
 .adw-picker label.adw-person { cursor: pointer; }
+.adw-picker__new { display: grid; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--adw-line); background: var(--adw-soft); }
 .adw-picker .adw-person__name, .adw-picker .adw-person__meta { display: block; }
 .adw-picker [aria-busy="true"] { opacity: .55; }

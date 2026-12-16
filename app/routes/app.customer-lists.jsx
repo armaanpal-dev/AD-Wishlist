@@ -8,6 +8,7 @@ import { GET_CUSTOMERS_BY_IDS } from "../graphQl/query.js";
 import { customerStats } from "../utils/customer-insights.server";
 import { listsWithCounts, matchesRules, normalizeRules, resolveMembers, removeCustomerFromList, addCustomersToList, MAX_LISTS } from "../utils/customer-lists.server";
 import { customerIdsByEmail } from "../utils/customer-transfer.server";
+import { createCustomer, existingCustomers } from "../utils/customer-create.server";
 import { wishlistCustomers } from "../utils/wishlist-customers.server";
 import { MAX_PICKED, PICK_GROUPS } from "../utils/list-rules";
 import { KIND_INFO } from "../utils/marketing-email";
@@ -71,13 +72,18 @@ async function pickCustomers(admin, shop, params) {
   }
 }
 
-// Selected customers, limited to those with wishlist activity in this store.
-async function pickedCustomers(shop, form) {
+// Selected customers, limited to this store's. New customers have no wishlist yet, so Shopify confirms them.
+async function pickedCustomers(admin, shop, form) {
   const ids = [...new Set(String(form.get("customerIds") || "").split(",").filter(id => /^\d+$/.test(id)))];
   if (ids.length > MAX_PICKED) return { error: `Select up to ${MAX_PICKED} customers at a time.` };
   if (!ids.length) return { ids };
   const stats = await customerStats(db, shop, { customerIds: ids });
-  return { ids: ids.filter(id => stats.has(id)) };
+  const others = ids.filter(id => !stats.has(id));
+  if (!others.length) return { ids };
+  try {
+    const known = new Set((await existingCustomers(admin, others)).map(customer => customer.id));
+    return { ids: ids.filter(id => stats.has(id) || known.has(id)) };
+  } catch { return { error: "Customers could not be checked with Shopify. Try again." }; }
 }
 
 export const loader = async ({ request }) => {
@@ -120,13 +126,16 @@ export const action = async ({ request }) => {
   const owned = listId ? await db.customerList.findFirst({ where: { id: listId, shop }, select: { id: true, name: true, automations: { select: { kind: true } } } }) : null;
   if (["update", "delete", "addEmails", "addCustomers", "remove", "clearExclusions"].includes(intent) && !owned) return { error: "That list no longer exists." };
 
+  if (intent === "createCustomer") {
+    return createCustomer(admin, { firstName: form.get("firstName"), lastName: form.get("lastName"), email: form.get("email"), subscribed: form.get("subscribed") === "true" });
+  }
   if (intent === "create" || intent === "update") {
     const name = String(form.get("name") || "").trim().slice(0, 80);
     if (!name) return { error: "Give the list a name." };
     const data = { name, useRules: form.get("useRules") === "on", rules: ruleInput(form) };
     if (intent === "create") {
       if (await db.customerList.count({ where: { shop } }) >= MAX_LISTS) return { error: `A store can have up to ${MAX_LISTS} lists.` };
-      const picked = await pickedCustomers(shop, form);
+      const picked = await pickedCustomers(admin, shop, form);
       if (picked.error) return picked;
       const members = picked.ids.length ? { members: { create: picked.ids.map(customerId => ({ shop, customerId, mode: "include" })) } } : {};
       const created = await db.customerList.create({ data: { shop, ...data, ...members }, select: { id: true } });
@@ -143,7 +152,7 @@ export const action = async ({ request }) => {
     return { success: `Deleted ${owned.name}.`, deleted: owned.id };
   }
   if (intent === "addCustomers") {
-    const picked = await pickedCustomers(shop, form);
+    const picked = await pickedCustomers(admin, shop, form);
     if (picked.error) return picked;
     if (!picked.ids.length) return { error: "Select at least one customer." };
     const added = await addCustomersToList(db, shop, owned.id, picked.ids);
@@ -155,12 +164,12 @@ export const action = async ({ request }) => {
     let found;
     try { found = await customerIdsByEmail(admin, emails); }
     catch { return { error: "Customers could not be checked with Shopify. Try again." }; }
-    const stats = await customerStats(db, shop, { customerIds: [...found.values()] });
-    const eligible = [...found.values()].filter(id => stats.has(id));
-    const added = eligible.length ? await addCustomersToList(db, shop, owned.id, eligible) : 0;
-    const notFound = emails.filter(email => !found.has(email)).length, noWishlist = found.size - eligible.length;
+    const ids = [...found.values()];
+    const stats = await customerStats(db, shop, { customerIds: ids });
+    const added = ids.length ? await addCustomersToList(db, shop, owned.id, ids) : 0;
+    const notFound = emails.filter(email => !found.has(email)).length, noWishlist = ids.filter(id => !stats.has(id)).length;
     return { success: [`Added ${added} ${added === 1 ? "customer" : "customers"} to ${owned.name}.`,
-      notFound ? `${notFound} not found in this store.` : "", noWishlist ? `${noWishlist} have no wishlist activity yet, so they were not added.` : ""].filter(Boolean).join(" ") };
+      notFound ? `${notFound} not found in this store.` : "", noWishlist ? `${noWishlist} ${noWishlist === 1 ? "has" : "have"} no wishlist yet and will get emails once they save an item.` : ""].filter(Boolean).join(" ") };
   }
   if (intent === "remove") {
     const outcome = await removeCustomerFromList(db, shop, owned.id, String(form.get("customerId") || ""));
@@ -207,7 +216,7 @@ export default function CustomerListsPage() {
 
         <div className="adw-card">
           <div className="adw-card__header">
-            <div><h2 className="adw-card__title">Your lists</h2><p className="adw-card__subtitle">{formatCount(wishlistCustomers)} signed-in customers have wishlist activity. Lists only ever contain these customers.</p></div>
+            <div><h2 className="adw-card__title">Your lists</h2><p className="adw-card__subtitle">{formatCount(wishlistCustomers)} signed-in customers have wishlist activity. Anyone else you add gets emails once they save an item.</p></div>
             <span className="adw-muted adw-small">{lists.length} of {maxLists}</span>
           </div>
           {lists.length === 0 ? (

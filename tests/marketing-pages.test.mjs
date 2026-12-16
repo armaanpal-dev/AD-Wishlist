@@ -72,7 +72,9 @@ test("email marketing page never returns the Brevo key and only turns emails on 
   assert.deepEqual(brevo.keys, [KEY]);
   for (const value of [data, list]) assert.doesNotMatch(JSON.stringify(value), /fixture-secret|terces|"v1\./, "neither the key nor its stored form reaches the browser");
 
-  assert.match((await post(ready, { intent: "toggle", kind: "back_in_stock", active: "true" })).success, /Back in stock is on/);
+  assert.match((await post(ready, { intent: "toggle", kind: "back_in_stock", active: "true" })).success, /Back in stock is on\. It covers changes from now on/);
+  assert.match((await post(ready, { intent: "toggle", kind: "second_reminder", active: "true" })).success, /items customers save from now on, not earlier ones/);
+  await post(ready, { intent: "toggle", kind: "back_in_stock", active: "true" });
   const activation = updates.at(-1);
   assert.equal(activation.where.shop, SHOP); assert.equal(activation.data.active, true); assert.ok(activation.data.activatedAt, "starts from now");
   assert.equal(activation.where.active, false, "an email that is already on keeps its start time");

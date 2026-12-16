@@ -8,7 +8,7 @@ import { validEmail } from "../utils/email.server";
 import { ensureAutomations, marketingActivity, releaseWaitingEmails, sendingProblem, sendingStatus } from "../utils/marketing-emails.server";
 import { BREVO_PROBLEMS, brevoKey, listBrevoSenders, sealBrevoKey } from "../utils/brevo-account.server";
 import { credentialVaultReady } from "../utils/credential-vault.server";
-import { KIND_INFO, describeDelay } from "../utils/marketing-email";
+import { KIND_INFO, REMINDER_KINDS, describeDelay } from "../utils/marketing-email";
 import { AdwIcon } from "../components/AdwIcon";
 import { EmailAccountCard } from "../components/EmailAccountCard.jsx";
 import { formatCount } from "../utils/customer-format";
@@ -68,7 +68,7 @@ export const action = async ({ request }) => {
     // Turning an email on starts from now: items saved while it was off are not emailed.
     // Turning on an email that is already on (for example from an old tab) keeps its start time.
     await db.emailAutomation.updateMany({ where: { shop, kind, active: !active }, data: { active, ...(active ? { activatedAt: new Date() } : {}) } });
-    return { success: `${KIND_INFO[kind].label} is ${active ? "on" : "off"}.` };
+    return { success: `${KIND_INFO[kind].label} is ${active ? "on" : "off"}.${active ? ` It covers ${REMINDER_KINDS.includes(kind) ? "items customers save" : "changes"} from now on, not earlier ones.` : ""}` };
   }
   if (intent === "sending") {
     const senderName = String(form.get("senderName") || "").replace(/["<>\r\n]/g, "").trim().slice(0, 70);
@@ -165,6 +165,7 @@ export default function MarketingPage() {
                   <span>To: {row.audience}</span>
                   <span>{row.grouping === "item" ? "One email per item" : "One email per customer"}</span>
                   <span>Subject: “{row.subject}”</span>
+                  {row.active && REMINDER_KINDS.includes(row.kind) && <span>Only for items saved after you turned it on</span>}
                 </p>
                 <p className="adw-automation__facts"><span>Last 30 days: {formatCount(row.activity.emails)} sent</span><span>{formatCount(row.activity.pending)} waiting</span><span>{formatCount(row.activity.skipped)} skipped</span>{row.activity.failed > 0 && <span style={{ color: "var(--adw-red)" }}>{formatCount(row.activity.failed)} failed</span>}</p>
               </div>

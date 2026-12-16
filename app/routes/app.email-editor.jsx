@@ -182,7 +182,7 @@ function Editor({ data }) {
                   <select className="adw-select" style={{ width: 120 }} value={unit} onChange={event => setUnit(event.target.value)} aria-label="Wait unit"><option value="minutes">minutes</option><option value="hours">hours</option><option value="days">days</option></select>
                   <span className="adw-muted adw-small">{KIND_INFO[kind].trigger}</span>
                 </div>
-                <span className="adw-help">{ALERT_KINDS.includes(kind) ? "Use 0 to send as soon as the change happens. Price and stock are checked again just before sending." : "Reminders wait at least 5 minutes. Items bought or removed before the send are left out."}</span>
+                <span className="adw-help">{ALERT_KINDS.includes(kind) ? "Use 0 to send as soon as the change happens. Price and stock are checked again just before sending." : "Reminders wait at least 5 minutes, and cover only items saved after the email is turned on. Items bought or removed before the send are left out."}</span>
               </div>
               <div className="adw-field">
                 <span className="adw-label">Send to</span>
