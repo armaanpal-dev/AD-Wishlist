@@ -1131,6 +1131,38 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:221edc705c3ceaa320152451375b432e9ba29d0e -->
+### Push 221edc7: recorded 2026-12-16T18:02:22.975Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/221edc705c3ceaa320152451375b432e9ba29d0e).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/c8b969f096c1eb0d51d45f830f2811b61a4122e5...221edc705c3ceaa320152451375b432e9ba29d0e).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [221edc7](https://github.com/armaanpal-dev/AD-Wishlist/commit/221edc705c3ceaa320152451375b432e9ba29d0e) Email List
+- [81d9ed3](https://github.com/armaanpal-dev/AD-Wishlist/commit/81d9ed3b65d53ec9dcdea52420b986a37573f419) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/components/CustomerListForm.jsx](<app/components/CustomerListForm.jsx>).
+- Added: [app/components/CustomerPicker.jsx](<app/components/CustomerPicker.jsx>).
+- Changed: [app/routes/app.customer-lists.jsx](<app/routes/app.customer-lists.jsx>).
+- Changed: [app/routes/app.email-editor.jsx](<app/routes/app.email-editor.jsx>).
+- Changed: [app/styles/admin-ui.css](<app/styles/admin-ui.css>).
+- Changed: [app/utils/list-rules.js](<app/utils/list-rules.js>).
+- Changed: [app/utils/wishlist-customers.server.js](<app/utils/wishlist-customers.server.js>).
+- Changed: [tests/customer-list-form.test.mjs](<tests/customer-list-form.test.mjs>).
+- Changed: [tests/deep-audit-admin.test.mjs](<tests/deep-audit-admin.test.mjs>).
+- Changed: [tests/marketing-pages.test.mjs](<tests/marketing-pages.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:c8b969f096c1eb0d51d45f830f2811b61a4122e5 -->
 ### Push c8b969f: recorded 2026-12-16T17:43:45.447Z
 
