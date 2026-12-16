@@ -1132,6 +1132,41 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:b674b1f2b9fc976d63971274c485a64197680ef7 -->
+### Push b674b1f: recorded 2026-12-16T18:19:53.495Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/b674b1f2b9fc976d63971274c485a64197680ef7).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/221edc705c3ceaa320152451375b432e9ba29d0e...b674b1f2b9fc976d63971274c485a64197680ef7).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [b674b1f](https://github.com/armaanpal-dev/AD-Wishlist/commit/b674b1f2b9fc976d63971274c485a64197680ef7) Option List
+- [5b83116](https://github.com/armaanpal-dev/AD-Wishlist/commit/5b831168f8f2fd95b4d3722b82d8ed032ddeb828) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/components/CustomerPicker.jsx](<app/components/CustomerPicker.jsx>).
+- Changed: [app/routes/app.customer-lists.jsx](<app/routes/app.customer-lists.jsx>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Changed: [app/routes/app.email-editor.jsx](<app/routes/app.email-editor.jsx>).
+- Changed: [app/routes/app.marketing.jsx](<app/routes/app.marketing.jsx>).
+- Changed: [app/styles/admin-ui.css](<app/styles/admin-ui.css>).
+- Added: [app/utils/customer-create.server.js](<app/utils/customer-create.server.js>).
+- Changed: [app/utils/customer-lists.server.js](<app/utils/customer-lists.server.js>).
+- Changed: [app/utils/wishlist-customers.server.js](<app/utils/wishlist-customers.server.js>).
+- Changed: [tests/customer-list-form.test.mjs](<tests/customer-list-form.test.mjs>).
+- Changed: [tests/customer-lists-and-transfer.test.mjs](<tests/customer-lists-and-transfer.test.mjs>).
+- Changed: [tests/customer-loyalty-points.test.mjs](<tests/customer-loyalty-points.test.mjs>).
+- Changed: [tests/marketing-pages.test.mjs](<tests/marketing-pages.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:221edc705c3ceaa320152451375b432e9ba29d0e -->
 ### Push 221edc7: recorded 2026-12-16T18:02:22.975Z
 
