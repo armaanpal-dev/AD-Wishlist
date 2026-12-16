@@ -18,8 +18,13 @@ export const LIST_STARTS = [
   { id: "quiet", title: "Gone quiet", text: "Saved nothing in the last 60 days.", rules: { notSavedWithinDays: 60 } },
   { id: "buyers", title: "Wishlist buyers", text: "Bought something through the wishlist.", rules: { bought: "yes" } },
   { id: "product", title: "Saved a product", text: "Saved any of the products you choose.", rules: { productIds: [] } },
-  { id: "manual", title: "Pick customers myself", text: "Add people by email. Nobody joins automatically.", rules: null },
+  { id: "manual", title: "Pick customers myself", text: "Select people from your customers. Nobody joins automatically.", rules: null },
 ];
+
+// The groups a merchant can narrow the customer picker to: the ready-made choices that need no setup.
+export const PICK_GROUPS = LIST_STARTS.filter(option => option.rules && option.id !== "product");
+// The most customers one form can add to a list.
+export const MAX_PICKED = 500;
 
 const inUse = (key, value) => key === "bought" ? value === "yes" || value === "no" : key === "productIds" ? Boolean(value?.length) : value != null;
 

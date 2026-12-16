@@ -190,7 +190,7 @@ test("marketing pages render their main controls", async () => {
   const lists = await renderAdmin("app.customer-lists", { lists: [{ id: "l1", name: "Big savers", useRules: true, rules: { minSavedNow: 3 }, summary: "3+ items saved now", count: 4, included: 1, excluded: 0, usedBy: ["first_reminder"] }],
     openId: "l1", members: { page: 1, total: 1, rows: [{ id: "1", name: "Ana Test", email: "ana@example.test", marketing: "SUBSCRIBED", savedNow: 3, everSaved: 4, boughtItems: 1, bought: [], byHand: false }] },
     memberError: null, memberPageSize: 25, maxLists: 50, wishlistCustomers: 9 });
-  for (const text of ["Customer lists", "Big savers", "Rules: 3+ items saved now", "1 added by hand", "First reminder", "Customers in Big savers", "Ana Test", "Matches rules", "Add customers by email"]) assert.ok(lists.includes(text), text);
+  for (const text of ["Customer lists", "Big savers", "Rules: 3+ items saved now", "1 added by hand", "First reminder", "Customers in Big savers", "Ana Test", "Matches rules", "Add customers</button>"]) assert.ok(lists.includes(text), text);
 });
 
 test("customer list actions stay inside the store and protect lists used by emails", async () => {
@@ -202,7 +202,7 @@ test("customer list actions stay inside the store and protect lists used by emai
     },
   };
   const api = await load("app/routes/app.customer-lists.jsx", { ...shopify, [path.join(root, "app/db.server.js")]: { default: db },
-    [path.join(root, "app/components/CustomerListForm.jsx")]: { CustomerListForm() {} },
+    [path.join(root, "app/components/CustomerListForm.jsx")]: { CustomerListForm() {} }, [path.join(root, "app/components/CustomerPicker.jsx")]: { CustomerPicker() {} },
     "react-router": { redirect: location => ({ location }), useLoaderData() {}, useActionData() {}, useNavigation() {}, Form() {}, Link() {} }, "@shopify/shopify-app-react-router/server": { boundary: {} } }, {}, routeOnly("app.customer-lists"));
   assert.match((await post(api, { intent: "delete", listId: "used" })).error, /used by Back in stock/);
   assert.equal(deleted.length, 0);

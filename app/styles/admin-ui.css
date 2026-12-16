@@ -371,6 +371,7 @@ s-page > .adw-page { box-sizing: border-box; width: min(100% - 40px, 1160px); ma
 .adw-page .adw-table tbody tr:hover { background: #fafbfb; }
 .adw-page .adw-table tbody tr:last-child td { border-bottom: 0; }
 .adw-table .adw-num { text-align: right; font-variant-numeric: tabular-nums; }
+.adw-page .adw-table thead th.adw-num { text-align: right; }
 .adw-table .adw-center { text-align: center; }
 .adw-table__check { width: 40px; }
 .adw-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -553,3 +554,7 @@ s-page :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):
 .adw-page .adw-rule .adw-input { width: 88px; }
 .adw-page .adw-rule .adw-select { width: auto; max-width: 100%; }
 .adw-list-count { flex: 1 1 240px; font-size: .86rem; }
+.adw-picker { overflow: hidden; border: 1px solid var(--adw-line); border-radius: 10px; }
+.adw-picker label.adw-person { cursor: pointer; }
+.adw-picker .adw-person__name, .adw-picker .adw-person__meta { display: block; }
+.adw-picker [aria-busy="true"] { opacity: .55; }

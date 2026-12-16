@@ -2,14 +2,18 @@ import { useEffect, useState } from "react";
 import { Form, useFetcher } from "react-router";
 import PropTypes from "prop-types";
 import { AdwIcon } from "./AdwIcon";
+import { CustomerPicker } from "./CustomerPicker.jsx";
 import { LIST_STARTS, RULES, activeRules, ruleProblem, suggestedName, uniqueName } from "../utils/list-rules";
 import { formatCount } from "../utils/customer-format";
 
 // Create (list is null) or edit one customer list.
-export function CustomerListForm({ list, names, busy, onCancel }) {
-  const [start, setStart] = useState(LIST_STARTS[0].id);
-  const [useRules, setUseRules] = useState(list ? list.useRules : true);
-  const [rules, setRules] = useState(list ? activeRules(list.rules) : LIST_STARTS[0].rules);
+export function CustomerListForm({ list, startWith, names, busy, onCancel }) {
+  const first = LIST_STARTS.find(option => option.id === startWith) || LIST_STARTS[0];
+  const [start, setStart] = useState(first.id);
+  const [useRules, setUseRules] = useState(list ? list.useRules : Boolean(first.rules));
+  const [rules, setRules] = useState(list ? activeRules(list.rules) : { ...first.rules });
+  // Customers selected for a new list that is filled by hand.
+  const [picked, setPicked] = useState([]);
   // null: the name follows the rules until the merchant types their own.
   const [name, setName] = useState(list ? list.name : null);
   const [adding, setAdding] = useState(false);
@@ -61,6 +65,11 @@ export function CustomerListForm({ list, names, busy, onCancel }) {
                 </div>
               ) : <button type="button" className="adw-btn adw-btn--plain adw-btn--small" onClick={() => setAdding(true)}><AdwIcon name="plus" />{Object.keys(rules).length ? "Add another rule" : "Add a rule"}</button>)}
             </div>
+          ) : !list ? (
+            <>
+              <CustomerPicker picked={picked} onChange={setPicked} />
+              <input type="hidden" name="customerIds" value={picked.map(customer => customer.id).join(",")} />
+            </>
           // Rules stay saved while switched off, so turning them back on restores them.
           ) : Object.entries(rules).filter(([key]) => key !== "productIds").map(([key, value]) => <input key={key} type="hidden" name={key} value={value ?? ""} />)}
 
@@ -69,7 +78,7 @@ export function CustomerListForm({ list, names, busy, onCancel }) {
         </div>
         <div className="adw-card__footer">
           <p className="adw-list-count" role="status">
-            {!useRules ? list ? "Only customers you add by hand are in this list." : "Next, you add customers by email."
+            {!useRules ? list ? "Only customers you add by hand are in this list." : picked.length ? <><strong>{formatCount(picked.length)} {picked.length === 1 ? "customer" : "customers"}</strong> selected for this list.</> : "Select customers above. You can add more later."
               : problem || (count === undefined ? "Counting customers…"
                 : count === null ? "Customers could not be counted right now. You can still save the list."
                 : count === 0 ? "No customers match right now. They join automatically once they do."
@@ -123,5 +132,5 @@ function Rule({ name, value, onChange, onRemove }) {
   );
 }
 
-CustomerListForm.propTypes = { list: PropTypes.object, names: PropTypes.arrayOf(PropTypes.string).isRequired, busy: PropTypes.bool, onCancel: PropTypes.func.isRequired };
+CustomerListForm.propTypes = { list: PropTypes.object, startWith: PropTypes.string, names: PropTypes.arrayOf(PropTypes.string).isRequired, busy: PropTypes.bool, onCancel: PropTypes.func.isRequired };
 Rule.propTypes = { name: PropTypes.string.isRequired, value: PropTypes.any, onChange: PropTypes.func.isRequired, onRemove: PropTypes.func.isRequired };

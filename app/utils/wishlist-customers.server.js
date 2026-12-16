@@ -47,14 +47,17 @@ function customerRow(node, stats) {
 // Begin with this store's wishlist owners, never the general customer directory. The
 // "points" view begins with this store's loyalty members instead; they may have no wishlist.
 // Shopify nodes also verifies that a customer still exists in the current store.
-export async function wishlistCustomers({ db, admin, shop, search = "", page = 1, pageSize = PAGE_SIZE, stats: knownStats, loyalty = null, view = "wishlist" }) {
+// "only" narrows by wishlist activity, "subscribed" by email consent; "details: false" skips
+// saved items and purchases for pages that only need names.
+export async function wishlistCustomers({ db, admin, shop, search = "", page = 1, pageSize = PAGE_SIZE, stats: knownStats, loyalty = null, view = "wishlist", only = null, subscribed = false, details = true }) {
   const owners = knownStats || await customerStats(db, shop);
   const byPoints = view === "points";
   const pointsOf = id => loyalty?.get(id)?.points || 0;
   const stats = byPoints ? new Map([...(loyalty?.keys() || [])].filter(id => pointsOf(id) > 0).map(id => [id, owners.get(id) || emptyStats(id)])) : owners;
   const countSearch = /^\d+$/.test(search);
-  const ids = [...stats.keys()].filter(id => !countSearch ||
-    (byPoints ? [pointsOf(id)] : [stats.get(id).savedNow, stats.get(id).everSaved, stats.get(id).boughtItems]).includes(Number(search))
+  const allowed = id => stats.has(id) && (!only || only(stats.get(id)));
+  const ids = [...stats.keys()].filter(id => allowed(id) && (!countSearch ||
+    (byPoints ? [pointsOf(id)] : [stats.get(id).savedNow, stats.get(id).everSaved, stats.get(id).boughtItems]).includes(Number(search)))
   ).sort((a, b) => (byPoints ? pointsOf(b) - pointsOf(a) : 0) || stats.get(b).savedNow - stats.get(a).savedNow || stats.get(b).everSaved - stats.get(a).everSaved || a.localeCompare(b));
   const offset = (page - 1) * pageSize;
   const found = [];
@@ -62,10 +65,11 @@ export async function wishlistCustomers({ db, admin, shop, search = "", page = 1
   const needle = search.toLocaleLowerCase();
   const addCustomer = node => {
     const id = rawCustomerId(node?.id);
-    if (!stats.has(id) || foundIds.has(id)) return;
+    if (!allowed(id) || foundIds.has(id)) return;
     // null: points could not be read, which must not look like zero points.
     const row = { ...customerRow(node, stats.get(id)), hasWishlist: owners.has(id), loyalty: loyalty ? loyalty.get(id) || { points: 0, pending: 0 } : null };
     if (search && !countSearch && !`${row.name} ${row.email}`.toLocaleLowerCase().includes(needle)) return;
+    if (subscribed && row.marketing !== "SUBSCRIBED") return;
     foundIds.add(id);
     found.push(row);
   };
@@ -95,7 +99,7 @@ export async function wishlistCustomers({ db, admin, shop, search = "", page = 1
     for (const id of batch) if (nodes.get(id)) addCustomer(nodes.get(id));
   }
   const customers = found.slice(offset, offset + pageSize);
-  if (customers.length) await attachCustomerItems({ db, admin, shop, customers });
+  if (details && customers.length) await attachCustomerItems({ db, admin, shop, customers });
   return { customers, pageInfo: {
     hasPreviousPage: page > 1, hasNextPage: found.length > offset + pageSize,
     startCursor: String(Math.max(1, page - 1)), endCursor: String(page + 1),

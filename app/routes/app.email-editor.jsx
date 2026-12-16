@@ -190,7 +190,7 @@ function Editor({ data }) {
                   <option value="">All subscribed wishlist customers</option>
                   {lists.map(list => <option key={list.id} value={list.id}>{list.name}</option>)}
                 </select>
-                <span className="adw-help">Only signed-in customers subscribed to email marketing receive it. <Link to="/app/customer-lists">Manage lists</Link></span>
+                <span className="adw-help">Only signed-in customers subscribed to email marketing receive it. <Link to="/app/customer-lists?new=manual">Select customers for a new list</Link> or <Link to="/app/customer-lists">manage lists</Link>.</span>
               </div>
               <fieldset className="adw-field" style={{ border: 0, padding: 0, margin: "14px 0 0" }}>
                 <legend className="adw-label" style={{ marginBottom: 6 }}>Grouping</legend>

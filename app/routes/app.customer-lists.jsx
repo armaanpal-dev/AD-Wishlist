@@ -6,14 +6,18 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { GET_CUSTOMERS_BY_IDS } from "../graphQl/query.js";
 import { customerStats } from "../utils/customer-insights.server";
-import { listsWithCounts, normalizeRules, resolveMembers, removeCustomerFromList, addCustomersToList, MAX_LISTS } from "../utils/customer-lists.server";
+import { listsWithCounts, matchesRules, normalizeRules, resolveMembers, removeCustomerFromList, addCustomersToList, MAX_LISTS } from "../utils/customer-lists.server";
 import { customerIdsByEmail } from "../utils/customer-transfer.server";
+import { wishlistCustomers } from "../utils/wishlist-customers.server";
+import { MAX_PICKED, PICK_GROUPS } from "../utils/list-rules";
 import { KIND_INFO } from "../utils/marketing-email";
 import { AdwIcon } from "../components/AdwIcon";
 import { CustomerListForm } from "../components/CustomerListForm.jsx";
+import { CustomerPicker } from "../components/CustomerPicker.jsx";
 import { formatCount, formatMoneyList, initials, marketingLabel, MARKETING_TONES } from "../utils/customer-format";
 
 const MEMBER_PAGE = 25;
+const PICK_PAGE = 15;
 
 async function memberRows(admin, ids, stats, manual) {
   if (!ids.length) return [];
@@ -45,11 +49,43 @@ async function previewCount(shop, key) {
   }
 }
 
+// One page of customers to select from. The request is sent back so the page can ignore an
+// answer to a search that has changed since.
+async function pickCustomers(admin, shop, params) {
+  const key = params.toString();
+  try {
+    const group = PICK_GROUPS.find(option => option.id === params.get("group"));
+    const listId = params.get("listId");
+    const page = Math.max(1, Math.min(10000, Number.parseInt(params.get("page") || "1", 10) || 1));
+    const [stats, list] = await Promise.all([
+      customerStats(db, shop),
+      listId ? db.customerList.findFirst({ where: { id: listId, shop }, select: { useRules: true, rules: true, members: { select: { customerId: true, mode: true } } } }) : null,
+    ]);
+    const inList = list ? resolveMembers(list, stats) : new Set();
+    const { customers, pageInfo } = await wishlistCustomers({ db, admin, shop, stats, page, pageSize: PICK_PAGE, details: false, search: (params.get("search") || "").trim().slice(0, 200),
+      subscribed: params.get("subscribed") === "1", only: group ? row => matchesRules(row, group.rules) : null });
+    return { key, page, hasNext: pageInfo.hasNextPage, customers: customers.map(({ id, name, email, marketing, savedNow, boughtItems }) => ({ id, name, email, marketing, savedNow, boughtItems, inList: inList.has(id) })) };
+  } catch (error) {
+    console.error("Customer picker failed", error?.name || "Error");
+    return { key, page: 1, hasNext: false, customers: [], failed: true };
+  }
+}
+
+// Selected customers, limited to those with wishlist activity in this store.
+async function pickedCustomers(shop, form) {
+  const ids = [...new Set(String(form.get("customerIds") || "").split(",").filter(id => /^\d+$/.test(id)))];
+  if (ids.length > MAX_PICKED) return { error: `Select up to ${MAX_PICKED} customers at a time.` };
+  if (!ids.length) return { ids };
+  const stats = await customerStats(db, shop, { customerIds: ids });
+  return { ids: ids.filter(id => stats.has(id)) };
+}
+
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const url = new URL(request.url);
   if (url.searchParams.has("preview")) return { preview: await previewCount(shop, url.searchParams.get("preview")) };
+  if (url.searchParams.has("pick")) return { pick: await pickCustomers(admin, shop, url.searchParams) };
   const stats = await customerStats(db, shop);
   const lists = await listsWithCounts(db, shop, stats);
   const open = lists.find(list => list.id === url.searchParams.get("list")) || null;
@@ -63,7 +99,7 @@ export const loader = async ({ request }) => {
     try { members = { page, total: ids.length, rows: await memberRows(admin, ids.slice((page - 1) * MEMBER_PAGE, page * MEMBER_PAGE), stats, manual) }; }
     catch { memberError = "Customer details could not be loaded from Shopify. Refresh to try again."; }
   }
-  return { shop, wishlistCustomers: stats.size, maxLists: MAX_LISTS, openId: open?.id || null, created: Boolean(open) && url.searchParams.get("created") === "1", members, memberError, memberPageSize: MEMBER_PAGE,
+  return { shop, wishlistCustomers: stats.size, maxLists: MAX_LISTS, openId: open?.id || null, created: Boolean(open) && url.searchParams.get("created") === "1", picking: url.searchParams.get("new") === "manual", members, memberError, memberPageSize: MEMBER_PAGE,
     // Member IDs stay on the server; the page gets counts and summaries only.
     lists: lists.map(list => ({ id: list.id, name: list.name, useRules: list.useRules, rules: list.rules, summary: list.summary, count: list.count, included: list.included, excluded: list.excluded, usedBy: list.usedBy })) };
 };
@@ -82,7 +118,7 @@ export const action = async ({ request }) => {
   const intent = String(form.get("intent") || "");
   const listId = String(form.get("listId") || "");
   const owned = listId ? await db.customerList.findFirst({ where: { id: listId, shop }, select: { id: true, name: true, automations: { select: { kind: true } } } }) : null;
-  if (["update", "delete", "addEmails", "remove", "clearExclusions"].includes(intent) && !owned) return { error: "That list no longer exists." };
+  if (["update", "delete", "addEmails", "addCustomers", "remove", "clearExclusions"].includes(intent) && !owned) return { error: "That list no longer exists." };
 
   if (intent === "create" || intent === "update") {
     const name = String(form.get("name") || "").trim().slice(0, 80);
@@ -90,8 +126,11 @@ export const action = async ({ request }) => {
     const data = { name, useRules: form.get("useRules") === "on", rules: ruleInput(form) };
     if (intent === "create") {
       if (await db.customerList.count({ where: { shop } }) >= MAX_LISTS) return { error: `A store can have up to ${MAX_LISTS} lists.` };
-      const created = await db.customerList.create({ data: { shop, ...data }, select: { id: true } });
-      // Open the new list, so adding customers by hand is the next thing on screen.
+      const picked = await pickedCustomers(shop, form);
+      if (picked.error) return picked;
+      const members = picked.ids.length ? { members: { create: picked.ids.map(customerId => ({ shop, customerId, mode: "include" })) } } : {};
+      const created = await db.customerList.create({ data: { shop, ...data, ...members }, select: { id: true } });
+      // Open the new list, so the merchant sees who is in it.
       return redirect(`/app/customer-lists?list=${created.id}&created=1`);
     }
     await db.customerList.updateMany({ where: { id: owned.id, shop }, data });
@@ -102,6 +141,13 @@ export const action = async ({ request }) => {
     if (owned.automations.length) return { error: `${owned.name} is used by ${owned.automations.map(row => KIND_INFO[row.kind]?.label || row.kind).join(" and ")}. Choose another audience for those emails first.` };
     await db.customerList.deleteMany({ where: { id: owned.id, shop } });
     return { success: `Deleted ${owned.name}.`, deleted: owned.id };
+  }
+  if (intent === "addCustomers") {
+    const picked = await pickedCustomers(shop, form);
+    if (picked.error) return picked;
+    if (!picked.ids.length) return { error: "Select at least one customer." };
+    const added = await addCustomersToList(db, shop, owned.id, picked.ids);
+    return { success: `Added ${added} ${added === 1 ? "customer" : "customers"} to ${owned.name}.` };
   }
   if (intent === "addEmails") {
     const emails = String(form.get("emails") || "").split(/[\s,;]+/).map(email => email.trim().toLowerCase()).filter(email => email.includes("@")).slice(0, 200);
@@ -128,16 +174,16 @@ export const action = async ({ request }) => {
 };
 
 export default function CustomerListsPage() {
-  const { lists, openId, created, members, memberError, memberPageSize, maxLists, wishlistCustomers } = useLoaderData();
+  const { lists, openId, created, picking = false, members, memberError, memberPageSize, maxLists, wishlistCustomers } = useLoaderData();
   const result = useActionData();
   const navigation = useNavigation();
   const busy = navigation.state === "submitting";
   // "new", the list being edited, or null.
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useState(picking && lists.length < maxLists ? "new" : null);
   useEffect(() => { if (result?.success && !result.error) setEditing(null); }, [result]);
   useEffect(() => { if (created) setEditing(null); }, [created, openId]);
   const open = lists.find(list => list.id === openId);
-  const notice = result?.error || result?.success || (created && open ? `Created “${open.name}”. ${open.useRules ? `${formatCount(open.count)} ${open.count === 1 ? "customer is" : "customers are"} in it now.` : "Now add customers by email below."}` : "");
+  const notice = result?.error || result?.success || (created && open ? `Created “${open.name}”. ${open.useRules || open.count ? `${formatCount(open.count)} ${open.count === 1 ? "customer is" : "customers are"} in it now. To email them, edit an email and choose this list under “Send to”.` : "Now select its customers below."}` : "");
 
   return (
     <s-page heading="Customer lists">
@@ -157,7 +203,7 @@ export default function CustomerListsPage() {
           <div className="adw-banners"><div className={`adw-banner adw-banner--${result?.error ? "critical" : "success"}`} role={result?.error ? "alert" : "status"}>{notice}</div></div>
         )}
 
-        {editing && <CustomerListForm key={editing.id || "new"} list={editing === "new" ? null : editing} names={lists.filter(list => list.id !== editing.id).map(list => list.name)} busy={busy} onCancel={() => setEditing(null)} />}
+        {editing && <CustomerListForm key={editing.id || "new"} list={editing === "new" ? null : editing} startWith={picking ? "manual" : undefined} names={lists.filter(list => list.id !== editing.id).map(list => list.name)} busy={busy} onCancel={() => setEditing(null)} />}
 
         <div className="adw-card">
           <div className="adw-card__header">
@@ -200,7 +246,7 @@ export default function CustomerListsPage() {
           )}
         </div>
 
-        {open && <Members key={open.id} list={open} created={created} members={members} error={memberError} pageSize={memberPageSize} busy={busy} />}
+        {open && <Members key={open.id} list={open} created={created} members={members} result={result} error={memberError} pageSize={memberPageSize} busy={busy} />}
       </div>
     </s-page>
   );
@@ -219,31 +265,47 @@ function DeleteList({ list }) {
   );
 }
 
-function Members({ list, created, members, error, pageSize, busy }) {
+function Members({ list, created, members, result, error, pageSize, busy }) {
   const pages = members ? Math.max(1, Math.ceil(members.total / pageSize)) : 1;
-  const card = useRef(null), emails = useRef(null);
-  // A new list opens below the others: bring it into view, ready for typing when it is filled by hand.
-  const byHand = created && !list.useRules;
-  useEffect(() => {
-    if (!created) return;
-    card.current?.scrollIntoView({ block: "nearest" });
-    if (byHand) emails.current?.focus();
-  }, [created, byHand]);
+  const card = useRef(null);
+  // A new list filled by hand opens with the customers to choose from already showing.
+  const [adding, setAdding] = useState(Boolean(created && !list.useRules && !list.count));
+  const [picked, setPicked] = useState([]);
+  // A new list opens below the others: bring it into view.
+  useEffect(() => { if (created) card.current?.scrollIntoView({ block: "nearest" }); }, [created]);
+  // Adding or removing someone changes the count; the choice just made is then done.
+  useEffect(() => { if (result?.success) { setPicked([]); setAdding(false); } }, [result]);
   return (
     <div className="adw-card" style={{ marginTop: 16 }} ref={card}>
       <div className="adw-card__header">
         <div><h2 className="adw-card__title">Customers in {list.name}</h2><p className="adw-card__subtitle">{formatCount(list.count)} customers. Emails still go only to those subscribed to email marketing.</p></div>
-        {list.excluded > 0 && (
-          <Form method="post"><input type="hidden" name="intent" value="clearExclusions" /><input type="hidden" name="listId" value={list.id} /><button type="submit" className="adw-btn adw-btn--small" disabled={busy}>Restore {list.excluded} excluded</button></Form>
-        )}
+        <div className="adw-row">
+          {list.excluded > 0 && (
+            <Form method="post"><input type="hidden" name="intent" value="clearExclusions" /><input type="hidden" name="listId" value={list.id} /><button type="submit" className="adw-btn adw-btn--small" disabled={busy}>Restore {list.excluded} excluded</button></Form>
+          )}
+          {!adding && <button type="button" className="adw-btn adw-btn--primary" onClick={() => setAdding(true)}><AdwIcon name="plus" />Add customers</button>}
+        </div>
       </div>
-      <Form method="post" className="adw-toolbar" style={{ alignItems: "flex-end" }}>
-        <input type="hidden" name="intent" value="addEmails" /><input type="hidden" name="listId" value={list.id} />
-        <label className="adw-field" style={{ flex: "1 1 320px" }}><span className="adw-label">Add customers by email</span><input className="adw-input" name="emails" ref={emails} placeholder="name@example.com, another@example.com" /></label>
-        <button type="submit" className="adw-btn adw-btn--primary" disabled={busy}>Add</button>
-      </Form>
+      {adding && (
+        <div className="adw-card__body" style={{ borderBottom: "1px solid var(--adw-line)" }}>
+          <CustomerPicker listId={list.id} picked={picked} onChange={setPicked} />
+          <Form method="post" className="adw-row" style={{ marginTop: 12 }}>
+            <input type="hidden" name="intent" value="addCustomers" /><input type="hidden" name="listId" value={list.id} /><input type="hidden" name="customerIds" value={picked.map(customer => customer.id).join(",")} />
+            <button type="submit" className="adw-btn adw-btn--primary" disabled={busy || !picked.length}>{busy ? "Adding…" : picked.length ? `Add ${formatCount(picked.length)} to list` : "Add to list"}</button>
+            <button type="button" className="adw-btn" onClick={() => { setAdding(false); setPicked([]); }}>Cancel</button>
+          </Form>
+          <details style={{ marginTop: 14 }}>
+            <summary className="adw-small" style={{ cursor: "pointer" }}>Paste email addresses instead</summary>
+            <Form method="post" className="adw-row" style={{ marginTop: 10 }}>
+              <input type="hidden" name="intent" value="addEmails" /><input type="hidden" name="listId" value={list.id} />
+              <input className="adw-input" style={{ flex: "1 1 260px", width: "auto" }} name="emails" placeholder="name@example.com, another@example.com" aria-label="Email addresses to add" />
+              <button type="submit" className="adw-btn" disabled={busy}>Add</button>
+            </Form>
+          </details>
+        </div>
+      )}
       {error ? <div className="adw-card__body"><div className="adw-banner adw-banner--critical" role="alert">{error}</div></div>
-        : !members?.rows.length ? <div className="adw-empty"><p className="adw-empty__title">No customers in this list yet</p><p>{list.useRules ? "No wishlist customer matches the rules right now. Add customers by email, or edit the rules." : <>Add customers by email, or select them on the <Link to="/app/customers">Customers page</Link>.</>}</p></div>
+        : !members?.rows.length ? <div className="adw-empty"><p className="adw-empty__title">No customers in this list yet</p><p>{list.useRules ? "No wishlist customer matches the rules right now. Add customers yourself, or edit the rules." : "Choose “Add customers” to select them."}</p></div>
         : (
           <div className="adw-table-wrap">
             <table className="adw-table">
@@ -276,6 +338,6 @@ function Members({ list, created, members, error, pageSize, busy }) {
 }
 
 DeleteList.propTypes = { list: PropTypes.object.isRequired };
-Members.propTypes = { list: PropTypes.object.isRequired, created: PropTypes.bool, members: PropTypes.object, error: PropTypes.string, pageSize: PropTypes.number.isRequired, busy: PropTypes.bool };
+Members.propTypes = { list: PropTypes.object.isRequired, created: PropTypes.bool, result: PropTypes.object, members: PropTypes.object, error: PropTypes.string, pageSize: PropTypes.number.isRequired, busy: PropTypes.bool };
 
 export const headers = boundary.headers;
