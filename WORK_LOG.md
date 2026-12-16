@@ -1130,6 +1130,70 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:c8b969f096c1eb0d51d45f830f2811b61a4122e5 -->
+### Push c8b969f: recorded 2026-12-16T17:43:45.447Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/c8b969f096c1eb0d51d45f830f2811b61a4122e5).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/000c2acdbf90e4e131d633fac1c401efdec4e4ef...c8b969f096c1eb0d51d45f830f2811b61a4122e5).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [c8b969f](https://github.com/armaanpal-dev/AD-Wishlist/commit/c8b969f096c1eb0d51d45f830f2811b61a4122e5) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [9c54b75](https://github.com/armaanpal-dev/AD-Wishlist/commit/9c54b75ee2acb2cb6e8aa0be9437fec3d3372295) Individual Email
+- [371958d](https://github.com/armaanpal-dev/AD-Wishlist/commit/371958df1ca62ef4be592afe5423e09a64bc5352) Individual Email
+- [392963f](https://github.com/armaanpal-dev/AD-Wishlist/commit/392963f929268dbd7f891bbf80a398031081208c) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/billingPlanText/text.js](<app/billingPlanText/text.js>).
+- Added: [app/components/CustomerListForm.jsx](<app/components/CustomerListForm.jsx>).
+- Added: [app/components/EmailAccountCard.jsx](<app/components/EmailAccountCard.jsx>).
+- Changed: [app/routes/app.customer-lists.jsx](<app/routes/app.customer-lists.jsx>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Changed: [app/routes/app.email-editor.jsx](<app/routes/app.email-editor.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/app.loyalty.jsx](<app/routes/app.loyalty.jsx>).
+- Changed: [app/routes/app.marketing.jsx](<app/routes/app.marketing.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Deleted: app/routes/app.settings-transfer.jsx (file no longer exists).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/styles/admin-ui.css](<app/styles/admin-ui.css>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Added: [app/utils/brevo-account.server.js](<app/utils/brevo-account.server.js>).
+- Changed: [app/utils/brevo-config.server.js](<app/utils/brevo-config.server.js>).
+- Changed: [app/utils/custom-css.js](<app/utils/custom-css.js>).
+- Changed: [app/utils/customer-insights.server.js](<app/utils/customer-insights.server.js>).
+- Changed: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Added: [app/utils/list-rules.js](<app/utils/list-rules.js>).
+- Changed: [app/utils/loyalty.server.js](<app/utils/loyalty.server.js>).
+- Changed: [app/utils/marketing-emails.server.js](<app/utils/marketing-emails.server.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Deleted: app/utils/settings-transfer.server.js (file no longer exists).
+- Changed: [app/utils/wishlist-customers.server.js](<app/utils/wishlist-customers.server.js>).
+- Changed: [docs/app-store-listing.md](<docs/app-store-listing.md>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Changed: [tests/alert-settings.test.mjs](<tests/alert-settings.test.mjs>).
+- Added: [tests/customer-list-form.test.mjs](<tests/customer-list-form.test.mjs>).
+- Added: [tests/customer-loyalty-points.test.mjs](<tests/customer-loyalty-points.test.mjs>).
+- Changed: [tests/deep-audit-admin.test.mjs](<tests/deep-audit-admin.test.mjs>).
+- Changed: [tests/deep-audit-backend.test.mjs](<tests/deep-audit-backend.test.mjs>).
+- Changed: [tests/email.test.mjs](<tests/email.test.mjs>).
+- Changed: [tests/marketing-emails.test.mjs](<tests/marketing-emails.test.mjs>).
+- Changed: [tests/marketing-pages.test.mjs](<tests/marketing-pages.test.mjs>).
+- Changed: [tests/plan-record.test.mjs](<tests/plan-record.test.mjs>).
+- Changed: [tests/pricing.test.mjs](<tests/pricing.test.mjs>).
+- Changed: [tests/recovery.test.mjs](<tests/recovery.test.mjs>).
+- Deleted: tests/settings-transfer.test.mjs (file no longer exists).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:000c2acdbf90e4e131d633fac1c401efdec4e4ef -->
 ### Push 000c2ac: recorded 2026-12-16T05:12:37.837Z
 
