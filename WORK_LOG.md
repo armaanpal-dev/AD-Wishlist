@@ -1123,6 +1123,89 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:000c2acdbf90e4e131d633fac1c401efdec4e4ef -->
+### Push 000c2ac: recorded 2026-12-16T05:12:37.837Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/000c2acdbf90e4e131d633fac1c401efdec4e4ef).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/e675bccdf3ab3daa439f0c4ee58a78c0437d9788...000c2acdbf90e4e131d633fac1c401efdec4e4ef).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [000c2ac](https://github.com/armaanpal-dev/AD-Wishlist/commit/000c2acdbf90e4e131d633fac1c401efdec4e4ef) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [b392b9e](https://github.com/armaanpal-dev/AD-Wishlist/commit/b392b9e87bf7105b8aa0fe413256f74010079a03) Function Fix
+- [f2f12bc](https://github.com/armaanpal-dev/AD-Wishlist/commit/f2f12bcc28e61ec328f9dd88c52d638cd6fbf848) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/graphQl/mutations.js](<app/graphQl/mutations.js>).
+- Changed: [app/root.jsx](<app/root.jsx>).
+- Changed: [app/routes/api.customer.loyalty.jsx](<app/routes/api.customer.loyalty.jsx>).
+- Changed: [app/routes/api.flow.check-wishlist.jsx](<app/routes/api.flow.check-wishlist.jsx>).
+- Changed: [app/routes/api.loyalty.jsx](<app/routes/api.loyalty.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.branding.jsx](<app/routes/app.branding.jsx>).
+- Changed: [app/routes/app.customer-lists.jsx](<app/routes/app.customer-lists.jsx>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/routes/app.email-editor.jsx](<app/routes/app.email-editor.jsx>).
+- Changed: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/app.loyalty.jsx](<app/routes/app.loyalty.jsx>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/app.template\_customize.jsx](<app/routes/app.template_customize.jsx>).
+- Changed: [app/routes/webhooks.order\_create.jsx](<app/routes/webhooks.order_create.jsx>).
+- Changed: [app/routes/webhooks.orders\_updated.jsx](<app/routes/webhooks.orders_updated.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Changed: [app/styles/admin-ui.css](<app/styles/admin-ui.css>).
+- Changed: [app/utils/ad-oauth-launch.server.js](<app/utils/ad-oauth-launch.server.js>).
+- Changed: [app/utils/ad-sync.server.js](<app/utils/ad-sync.server.js>).
+- Added: [app/utils/custom-css.js](<app/utils/custom-css.js>).
+- Changed: [app/utils/forecast-jobs.server.js](<app/utils/forecast-jobs.server.js>).
+- Changed: [app/utils/klaviyo.server.js](<app/utils/klaviyo.server.js>).
+- Changed: [app/utils/loyalty-jobs.server.js](<app/utils/loyalty-jobs.server.js>).
+- Changed: [app/utils/loyalty.server.js](<app/utils/loyalty.server.js>).
+- Changed: [app/utils/marketing-emails.server.js](<app/utils/marketing-emails.server.js>).
+- Changed: [app/utils/marketing-queue.server.js](<app/utils/marketing-queue.server.js>).
+- Changed: [app/utils/order-reconciliation.server.js](<app/utils/order-reconciliation.server.js>).
+- Changed: [app/utils/planLimit.server.js](<app/utils/planLimit.server.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Changed: [app/utils/product-alerts.server.js](<app/utils/product-alerts.server.js>).
+- Changed: [app/utils/retention.server.js](<app/utils/retention.server.js>).
+- Changed: [app/utils/settings-transfer.server.js](<app/utils/settings-transfer.server.js>).
+- Added: [app/utils/web-address.js](<app/utils/web-address.js>).
+- Changed: [app/utils/wishlist-actions.server.js](<app/utils/wishlist-actions.server.js>).
+- Changed: [app/utils/wishlist-rules.js](<app/utils/wishlist-rules.js>).
+- Changed: [extensions/theme-extension/assets/experience.css](<extensions/theme-extension/assets/experience.css>).
+- Changed: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [extensions/theme-extension/assets/loyalty.js](<extensions/theme-extension/assets/loyalty.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_in\_products.liquid](<extensions/theme-extension/blocks/wishlist_in_products.liquid>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_page.liquid](<extensions/theme-extension/blocks/wishlist_page.liquid>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Added: [prisma/migrations/20261215150000\_full\_audit\_fixes/migration.sql](<prisma/migrations/20261215150000_full_audit_fixes/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/ad-sync.test.mjs](<tests/ad-sync.test.mjs>).
+- Changed: [tests/customer-and-privacy.test.mjs](<tests/customer-and-privacy.test.mjs>).
+- Added: [tests/deep-audit-admin.test.mjs](<tests/deep-audit-admin.test.mjs>).
+- Added: [tests/deep-audit-backend.test.mjs](<tests/deep-audit-backend.test.mjs>).
+- Added: [tests/deep-audit-jobs.test.mjs](<tests/deep-audit-jobs.test.mjs>).
+- Added: [tests/deep-audit-storefront.test.mjs](<tests/deep-audit-storefront.test.mjs>).
+- Changed: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Changed: [tests/helpers/forecast-job-fixture.mjs](<tests/helpers/forecast-job-fixture.mjs>).
+- Changed: [tests/helpers/modules.mjs](<tests/helpers/modules.mjs>).
+- 9 additional changed files; use the comparison link.
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:e675bccdf3ab3daa439f0c4ee58a78c0437d9788 -->
 ### Push e675bcc: recorded 2026-12-15T06:45:09.321Z
 
