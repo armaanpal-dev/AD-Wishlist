@@ -2,7 +2,7 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { withWishlistLock } from "../utils/wishlist-store.server";
 import { attributedPurchases } from "../utils/revenue.server";
-import { reconcileOrder } from "../utils/order-reconciliation.server";
+import { orderWishlist, reconcileOrder } from "../utils/order-reconciliation.server";
 import { reconcileGiftOrder } from "../utils/gifts.server";
 import { purchaseCampaign } from "../utils/campaigns.server";
 import { reconcileAffiliateOrder } from "../utils/affiliates.server";
@@ -21,7 +21,7 @@ export const action = async ({ request }) => {
       const orderId = String(payload.id);
       const variantId = item.variantId;
       const claimedWishlistId = item.wishlistIds.length === 1 ? item.wishlistIds[0] : null;
-      const wishlist = claimedWishlistId ? await db.wishlist.findFirst({ where: { shop, id: claimedWishlistId } }) : null;
+      const wishlist = await orderWishlist(db, shop, claimedWishlistId, payload.customer?.id);
       const wishlistId = wishlist?.id || null;
         
       await withWishlistLock(shop, async tx => {

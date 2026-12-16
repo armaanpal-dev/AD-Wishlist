@@ -21,12 +21,16 @@ export async function action({ request }) {
   if (form.get("intent") !== "save") throw new Response("Invalid action", { status: 400 });
   const values = validateBranding(form);
   if (values.domain && values.domain === cnameTarget()) return { error: "Use your own subdomain, not the platform hostname." };
-  await withWishlistLock(session.shop, async tx => {
+  try { await withWishlistLock(session.shop, async tx => {
     const existing = await tx.brandPortal.findUnique({ where: { shop: session.shop } });
     const changed = existing?.domain !== values.domain, proof = changed || !existing ? { challenge: randomBytes(24).toString("hex"), verifiedUntil: null } : {};
     await tx.brandPortal.upsert({ where: { shop: session.shop }, create: { shop: session.shop, ...values, ...proof }, update: { ...values, ...proof } });
     await tx.auditEntry.create({ data: { shop: session.shop, actor: access?.staffId || "shop-admin", action: "brand_portal_saved", target: "branding", details: { enabled: values.enabled, domainChanged: changed } } });
-  }); return { success: true };
+  }); } catch (error) {
+    if (error?.code !== "P2002") throw error;
+    return { error: "This domain is already used by another store. Choose a different subdomain." };
+  }
+  return { success: true };
 }
 export default function Branding() {
   const { portal, target } = useLoaderData(), result = useActionData();

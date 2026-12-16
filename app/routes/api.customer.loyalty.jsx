@@ -49,6 +49,12 @@ export async function action({ request }) {
   let store = null;
   try { store = program ? await unauthenticated.admin(shop) : null; } catch { store = null; }
   if (!program || !store) return respond(cors, { error: "Rewards are not available right now." }, 400);
-  const result = await redeemReward({ client: db, lock: withWishlistLock, admin: store.admin, shop, customerId, program, scopes: grantedScopes(store.session) });
-  return respond(cors, result, result.error ? 400 : 200);
+  try {
+    const result = await redeemReward({ client: db, lock: withWishlistLock, admin: store.admin, shop, customerId, program, scopes: grantedScopes(store.session) });
+    return respond(cors, result, result.error ? 400 : 200);
+  } catch (error) {
+    // Without the CORS headers the account page could not read the answer at all.
+    console.error("Customer reward redemption failed", error?.name || "Error");
+    return respond(cors, { error: "We couldn’t create your reward. Please try again later." }, 500);
+  }
 }

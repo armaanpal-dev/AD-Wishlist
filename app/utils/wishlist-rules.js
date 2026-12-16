@@ -36,6 +36,17 @@ export function alertThresholds(settings) {
   return { priceDropMinPercent: whole(settings?.priceDropMinPercent, 1, 90, ALERT_DEFAULTS.priceDropMinPercent),
     lowStockThreshold: whole(settings?.lowStockThreshold, 1, 100, ALERT_DEFAULTS.lowStockThreshold) };
 }
+// A price drop counts once it reaches the store's smallest drop, compared in whole cents.
+const cents = value => Math.round(Number(value) * 100);
+export const priceDropReached = (before, after, minPercent) => Number.isFinite(before) && before > 0 && Number.isFinite(after) && after >= 0
+  && cents(after) * 100 <= cents(before) * (100 - minPercent);
 // Payloads from 2026-07 on no longer carry inventory_management, so only an explicit
 // "not tracked" value rules stock events out.
 export const tracksStock = variant => Boolean(variant) && !("inventory_management" in variant && !variant.inventory_management);
+// Availability without Shopify's answer: trust an explicit inventory_management; otherwise keep
+// what was saved, because an untracked variant can show 0 or less and still be for sale.
+export function payloadAvailability(variant, previous, inventory) {
+  if ("inventory_management" in variant) return !variant.inventory_management || variant.inventory_policy === "continue" || inventory > 0;
+  if (typeof previous === "boolean") return previous;
+  return variant.inventory_policy === "continue" || inventory > 0;
+}

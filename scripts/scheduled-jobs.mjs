@@ -16,7 +16,7 @@ while (!stopped) {
       await db.adOAuthAttempt.deleteMany({ where: { expiresAt: { lte: new Date() } } });
       await db.forecastJob.deleteMany({ where: { requestedAt: { lt: new Date(Date.now() - 7 * 86400000) } } });
       const enabledShops = { in: roadmapShops(process.env) };
-      const [recovery, reports, retention, alerts, audiences, forecasts, campaignStops, rollbackCampaigns, marketing, loyalty] = await Promise.all([
+      const [recovery, reports, retention, alerts, audiences, forecasts, campaignStops, rollbackCampaigns, marketing, loyalty, rewards] = await Promise.all([
         db.settings.findMany({ where: { shop: enabledShops, recoveryEnabled: true }, select: { shop: true } }),
         db.reportSchedule.findMany({ where: { shop: enabledShops, enabled: true }, distinct: ["shop"], select: { shop: true } }),
         db.dataPolicy.findMany({ where: { shop: enabledShops, enabled: true }, select: { shop: true } }),
@@ -29,15 +29,20 @@ while (!stopped) {
         db.emailAutomation.findMany({ where: { active: true }, distinct: ["shop"], select: { shop: true } }),
         // Loyalty points expiry: once a day for every store with the program on and an expiry set.
         db.loyaltyProgram.findMany({ where: { enabled: true, pointsExpiryMonths: { gt: 0 }, OR: [{ lastExpiryRunAt: null }, { lastExpiryRunAt: { lte: new Date(Date.now() - 86400000) } }] }, select: { shop: true } }),
+        // Rewards left half-made because the app stopped while Shopify was creating the code.
+        db.loyaltyReward.findMany({ where: { status: "pending", createdAt: { lte: new Date(Date.now() - 600000), gte: new Date(Date.now() - 7 * 86400000) } }, distinct: ["shop"], select: { shop: true } }),
       ]);
-      const tasks = [...[...new Set([...campaignStops, ...rollbackCampaigns].map(row => row.shop))].map(shop => ({ shop, task: "campaign-stops" })), ...forecasts.map(row => ({ shop: row.shop, task: "forecasts" })), ...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...alerts.map(row => ({ shop: row.shop, task: "alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" })), ...marketing.map(row => ({ shop: row.shop, task: "marketing-emails" })), ...loyalty.map(row => ({ shop: row.shop, task: "loyalty-expiry" }))];
+      const tasks = [...[...new Set([...campaignStops, ...rollbackCampaigns].map(row => row.shop))].map(shop => ({ shop, task: "campaign-stops" })), ...forecasts.map(row => ({ shop: row.shop, task: "forecasts" })), ...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...alerts.map(row => ({ shop: row.shop, task: "alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" })), ...marketing.map(row => ({ shop: row.shop, task: "marketing-emails" })), ...[...new Set([...loyalty, ...rewards].map(row => row.shop))].map(shop => ({ shop, task: "loyalty-expiry" }))];
       const batch = Array.from({ length: Math.min(20, tasks.length) }, (_, i) => tasks[(offset + i) % tasks.length]);
       offset = tasks.length ? (offset + batch.length) % tasks.length : 0;
       for (const task of batch) {
         if (stopped) break;
-        const response = await fetch(new URL("/internal/jobs", base), { method: "POST", headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, body: JSON.stringify(task), signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(120000)]), redirect: "error" });
-        await response.arrayBuffer();
-        if (!response.ok) console.warn(`Scheduled ${task.task} job returned HTTP ${response.status}.`);
+        // One store's slow or dropped job must never keep the other stores' jobs from running.
+        try {
+          const response = await fetch(new URL("/internal/jobs", base), { method: "POST", headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, body: JSON.stringify(task), signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(120000)]), redirect: "error" });
+          await response.arrayBuffer();
+          if (!response.ok) console.warn(`Scheduled ${task.task} job returned HTTP ${response.status}.`);
+        } catch { if (!stopped) console.warn(`Scheduled ${task.task} job did not finish; it will retry.`); }
       }
     }
   } catch { if (!stopped) console.warn("Scheduled job cycle failed; it will retry."); }

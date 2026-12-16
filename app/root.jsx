@@ -1,6 +1,7 @@
+import PropTypes from "prop-types";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
-export default function App() {
+export function Layout({ children }) {
   return (
     <html lang="en">
       <head>
@@ -15,10 +16,25 @@ export default function App() {
         <Links />
       </head>
       <body>
-        <Outlet />
+        {children}
         <ScrollRestoration />
         <Scripts />
       </body>
     </html>
+  );
+}
+Layout.propTypes = { children: PropTypes.node };
+
+export default function App() {
+  return <Outlet />;
+}
+
+// Last resort for errors no page handled. The details stay in the server log.
+export function ErrorBoundary() {
+  return (
+    <main role="alert" style={{ maxWidth: 480, margin: "15vh auto", padding: "0 20px", fontFamily: "Inter, sans-serif", textAlign: "center" }}>
+      <h1 style={{ fontSize: 22 }}>Something went wrong</h1>
+      <p style={{ color: "#616a75" }}>This page could not be loaded. Please reload it, or open AD Wishlist again from your Shopify admin.</p>
+    </main>
   );
 }

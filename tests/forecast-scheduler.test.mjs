@@ -15,6 +15,7 @@ test("scheduled worker selects only due allowlisted forecasts and dispatches thr
       assert.ok(Math.abs(Date.now() - 86400000 - new Date(daily)) < 60000);
       return [{ shop: "loyal.myshopify.com" }];
     } },
+    loyaltyReward: { findMany: async query => { assert.equal(query.where.status, "pending"); return [{ shop: "loyal.myshopify.com" }, { shop: "half-made.myshopify.com" }]; } },
     forecastJob: {
       deleteMany: async query => { assert.ok(new Date(query.where.requestedAt.lt) < new Date()); purged = true; },
       findMany: async query => {
@@ -34,5 +35,5 @@ test("scheduled worker selects only due allowlisted forecasts and dispatches thr
       assert.equal(url.pathname, "/internal/jobs"); assert.equal(options.headers.Authorization, `Bearer ${"x".repeat(40)}`); requests.push(JSON.parse(options.body)); return new Response("{}");
     },
   });
-  assert.deepEqual(requests, [{ shop: "uninstalled.myshopify.com", task: "campaign-stops" }, { shop: "rollback.myshopify.com", task: "campaign-stops" }, { shop: "fixture.myshopify.com", task: "forecasts" }, { shop: "original.myshopify.com", task: "marketing-emails" }, { shop: "loyal.myshopify.com", task: "loyalty-expiry" }]); assert.ok(disconnected && purged);
+  assert.deepEqual(requests, [{ shop: "uninstalled.myshopify.com", task: "campaign-stops" }, { shop: "rollback.myshopify.com", task: "campaign-stops" }, { shop: "fixture.myshopify.com", task: "forecasts" }, { shop: "original.myshopify.com", task: "marketing-emails" }, { shop: "loyal.myshopify.com", task: "loyalty-expiry" }, { shop: "half-made.myshopify.com", task: "loyalty-expiry" }]); assert.ok(disconnected && purged);
 });

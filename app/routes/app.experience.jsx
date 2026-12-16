@@ -1,6 +1,7 @@
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { customCssError } from "../utils/custom-css";
 import styles from "../styles/settings.css?url";
 export const links = () => [{ rel: "stylesheet", href: styles }];
 
@@ -12,7 +13,8 @@ export async function action({ request }) {
   const { session } = await authenticate.admin(request);
   const form = await request.formData();
   const customCss = String(form.get("customCss") || "");
-  if (customCss.length > 20000) return { error: "Custom CSS must be no more than 20,000 characters." };
+  const cssError = customCssError(customCss);
+  if (cssError) return { error: cssError };
   const updates = { customCss, floatingLauncher: form.get("floatingLauncher") === "on", wishlistDrawer: form.get("wishlistDrawer") === "on", stickyMobile: form.get("stickyMobile") === "on", recommendationsEnabled: form.get("recommendationsEnabled") === "on", guestCaptureEnabled: form.get("guestCaptureEnabled") === "on" };
   await db.customization.upsert({ where: { shop: session.shop }, create: { shop: session.shop, ...updates }, update: updates });
   return { success: true };

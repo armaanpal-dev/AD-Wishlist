@@ -19,7 +19,7 @@ const FULL_ACCESS_STORES = [];
  * Calculates the current wishlist usage for a shop based on its plan.
  * @param {string} shop - The shop domain
  */
-export async function checkPlanLimit(shop, client = db, fullAccessStores = FULL_ACCESS_STORES) {
+export async function checkPlanLimit(shop, client = db, fullAccessStores = FULL_ACCESS_STORES, now = new Date()) {
   // Check if shop is in full access override list
   const isFullAccessStore = fullAccessStores.some(
     (domain) => domain.toLowerCase() === shop?.toLowerCase()
@@ -46,7 +46,7 @@ export async function checkPlanLimit(shop, client = db, fullAccessStores = FULL_
   
   let usageCount = 0;
   let lastResetDate = null;
-  let nextResetDate = plan?.currentPeriodEnd || null;
+  let nextResetDate = null;
 
   if (limitConfig.type === "lifetime") {
     // Lifetime limit: count all ADD events ever
@@ -62,17 +62,17 @@ export async function checkPlanLimit(shop, client = db, fullAccessStores = FULL_
     // and annual plans use the calendar month in UTC, so an old subscription date
     // can never keep a store locked.
     if (plan?.currentPeriodEnd && planName !== "Free" && !planName.includes("Annual")) {
-      // Shopify's currentPeriodEnd is the NEXT billing date.
-      // Monthly subscriptions use Shopify's 30-day interval.
-      const resetDate = new Date(plan.currentPeriodEnd);
-      resetDate.setUTCDate(resetDate.getUTCDate() - 30);
-      lastResetDate = resetDate;
+      // Shopify's currentPeriodEnd is the NEXT billing date, and monthly subscriptions
+      // use Shopify's 30-day interval. Shopify sends no webhook when a subscription simply
+      // renews, so a stored date that has passed is moved on by whole billing periods.
+      const period = 30 * 86400000;
+      const stored = new Date(plan.currentPeriodEnd).getTime();
+      const end = stored > now.getTime() ? stored : stored + (Math.floor((now.getTime() - stored) / period) + 1) * period;
+      lastResetDate = new Date(end - period);
+      nextResetDate = new Date(end);
     } else {
-      const fallbackDate = new Date();
-      fallbackDate.setUTCDate(1);
-      fallbackDate.setUTCHours(0, 0, 0, 0);
-      lastResetDate = fallbackDate;
-      if (planName === "Free") nextResetDate = new Date(Date.UTC(fallbackDate.getUTCFullYear(), fallbackDate.getUTCMonth() + 1, 1));
+      lastResetDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+      nextResetDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
     }
 
     usageCount = await client.analytics.count({

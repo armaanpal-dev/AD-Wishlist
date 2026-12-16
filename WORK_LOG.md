@@ -1,6 +1,6 @@
 # AD Wishlist (formerly Wishlist Growth): project guide and work log
 
-Guide and manual history last reviewed: 2026-12-02. Local timezone: Asia/Kolkata
+Guide and manual history last reviewed: 2026-12-16. Local timezone: Asia/Kolkata
 (IST, UTC+05:30). Automatic push records below have their own timestamps; they do not
 automatically mark the guide's explanations or a production release as verified.
 
@@ -247,7 +247,11 @@ through Save, through the API response, to the snippet/JS that draws it for shop
 1. The enabled theme app embed loads `wishlistIconInProducts.liquid`.
 2. The snippet finds product cards/forms and adds heart buttons. It also observes newly
    inserted cards so filters, quick views, and dynamic sections can receive buttons.
-3. A click resolves the chosen variant. The heart and counter update immediately.
+   Hearts sit just above their own card (z-index 2), below sticky headers and popups.
+3. A click resolves the chosen variant from the form's `id` field. The heart and counter
+   update immediately. A card heart stands for the whole product: pressing a filled one
+   removes every saved variant. Only a real pointer click inside the heart's own card
+   counts; keyboard clicks and clicks on things above the card are left alone.
 4. The browser sends the action through `/apps/wishlist/wishlist` on the store domain.
 5. Shopify forwards it to the backend `/api/wishlist` and signs the shop/customer identity.
 6. `storefront.server.js` verifies that identity. The server does not trust a customer ID
@@ -481,7 +485,9 @@ the uninstall handler deletes the store's saved app records.
 
 | File | Responsibility |
 | --- | --- |
-| `app/root.jsx` | Root HTML, document head, global links, scripts, and nested page outlet |
+| `app/root.jsx` | Root HTML, document head, global links, scripts, nested page outlet, and the last-resort error page |
+| `app/utils/web-address.js` | Checks typed web addresses (adds `https://`) and store menu paths for the Flow email templates |
+| `app/utils/custom-css.js` | The one rule for allowed Custom CSS, shared by Customization, Experience and settings import |
 | `app/routes/app.jsx` | Authenticated Shopify Admin layout, shared admin styles/navigation, and a recovery screen for authentication 401 responses |
 | `app/styles/admin-ui.css` | Shared visual layer for embedded admin pages: typography/headings, spacing, neutral surfaces, green accent, cards, tables, forms, buttons, chart colors, focus, motion and narrow-screen layout |
 | `app/entry.server.jsx` | Server rendering of pages, response headers, render errors, and render timeout |
@@ -704,6 +710,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 
 | File under `tests/` | What it checks |
 | --- | --- |
+| `deep-audit-backend.test.mjs`, `deep-audit-jobs.test.mjs`, `deep-audit-admin.test.mjs`, `deep-audit-storefront.test.mjs` | Regression tests for the 2026-12-16 full audit: server rules, background jobs, admin pages, and theme extension scripts |
 | `review-fixes.test.mjs` | Original security, merging, quota, privacy, billing, and stock regressions |
 | `wishlist-customers.test.mjs` | Customers page data: store-scoped owners, legacy IDs, purchase details after a cleared wishlist, search/pagination, totals, export/import/add-to-list actions and rendering |
 | `customer-lists-and-transfer.test.mjs` | List rules and membership, exclusions, CSV parsing, import skip reasons and `imported` status, export rows and formula neutralizing |
@@ -1023,7 +1030,7 @@ bytes, base64), and optional values: the Shopify App Pricing Partner API trio
 the handle read from Shopify), `APP_ROADMAP_SHOPS`,
 `WEB_PUSH_*`, and the shared wishlist-email account `MARKETING_BREVO_API_KEY` +
 `MARKETING_SENDER_EMAIL` (a sender verified in that Brevo account; both or neither) with
-optional `MARKETING_SHARED_DAILY_LIMIT` (emails per store per UTC day, default 100). Do not set `HOST` on Railway. Set `PORT=3000`, the port the Railway
+optional `MARKETING_SHARED_DAILY_LIMIT` (emails per store per UTC day; no cap when unset). Do not set `HOST` on Railway. Set `PORT=3000`, the port the Railway
 domains forward to. `RECOVERY_CRON_SECRET` is optional: without it, startup makes a
 random one each time.
 Turn off Supabase's Data API, or enable row-level security on every table.
@@ -9553,3 +9560,72 @@ Changed:
 **Release.** Push to `main`. Railway runs `prisma migrate deploy` when the new version starts (`docker-start` → `start-services.mjs --migrate`). Then open Settings and Email marketing on the development store and confirm they load and the price drop and low stock rows appear.
 
 **Not verified yet.** Not committed, pushed or deployed when this entry was written; the pages have not been seen working in production.
+
+## 2026-12-16 - Full test of the whole app, and the bugs it found
+
+**Request.** Test the complete project deeply and fix what is wrong.
+
+**How it was tested.** A local copy of the app ran against a real Postgres database, a stand-in for Shopify that checks every request against Shopify's real schemas, five made-up stores, and real browsers (Edge for the admin, Chrome for the storefront with the real extension files). No real store, customer or payment was used.
+
+**Most serious problems fixed.**
+1. **Loyalty: the same points could be spent twice.** Several redemptions at the same moment could each give a code (seen: 209 points, two 100-point codes, then more, balance -91). The time was read before waiting for the store's lock, so the first spend looked like it was in the future. Spent points now count at once. 25 rounds of 4 simultaneous requests gave exactly one code each.
+2. **Storefront: a heart could block other buttons.** A Cart or Checkout button above a product card saved the product and did nothing else. On some product pages, pressing Enter on "Add to cart" or in search did the same.
+3. **Storefront: the wrong size was saved** on themes with option radios or old-style option menus. The first variant was always used.
+4. **Storefront: every price said "Price unavailable"** on the automatic wishlist page (app embed on, no Wishlist Page block).
+5. **Storefront: adding to cart replaced the theme's cart icon with a number** on newer Dawn-style headers.
+6. **Storefront: products with non-Latin names in their address could not be saved** (Japanese, Arabic and similar).
+
+**Before → after, by area.**
+
+- **Admin frontend.**
+  - A page that fails now shows a message with a way back, not "Application Error".
+  - Customization: opening a new store no longer saves a white (invisible) header heart; an offset of 0 is kept; hidden settings are no longer reset by a save; refused Custom CSS is explained; color codes work without `#`; the heart backplate color shows in the preview.
+  - Email editor: text typed while a save is running is kept. The page no longer runs off the screen on phones, or at 1280 px.
+  - Customers: letters typed while results load are kept. Customer lists: a page number past the end shows the last page.
+  - Analytics uses the store's currency. Plans shows dates the same on server and browser. Flow email templates explain a bad link and lock on the Free plan.
+- **Storefront (theme extension).**
+  - The six problems above, and: a filled card heart now removes the saved variant; cards added quickly by filters or infinite scroll get hearts; hearts no longer float over sticky headers, drawers and popups; hearts and the product button stay hidden after the plan limit; quick-add cards no longer get a second, full-width button.
+  - Links keep the shopper's language/market and open the saved variant. Footer and other rich text is visible on the wishlist page. A save right after logout is kept. A cart refusal shows Shopify's reason.
+  - A theme using the name `customerId`, a product title ending in `\`, or blocked browser storage no longer stops the script. A failed Rewards panel says so and tries again.
+  - Roadmap stores only: messages show when the drawer is closed, the list appears after guest recovery, keyboard focus is kept.
+- **Customer-account extension.** No code change. Its redeem request now always gets a readable error.
+- **Backend.**
+  - Plans: usage resets monthly for yearly and long periods, and counts from the right start.
+  - Saving: a shared list with a deleted product imports the rest; a large import makes far fewer database calls; an emptied wishlist clears its customer field.
+  - Orders: a purchase is still matched after a guest list merged into an account; cancelled unpaid orders are no longer counted as sales.
+  - Loyalty: turning the program on does not reward old orders; codes interrupted half-way are recovered or returned; expired unused rewards give points back; changing currency does not change saved rewards.
+  - Alerts: price-drop limits apply to Klaviyo and Flow too; products with 100+ variants are read completely; a shopper gets at most one back-in-stock email per item in 7 days; a temporary email failure is retried with the same key, so it cannot send twice; if queueing fails, the stock change is kept for the next attempt.
+  - Jobs: one failing task no longer stops the others. Large privacy exports/deletions work in parts and include purchases not linked to a list. Slow Klaviyo calls stop after 15 seconds.
+- **Database.** New migration `20261215150000_full_audit_fixes`: allows `cohorts` scheduled reports, adds three `wishlistId` indexes, widens `LoyaltyTransaction.amountCents`, adds `LoyaltyProgram.enabledAt` (filled from `createdAt` where already on), and aligns two Customization defaults (black header heart, 16 px gap). Saved rows are not changed by the new defaults.
+- **External services.** No new service, permission or setting.
+
+**Files.**
+- New: `app/utils/custom-css.js`, `app/utils/web-address.js`, `prisma/migrations/20261215150000_full_audit_fixes/migration.sql`, `tests/deep-audit-{backend,jobs,admin,storefront}.test.mjs`
+- Admin: `app/root.jsx`, `app/routes/app.jsx`, `app.analytics`, `app.branding`, `app.customer-lists`, `app.customers`, `app.customization`, `app.email-editor`, `app.experience`, `app.loyalty`, `app.pricing`, `app.settings`, `app.template_customize`, `app/styles/admin-ui.css`
+- Routes: `api.customer.loyalty`, `api.flow.check-wishlist`, `api.loyalty`, `webhooks.order_create`, `webhooks.orders_updated`, `webhooks.products_update`
+- Shared logic: `app/graphQl/mutations.js` and, in `app/utils/`: `ad-oauth-launch`, `ad-sync`, `forecast-jobs`, `klaviyo`, `loyalty`, `loyalty-jobs`, `marketing-emails`, `marketing-queue`, `order-reconciliation`, `planLimit`, `privacy`, `product-alerts`, `retention`, `settings-transfer`, `wishlist-actions` (all `.server.js`), `wishlist-rules.js`
+- `scripts/scheduled-jobs.mjs`, `prisma/schema.prisma`
+- Theme extension: `snippets/wishlistIconInProducts.liquid`, `blocks/wishlist_in_products.liquid`, `blocks/wishlist_page.liquid`, `assets/wishlist.js`, `wishlist.css`, `loyalty.js`, `experience.js`, `experience.css`
+- Tests and fixtures changed: `ad-sync`, `customer-and-privacy`, `forecast-scheduler`, `loyalty`, `loyalty-storefront`, `marketing-emails`, `order-reconciliation`, `product-channel-alerts`, `product-webhooks`, `review-fixes`, `wishlist-failures`, `helpers/{forecast-job-fixture,modules,render-admin}`
+
+**Checks actually run (local).**
+- `npm test`: 871 passed before, 937 passed after, 0 failed. New regression tests were also run against the old code and failed there.
+- ESLint, type checks (app and customer-account extension), production build: passed.
+- Migration applied to a Postgres database that already held data.
+- App flows against the running server: main flows 72 passed, 0 failed. Roadmap forms, downloads and jobs 115 passed; the other 2 are correct refusals of bad test input. Every admin page opened on the test stores without a server error.
+- Every admin page in Edge at 1280 and 390 px: no page errors and nothing wider than the screen, apart from the unstyled stand-in for Shopify's own menu.
+- Storefront in Chrome: every reproduced bug was replayed and is gone; featured products, quick view and full-card links still work.
+- Shopify's theme checker (app-extension rules): 12 files, no offenses. The Liquid was also rendered with awkward names, a missing image and a Japanese handle.
+
+**Release needs.**
+1. Back up, then release the backend and worker; the migration runs at start.
+2. `shopify app deploy` for the theme extension, then release the version. Both parts are needed.
+
+**Decisions for the owner.**
+- Stores that already saved a white header heart keep it. Merchants must pick a color.
+- "Wishlist Heart Backplate" never worked on product cards. It now works for any color except white, the default, so live stores do not suddenly get white circles.
+
+**Not verified / limitations.**
+- Not committed, pushed or deployed when this was written, and not seen on an installed store or a real theme. Passing tests do not prove there are no other bugs.
+- Not tried for real: Shopify billing, Brevo, Klaviyo, Meta/Google/Pinterest/TikTok and browser push.
+- Found but not changed: the Flow template files appear to point at another app's triggers and need exporting again from a store; a loyalty code is not returned when its order is cancelled; a link shared as a guest is empty after that guest signs in; a late uninstall or deletion message after a reinstall could affect the new install; a Meta draft can stay "uncertain"; every wishlist read takes the store lock and updates a customer field, which may be slow on busy stores; the Flow "check wishlist" action answers yes for any saved item when no product is given.

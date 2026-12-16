@@ -1,8 +1,11 @@
+import { unsafeCss } from "./custom-css.js";
 const FORMAT = "ad-wishlist-settings";
 const VERSION = 1;
 
 const settingBooleans = ["priceDropAlerts", "restockAlerts", "shopifyFlowEnabled", "recoveryEnabled", "guestRecoveryEnabled", "recoveryOfferEnabled"];
 const settingIntegers = ["recoveryOfferPercent", "recoveryOfferLifetimeHours", "recoveryOfferDailyCap"];
+// The same limits as the Recovery offers page and the database check.
+const integerRanges = { recoveryOfferPercent: [1, 30], recoveryOfferLifetimeHours: [1, 72], recoveryOfferDailyCap: [1, 100] };
 const settingStrings = ["recoveryProvider", "emailSenderName", "emailLogoUrl",
   ...["Facebook", "Instagram", "Twitter", "Pinterest", "Youtube"].map(name => `emailSocial${name}`),
   ...[1, 2, 3, 4].flatMap(number => [`headerNav${number}Label`, `headerNav${number}Url`]),
@@ -37,7 +40,7 @@ const enums = {
   shareBtnPosition: new Set(["bottom-right", "bottom-left", "top-right", "top-left"]),
   shareIconStyle: new Set(["nodes", "arrow_up"]),
   cardIconPosition: new Set(["top-right", "top-left", "bottom-right", "bottom-left"]),
-  wishlistPageFont: new Set(["inherit", "Outfit, sans-serif", "Arial, sans-serif", "Helvetica, sans-serif", "Courier New, monospace"]),
+  wishlistPageFont: new Set(["inherit", "Georgia, serif", "Inter, sans-serif", "Outfit, sans-serif", "Arial, sans-serif", "Helvetica, sans-serif", "Courier New, monospace"]),
 };
 
 function pick(row, group) {
@@ -90,6 +93,8 @@ function validateGroup(value, group) {
     }
     if (definition.integers.includes(key)) {
       if (!Number.isSafeInteger(fieldValue) || fieldValue < -10000 || fieldValue > 10000) throw new Error(`${group}.${key} must be a whole number within the supported range.`);
+      const range = integerRanges[key];
+      if (range && (fieldValue < range[0] || fieldValue > range[1])) throw new Error(`${group}.${key} must be between ${range[0]} and ${range[1]}.`);
       result[key] = fieldValue;
       continue;
     }
@@ -98,10 +103,7 @@ function validateGroup(value, group) {
     if (colors.test(key) && !/^#[0-9a-f]{6}$/i.test(fieldValue)) throw new Error(`${group}.${key} must be a six-digit hex color.`);
     if (urlFields.has(key) && !safeUrl(fieldValue)) throw new Error(`${group}.${key} must be a safe https, http, mailto or store-relative URL.`);
     if (enums[key] && !enums[key].has(fieldValue)) throw new Error(`${group}.${key} has an unsupported option.`);
-    if (key === "customCss" && /@import|url\s*\(|expression\s*\(|<\/?style\b/i.test(fieldValue)) throw new Error("customization.customCss contains a disallowed CSS construct.");
-    if (key === "recoveryOfferPercent" && (fieldValue < 1 || fieldValue > 100)) throw new Error("settings.recoveryOfferPercent must be between 1 and 100.");
-    if (key === "recoveryOfferLifetimeHours" && (fieldValue < 1 || fieldValue > 720)) throw new Error("settings.recoveryOfferLifetimeHours must be between 1 and 720.");
-    if (key === "recoveryOfferDailyCap" && (fieldValue < 1 || fieldValue > 1000)) throw new Error("settings.recoveryOfferDailyCap must be between 1 and 1000.");
+    if (key === "customCss" && unsafeCss(fieldValue)) throw new Error("customization.customCss contains a disallowed CSS construct.");
     result[key] = fieldValue;
   }
   return result;
@@ -122,13 +124,17 @@ export function parseSettingsImport(value) {
 
 export async function importSettings({ db, shop, value }) {
   const imported = parseSettingsImport(value);
-  await db.$transaction(async tx => {
+  try { await db.$transaction(async tx => {
     if (Object.keys(imported.settings).length) {
       await tx.settings.upsert({ where: { shop }, create: { shop, ...imported.settings }, update: imported.settings });
     }
     if (Object.keys(imported.customization).length) {
       await tx.customization.upsert({ where: { shop }, create: { shop, ...imported.customization }, update: imported.customization });
     }
-  });
+  }); } catch (error) {
+    // A database message can quote the store's saved row, so it is never shown.
+    console.error("Settings import failed", error?.code || error?.name || "Error");
+    throw new Error("The settings could not be imported, and nothing was changed. Please try again.");
+  }
   return { settingsFields: Object.keys(imported.settings).length, customizationFields: Object.keys(imported.customization).length };
 }

@@ -235,7 +235,7 @@ test("price drops and low stock queue alert emails using the store's thresholds,
   assert.equal(await queueWishlistAlertEmails(client, SHOP, product, settings, NOW), 3);
   const jobs = () => client.state.jobs.map(job => [job.itemId, job.kind, job.triggerKey]);
   assert.deepEqual(jobs(), [["i1", "price_drop", "price:100>80"], ["i3", "low_stock", "low:2026-12-13T11:59:00Z"], ["i7", "price_drop", "price:120>105"]]);
-  assert.equal(client.state.items.find(item => item.id === "i1").alertPrice, 80, "the next alert needs a further drop");
+  assert.equal(client.state.items.find(item => item.id === "i1").alertPrice, 100, "the reference only moves once the alert is sent");
   assert.equal(client.state.items.find(item => item.id === "i2").alertPrice, 100, "the saved price is kept as the reference");
   assert.equal(await queueWishlistAlertEmails(client, SHOP, product, settings, NOW), 0, "same webhook retried");
   // A further drop within a week is not emailed again; after a week it is.
@@ -439,4 +439,58 @@ test("test emails need a valid address and a sending account, and are capped per
   assert.match((await api.sendTestEmail({ ...args, to: "me@example.test" })).error, /up to 20 test emails/);
   assert.equal(sent.length, 20);
   assert.match((await api.sendTestEmail({ ...args, to: "me@example.test", now: new Date(NOW.getTime() + 86400000) })).success, /accepted/, "the allowance resets the next day");
+});
+
+// Regressions found by the full-project test on 2026-12-15.
+test("stock that flickers sends one back-in-stock email a week", async () => {
+  const { queueBackInStockEmails } = await load("app/utils/marketing-queue.server.js");
+  const client = memoryDb({ automations: [{ id: "b", shop: SHOP, kind: "back_in_stock", active: true }], wishlists: [{ id: "w1", shop: SHOP, customerId: "11" }],
+    items: [{ id: "i1", wishlistId: "w1", productId: "1", variantId: "200", lastInventoryCount: 0, status: "added" }] });
+  const restock = stamp => ({ updated_at: stamp, variants: [{ id: 200, inventory_quantity: 4, inventory_policy: "deny" }] });
+  assert.equal(await queueBackInStockEmails(client, SHOP, restock("one"), NOW), 1);
+  assert.equal(await queueBackInStockEmails(client, SHOP, restock("two"), new Date(+NOW + 3600000)), 0, "back again an hour later");
+  // Sold out again before the email left, so the shopper was told nothing.
+  Object.assign(client.state.jobs[0], { status: "skipped", reason: "not_available" });
+  assert.equal(await queueBackInStockEmails(client, SHOP, restock("three"), new Date(+NOW + 7200000)), 1);
+  client.state.jobs.forEach(job => { job.status = "sent"; });
+  assert.equal(await queueBackInStockEmails(client, SHOP, restock("four"), new Date(+NOW + 8 * 86400000)), 1, "a week later");
+});
+
+function dropStore() {
+  return memoryDb({ automations: [{ id: "p", shop: SHOP, kind: "price_drop", active: true, delayMinutes: 0, grouping: "customer", listId: null, activatedAt: ago(1440), design: design.defaultDesign("price_drop") }], settings: {},
+    wishlists: [{ id: "w11", shop: SHOP, customerId: "11" }], items: [{ id: "i1", wishlistId: "w11", productId: "1", variantId: "301", status: "added", lastPrice: 100, alertPrice: 100, createdAt: ago(5000) }],
+    jobs: [{ id: "j1", shop: SHOP, kind: "price_drop", wishlistId: "w11", itemId: "i1", productId: "1", variantId: "301", triggerKey: "price:100>40", baseAt: ago(1), nextAttemptAt: ago(1), status: "pending", attempts: 0, createdAt: ago(1) }] });
+}
+
+test("the price a drop is measured from moves only when the alert was really sent", async () => {
+  const { admin } = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") } });
+  const failing = dropStore();
+  await (await sender({ admin })).runMarketingEmails(SHOP, NOW, { client: failing, environment: SHARED, transport: brevo({ fail: true }).transport });
+  assert.equal(failing.state.items[0].alertPrice, 100);
+  const working = dropStore();
+  await (await sender({ admin })).runMarketingEmails(SHOP, NOW, { client: working, environment: SHARED, transport: brevo().transport });
+  assert.equal(working.state.jobs[0].status, "sent");
+  assert.equal(working.state.items[0].alertPrice, 40);
+});
+
+test("an email whose answer was lost is retried soon with the same key and never sent twice", async () => {
+  const { admin } = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") } });
+  const client = dropStore(); const keys = [];
+  const api = await sender({ admin });
+  const key = options => JSON.parse(options.body).headers.idempotencyKey ?? JSON.parse(options.body).headers.IdempotencyKey ?? JSON.parse(options.body).headers["Idempotency-Key"];
+  await api.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport: async (_url, options) => { keys.push(key(options)); throw new Error("The operation was aborted due to timeout"); } });
+  assert.equal(client.state.jobs[0].status, "pending");
+  assert.equal(+new Date(client.state.jobs[0].nextAttemptAt) - +NOW, 600000, "the key is only remembered for a while");
+  const result = await api.runMarketingEmails(SHOP, new Date(+NOW + 660000), { client, environment: SHARED, transport: async (_url, options) => { keys.push(key(options)); return Response.json({ code: "duplicate_parameter", message: "Duplicate request" }, { status: 400 }); } });
+  assert.equal(result.sent, 1); assert.equal(client.state.jobs[0].status, "sent", "Brevo already sent it the first time");
+  assert.equal(keys.length, 2); assert.equal(keys[0], keys[1]);
+  assert.match(keys[0], /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test("emails wait when the store's currency cannot be read", async () => {
+  const { admin } = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") } });
+  const blind = { graphql: async (query, options) => query.includes("MarketingShopProfile") ? { json: async () => ({ errors: [{ message: "Throttled" }] }) } : admin.graphql(query, options) };
+  const client = dropStore(), { sent, transport } = brevo();
+  const result = await (await sender({ admin: blind })).runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport });
+  assert.equal(sent.length, 0); assert.equal(result.disabled, "shop"); assert.equal(client.state.jobs[0].status, "pending");
 });

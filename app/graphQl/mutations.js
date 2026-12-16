@@ -32,3 +32,9 @@ export const SET_CUSTOMER_METAFIELDS = `#graphql
     }
   }
 `;
+
+export const DELETE_CUSTOMER_METAFIELDS = `#graphql
+  mutation wishlistMetafieldsDelete($metafields: [MetafieldIdentifierInput!]!) {
+    metafieldsDelete(metafields: $metafields) { userErrors { field message } }
+  }
+`;

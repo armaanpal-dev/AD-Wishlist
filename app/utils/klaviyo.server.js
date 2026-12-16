@@ -45,6 +45,7 @@ export async function trackKlaviyoEvent(privateKey, email, eventName, properties
   try {
     const response = await fetch("https://a.klaviyo.com/api/events/", {
       method: "POST",
+      signal: AbortSignal.timeout(15000),
       headers: {
         "Authorization": `Klaviyo-API-Key ${privateKey}`,
         "revision": "2024-02-15",

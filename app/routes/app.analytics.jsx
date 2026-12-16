@@ -8,7 +8,10 @@ import { GET_VARIANT_DETAILS } from "../graphQl/query";
 import styles from "../styles/analytics.css?url";
 import { revenueSummary } from "../utils/revenue.server";
 import { roadmapForShop } from "../utils/rollout.server";
+import { formatMoney } from "../utils/customer-format";
 import { useEffect, useState } from "react";
+
+const EVENT_LABELS = { ADD: "saved", REMOVE: "removed", PURCHASE: "purchased", ADD_TO_CART: "added to cart" };
 
 export const links = () => [
   { rel: "stylesheet", href: styles },
@@ -61,9 +64,13 @@ export const loader = async ({ request }) => {
       };
     } catch (e) {
       console.error(`Error fetching variant ${item.variantId}:`, e);
-      return { id: item.variantId, title: "Deleted or Missing Variant", count: item._count.variantId, price: "0.00" };
+      return { id: item.variantId, title: "Deleted or Missing Variant", count: item._count.variantId, price: null };
     }
   }));
+
+  let currency = null;
+  try { currency = (await (await admin.graphql(`query AnalyticsShopCurrency { shop { currencyCode } }`)).json()).data?.shop?.currencyCode || null; }
+  catch { /* Prices are shown without a currency. */ }
 
   // 5. Check Limit Status
   const limitStatus = await checkPlanLimit(shop);
@@ -80,6 +87,7 @@ export const loader = async ({ request }) => {
       conversion: totalAdds > 0 ? Math.round((totalPurchases / totalAdds) * 100) : 0
     },
     topProducts: enrichedVariants,
+    currency,
     recentActivity,
     revenue,
     roadmapFeaturesEnabled,
@@ -88,7 +96,7 @@ export const loader = async ({ request }) => {
 };
 
 export default function Analytics() {
-  const { stats, topProducts, recentActivity, limitStatus, revenue, roadmapFeaturesEnabled } = useLoaderData();
+  const { stats, topProducts, currency, recentActivity, limitStatus, revenue, roadmapFeaturesEnabled } = useLoaderData();
   const shopify = useAppBridge();
   const revalidator = useRevalidator();
   // The server and the first browser render must agree before React hydrates.
@@ -124,7 +132,7 @@ export default function Analytics() {
     },
     {
       label: limitStatus.type === "lifetime" ? "Lifetime Actions" : "Current-cycle Actions",
-      value: `${limitStatus.used} / ${limitStatus.limit}`,
+      value: limitStatus.limit >= 9999999 ? `${limitStatus.used} / Unlimited` : `${limitStatus.used} / ${limitStatus.limit}`,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
@@ -303,7 +311,7 @@ export default function Analytics() {
                               <span className="product-title">{product.title}</span>
                             </div>
                           </td>
-                          <td className="product-price">${product.price}</td>
+                          <td className="product-price">{formatMoney(product.price, currency) || product.price || "—"}</td>
                           <td style={{ textAlign: "right" }}>
                             <span className="count-badge">{product.count}</span>
                           </td>
@@ -330,7 +338,7 @@ export default function Analytics() {
                     <div className="timeline-dot"></div>
                     <div className="timeline-content">
                       <p className="timeline-text">
-                        Product <span className="highlight-id">#{activity.productId.slice(-4)}</span> was <span className="highlight-event">{activity.eventType.toLowerCase()}ed</span>.
+                        Product <span className="highlight-id">#{activity.productId.slice(-4)}</span> was <span className="highlight-event">{EVENT_LABELS[activity.eventType] || activity.eventType.toLowerCase().replaceAll("_", " ")}</span>.
                       </p>
                       <span className="timeline-time">
                         {formatDate(activity.createdAt)}

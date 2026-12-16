@@ -1,6 +1,6 @@
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { useLoaderData, useNavigate, useSubmit, useNavigation, useFetcher, Link } from "react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -106,10 +106,13 @@ export default function CustomersPage() {
   const [newListName, setNewListName] = useState("");
   const [openCustomer, setOpenCustomer] = useState(null);
   const [showImport, setShowImport] = useState(false);
-  useEffect(() => setSearchValue(searchQuery), [searchQuery]);
+  // Results of our own search arrive while the merchant may still be typing; only a search
+  // that came from elsewhere (the Back button, a link) may replace what is in the box.
+  const submitted = useRef(null);
+  useEffect(() => { if (submitted.current === searchQuery) submitted.current = null; else setSearchValue(searchQuery); }, [searchQuery]);
   useEffect(() => setSelected([]), [customers]);
   useEffect(() => {
-    const timer = setTimeout(() => { if (searchValue !== searchQuery) submit({ search: searchValue }, { method: "get" }); }, 450);
+    const timer = setTimeout(() => { const search = searchValue.trim().slice(0, 200); if (search !== searchQuery) { submitted.current = search; submit({ search }, { method: "get" }); } }, 450);
     return () => clearTimeout(timer);
   }, [searchValue, searchQuery, submit]);
   useEffect(() => { if (listFetcher.data?.success) setNewListName(""); }, [listFetcher.data]);

@@ -17,3 +17,5 @@
 .wg-experience-manage, .wg-experience-cart { margin-block: 20px; }
 .wg-experience-cart { display: grid; gap: 12px; }
 @media (max-width: 767px) { .wg-sticky-mobile .wishlist-product-page-btn { position: sticky; bottom: 12px; z-index: 20; } .wg-experience { padding: 16px; } }
+.wg-experience-notice { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483000; box-sizing: border-box; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 12px 16px; border-radius: 8px; background: #202020; color: #ffffff; font-size: 14px; line-height: 1.4; }
+.wg-experience-notice[hidden] { display: none; }

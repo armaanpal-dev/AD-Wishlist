@@ -1,6 +1,6 @@
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { useLoaderData, useFetcher, Link } from "react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -82,7 +82,7 @@ export default function EmailEditorPage() {
             <h1>{KIND_INFO[data.kind].label} email</h1>
             <p className="adw-header__subtitle">{KIND_INFO[data.kind].summary} Change any part of it on the left; the preview on the right updates as you type.</p>
           </div>
-          <nav className="adw-preview-toggle" aria-label="Choose an email">
+          <nav className="adw-preview-toggle adw-preview-toggle--scroll" aria-label="Choose an email">
             {EMAIL_KINDS.map(kind => <Link key={kind} to={`?kind=${kind}`} aria-current={kind === data.kind ? "page" : undefined} className="adw-btn adw-btn--small" style={kind === data.kind ? { background: "#fff" } : { background: "transparent", boxShadow: "none" }}>{KIND_INFO[kind].label}</Link>)}
           </nav>
         </header>
@@ -109,13 +109,14 @@ function Editor({ data }) {
   const [copied, setCopied] = useState("");
   const current = JSON.stringify([design, active, delayMinutes(amount, unit), grouping, listId]);
   const dirty = current !== baseline;
+  const submitted = useRef(null);
 
   useEffect(() => {
     const saved = saver.data?.saved;
-    if (!saved) return;
-    setActive(saved.active);
-    setDesign(saved.design);
-    setBaseline(JSON.stringify([saved.design, saved.active, delayMinutes(amount, unit), grouping, listId]));
+    if (!saved || !submitted.current) return;
+    // Anything changed while the save was running stays on screen as an unsaved change.
+    if (submitted.current === current) { setActive(saved.active); setDesign(saved.design); }
+    setBaseline(JSON.stringify([saved.design, saved.active, ...JSON.parse(submitted.current).slice(2)]));
     // Only react to a new save result.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saver.data]);
@@ -148,7 +149,7 @@ function Editor({ data }) {
   const copy = async text => {
     try { await navigator.clipboard.writeText(text); setCopied(text); setTimeout(() => setCopied(""), 1500); } catch { setCopied(""); }
   };
-  const save = () => saver.submit({ intent: "save", kind, design: JSON.stringify(design), active: String(active), delayAmount: String(amount), delayUnit: unit, grouping, listId }, { method: "post" });
+  const save = () => { submitted.current = current; saver.submit({ intent: "save", kind, design: JSON.stringify(design), active: String(active), delayAmount: String(amount), delayUnit: unit, grouping, listId }, { method: "post" }); };
   const sendTest = () => tester.submit({ intent: "test", kind, design: JSON.stringify(design), to: testTo }, { method: "post" });
   const saving = saver.state !== "idle";
 

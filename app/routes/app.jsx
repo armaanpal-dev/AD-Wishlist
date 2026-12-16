@@ -64,7 +64,15 @@ export function ErrorBoundary() {
       <Link className="admin-auth-recovery__link" to="/auth/login">Reopen AD Wishlist</Link>
     </main>;
   }
-  return boundary.error(error);
+  // Shopify's own sign-in pages arrive as HTML and must be rendered as they are.
+  if (typeof error?.data === "string" && /^\s*</.test(error.data)) return boundary.error(error);
+  const text = typeof error?.data === "string" ? error.data.trim() : "";
+  return <main className="admin-auth-recovery" role="alert">
+    <p className="admin-auth-recovery__eyebrow">AD WISHLIST</p>
+    <h1>{error?.status === 403 ? "This isn’t available" : error?.status === 404 ? "Page not found" : "Something went wrong"}</h1>
+    <p>{error?.status && error.status < 500 && text && text.length <= 300 ? `${text.replace(/\.$/, "")}.` : "This page could not be loaded. Nothing you saved earlier has been lost."}</p>
+    <Link className="admin-auth-recovery__link" to="/app">Back to the dashboard</Link>
+  </main>;
 }
 
 export const headers = (headersArgs) => {

@@ -6,11 +6,13 @@ import { randomBytes } from "node:crypto";
 
 const DAY_MS = 86400000;
 export const LOYALTY_DEFAULTS = { enabled: false, pointsPerUnit: 5, rewardPoints: 500, rewardValue: 5, pendingDays: 14, wishlistBonus: 0, rewardExpiryDays: 90, pointsExpiryMonths: 12,
-  storefrontDisplay: "widget", widgetPosition: "left", rewardsPageHandle: null, currency: "USD" };
+  storefrontDisplay: "widget", widgetPosition: "left", rewardsPageHandle: null, currency: "USD", enabledAt: null };
 // Where shoppers see the program on the online store. Customer accounts always can.
 export const STOREFRONT_DISPLAYS = ["widget", "page", "none"];
 export const WIDGET_POSITIONS = ["left", "right"];
 const ACTIVITY_KINDS = ["order", "redeem", "adjust"];
+const MAX_POINTS = 2_000_000_000; // The ledger column's limit, reached by very large orders at high earn rates.
+const STALE_REWARD_MS = 600000;
 const PAGE_HANDLE = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const FIELDS = {
   pointsPerUnit: [1, 100, "Points earned per unit spent must be a whole number from 1 to 100."],
@@ -33,6 +35,7 @@ export function loyaltyProgram(row) {
   const program = { ...LOYALTY_DEFAULTS };
   if (!row) return program;
   program.enabled = Boolean(row.enabled);
+  program.enabledAt = row.enabledAt || null;
   for (const [field, [min, max]] of Object.entries(FIELDS)) program[field] = wholeIn(row[field], min, max) ?? LOYALTY_DEFAULTS[field];
   program.storefrontDisplay = STOREFRONT_DISPLAYS.includes(row.storefrontDisplay) ? row.storefrontDisplay : LOYALTY_DEFAULTS.storefrontDisplay;
   program.widgetPosition = WIDGET_POSITIONS.includes(row.widgetPosition) ? row.widgetPosition : LOYALTY_DEFAULTS.widgetPosition;
@@ -84,7 +87,7 @@ export function orderEarning(payload, program, { wishlistPurchase = false } = {}
   const amount = Number(payload.current_subtotal_price ?? payload.subtotal_price);
   const amountCents = Number.isFinite(amount) && amount > 0 && !cancelled ? Math.round(amount * 100) : 0;
   const base = paid && amountCents > 0 ? Math.floor(amountCents * program.pointsPerUnit / 100) : 0;
-  return { customerId, points: base > 0 && wishlistPurchase ? base + program.wishlistBonus : base, amountCents, cancelled };
+  return { customerId, points: Math.min(MAX_POINTS, base > 0 && wishlistPurchase ? base + program.wishlistBonus : base), amountCents, cancelled };
 }
 
 // Called for every order update, payment and cancellation. An order's ledger row always
@@ -97,6 +100,9 @@ export async function reconcileLoyaltyOrder(client, shop, payload, { program, ca
   const existing = await client.loyaltyTransaction.findUnique({ where: key });
   if (existing?.sourceAt && new Date(existing.sourceAt) > sourceAt) return existing;
   if (!existing && !canEarn) return null;
+  // Any later change to an old order arrives here too. Only orders placed while the program
+  // was on earn points.
+  if (!existing && program.enabledAt && !(new Date(payload.created_at) >= new Date(program.enabledAt))) return null;
   const wishlistPurchase = program.wishlistBonus > 0 && await client.analytics.count({ where: { shop, orderId, eventType: "PURCHASE" } }) > 0;
   const earning = orderEarning(payload, program, { wishlistPurchase });
   if (!earning) return null;
@@ -110,18 +116,44 @@ export async function reconcileLoyaltyOrder(client, shop, payload, { program, ca
   }
   // Refunds take back points in proportion to the subtotal refunded, never more than earned.
   const earned = existing.earnedPoints ?? existing.points;
-  const points = earning.cancelled || !existing.amountCents ? (earning.cancelled ? 0 : existing.points)
-    : Math.min(earned, Math.floor(earned * earning.amountCents / existing.amountCents));
+  const originalCents = Number(existing.amountCents || 0); // A BigInt from the database.
+  const points = earning.cancelled || !originalCents ? (earning.cancelled ? 0 : existing.points)
+    : Math.min(earned, Math.floor(earned * earning.amountCents / originalCents));
   const note = points === 0 && earned > 0 ? `${label} (cancelled or refunded)` : points < earned ? `${label} (partly refunded)` : existing.note;
-  return client.loyaltyTransaction.update({ where: key, data: { points, sourceAt, note } });
+  const updated = await client.loyaltyTransaction.update({ where: key, data: { points, sourceAt, note } });
+  if (points < existing.points) await returnExpired(client, shop, existing.customerId);
+  return updated;
 }
+
+// A refund takes back the order's points. If those points had already expired they would be
+// taken twice and leave a debt, so the expiry gives back what would go below zero.
+async function returnExpired(client, shop, customerId) {
+  const rows = await client.loyaltyTransaction.findMany({ where: { shop, customerId }, select: { id: true, kind: true, points: true, createdAt: true } });
+  let debt = -rows.reduce((sum, row) => sum + row.points, 0);
+  for (const row of rows.filter(entry => entry.kind === "expire" && entry.points < 0).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))) {
+    if (debt <= 0) break;
+    const back = Math.min(debt, -row.points);
+    await client.loyaltyTransaction.update({ where: { id: row.id }, data: { points: row.points + back } });
+    debt -= back;
+  }
+}
+
+// Shoppers stop seeing a code, and the store's "unused" count drops, once an order uses it.
+export async function markRewardsUsed(client, shop, payload) {
+  const codes = [...new Set((Array.isArray(payload?.discount_codes) ? payload.discount_codes : []).map(entry => String(entry?.code || "").toUpperCase()).filter(code => /^WL-[A-Z0-9]{8}$/.test(code)))];
+  if (codes.length) await client.loyaltyReward.updateMany({ where: { shop, status: "active", code: { in: codes } }, data: { status: "used" } });
+}
+
+// Points arrive on their date, but spent points are gone at once. "now" is read before waiting
+// for the store lock, so a spend by the request ahead of this one is dated slightly later.
+const counts = (row, now) => row.points < 0 || new Date(row.availableAt) <= now;
 
 export async function loyaltyBalance(client, shop, customerId, now = new Date()) {
   const rows = await client.loyaltyTransaction.findMany({ where: { shop, customerId: rawId(customerId) }, select: { points: true, availableAt: true } });
   let available = 0, pending = 0;
   for (const row of rows) {
-    if (new Date(row.availableAt) <= now) available += row.points;
-    else if (row.points > 0) pending += row.points;
+    if (counts(row, now)) available += row.points;
+    else pending += row.points;
   }
   return { available, pending };
 }
@@ -133,29 +165,37 @@ const addMonths = (date, months) => {
 };
 const validDate = value => { const date = new Date(value); return Number.isFinite(date.getTime()) ? date : null; };
 
-// Points expire after the chosen months without earning or spending. The expiry row's
-// source is the customer plus their last activity, so repeated runs write it only once.
+// Points expire after the chosen months without earning or spending, counted from the latest
+// of: the last activity, the day its points became usable, and the day the program was last
+// switched on (shoppers cannot use points while it is off).
+function inactiveSince(rows, program) {
+  const last = rows.filter(row => ACTIVITY_KINDS.includes(row.kind)).flatMap(row => [validDate(row.createdAt), row.points > 0 ? validDate(row.availableAt) : null]).filter(Boolean).sort((a, b) => b - a)[0];
+  if (!last) return null;
+  const opened = program.enabledAt ? validDate(program.enabledAt) : null;
+  return opened && opened > last ? opened : last;
+}
+// The expiry row's source is the customer plus that day, so repeated runs write it only once.
 export async function expireInactivePoints(client, shop, customerId, program, now = new Date()) {
   const customer = rawId(customerId);
   if (!program?.pointsExpiryMonths || !/^\d+$/.test(customer)) return 0;
   const rows = await client.loyaltyTransaction.findMany({ where: { shop, customerId: customer }, select: { kind: true, points: true, availableAt: true, createdAt: true } });
-  const last = rows.filter(row => ACTIVITY_KINDS.includes(row.kind)).map(row => validDate(row.createdAt)).filter(Boolean).sort((a, b) => b - a)[0];
+  const last = inactiveSince(rows, program);
   if (!last || addMonths(last, program.pointsExpiryMonths) > now) return 0;
-  const available = rows.reduce((sum, row) => new Date(row.availableAt) <= now ? sum + row.points : sum, 0);
+  const available = rows.reduce((sum, row) => counts(row, now) ? sum + row.points : sum, 0);
   if (available <= 0) return 0;
-  try {
-    await client.loyaltyTransaction.create({ data: { shop, customerId: customer, kind: "expire", sourceId: `${customer}:${last.toISOString()}`, points: -available, availableAt: now,
-      note: `Points expired after ${program.pointsExpiryMonths} ${program.pointsExpiryMonths === 1 ? "month" : "months"} without activity` } });
-  } catch { return 0; } // Already expired by a parallel request.
-  return available;
+  // skipDuplicates: a parallel request may have expired them. A failed insert would also abort
+  // the caller's transaction when a shopper redeems.
+  const written = await client.loyaltyTransaction.createMany({ data: [{ shop, customerId: customer, kind: "expire", sourceId: `${customer}:${last.toISOString()}`, points: -available, availableAt: now,
+    note: `Points expired after ${program.pointsExpiryMonths} ${program.pointsExpiryMonths === 1 ? "month" : "months"} without activity` }], skipDuplicates: true });
+  return written.count ? available : 0;
 }
 
 // The nightly sweep: customers with points left whose last ledger entry is older than the
 // expiry window. Each one is then checked exactly as on a storefront visit.
 export async function expireInactiveMembers(client, shop, program, now = new Date(), limit = 200) {
   if (!program?.pointsExpiryMonths) return 0;
-  const stale = await client.loyaltyTransaction.groupBy({ by: ["customerId"], where: { shop }, _sum: { points: true }, _max: { createdAt: true },
-    having: { points: { _sum: { gt: 0 } }, createdAt: { _max: { lt: addMonths(now, -program.pointsExpiryMonths) } } }, orderBy: { customerId: "asc" }, take: limit });
+  const stale = await client.loyaltyTransaction.groupBy({ by: ["customerId"], where: { shop }, _sum: { points: true }, _max: { createdAt: true, availableAt: true },
+    having: { points: { _sum: { gt: 0 } }, createdAt: { _max: { lt: addMonths(now, -program.pointsExpiryMonths) } }, availableAt: { _max: { lt: addMonths(now, -program.pointsExpiryMonths) } } }, orderBy: { customerId: "asc" }, take: limit });
   let expired = 0;
   for (const row of stale) if (await expireInactivePoints(client, shop, row.customerId, program, now) > 0) expired++;
   return expired;
@@ -167,9 +207,9 @@ export async function customerLoyalty(client, shop, customerId, program, now = n
   await expireInactivePoints(client, shop, customerId, program, now);
   const [balance, rewards, rows] = await Promise.all([
     loyaltyBalance(client, shop, customerId, now), customerRewards(client, shop, customerId, now),
-    program.pointsExpiryMonths ? client.loyaltyTransaction.findMany({ where: { shop, customerId: rawId(customerId), kind: { in: ACTIVITY_KINDS } }, select: { createdAt: true } }) : [],
+    program.pointsExpiryMonths ? client.loyaltyTransaction.findMany({ where: { shop, customerId: rawId(customerId), kind: { in: ACTIVITY_KINDS } }, select: { kind: true, points: true, createdAt: true, availableAt: true } }) : [],
   ]);
-  const last = rows.map(row => validDate(row.createdAt)).filter(Boolean).sort((a, b) => b - a)[0];
+  const last = inactiveSince(rows, program);
   return { balance, rewards, pointsExpireOn: last && balance.available > 0 ? addMonths(last, program.pointsExpiryMonths).toISOString() : null };
 }
 
@@ -222,6 +262,26 @@ export async function redeemReward({ client, lock, admin, shop, customerId, prog
   }
   await client.loyaltyReward.update({ where: { id: reward.id }, data: { status: "active", discountId } });
   return { reward: { code, value: program.rewardValue, currency: program.currency, expiresAt: expiresAt.toISOString() } };
+}
+
+// If the app stops between spending the points and recording the code, the reward stays
+// "pending". Shopify knows whether the code exists: finish it, or give the points back.
+const REWARD_LOOKUP = `#graphql
+  query LoyaltyRewardLookup($code: String!) { codeDiscountNodeByCode(code: $code) { id } }`;
+export async function recoverPendingRewards({ client, lock, admin, shop, now = new Date() }) {
+  const stuck = await client.loyaltyReward.findMany({ where: { shop, status: "pending", createdAt: { lte: new Date(now.getTime() - STALE_REWARD_MS) } }, orderBy: { createdAt: "asc" }, take: 20 });
+  let recovered = 0;
+  for (const reward of stuck) {
+    const json = await (await admin.graphql(REWARD_LOOKUP, { variables: { code: reward.code } })).json();
+    if (json.errors?.length || !json.data) continue;
+    const discountId = json.data.codeDiscountNodeByCode?.id || null;
+    await lock(shop, async tx => {
+      const changed = await tx.loyaltyReward.updateMany({ where: { id: reward.id, shop, status: "pending" }, data: discountId ? { status: "active", discountId } : { status: "failed" } });
+      if (changed.count && !discountId) await tx.loyaltyTransaction.deleteMany({ where: { shop, kind: "redeem", sourceId: reward.id } });
+      recovered += changed.count;
+    });
+  }
+  return recovered;
 }
 
 export async function adjustPoints(client, shop, { customerId, points, note }, now = new Date()) {

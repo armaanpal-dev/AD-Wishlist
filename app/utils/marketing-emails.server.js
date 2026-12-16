@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import db from "../db.server";
 import { unauthenticated } from "../shopify.server";
 import { hasIntegrationAccess } from "./planLimit.server";
@@ -55,10 +55,12 @@ export async function sendBrevoMarketing(account, { to, toName, subject, html, t
       }),
     });
     // Never log provider response bodies, recipient email or credentials.
-    let messageId = null;
-    if (response.ok) { try { messageId = (await response.json())?.messageId || null; } catch { /* Accepted without a body. */ } }
-    return { ok: response.ok, messageId };
-  } catch { return { ok: false }; }
+    let reply = null;
+    try { reply = await response.json(); } catch { /* Accepted or refused without a body. */ }
+    // An earlier attempt with this key got through even though its answer never reached us.
+    const repeated = !response.ok && Boolean(idempotencyKey) && ["duplicate_parameter", "duplicate_request"].includes(reply?.code);
+    return { ok: response.ok || repeated, messageId: reply?.messageId || null };
+  } catch { return { ok: false, uncertain: true }; }
 }
 
 export async function ensureAutomations(client, shop) {
@@ -71,6 +73,13 @@ export async function ensureAutomations(client, shop) {
   return EMAIL_KINDS.map(kind => existing.find(row => row.kind === kind)).filter(Boolean);
 }
 
+// The same emails always get the same key, so a retry of one Brevo already accepted is dropped.
+// Brevo's examples use UUIDs, so the key has that shape.
+function emailKey(kind, jobs) {
+  const hash = createHash("sha256").update(`${kind}:${jobs.map(job => job.id).sort().join(",")}`).digest("hex");
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-5${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+}
+
 const SHOP_PROFILE = `#graphql
   query MarketingShopProfile { shop { name contactEmail currencyCode primaryDomain { url } } }`;
 export async function shopProfile(admin, shop) {
@@ -79,7 +88,7 @@ export async function shopProfile(admin, shop) {
     const value = json.data?.shop;
     if (value) return { name: value.name || shop, contactEmail: value.contactEmail || "", currency: value.currencyCode || "USD", url: (value.primaryDomain?.url || `https://${shop}`).replace(/\/$/, "") };
   } catch { /* Fall back to the myshopify domain. */ }
-  return { name: shop, contactEmail: "", currency: "USD", url: `https://${shop}` };
+  return { name: shop, contactEmail: "", currency: "USD", url: `https://${shop}`, unavailable: true };
 }
 
 const formatPrice = (amount, currency) => {
@@ -287,9 +296,15 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
     }) });
   const messageId = randomUUID();
   const result = await sendBrevoMarketing(account, { to: email, toName: `${customer.firstName || ""} ${customer.lastName || ""}`.trim(), subject: message.subject, html: message.html,
-    text: message.text, unsubscribeUrl, idempotencyKey: `wishlist-${automation.kind}-${ready.map(job => job.id).sort().join("-").slice(0, 120)}` }, transport);
-  if (!result.ok) throw Object.assign(new Error("Brevo rejected the email"), { jobs: ready });
+    text: message.text, unsubscribeUrl, idempotencyKey: emailKey(automation.kind, ready) }, transport);
+  if (!result.ok) throw Object.assign(new Error("Brevo rejected the email"), { jobs: ready, uncertain: result.uncertain });
   await finish(client, ready.map(job => job.id), { status: "sent", sentAt: now, messageId: result.messageId ? String(result.messageId).slice(0, 200) : messageId, reason: null });
+  if (automation.kind === "price_drop") {
+    // The next alert for these items needs a further drop from the price just announced.
+    const announced = new Map();
+    for (const job of ready) { const prices = alertPrices(job.triggerKey); if (prices) announced.set(prices.after, [...(announced.get(prices.after) || []), job.itemId]); }
+    for (const [alertPrice, ids] of announced) await client.wishlistItem.updateMany({ where: { id: { in: ids }, wishlist: { shop } }, data: { alertPrice } });
+  }
   return { skipped, sent: 1 };
 }
 
@@ -311,6 +326,8 @@ export async function runMarketingEmails(shop, now = new Date(), { client = db, 
   const settings = await client.settings.findUnique({ where: { shop } });
   const { admin } = await unauthenticated.admin(shop);
   const profile = await shopProfile(admin, shop);
+  // Without the store's details, prices would show in the wrong currency; try again next run.
+  if (profile.unavailable) return { ...result, disabled: "shop" };
   const account = sendingAccount(settings, profile, environment);
   if (!account) return { ...result, disabled: "sender" };
   const deadline = Date.now() + 60000;
@@ -333,11 +350,12 @@ export async function runMarketingEmails(shop, now = new Date(), { client = db, 
         if (outcome.deferred) { result.deferred++; return result; }
       } catch (error) {
         result.failed++;
-        // Only rows still claimed here; rows already skipped inside the group keep their reason.
+        // After a timeout Brevo may already have sent the email, so the retry comes while Brevo
+        // still remembers its key. Only rows still claimed here; rows already skipped inside the group keep their reason.
         const failedJobs = error?.jobs || mine;
         const release = (list, data) => list.length ? client.marketingEmailJob.updateMany({ where: { id: { in: list.map(job => job.id) }, status: "sending" }, data: { lockedUntil: null, ...data } }) : null;
         await release(failedJobs.filter(job => job.attempts >= MAX_ATTEMPTS), { status: "failed", reason: "provider_error" });
-        await release(failedJobs.filter(job => job.attempts < MAX_ATTEMPTS), { status: "pending", nextAttemptAt: new Date(now.getTime() + 1800000), reason: "retrying" });
+        await release(failedJobs.filter(job => job.attempts < MAX_ATTEMPTS), { status: "pending", nextAttemptAt: new Date(now.getTime() + (error?.uncertain ? 600000 : 1800000)), reason: "retrying" });
       }
     }
   }

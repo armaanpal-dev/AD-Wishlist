@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 export const root = path.resolve(import.meta.dirname, "../..");
 export async function load(relative, mocks = {}, globals = {}, { transform = source => source } = {}) {
-  const context = vm.createContext({ console: { log() {}, warn() {}, error() {} }, Request, Response, Headers, URL, URLSearchParams, Set, ...globals });
+  const context = vm.createContext({ console: { log() {}, warn() {}, error() {} }, Request, Response, Headers, URL, URLSearchParams, Set, AbortSignal, ...globals });
   const cache = new Map();
   async function moduleFor(filename) {
     if (cache.has(filename)) return cache.get(filename);
@@ -50,12 +50,14 @@ export function fixture({ customerId = "42", used = 0, authError = false } = {})
     },
     wishlistItem: {
       create: async ({ data }) => { const row = { id: `i${++sequence}`, ...data }; state.items.push(row); return row; },
+      createManyAndReturn: async ({ data }) => data.map(entry => { const row = { id: `i${++sequence}`, ...entry }; state.items.push(row); return { id: row.id }; }),
       update: async ({ where, data }) => Object.assign(state.items.find(row => row.id === where.id), data),
       delete: async ({ where }) => { state.items = state.items.filter(row => row.id !== where.id); },
     },
     analytics: {
       count: async () => used + state.analytics.filter(row => row.eventType === "ADD").length,
       create: async ({ data }) => { state.analytics.push(data); return data; },
+      createMany: async ({ data }) => { state.analytics.push(...data); return { count: data.length }; },
       updateMany: async ({ where, data }) => { for (const row of state.analytics.filter(row => matches(row, where))) Object.assign(row, data); },
     },
     plan: { findUnique: async () => null },

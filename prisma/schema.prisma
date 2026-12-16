@@ -124,6 +124,7 @@ model Analytics {
   @@index([orderId])
   @@index([shop, campaignId])
   @@index([shop, createdAt, id])
+  @@index([wishlistId])
 }
 
 model Campaign {
@@ -175,6 +176,7 @@ model CampaignTouch {
   campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   wishlist Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
   @@index([campaignId, wishlistId, expiresAt])
+  @@index([wishlistId])
 }
 
 model WishlistItem {
@@ -478,7 +480,7 @@ model Customization {
   id                          Int      @id @default(autoincrement())
   shop                        String   @unique
   cardIconColor               String   @default("#ff4d4d")
-  headerIconColor             String   @default("#ffffff")
+  headerIconColor             String   @default("#000000")
   headerCountBgColor          String   @default("#ff4d4d")
   headerCountTextColor        String   @default("#ffffff")
   pdpBtnLabel                 String   @default("ADD TO WISHLIST")
@@ -497,7 +499,7 @@ model Customization {
   createdAt                   DateTime @default(now())
   updatedAt                   DateTime @updatedAt
   productCardGridDesktop      Int      @default(4)
-  productCardGridGap          Int      @default(5)
+  productCardGridGap          Int      @default(16)
   productCardGridMobile       Int      @default(2)
   productCardGridTablet       Int      @default(3)
   wishlistPageFont            String   @default("inherit")
@@ -609,6 +611,7 @@ model GuestEmailProof {
   consumedAt DateTime?
   wishlist Wishlist? @relation(fields: [wishlistId], references: [id], onDelete: SetNull)
   @@index([shop, customerId, createdAt])
+  @@index([wishlistId])
 }
 
 model RecoveryJob {
@@ -903,6 +906,8 @@ model LoyaltyProgram {
   id                 String    @id @default(cuid())
   shop               String    @unique
   enabled            Boolean   @default(false)
+  // When the program was last switched on. Orders placed before this earn nothing.
+  enabledAt          DateTime?
   pointsPerUnit      Int       @default(5)
   rewardPoints       Int       @default(500)
   rewardValue        Int       @default(5)
@@ -935,7 +940,7 @@ model LoyaltyTransaction {
   // For order rows: what the order first earned and its subtotal then, so refunds
   // take back points in proportion and a later change of earn rate never re-prices it.
   earnedPoints Int?
-  amountCents  Int?
+  amountCents  BigInt?
   availableAt  DateTime
   sourceAt     DateTime?
   note         String    @default("")

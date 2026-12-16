@@ -188,7 +188,7 @@ function fakePage() {
     addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); },
   } };
   page.find = test => all(page.document.body).find(test);
-  page.fetch = async (url, options = {}) => { page.requests.push({ url, method: options.method || "GET" }); return { ok: true, json: async () => page.state }; };
+  page.fetch = async (url, options = {}) => { page.requests.push({ url, method: options.method || "GET" }); return { ok: (page.status ?? 200) < 400, json: async () => page.state }; };
   return page;
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -273,4 +273,16 @@ test("the app embed loads loyalty code only when the store shows it, and every t
   const english = JSON.parse(await readFile(path.join(root, "extensions/theme-extension/locales/en.default.json"), "utf8")).wishlist.loyalty;
   const script = await readFile(path.join(root, "extensions/theme-extension/assets/loyalty.js"), "utf8");
   for (const key of keys) assert.match(script, new RegExp(`\\b${key}: ${JSON.stringify(english[key]).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`), `loyalty.js default for ${key} matches English`);
+});
+
+test("a Rewards panel that failed to load says so and tries again when reopened", async () => {
+  const page = fakePage(), window = { wishlist_root_url: "/", wishlist_loyalty_mode: { display: "widget", position: "left" } };
+  await runLoyaltyScript(page, window);
+  const answer = page.state; page.status = 500;
+  const launcher = page.document.getElementById("adw-loyalty-launcher"), panel = page.document.getElementById("adw-loyalty-panel");
+  launcher.fire("click"); await settle(); await settle();
+  assert.match(panel.textContent, /Something went wrong/);
+  launcher.fire("click"); page.status = 200; page.state = answer || STATE;
+  launcher.fire("click"); await settle(); await settle();
+  assert.match(panel.textContent, /You have 320 points/);
 });

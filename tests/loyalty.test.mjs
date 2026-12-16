@@ -8,7 +8,7 @@ const DAY = 86400000;
 const plain = value => JSON.parse(JSON.stringify(value));
 const isDate = value => Object.prototype.toString.call(value) === "[object Date]";
 const PROGRAM = { enabled: true, pointsPerUnit: 5, rewardPoints: 500, rewardValue: 5, pendingDays: 14, wishlistBonus: 0, rewardExpiryDays: 90, pointsExpiryMonths: 12,
-  storefrontDisplay: "widget", widgetPosition: "left", rewardsPageHandle: null, currency: "USD" };
+  storefrontDisplay: "widget", widgetPosition: "left", rewardsPageHandle: null, currency: "USD", enabledAt: null };
 
 // In-memory stand-in for the Prisma calls the loyalty code makes.
 function memoryDb({ transactions = [], rewards = [], purchases = [] } = {}) {
@@ -19,6 +19,7 @@ function memoryDb({ transactions = [], rewards = [], purchases = [] } = {}) {
     if (condition && typeof condition === "object" && !isDate(condition)) {
       if ("in" in condition) return condition.in.includes(row[key]);
       if ("gt" in condition) return +new Date(row[key]) > +new Date(condition.gt);
+      if ("lte" in condition) return +new Date(row[key]) <= +new Date(condition.lte);
       return true;
     }
     return row[key] === condition;
@@ -32,18 +33,24 @@ function memoryDb({ transactions = [], rewards = [], purchases = [] } = {}) {
       if (data.kind && rows().some(row => row.shop === data.shop && row.kind === data.kind && row.sourceId === data.sourceId)) throw new Error("Unique constraint");
       const row = { id: `row-${++sequence}`, createdAt: NOW, ...data }; rows().push(row); return { ...row };
     },
+    createMany: async ({ data, skipDuplicates }) => { let count = 0; for (const entry of data) {
+      if (rows().some(row => row.shop === entry.shop && row.kind === entry.kind && row.sourceId === entry.sourceId)) { if (skipDuplicates) continue; throw new Error("Unique constraint"); }
+      rows().push({ id: `row-${++sequence}`, createdAt: NOW, ...entry }); count++;
+    } return { count }; },
     update: async ({ where, data }) => { const row = rows().find(entry => matches(entry, where)); Object.assign(row, data); return { ...row }; },
     updateMany: async ({ where, data }) => { let count = 0; for (const row of rows()) if (matches(row, where)) { Object.assign(row, data); count++; } return { count }; },
     groupBy: async ({ where, having = {}, take }) => {
       const groups = new Map();
       for (const row of rows().filter(entry => matches(entry, where))) {
-        const group = groups.get(row.customerId) || { customerId: row.customerId, _sum: { points: 0 }, _max: { createdAt: null } };
+        const group = groups.get(row.customerId) || { customerId: row.customerId, _sum: { points: 0 }, _max: { createdAt: null, availableAt: null } };
         group._sum.points += row.points;
         if (!group._max.createdAt || +new Date(row.createdAt) > +group._max.createdAt) group._max.createdAt = new Date(row.createdAt);
+        if (!group._max.availableAt || +new Date(row.availableAt) > +group._max.availableAt) group._max.availableAt = new Date(row.availableAt);
         groups.set(row.customerId, group);
       }
       return [...groups.values()].filter(group => (!having.points?._sum?.gt && having.points?._sum?.gt !== 0 || group._sum.points > having.points._sum.gt)
-        && (!having.createdAt?._max?.lt || +group._max.createdAt < +new Date(having.createdAt._max.lt))).slice(0, take ?? Infinity);
+        && (!having.createdAt?._max?.lt || +group._max.createdAt < +new Date(having.createdAt._max.lt))
+        && (!having.availableAt?._max?.lt || +group._max.availableAt < +new Date(having.availableAt._max.lt))).slice(0, take ?? Infinity);
     },
     deleteMany: async ({ where }) => { const before = rows().length; const keep = rows().filter(row => !matches(row, where)); rows().splice(0, rows().length, ...keep); return { count: before - keep.length }; },
   });
@@ -286,21 +293,107 @@ test("the daily expiry job runs only for an open program, and comes back soon wh
   const path = await import("node:path");
   const { root } = await import("./helpers/modules.mjs");
   const loyalty = await load("app/utils/loyalty.server.js");
-  const run = async ({ row, expired }) => {
+  const run = async ({ row, expired, open = true }) => {
     const calls = { updates: [], sweeps: 0 };
     const jobs = await load("app/utils/loyalty-jobs.server.js", {
-      [path.join(root, "app/db.server.js")]: { default: { loyaltyProgram: { findUnique: async ({ where }) => { assert.equal(where.shop, SHOP); return row; }, update: async input => calls.updates.push(input) } } },
+      [path.join(root, "app/db.server.js")]: { default: { loyaltyReward: { findFirst: async () => null }, loyaltyProgram: { findUnique: async ({ where }) => { assert.equal(where.shop, SHOP); return row; }, update: async input => calls.updates.push(input) } } },
+      [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => { throw new Error("No stuck rewards, so Shopify is not needed"); } } },
+      [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => open },
+      [path.join(root, "app/utils/wishlist-store.server.js")]: { withWishlistLock: async () => {} },
       [path.join(root, "app/utils/loyalty.server.js")]: { ...loyalty, expireInactiveMembers: async (client, shop, program, now, limit) => { calls.sweeps++; assert.equal(limit, 200); return expired; } },
     });
     return { result: plain(await jobs.runLoyaltyExpiry(SHOP, NOW)), calls };
   };
   const done = await run({ row: { ...PROGRAM }, expired: 3 });
-  assert.deepEqual(done.result, { expired: 3 });
+  assert.deepEqual(done.result, { expired: 3, recovered: 0 });
   assert.equal(+done.calls.updates[0].data.lastExpiryRunAt, +NOW, "next run tomorrow");
   const full = await run({ row: { ...PROGRAM }, expired: 200 });
   assert.equal(full.calls.updates.length, 0, "a full batch runs again on the next cycle");
-  for (const row of [null, { ...PROGRAM, enabled: false }, { ...PROGRAM, pointsExpiryMonths: 0 }]) {
+  const lapsed = await run({ row: { ...PROGRAM }, expired: 3, open: false });
+  assert.equal(lapsed.calls.sweeps, 0, "shoppers cannot use points while the plan is lapsed, so none expire");
+  assert.equal(lapsed.calls.updates.length, 1, "and the job is not repeated every cycle");
+  for (const row of [null, { ...PROGRAM, enabled: false }, { ...PROGRAM, pointsExpiryMonths: 0 }, { ...PROGRAM, lastExpiryRunAt: new Date(NOW - DAY / 2) }]) {
     const skipped = await run({ row, expired: 0 });
     assert.equal(skipped.calls.sweeps, 0);
   }
+});
+
+// Regressions found by the full-project test on 2026-12-15.
+test("orders placed before the program was switched on earn nothing when they change later", async () => {
+  const { reconcileLoyaltyOrder, loyaltyBalance } = await load("app/utils/loyalty.server.js");
+  const program = { ...PROGRAM, enabledAt: new Date("2026-12-10T00:00:00Z") };
+  const client = memoryDb();
+  // An old order is tagged or fulfilled, so Shopify sends it again.
+  await reconcileLoyaltyOrder(client, SHOP, order({ created_at: "2026-11-01T10:00:00Z" }), { program, canEarn: true, now: NOW });
+  assert.equal(client.state.transactions.length, 0);
+  await reconcileLoyaltyOrder(client, SHOP, order({ id: 9002, created_at: "2026-12-11T10:00:00Z" }), { program, canEarn: true, now: NOW });
+  assert.equal(client.state.transactions.length, 1);
+  assert.ok((await loyaltyBalance(client, SHOP, "42", NOW)).pending > 0);
+});
+
+test("order amounts read back from the database as BigInt still scale refunds, and huge orders stay within the column", async () => {
+  const { reconcileLoyaltyOrder, orderEarning } = await load("app/utils/loyalty.server.js");
+  const client = memoryDb({ transactions: [{ id: "t1", shop: SHOP, customerId: "42", kind: "order", sourceId: "9001", points: 200, amountCents: 4000n, sourceAt: new Date(NOW - DAY), availableAt: NOW, createdAt: new Date(NOW - DAY) }] });
+  await reconcileLoyaltyOrder(client, SHOP, order({ current_subtotal_price: "20.00", financial_status: "partially_refunded" }), { program: PROGRAM, canEarn: true, now: NOW });
+  assert.equal(client.state.transactions[0].points, 100);
+  assert.ok(orderEarning(order({ current_subtotal_price: "900000000.00" }), { ...PROGRAM, pointsPerUnit: 1000 }).points <= 2_147_483_647);
+});
+
+test("a refund after the points expired does not leave a debt", async () => {
+  const { reconcileLoyaltyOrder, loyaltyBalance } = await load("app/utils/loyalty.server.js");
+  const client = memoryDb({ transactions: [
+    { id: "t1", shop: SHOP, customerId: "42", kind: "order", sourceId: "9001", points: 200, amountCents: 4000n, sourceAt: new Date(NOW - 400 * DAY), availableAt: new Date(NOW - 400 * DAY), createdAt: new Date(NOW - 400 * DAY) },
+    { id: "t2", shop: SHOP, customerId: "42", kind: "expire", sourceId: "x", points: -200, availableAt: new Date(NOW - 10 * DAY), createdAt: new Date(NOW - 10 * DAY) }] });
+  await reconcileLoyaltyOrder(client, SHOP, order({ current_subtotal_price: "0.00", financial_status: "refunded" }), { program: PROGRAM, canEarn: true, now: NOW });
+  assert.deepEqual(plain(await loyaltyBalance(client, SHOP, "42", NOW)), { available: 0, pending: 0 });
+});
+
+test("inactivity counts from when points became usable and from when the program was last switched on", async () => {
+  const { expireInactivePoints } = await load("app/utils/loyalty.server.js");
+  const ago = days => new Date(NOW.getTime() - days * DAY);
+  const earned = { id: "t1", shop: SHOP, customerId: "42", kind: "order", sourceId: "1", points: 300, createdAt: ago(40), availableAt: ago(10) };
+  const month = { ...PROGRAM, pointsExpiryMonths: 1 };
+  assert.equal(await expireInactivePoints(memoryDb({ transactions: [{ ...earned }] }), SHOP, "42", month, NOW), 0, "usable for only ten days");
+  const old = { ...earned, createdAt: ago(90), availableAt: ago(80) };
+  assert.equal(await expireInactivePoints(memoryDb({ transactions: [{ ...old }] }), SHOP, "42", { ...month, enabledAt: ago(3) }, NOW), 0, "the program was off until three days ago");
+  assert.equal(await expireInactivePoints(memoryDb({ transactions: [{ ...old }] }), SHOP, "42", { ...month, enabledAt: ago(200) }, NOW), 300);
+});
+
+test("rewards left half-made by a restart are finished or refunded", async () => {
+  const { recoverPendingRewards, loyaltyBalance } = await load("app/utils/loyalty.server.js");
+  const reward = (id, code, minutes) => ({ id, shop: SHOP, customerId: "42", code, points: 500, status: "pending", createdAt: new Date(NOW - minutes * 60000), expiresAt: new Date(+NOW + DAY) });
+  const client = memoryDb({ transactions: [{ id: "t0", shop: SHOP, customerId: "42", kind: "adjust", sourceId: "a", points: 1500, availableAt: new Date(NOW - DAY), createdAt: new Date(NOW - DAY) },
+    ...["made", "lost", "busy"].map(id => ({ id: `spend-${id}`, shop: SHOP, customerId: "42", kind: "redeem", sourceId: id, points: -500, availableAt: new Date(NOW - DAY), createdAt: new Date(NOW - DAY) }))],
+    rewards: [reward("made", "WL-MADE2222", 60), reward("lost", "WL-LOST2222", 60), reward("busy", "WL-BUSY2222", 1)] });
+  const admin = { graphql: async (_query, { variables }) => ({ json: async () => ({ data: { codeDiscountNodeByCode: variables.code === "WL-MADE2222" ? { id: "gid://shopify/DiscountCodeNode/9" } : null } }) }) };
+  assert.equal(await recoverPendingRewards({ client, lock: lockFor(client).lock, admin, shop: SHOP, now: NOW }), 2);
+  assert.deepEqual(client.state.rewards.map(row => row.status), ["active", "failed", "pending"], "a redemption still in progress is left alone");
+  assert.equal(client.state.rewards[0].discountId, "gid://shopify/DiscountCodeNode/9");
+  assert.equal((await loyaltyBalance(client, SHOP, "42", NOW)).available, 500, "the lost reward's points are back");
+  const outage = { graphql: async () => ({ json: async () => ({ errors: [{ message: "Throttled" }] }) }) };
+  client.state.rewards[2].createdAt = new Date(NOW - DAY);
+  assert.equal(await recoverPendingRewards({ client, lock: lockFor(client).lock, admin: outage, shop: SHOP, now: NOW }), 0, "an unanswered lookup changes nothing");
+});
+
+test("a reward code used on an order is no longer offered", async () => {
+  const { markRewardsUsed, customerRewards } = await load("app/utils/loyalty.server.js");
+  const row = (id, shop, code) => ({ id, shop, customerId: "42", code, value: 5, currency: "USD", status: "active", expiresAt: new Date(+NOW + DAY), createdAt: NOW });
+  const client = memoryDb({ rewards: [row("r1", SHOP, "WL-AAAA2222"), row("r2", SHOP, "WL-BBBB2222"), row("r3", "other.myshopify.com", "WL-AAAA2222")] });
+  await markRewardsUsed(client, SHOP, { discount_codes: [{ code: "wl-aaaa2222" }, { code: "SUMMER" }, null] });
+  assert.deepEqual(client.state.rewards.map(reward => reward.status), ["used", "active", "active"]);
+  assert.deepEqual((await customerRewards(client, SHOP, "42", NOW)).map(reward => reward.code), ["WL-BBBB2222"]);
+  await markRewardsUsed(client, SHOP, {});
+});
+
+test("two redemptions at the same moment cannot spend the same points", async () => {
+  // The request that started first can get the store lock second. The points the other one
+  // spent are then dated a few milliseconds "in the future" and must still count as spent.
+  const { redeemReward, loyaltyBalance } = await load("app/utils/loyalty.server.js");
+  const client = memoryDb({ transactions: [available(600)] });
+  const { admin, calls } = discountAdmin();
+  const redeem = now => redeemReward({ client, lock: lockFor(client).lock, admin, shop: SHOP, customerId: "42", program: PROGRAM, scopes: ["write_discounts"], now });
+  assert.ok((await redeem(new Date(+NOW + 5))).reward);
+  assert.match((await redeem(NOW)).error, /500 points/);
+  assert.equal(calls.length, 1);
+  assert.equal((await loyaltyBalance(client, SHOP, "42", NOW)).available, 100);
 });

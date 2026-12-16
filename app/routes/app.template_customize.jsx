@@ -7,12 +7,23 @@ import {
 } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { requireIntegrationAccess } from "../utils/planLimit.server";
+import { hasIntegrationAccess } from "../utils/planLimit.server";
+import { storePath, webAddress } from "../utils/web-address";
 import { browserSettings } from "../utils/browser-settings.server";
 import { useState, useCallback, useEffect } from "react";
 import styles from "../styles/settings.css?url";
 
 import { EMAIL_HTML_TEMPLATES } from "../constants/emailTemplates";
+
+const LOCKED = "Flow email settings need an active paid plan with remaining usage. Nothing was saved.";
+const LINK_FIELDS = {
+  emailLogoUrl: "Logo", emailSocialFacebook: "Facebook", emailSocialInstagram: "Instagram", emailSocialTwitter: "Twitter (X)", emailSocialPinterest: "Pinterest", emailSocialYoutube: "YouTube",
+};
+const MENU_FIELDS = {
+  headerNav1Url: "Header link 1", headerNav2Url: "Header link 2", headerNav3Url: "Header link 3", headerNav4Url: "Header link 4",
+  footerNav1Url: "Footer link 1", footerNav2Url: "Footer link 2", footerNav3Url: "Footer link 3",
+};
+const LABEL_FIELDS = ["headerNav1Label", "headerNav2Label", "headerNav3Label", "headerNav4Label", "footerNav1Label", "footerNav2Label", "footerNav3Label"];
 
 export const links = () => [{ rel: "stylesheet", href: styles }];
 
@@ -30,54 +41,40 @@ export async function loader({ request }) {
     });
   }
 
-  return { settings: browserSettings(settings) };
+  return { settings: browserSettings(settings), locked: !(await hasIntegrationAccess(shop)) };
 }
 
 export async function action({ request }) {
   const { session } = await authenticate.admin(request);
   const shop = session.shop;
-  await requireIntegrationAccess(shop);
+  if (!(await hasIntegrationAccess(shop))) return { error: LOCKED };
 
   const formData = await request.formData();
+  const links = {}, invalid = [];
+  for (const [name, label] of Object.entries(LINK_FIELDS)) {
+    const url = webAddress(formData.get(name));
+    if (url === null) invalid.push(label); else links[name] = url;
+  }
+  const badPaths = [];
+  for (const [name, label] of Object.entries(MENU_FIELDS)) {
+    const path = storePath(formData.get(name));
+    if (path === null) badPaths.push(label); else links[name] = path;
+  }
+  if (badPaths.length) return { error: `Menu links are pages in your store, such as /collections/sale. Change: ${badPaths.join(", ")}.` };
+  if (invalid.length) return { error: `Enter a full web address, such as https://example.com, for: ${invalid.join(", ")}.` };
+  const labels = Object.fromEntries(LABEL_FIELDS.map(name => [name, String(formData.get(name) || "").trim()]));
 
-  await db.settings.update({
-    where: { shop },
-    data: {
-      emailLogoUrl: formData.get("emailLogoUrl") || "",
-
-      headerNav1Label: formData.get("headerNav1Label") || "",
-      headerNav1Url: formData.get("headerNav1Url") || "",
-      headerNav2Label: formData.get("headerNav2Label") || "",
-      headerNav2Url: formData.get("headerNav2Url") || "",
-      headerNav3Label: formData.get("headerNav3Label") || "",
-      headerNav3Url: formData.get("headerNav3Url") || "",
-      headerNav4Label: formData.get("headerNav4Label") || "",
-      headerNav4Url: formData.get("headerNav4Url") || "",
-
-      footerNav1Label: formData.get("footerNav1Label") || "",
-      footerNav1Url: formData.get("footerNav1Url") || "",
-      footerNav2Label: formData.get("footerNav2Label") || "",
-      footerNav2Url: formData.get("footerNav2Url") || "",
-      footerNav3Label: formData.get("footerNav3Label") || "",
-      footerNav3Url: formData.get("footerNav3Url") || "",
-
-      emailSocialFacebook: formData.get("emailSocialFacebook") || "",
-      emailSocialInstagram: formData.get("emailSocialInstagram") || "",
-      emailSocialTwitter: formData.get("emailSocialTwitter") || "",
-      emailSocialPinterest: formData.get("emailSocialPinterest") || "",
-      emailSocialYoutube: formData.get("emailSocialYoutube") || "",
-    },
-  });
+  await db.settings.upsert({ where: { shop }, create: { shop, ...labels, ...links }, update: { ...labels, ...links } });
 
   return { status: "success" };
 }
 
 export default function TemplateCustomize() {
-  const { settings } = useLoaderData();
+  const { settings, locked } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
-  const isSaving = navigation.state === "submitting";
+  const isSaving = navigation.state !== "idle" && navigation.formMethod === "POST";
 
   const [formState, setFormState] = useState({
     emailLogoUrl: settings.emailLogoUrl || "",
@@ -509,10 +506,12 @@ export default function TemplateCustomize() {
                   </div>
                 </div>
 
+                {actionData?.error && <p role="alert" style={{ color: "#b42318", margin: "0 0 12px" }}>{actionData.error}</p>}
+                {locked && !actionData?.error && <p style={{ color: "#64748b", margin: "0 0 12px" }}>Saving these settings needs an active paid plan with remaining usage.</p>}
                 <button
                   type="submit"
                   className="premium-action-btn save-config-btn"
-                  disabled={isSaving}
+                  disabled={isSaving || locked}
                 >
                   {isSaving ? "Saving..." : "Save Settings"}
                 </button>

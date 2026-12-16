@@ -98,8 +98,8 @@
 }
 
 /* Hide default theme page title and content on wishlist page to avoid duplication */
-.main-page-title, 
-.rte,
+.main-page-title,
+.main-page-title ~ .rte,
 .main-page-content {
   display: none !important;
 }
@@ -178,6 +178,11 @@
   background: var(--wishlist-page-added-bg, #4CAF50) !important;
   cursor: not-allowed;
   opacity: 1;
+}
+
+.wishlist__add-to-cart--error:disabled {
+  background: #9f1c16 !important;
+  color: #ffffff !important;
 }
 
 .wishlist__add-to-cart.sold-out:disabled {
@@ -312,7 +317,7 @@
   border-radius: 6px;
 }
 .wishlist__share-actions button[hidden] { display: none; }
-.wishlist-toggle-btn { background: var(--wishlist-card-icon-bg, #ffffff) !important; border-radius: 50% !important; }
+.wishlist-toggle-btn { background: var(--wishlist-card-plate, transparent) !important; border-radius: 50% !important; }
 .wishlist-toggle-btn .wishlist-icon-svg { width: var(--wishlist-card-icon-size, 22px); height: var(--wishlist-card-icon-size, 22px); stroke: var(--wishlist-card-icon-inactive, #555555); }
 .wishlist-product-page-btn { font-size: var(--wishlist-pdp-btn-font-size, 14px) !important; font-weight: var(--wishlist-pdp-btn-font-weight, 600) !important; }
 

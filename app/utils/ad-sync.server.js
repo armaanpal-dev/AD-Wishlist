@@ -77,7 +77,12 @@ export async function runAudienceSync(shop, now = new Date(), { cleanupOnly = fa
         if (!response.accepted) break;
       }
       await db.adConnection.updateMany({ where: { id: connection.id, shop }, data: { lastStatus: result.failed > failedBefore ? "provider_request_failed" : "requests_processed_not_delivery_confirmed", lastRunAt: now } });
-    } catch { result.failed++; await db.adConnection.updateMany({ where: { id: connection.id, shop }, data: { lastStatus: "source_or_credentials_unavailable", lastRunAt: now } }); }
+    } catch {
+      result.failed++;
+      await db.adConnection.updateMany({ where: { id: connection.id, shop }, data: { lastStatus: "source_or_credentials_unavailable", lastRunAt: now } });
+      // Due members are what selects this store, so leave them an hour instead of retrying every cycle.
+      await db.adMembership.updateMany({ where: { connectionId: connection.id, nextAttemptAt: { lte: now } }, data: { nextAttemptAt: new Date(now.getTime() + 3600000) } });
+    }
     finally {
       if (connection.eraseRequestedAt && (new Date(connection.eraseRequestedAt).getTime() + 48 * 3600000 <= now.getTime() || !await db.adMembership.count({ where: { connectionId: connection.id } }))) await db.adConnection.deleteMany({ where: { id: connection.id, shop } });
       else await db.adConnection.updateMany({ where: { id: connection.id, shop }, data: { lockedUntil: null } });

@@ -23,14 +23,14 @@
     window.wishlist_root_url = "{{ routes.root_url }}";
     window.wishlist_is_primary_locale = {{ request.locale.primary }};
     window.wishlist_translations = {
-      pdp_btn: "{{ 'wishlist.pdp_btn' | t | escape }}",
-      pdp_btn_added: "{{ 'wishlist.pdp_btn_added' | t | escape }}",
-      page_title: "{{ 'wishlist.page_title' | t | escape }}",
-      btn_label: "{{ 'wishlist.btn_label' | t | escape }}",
-      added_btn_label: "{{ 'wishlist.added_btn_label' | t | escape }}",
-      empty_message: "{{ 'wishlist.empty_message' | t | escape }}",
-      shop_now: "{{ 'wishlist.shop_now' | t | escape }}",
-      sold_out: "{{ 'wishlist.sold_out' | t | escape }}",
+      pdp_btn: {{ 'wishlist.pdp_btn' | t | json }},
+      pdp_btn_added: {{ 'wishlist.pdp_btn_added' | t | json }},
+      page_title: {{ 'wishlist.page_title' | t | json }},
+      btn_label: {{ 'wishlist.btn_label' | t | json }},
+      added_btn_label: {{ 'wishlist.added_btn_label' | t | json }},
+      empty_message: {{ 'wishlist.empty_message' | t | json }},
+      shop_now: {{ 'wishlist.shop_now' | t | json }},
+      sold_out: {{ 'wishlist.sold_out' | t | json }},
       remove_error: {{ 'wishlist.remove_error' | t | json }}
     };
     (function() {

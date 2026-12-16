@@ -69,7 +69,7 @@ test("customer export gathers only the requested shop and customer", async () =>
 test("customer export includes only requested order metadata from an in-progress forecast", async () => {
   const empty = { findMany: async () => [] };
   const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: {
-    wishlist: empty, wishlistEvent: empty, notificationHistory: empty, guestRecovery: empty, giftOrder: empty, recoveryOffer: empty, creator: empty, pushSubscription: empty, channelDispatch: empty, guestEmailProof: empty, adConsent: { findUnique: async () => null }, marketingEmailJob: empty, customerListMember: empty, loyaltyTransaction: empty, loyaltyReward: empty,
+    analytics: empty, orderReconciliation: empty, wishlist: empty, wishlistEvent: empty, notificationHistory: empty, guestRecovery: empty, giftOrder: empty, recoveryOffer: empty, creator: empty, pushSubscription: empty, channelDispatch: empty, guestEmailProof: empty, adConsent: { findUnique: async () => null }, marketingEmailJob: empty, customerListMember: empty, loyaltyTransaction: empty, loyaltyReward: empty,
     forecastJob: { findUnique: async ({ where }) => { assert.equal(where.shop, "fixture.myshopify.com"); return { id: "job1", status: "running", requestedAt: "2026-11-30", state: { page: { nodes: [{ id: "gid://shopify/Order/1", createdAt: "2026-11-01" }, { id: "gid://shopify/Order/2", createdAt: "other-order" }] } } }; } },
     forecastOrderSeen: { findMany: async ({ where }) => { assert.equal(where.jobId, "job1"); assert.deepEqual(Array.from(where.orderId.in), ["gid://shopify/Order/1"]); return [{ orderId: "gid://shopify/Order/1" }]; } },
   } } });

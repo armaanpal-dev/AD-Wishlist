@@ -60,7 +60,7 @@ export async function forecastFixture(count = 56) {
       const row = rows.find(row => row.id === variables.id);
       const lines = row.lines || [{ id: `gid://shopify/LineItem/${row.id.split("/").at(-1)}`, currentQuantity: 2, variant: { id: "gid://shopify/ProductVariant/22" } }];
       const offset = Number(variables.after || 0);
-      return { json: async () => ({ data: { order: { id: row.id, updatedAt: row.updatedAt, lineItems: { nodes: lines.slice(offset, offset + 100), pageInfo: { hasNextPage: offset + 100 < lines.length, endCursor: String(offset + 100) } } } } }) };
+      return { json: async () => ({ data: { order: { id: row.id, updatedAt: row.updatedAt, test: row.test, cancelledAt: row.cancelledAt, displayFinancialStatus: row.displayFinancialStatus, currentSubtotalPriceSet: row.currentSubtotalPriceSet, lineItems: { nodes: lines.slice(offset, offset + 100), pageInfo: { hasNextPage: offset + 100 < lines.length, endCursor: String(offset + 100) } } } } }) };
     }
     return { json: async () => ({ data: { nodes: variables.ids.map(id => ({ id, displayName: "Fixture variant", inventoryQuantity: 3, inventoryItem: { tracked: true }, inventoryPolicy: "DENY" })) } }) };
   } };

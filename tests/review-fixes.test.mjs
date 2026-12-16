@@ -146,7 +146,7 @@ test("paid usage windows use 30 days and annual quotas use the current UTC month
     plan: { findUnique: async () => ({ planName: name, status: "ACTIVE", currentPeriodEnd: "2026-03-31T12:00:00.000Z" }) },
     analytics: { count: async input => { where = input.where; return 10; } },
   });
-  await api.checkPlanLimit("a.myshopify.com", client("Starter Monthly"));
+  await api.checkPlanLimit("a.myshopify.com", client("Starter Monthly"), [], new Date("2026-03-15T12:00:00.000Z"));
   assert.equal(where.createdAt.gte.toISOString(), "2026-03-01T12:00:00.000Z");
   await api.checkPlanLimit("a.myshopify.com", client("Starter Annual"));
   const now = new Date();

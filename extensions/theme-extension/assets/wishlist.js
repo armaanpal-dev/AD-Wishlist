@@ -1,3 +1,4 @@
+/* global globalThis */
 (function () {
   // The Wishlist Page block and the app-embed fallback may both load this asset.
   if (window.__adWishlistPageAssetLoaded) return;
@@ -5,8 +6,23 @@
 
   const WISHLIST_KEY = "shopify_wishlist";
   const SESSION_KEY = "wishlist_session_id";
-  const rootUrl = window.wishlist_root_url || "/";
-  const APP_URL = `${rootUrl.replace(/\/?$/, "/")}apps/wishlist`;
+  // Market and language prefix, for example "/" or "/fr/".
+  const STORE_ROOT = (window.wishlist_root_url || "/").replace(/\/?$/, "/");
+  const APP_URL = `${STORE_ROOT}apps/wishlist`;
+  // Browsers that block storage throw on every access. Keep the page working from memory.
+  const localStorage = window.__adWishlistStorage = window.__adWishlistStorage || (() => {
+    try {
+      const store = globalThis.localStorage;
+      store.setItem("wishlist_storage_test", "1");
+      store.removeItem("wishlist_storage_test");
+      return store;
+    } catch {
+      const memory = new Map();
+      return { getItem: key => memory.has(key) ? memory.get(key) : null, setItem: (key, value) => { memory.set(key, String(value)); }, removeItem: key => { memory.delete(key); } };
+    }
+  })();
+  // Keep store links inside the shopper's language and market.
+  const storeLink = path => STORE_ROOT !== "/" && /^\/(?!\/)/.test(path) && !path.startsWith(STORE_ROOT) ? STORE_ROOT + path.slice(1) : path;
   const SHOP =
     window.wishlist_shop_domain ||
     (window.Shopify && window.Shopify.shop) ||
@@ -250,15 +266,13 @@
       ".site-header__cart span",
     ];
 
+    // These selectors also match cart icons, labels and totals. Only change text that is a count.
     document.querySelectorAll(countSelectors.join(", ")).forEach((el) => {
-      if (
-        el.classList.contains("visually-hidden") ||
-        el.classList.contains("sr-only")
-      ) {
-        el.textContent = `${itemCount} item${itemCount === 1 ? "" : "s"}`;
-        return;
-      }
-      el.textContent = itemCount;
+      if (el.children.length) return;
+      const text = el.textContent.trim();
+      if (/^\d+ items?$/i.test(text)) el.textContent = `${itemCount} item${itemCount === 1 ? "" : "s"}`;
+      else if (/^\(?\d+\+?\)?$/.test(text)) el.textContent = text.replace(/\d+\+?/, itemCount);
+      else if (!text && el.matches('.cart-count-bubble span, .cart-icon-bubble span, [data-cart-count], [class*="count"], [class*="bubble"], [class*="badge"]')) el.textContent = itemCount;
     });
 
     // Update or toggle visibility of count bubbles and parent badge wrappers
@@ -308,7 +322,7 @@
     isSyncing = true;
     try {
       // Use standard fetch instead of originalFetch to avoid Illegal Invocation errors
-      const cartRes = await fetch("/cart.js");
+      const cartRes = await fetch(`${STORE_ROOT}cart.js`);
       const cartData = await cartRes.json();
       currentCartIds = cartData.items.map((item) => item.variant_id.toString());
 
@@ -430,28 +444,14 @@
   // Intercept XMLHttpRequest
   if (!window.wishlistXHRIntercepted) {
     window.wishlistXHRIntercepted = true;
-    const originalXHR = window.XMLHttpRequest;
-    const newXHR = function () {
-      const xhr = new originalXHR();
-      xhr.addEventListener("load", function () {
-        if (
-          xhr._url &&
-          (xhr._url.includes("cart/add") ||
-            xhr._url.includes("cart/change") ||
-            xhr._url.includes("cart/update") ||
-            xhr._url.includes("cart/clear"))
-        ) {
-          setTimeout(syncCartState, 500);
-        }
-      });
-      const originalOpen = xhr.open;
-      xhr.open = function (method, url) {
-        this._url = url;
-        return originalOpen.apply(this, arguments);
-      };
-      return xhr;
+    // Extend the browser's own class. Replacing it loses constants such as XMLHttpRequest.DONE
+    // that themes and other apps rely on.
+    const proto = window.XMLHttpRequest?.prototype;
+    const originalOpen = proto?.open;
+    if (originalOpen) proto.open = function (method, url) {
+      if (/cart\/(add|change|update|clear)/.test(String(url))) this.addEventListener("load", () => setTimeout(syncCartState, 500), { once: true });
+      return originalOpen.apply(this, arguments);
     };
-    window.XMLHttpRequest = newXHR;
   }
   function hasAllowedTag() {
     if (!customConfig.allowCustomer) return false;
@@ -597,7 +597,7 @@
     try {
       // 1. Fetch Customization, Cart, and Wishlist concurrently!
       const [cartRes, res] = await Promise.all([
-        fetch("/cart.js")
+        fetch(`${STORE_ROOT}cart.js`)
           .then((r) => r.json())
           .catch(() => ({ items: [] })),
         fetch(
@@ -866,6 +866,10 @@
     return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   }
 
+  function getShopNowUrl() {
+    return storeLink(/^(\/(?!\/)|https?:\/\/)/i.test(customConfig.shopNowBtnUrl || "") ? customConfig.shopNowBtnUrl : "/collections/all");
+  }
+
   function encodeHandle(value) {
     return encodeURIComponent(String(value || "")).replaceAll("'", "%27");
   }
@@ -889,7 +893,7 @@
       "shop_now",
       customConfig.shopNowBtnText || "Shop Now",
     );
-    const shopNowUrl = /^(\/(?!\/)|https?:\/\/)/i.test(customConfig.shopNowBtnUrl || "") ? customConfig.shopNowBtnUrl : "/collections/all";
+    const shopNowUrl = getShopNowUrl();
     const emptyTextColor = customConfig.emptyWishlistTextColor || "#555555";
     const shopNowBg = customConfig.shopNowBtnBgColor || "#000000";
     const shopNowText = customConfig.shopNowBtnTextColor || "#ffffff";
@@ -915,6 +919,8 @@
                 ${items
                   .map((item) => {
                     const data = item.variantItem || {};
+                    // Open the saved size or color, not the product's first one.
+                    const productUrl = `${STORE_ROOT}products/${encodeHandle(data.product_handle)}?variant=${item.variantId}`;
                     const imgSrc = formatImageUrl(data.product_image);
                     const isInCart = currentCartIds.includes(
                       item.variantId.toString(),
@@ -976,7 +982,7 @@
                       buttonHtml = `
               <button class="wishlist__add-to-cart" 
                   style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
-                  onclick="window.location.href='/account/login'">
+                  onclick="window.location.href='${STORE_ROOT}account/login'">
                   LogIn to add to cart
               </button>
             `;
@@ -988,7 +994,7 @@
                       buttonHtml = `
               <button class="wishlist__add-to-cart" 
                   style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
-                  onclick="window.location.href='/products/${encodeHandle(data.product_handle)}'">
+                  onclick="window.location.href='${productUrl}'">
                   Quick View
               </button>
             `;
@@ -997,7 +1003,7 @@
               <button class="wishlist__add-to-cart" 
                   style="background: ${isInCart ? customConfig.wishlistPageAddedBtnBgColor : customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
                   onclick="toggleCart('${item.variantId}', this, ${isInCart})">
-                  ${isInCart ? btnAdded : btnLabel}
+                  ${escapeHtml(isInCart ? btnAdded : btnLabel)}
               </button>
             `;
                     }
@@ -1005,7 +1011,7 @@
                     const variantTitle = data.title || data.variant_title;
                     const removeLabel = `Remove ${[data.product_title || "item", variantTitle !== "Default Title" && variantTitle].filter(Boolean).join(" — ")} from wishlist`;
                     return `
-                        <div class="wishlist__item" data-variant-id="${item.variantId}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a')) window.location.href='/products/${encodeHandle(data.product_handle)}'">
+                        <div class="wishlist__item" data-variant-id="${item.variantId}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a')) window.location.href='${productUrl}'">
                             <button type="button" class="wishlist__remove-btn" aria-label="${escapeHtml(removeLabel)}" onclick="removeFromWishlist('${item.variantId}')" style="color: ${customConfig.wishlistPageRemoveIconColor}">
                                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                             </button>
@@ -1014,7 +1020,7 @@
                                 <img src="${escapeHtml(imgSrc)}" class="wishlist__image" alt="${escapeHtml(data.product_title)}" width="600" height="900" loading="lazy">
                             </div>
                             <div class="wishlist__content">
-                                <a href="/products/${encodeHandle(data.product_handle)}" class="wishlist__title">${escapeHtml(data.product_title)}</a>
+                                <a href="${productUrl}" class="wishlist__title">${escapeHtml(data.product_title)}</a>
                                 <p class="wishlist__variant-title">${escapeHtml(data.title !== "Default Title" ? data.title : "")}</p>
                                 <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">
                                     ${customConfig.storeType === "wholesale" && customConfig.hidePriceGuest && !CUSTOMER_ID ? "" : item.price_html_override ? item.price_html_override : `<div class="wishlist__price"><span class="wishlist__price--current">${formatPrice(price)}</span>${isDiscounted ? `<s class="wishlist__price--compare" style="margin-left: 8px; color: #888; text-decoration: line-through; font-size: 0.9em;">${formatPrice(compareAtPrice)}</s>` : ""}</div>`}
@@ -1029,6 +1035,19 @@
         `;
 
     bindShareButton();
+  }
+
+  // Cart errors are shown on the card that caused them, so they are seen on a long list.
+  function showActionError(message, button) {
+    const container = document.getElementById("wishlist-grid-container");
+    if (!container) return;
+    container.querySelector(".wishlist__action-error")?.remove();
+    const error = document.createElement("p");
+    error.className = "wishlist__action-error";
+    error.setAttribute("role", "alert");
+    error.textContent = message;
+    if (button) button.insertAdjacentElement("beforebegin", error);
+    else container.prepend(error);
   }
 
   window.removeFromWishlist = async (variantId) => {
@@ -1084,7 +1103,9 @@
       if (responseData.items && Array.isArray(responseData.items)) {
         wishlist = responseData.items.map(i => i.variantId.toString());
         wishlistHandles = responseData.items.map(i => i.variantItem?.product_handle).filter(Boolean);
-        cachedData = responseData.items;
+        // Keep the prices already shown; the server's copy is in the store's base currency.
+        const left = new Set(wishlist);
+        cachedData = cachedData.filter(i => left.has(i.variantId.toString()));
       }
 
       localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist));
@@ -1122,7 +1143,7 @@
             "shop_now",
             customConfig.shopNowBtnText || "Shop Now",
           );
-          const shopNowUrl = customConfig.shopNowBtnUrl || "/collections/all";
+          const shopNowUrl = getShopNowUrl();
           const emptyTextColor =
             customConfig.emptyWishlistTextColor || "#555555";
           const shopNowBg = customConfig.shopNowBtnBgColor || "#000000";
@@ -1138,14 +1159,8 @@
     } catch (err) {
       console.error("Remove Error:", err);
       if (itemEl) itemEl.style.opacity = "1";
-      if (container) {
-        const error = document.createElement("p");
-        error.className = "wishlist__action-error";
-        error.setAttribute("role", "alert");
-        const translated = window.wishlist_translations?.remove_error;
-        error.textContent = typeof translated === "string" && !translated.includes("translation missing") ? translated : "Couldn't remove this item. Please try again.";
-        container.prepend(error);
-      }
+      const translated = window.wishlist_translations?.remove_error;
+      showActionError(typeof translated === "string" && !translated.includes("translation missing") ? translated : "Couldn't remove this item. Please try again.");
     } finally {
       pendingRemovals.delete(removalKey);
       if (removeButton?.isConnected) { removeButton.disabled = false; removeButton.removeAttribute("aria-busy"); }
@@ -1155,9 +1170,10 @@
   window.toggleCart = async (variantId, btn, isInCart) => {
     btn.disabled = true;
     btn.innerText = isInCart ? "Removing..." : "Adding...";
+    btn.parentElement?.querySelector(".wishlist__action-error")?.remove();
 
     try {
-      const url = isInCart ? "/cart/change.js" : "/cart/add.js";
+      const url = `${STORE_ROOT}cart/${isInCart ? "change" : "add"}.js`;
 
       // Try to find Dawn's drawer/popup to request appropriate sections
       let cartComponent = null;
@@ -1238,7 +1254,7 @@
             }),
           }).catch((err) => console.error("Analytics Error:", err));
         } else {
-          btn.style.background = "";
+          btn.style.background = customConfig.wishlistPageBtnBgColor;
         }
         btn.disabled = false;
         btn.setAttribute(
@@ -1401,7 +1417,10 @@
         return;
       }
       btn.innerText = "Error";
+      btn.classList.add("wishlist__add-to-cart--error");
+      showActionError(err.message || "Cart Update Failed", btn);
       setTimeout(() => {
+        btn.classList.remove("wishlist__add-to-cart--error");
         btn.disabled = false;
         const btnAdded = getTranslation(
           "added_btn_label",

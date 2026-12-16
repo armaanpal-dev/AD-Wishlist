@@ -26,5 +26,5 @@ export async function applyRetention(shop, client = db, now = new Date()) {
     const audit = await tx.auditEntry.deleteMany({ where: { shop, id: { in: auditIds.map(row => row.id) }, createdAt: { lt: cutoff(policy.auditDays) } } });
     await tx.auditEntry.create({ data: { shop, actor: "system", action: "retention_applied", target: "data-policy", details: { activity: activity.count, guests: removed.count, audit: audit.count } } });
     return { activity: activity.count, guests: removed.count, audit: audit.count };
-  });
+  }, { maxWait: 10_000, timeout: 60_000 }); // Prisma's 5 second default is too short for this many rows.
 }

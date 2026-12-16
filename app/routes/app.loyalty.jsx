@@ -65,9 +65,11 @@ export const action = async ({ request }) => {
     const { values, error } = programFields(form);
     if (error) return { error };
     if (values.enabled && !await hasIntegrationAccess(shop)) return { error: "The loyalty program needs an active paid plan with usage remaining." };
-    let currency = "USD";
-    try { currency = (await (await admin.graphql(SHOP_CURRENCY)).json()).data?.shop?.currencyCode || currency; } catch { /* Keep the default. */ }
-    const data = { ...values, currency };
+    const saved = await db.loyaltyProgram.findUnique({ where: { shop } });
+    let currency = saved?.currency || "USD";
+    try { currency = (await (await admin.graphql(SHOP_CURRENCY)).json()).data?.shop?.currencyCode || currency; } catch { /* Keep the saved currency. */ }
+    // Orders placed before the program was switched on earn nothing.
+    const data = { ...values, currency, ...(values.enabled && !saved?.enabled ? { enabledAt: new Date() } : {}) };
     await db.loyaltyProgram.upsert({ where: { shop }, create: { shop, ...data }, update: data });
     return { success: values.enabled ? "Loyalty program saved and on." : "Loyalty program saved. It is off." };
   }

@@ -1,13 +1,15 @@
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { hasIntegrationAccess } from "../utils/planLimit.server";
-import { alertThresholds, stockTransitions, tracksStock } from "../utils/wishlist-rules";
+import { alertThresholds, payloadAvailability, priceDropReached, stockTransitions, tracksStock } from "../utils/wishlist-rules";
 import { trackKlaviyoEvent } from "../utils/klaviyo.server";
 import { triggerShopifyFlowEvent } from "../utils/flow.server";
 import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
-import { SET_CUSTOMER_METAFIELDS } from "../graphQl/mutations";
+import { DELETE_CUSTOMER_METAFIELDS, SET_CUSTOMER_METAFIELDS } from "../graphQl/mutations";
 import { queueProductAlerts } from "../utils/product-alerts.server";
-import { queueBackInStockEmails, queueWishlistAlertEmails } from "../utils/marketing-queue.server";
+import { productEmailsActive, queueBackInStockEmails, queueWishlistAlertEmails } from "../utils/marketing-queue.server";
+import { withWishlistLock } from "../utils/wishlist-store.server";
+import { webAddress } from "../utils/web-address";
 
 // Helper function to handle the entire event flow
 async function handleWishlistEvent({
@@ -94,140 +96,140 @@ async function handleWishlistEvent({
             key: "shop_logo",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "url",
-            value: appSettings.emailLogoUrl || "https://cdn.shopify.com/s/assets/no-image.gif"
+            value: webAddress(appSettings.emailLogoUrl) || "https://cdn.shopify.com/s/assets/no-image.gif"
           },
           {
             namespace: "wishlist",
             key: "social_facebook",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "url",
-            value: appSettings.emailSocialFacebook || "https://hidden.com"
+            value: webAddress(appSettings.emailSocialFacebook) || "https://hidden.com"
           },
           {
             namespace: "wishlist",
             key: "social_instagram",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "url",
-            value: appSettings.emailSocialInstagram || "https://hidden.com"
+            value: webAddress(appSettings.emailSocialInstagram) || "https://hidden.com"
           },
           {
             namespace: "wishlist",
             key: "social_twitter",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "url",
-            value: appSettings.emailSocialTwitter || "https://hidden.com"
+            value: webAddress(appSettings.emailSocialTwitter) || "https://hidden.com"
           },
           {
             namespace: "wishlist",
             key: "social_pinterest",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "url",
-            value: appSettings.emailSocialPinterest || "https://hidden.com"
+            value: webAddress(appSettings.emailSocialPinterest) || "https://hidden.com"
           },
           {
             namespace: "wishlist",
             key: "social_youtube",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "url",
-            value: appSettings.emailSocialYoutube || "https://hidden.com"
+            value: webAddress(appSettings.emailSocialYoutube) || "https://hidden.com"
           },
           {
             namespace: "wishlist",
             key: "hnav1_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.headerNav1Label || "NEW ARRIVALS"
+            value: appSettings.headerNav1Label
           },
           {
             namespace: "wishlist",
             key: "hnav1_u",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.headerNav1Url || "/collections/new-arrivals"
+            value: appSettings.headerNav1Url
           },
           {
             namespace: "wishlist",
             key: "hnav2_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.headerNav2Label || "DRESSES"
+            value: appSettings.headerNav2Label
           },
           {
             namespace: "wishlist",
             key: "hnav2_u",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.headerNav2Url || "/collections/dresses"
+            value: appSettings.headerNav2Url
           },
           {
             namespace: "wishlist",
             key: "hnav3_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.headerNav3Label || "ACCESSORIES"
+            value: appSettings.headerNav3Label
           },
           {
             namespace: "wishlist",
             key: "hnav3_u",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.headerNav3Url || "/collections/accessories"
+            value: appSettings.headerNav3Url
           },
           {
             namespace: "wishlist",
             key: "hnav4_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.headerNav4Label || "SALE"
+            value: appSettings.headerNav4Label
           },
           {
             namespace: "wishlist",
             key: "hnav4_u",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.headerNav4Url || "/collections/sale"
+            value: appSettings.headerNav4Url
           },
           {
             namespace: "wishlist",
             key: "fnav1_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.footerNav1Label || "Contact Us"
+            value: appSettings.footerNav1Label
           },
           {
             namespace: "wishlist",
             key: "fnav1_u",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.footerNav1Url || "/pages/contact"
+            value: appSettings.footerNav1Url
           },
           {
             namespace: "wishlist",
             key: "fnav2_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.footerNav2Label || "Privacy Policy"
+            value: appSettings.footerNav2Label
           },
           {
             namespace: "wishlist",
             key: "fnav2_u",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.footerNav2Url || "/policies/privacy-policy"
+            value: appSettings.footerNav2Url
           },
           {
             namespace: "wishlist",
             key: "fnav3_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.footerNav3Label || "Unsubscribe"
+            value: appSettings.footerNav3Label
           },
           {
             namespace: "wishlist",
             key: "fnav3_u",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.footerNav3Url || "#"
+            value: appSettings.footerNav3Url
           },
           {
             key: "variant_reference",
@@ -266,12 +268,23 @@ async function handleWishlistEvent({
           }
     ];
 
+    // The email templates leave out a menu link whose field is blank, and Shopify stores no
+    // blank values, so an emptied link's fields are removed. A label without an address (or the
+    // reverse) is not a link either.
+    const blankLinks = new Set([...["1", "2", "3", "4"].map(n => [`headerNav${n}`, `hnav${n}`]), ...["1", "2", "3"].map(n => [`footerNav${n}`, `fnav${n}`])]
+      .filter(([setting]) => !String(appSettings[`${setting}Label`] || "").trim() || !String(appSettings[`${setting}Url`] || "").trim()).flatMap(([, key]) => [`${key}_l`, `${key}_u`]));
+    const fields = allMetafields.filter(field => !blankLinks.has(field.key));
+    if (blankLinks.size) {
+      try { await admin.graphql(DELETE_CUSTOMER_METAFIELDS, { variables: { metafields: [...blankLinks].map(key => ({ ownerId: `gid://shopify/Customer/${customerId}`, namespace: "wishlist", key })) } }); }
+      catch { console.error("Blank email links could not be removed"); }
+    }
+
     // Shopify limits metafieldsSet to 25 items per mutation
     const chunkSize = 25;
     let hasError = false;
 
-    for (let i = 0; i < allMetafields.length; i += chunkSize) {
-      const chunk = allMetafields.slice(i, i + chunkSize);
+    for (let i = 0; i < fields.length; i += chunkSize) {
+      const chunk = fields.slice(i, i + chunkSize);
       const mfResponse = await admin.graphql(SET_CUSTOMER_METAFIELDS, {
         variables: {
           metafields: chunk
@@ -348,12 +361,23 @@ async function savedVariantStock(admin, shop, variants) {
   }
   return stock;
 }
-// Without Shopify's answer: trust an explicit inventory_management; otherwise keep what was
-// saved, because an untracked variant can show 0 or less and still be for sale.
-function payloadAvailability(variant, previous, inventory) {
-  if ("inventory_management" in variant) return !variant.inventory_management || variant.inventory_policy === "continue" || inventory > 0;
-  if (typeof previous === "boolean") return previous;
-  return variant.inventory_policy === "continue" || inventory > 0;
+// The webhook carries only a product's first 100 variants, so saved ones beyond that are read
+// from Shopify in the same shape.
+const EXTRA_VARIANTS = `#graphql
+  query WishlistExtraVariants($ids: [ID!]!) { nodes(ids: $ids) { ... on ProductVariant { id title price inventoryQuantity inventoryPolicy inventoryItem { tracked } } } }`;
+async function withExtraVariants(admin, shop, product) {
+  const variants = Array.isArray(product.variants) ? product.variants.filter(Boolean) : [];
+  if (!admin || variants.length < 100) return { ...product, variants };
+  const known = new Set(variants.map(variant => String(variant.id).split("/").pop()));
+  const saved = await db.wishlistItem.findMany({ where: { productId: String(product.id).split("/").pop(), wishlist: { shop } }, select: { variantId: true }, distinct: ["variantId"] });
+  const ids = saved.map(row => String(row.variantId)).filter(id => /^\d+$/.test(id) && !known.has(id));
+  const extra = [];
+  try { for (let start = 0; start < ids.length; start += 100) {
+    const json = await (await admin.graphql(EXTRA_VARIANTS, { variables: { ids: ids.slice(start, start + 100).map(id => `gid://shopify/ProductVariant/${id}`) } })).json();
+    for (const node of json.data?.nodes || []) if (node?.id) extra.push({ id: node.id.split("/").pop(), title: node.title, price: node.price, inventory_quantity: node.inventoryQuantity,
+      inventory_policy: String(node.inventoryPolicy || "").toLowerCase(), inventory_management: node.inventoryItem?.tracked === false ? null : "shopify" });
+  } } catch { console.error("Saved variants beyond the first 100 could not be read"); }
+  return { ...product, variants: [...variants, ...extra] };
 }
 
 export const action = async ({ request }) => {
@@ -363,23 +387,34 @@ export const action = async ({ request }) => {
     return new Response();
   }
 
-
-  const product = payload;
+  const product = await withExtraVariants(admin, shop, payload);
   const settings = await db.settings.findUnique({ where: { shop } }) || {};
-  // Queue the app's own alert emails before the price and stock baselines below change.
-  try { await queueBackInStockEmails(db, shop, product); }
-  catch { console.error("Back-in-stock email queueing failed"); }
-  try { await queueWishlistAlertEmails(db, shop, product, settings); }
-  catch { console.error("Price-drop and low-stock email queueing failed"); }
-  const { lowStockThreshold } = alertThresholds(settings);
+  // Queue the app's own alert emails before the price and stock baselines below change. The
+  // store lock keeps overlapping deliveries from queueing the same alert twice. If queueing
+  // fails, nothing below runs and Shopify delivers the update again, so no alert is lost.
+  try {
+    if (await productEmailsActive(db, shop)) await withWishlistLock(shop, async tx => { await queueBackInStockEmails(tx, shop, product); await queueWishlistAlertEmails(tx, shop, product, settings); });
+  } catch {
+    console.error("Wishlist alert email queueing failed; Shopify will retry the product update");
+    return new Response("Retry later", { status: 500 });
+  }
+  const { lowStockThreshold, priceDropMinPercent } = alertThresholds(settings);
   const integrationAccess = await hasIntegrationAccess(shop);
 
   if (!integrationAccess) { settings.priceDropAlerts = false; settings.restockAlerts = false; }
+  const liveStock = await savedVariantStock(admin, shop, product.variants);
   if (["twilio", "push"].includes(settings.recoveryProvider) && settings.recoveryEnabled && integrationAccess) {
-    await queueProductAlerts(shop, product); return new Response();
+    await queueProductAlerts(shop, product, new Date(), liveStock); return new Response();
   }
 
-  const liveStock = await savedVariantStock(admin, shop, product.variants || []);
+  const savedItems = new Map();
+  for (const item of await db.wishlistItem.findMany({
+    where: { variantId: { in: product.variants.map(variant => String(variant.id).split("/").pop()) }, wishlist: { shop } },
+    include: { wishlist: true },
+  })) savedItems.set(String(item.variantId), [...(savedItems.get(String(item.variantId)) || []), item]);
+  const customerEmails = new Map();
+  // Klaviyo drops a repeated ID, so a product update Shopify delivers twice is one event.
+  const eventId = (kind, item) => `wishlist-${kind}-${item.id}-${product.updated_at || ""}`;
   for (const variant of product.variants) {
     const variantId = variant.id.toString();
     const newPrice = parseFloat(variant.price);
@@ -387,58 +422,56 @@ export const action = async ({ request }) => {
     const live = liveStock.get(variantId.split("/").pop());
     const tracked = live ? live.tracked : tracksStock(variant);
 
-    const wishlistItems = await db.wishlistItem.findMany({
-      where: { 
-        variantId: variantId,
-        wishlist: { shop: shop }
-      },
-      include: {
-        wishlist: true
-      }
-    });
-
-    if (wishlistItems.length === 0) continue;
+    const wishlistItems = savedItems.get(variantId.split("/").pop()) || [];
+    const quiet = [];
 
     for (const item of wishlistItems) {
-      
       const lastPrice = item.lastPrice;
       const lastInventory = item.lastInventoryCount !== null 
         ? item.lastInventoryCount 
         : (variant.old_inventory_quantity !== undefined ? variant.old_inventory_quantity : newInventory);
 
       const transitions = stockTransitions(lastInventory, newInventory, lowStockThreshold);
-      const persistVariant = () => db.wishlistItem.update({ where: { id: item.id }, data: {
-        lastPrice: newPrice, lastInventoryCount: newInventory,
-        variantItem: { ...(item.variantItem || {}), price: Math.round(newPrice * 100),
-          available: live ? live.available : payloadAvailability(variant, item.variantItem?.available, newInventory) },
-      } });
+      const price = Math.round(newPrice * 100);
+      const available = live ? live.available : payloadAvailability(variant, item.variantItem?.available, newInventory);
+      // Most product updates change neither price nor stock, so most items need no write.
+      const persistVariant = async () => {
+        if (item.lastPrice === newPrice && item.lastInventoryCount === newInventory && item.variantItem?.price === price && item.variantItem?.available === available) return;
+        await db.wishlistItem.update({ where: { id: item.id }, data: { lastPrice: newPrice, lastInventoryCount: newInventory, variantItem: { ...(item.variantItem || {}), price, available } } });
+      };
+      const dropped = settings.priceDropAlerts && lastPrice !== null && priceDropReached(lastPrice, newPrice, priceDropMinPercent);
       const customerId = item.wishlist.customerId;
       if (!customerId || !admin || (!settings.priceDropAlerts && !settings.restockAlerts) ||
-          (!settings.klaviyoPrivateKey && !settings.shopifyFlowEnabled)) {
-        await persistVariant();
+          (!settings.klaviyoPrivateKey && !settings.shopifyFlowEnabled) ||
+          !(dropped || settings.restockAlerts && tracked && transitions.length)) {
+        quiet.push(persistVariant);
         continue;
       }
 
-      let customerEmail = "";
-      try {
-        const response = await admin.graphql(GET_CUSTOMER_EMAIL, { variables: { id: `gid://shopify/Customer/${customerId}` } });
-        const json = await response.json();
-        customerEmail = json.data?.customer?.email;
-      } catch (e) {
-        console.error("Error fetching customer email:", e);
+      if (!customerEmails.has(customerId)) {
+        let email = "";
+        try {
+          const response = await admin.graphql(GET_CUSTOMER_EMAIL, { variables: { id: `gid://shopify/Customer/${customerId}` } });
+          const json = await response.json();
+          email = json.data?.customer?.email || "";
+        } catch (e) {
+          console.error("Error fetching customer email:", e);
+        }
+        customerEmails.set(customerId, email);
       }
+      const customerEmail = customerEmails.get(customerId);
 
       if (!customerEmail) { await persistVariant(); continue; }
 
       // 1. Price Drop Logic
-      if (settings.priceDropAlerts && lastPrice !== null && newPrice < lastPrice) {
+      if (dropped) {
         if (settings.klaviyoPrivateKey) await trackKlaviyoEvent(settings.klaviyoPrivateKey, customerEmail, "Wishlist Price Drop", {
           productTitle: product.title,
           variantTitle: variant.title,
           oldPrice: lastPrice.toFixed(2),
           newPrice: newPrice.toFixed(2),
           productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
-        });
+        }, eventId("price_drop", item));
 
         if (settings.shopifyFlowEnabled) {
           await handleWishlistEvent({
@@ -458,7 +491,7 @@ export const action = async ({ request }) => {
           productTitle: product.title,
           variantTitle: variant.title,
           productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
-        });
+        }, eventId("out_of_stock", item));
 
         if (settings.shopifyFlowEnabled) {
           await handleWishlistEvent({
@@ -479,7 +512,7 @@ export const action = async ({ request }) => {
           variantTitle: variant.title,
           inventory: newInventory,
           productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
-        });
+        }, eventId("low_stock", item));
 
         if (settings.shopifyFlowEnabled) {
           await handleWishlistEvent({
@@ -500,7 +533,7 @@ export const action = async ({ request }) => {
           variantTitle: variant.title,
           inventory: newInventory,
           productUrl: `https://${shop}/products/${product.handle}?variant=${variant.id}`
-        });
+        }, eventId("back_in_stock", item));
 
         if (settings.shopifyFlowEnabled) {
           await handleWishlistEvent({
@@ -516,6 +549,7 @@ export const action = async ({ request }) => {
 
       await persistVariant();
     }
+    for (let start = 0; start < quiet.length; start += 10) await Promise.all(quiet.slice(start, start + 10).map(save => save()));
   }
 
   return new Response();

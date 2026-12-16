@@ -6,7 +6,9 @@ import { normalizeId } from "../utils/wishlist-rules";
 export async function action({ request }) {
   const { session, payload } = await authenticate.flow(request);
   try {
-    const { customerId, variantId, productId } = payload.properties || {};
+    // Flow sends its required customer picker as customer_id; customerId is the optional text field.
+    const { customer_id: pickedCustomer, customerId: typedCustomer, variantId, productId } = payload.properties || {};
+    const customerId = typedCustomer || pickedCustomer;
     if (!customerId) return data({ success: false, is_in_wishlist: false, isInWishlist: false, reason: "Missing customerId" });
     const item = await db.wishlistItem.findFirst({ where: {
       wishlist: { shop: session.shop, customerId: normalizeId(customerId) },

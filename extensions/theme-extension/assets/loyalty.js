@@ -150,9 +150,9 @@
 
   function load(container, message, variant) {
     return fetch(endpoint(), { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (response) { if (!response.ok) throw new Error("Rewards unavailable"); return response.json(); })
       .then(function (state) { render(container, state, message, variant); return state; })
-      .catch(function () { container.hidden = variant !== "widget"; if (variant === "widget") container.textContent = text("error"); });
+      .catch(function () { container.hidden = variant !== "widget"; if (variant === "widget") container.textContent = text("error"); return null; });
   }
 
   function redeem(container, button, variant) {
@@ -192,7 +192,8 @@
       launcher.setAttribute("aria-expanded", open ? "true" : "false");
       if (open) {
         close.focus();
-        if (!loaded) { loaded = true; load(body, null, "widget"); }
+        // A failed load is tried again the next time the panel opens.
+        if (!loaded) { loaded = true; load(body, null, "widget").then(function (state) { loaded = Boolean(state); }); }
       } else {
         launcher.focus();
       }

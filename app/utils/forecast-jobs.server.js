@@ -13,7 +13,7 @@ const ORDER_PAGE = `query BackgroundForecastOrders($query: String!, $after: Stri
   }
 }`;
 const LINE_PAGE = `query BackgroundForecastLines($id: ID!, $after: String) {
-  order(id: $id) { id updatedAt lineItems(first: 100, after: $after) { nodes { id currentQuantity variant { id } } pageInfo { hasNextPage endCursor } } }
+  order(id: $id) { id updatedAt test cancelledAt displayFinancialStatus currentSubtotalPriceSet { shopMoney { amount currencyCode } } lineItems(first: 100, after: $after) { nodes { id currentQuantity variant { id } } pageInfo { hasNextPage endCursor } } }
 }`;
 const active = status => ["queued", "running"].includes(status);
 const initialState = () => ({ after: null, page: null, index: 0, lineAfter: null, lineCursors: [], lineIds: [] });
@@ -88,36 +88,45 @@ async function nextStep(job, admin, now) {
     state.page = page; state.index = 0; state.lineAfter = null; state.lineCursors = []; state.lineIds = [];
     return commitStep(job, { state });
   }
-  const order = state.page.nodes[state.index];
+  let order = state.page.nodes[state.index];
   let unassigned = 0, contributions = [], finished = true;
   if (qualified(order)) {
     const day = Math.floor((new Date(order.createdAt) - new Date(job.windowStart)) / 86400000);
-    const money = order.currentSubtotalPriceSet?.shopMoney;
-    if (!/^[A-Z]{3}$/.test(money?.currencyCode || "") || !/^\d{1,12}(\.\d{1,6})?$/.test(String(money?.amount ?? ""))) fail();
     const json = await (await admin.graphql(LINE_PAGE, { variables: { id: order.id, after: state.lineAfter } })).json();
     const actual = json.data?.order, page = actual?.lineItems;
-    if (json.errors?.length || actual?.id !== order.id || actual.updatedAt !== order.updatedAt || !Array.isArray(page?.nodes) || page.nodes.length > 100 || typeof page.pageInfo?.hasNextPage !== "boolean") fail();
-    if (!state.lineAfter) contributions.push({ kind: "currency", key: money.currencyCode, day, value: Number(money.amount) });
-    const lineIds = new Set(state.lineIds);
-    for (const line of page.nodes) {
-      if (!/^gid:\/\/shopify\/LineItem\/[1-9]\d*$/.test(line?.id || "") || lineIds.has(line.id) || lineIds.size >= 100000) fail();
-      lineIds.add(line.id);
-      if (!Number.isSafeInteger(line?.currentQuantity) || line.currentQuantity < 0) fail();
-      if (!line.variant?.id) unassigned += line.currentQuantity;
-      else {
-        if (!/^gid:\/\/shopify\/ProductVariant\/[1-9]\d*$/.test(line.variant.id)) fail();
-        contributions.push({ kind: "variant", key: line.variant.id, day, value: line.currentQuantity });
-      }
+    if (json.errors?.length || actual?.id !== order.id || !Array.isArray(page?.nodes) || page.nodes.length > 100 || typeof page.pageInfo?.hasNextPage !== "boolean") fail();
+    if (actual.updatedAt !== order.updatedAt) {
+      // The order was edited after its page was read. Until any of its lines are counted the
+      // newer version simply replaces it; after that the totals would mix two versions.
+      if (state.lineAfter || !(new Date(actual.updatedAt) > new Date(order.updatedAt)) || typeof actual.test !== "boolean") fail();
+      order = { ...order, updatedAt: actual.updatedAt, test: actual.test, cancelledAt: actual.cancelledAt, displayFinancialStatus: actual.displayFinancialStatus, currentSubtotalPriceSet: actual.currentSubtotalPriceSet };
+      state.page.nodes[state.index] = order;
     }
-    state.lineIds = [...lineIds];
-    // Combine repeated variants in a page before taking database locks.
-    contributions = [...contributions.reduce((map, row) => { const key = `${row.kind}:${row.key}`; const saved = map.get(key); if (saved) saved.value += row.value; else map.set(key, row); return map; }, new Map()).values()];
-    finished = !page.pageInfo.hasNextPage;
-    if (!finished) {
-      const after = page.pageInfo.endCursor;
-      if (!page.nodes.length || !after || state.lineCursors.includes(after)) fail();
-      state.lineCursors.push(after);
-      state.lineAfter = after;
+    if (qualified(order)) {
+      const money = order.currentSubtotalPriceSet?.shopMoney;
+      if (!/^[A-Z]{3}$/.test(money?.currencyCode || "") || !/^\d{1,12}(\.\d{1,6})?$/.test(String(money?.amount ?? ""))) fail();
+      if (!state.lineAfter) contributions.push({ kind: "currency", key: money.currencyCode, day, value: Number(money.amount) });
+      const lineIds = new Set(state.lineIds);
+      for (const line of page.nodes) {
+        if (!/^gid:\/\/shopify\/LineItem\/[1-9]\d*$/.test(line?.id || "") || lineIds.has(line.id) || lineIds.size >= 100000) fail();
+        lineIds.add(line.id);
+        if (!Number.isSafeInteger(line?.currentQuantity) || line.currentQuantity < 0) fail();
+        if (!line.variant?.id) unassigned += line.currentQuantity;
+        else {
+          if (!/^gid:\/\/shopify\/ProductVariant\/[1-9]\d*$/.test(line.variant.id)) fail();
+          contributions.push({ kind: "variant", key: line.variant.id, day, value: line.currentQuantity });
+        }
+      }
+      state.lineIds = [...lineIds];
+      // Combine repeated variants in a page before taking database locks.
+      contributions = [...contributions.reduce((map, row) => { const key = `${row.kind}:${row.key}`; const saved = map.get(key); if (saved) saved.value += row.value; else map.set(key, row); return map; }, new Map()).values()];
+      finished = !page.pageInfo.hasNextPage;
+      if (!finished) {
+        const after = page.pageInfo.endCursor;
+        if (!page.nodes.length || !after || state.lineCursors.includes(after)) fail();
+        state.lineCursors.push(after);
+        state.lineAfter = after;
+      }
     }
   }
   let completed = false;

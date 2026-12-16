@@ -46,3 +46,22 @@ test("push price alerts use browser subscriptions without email permission", asy
   assert.equal(f.api.currentAlertValid({ kind: "low_stock" }, { inventoryQuantity: 8, inventoryItem: { tracked: true }, product: { status: "ACTIVE" } }), false);
   assert.equal(f.api.currentAlertValid({ kind: "back_in_stock" }, { inventoryQuantity: 2, inventoryItem: { tracked: false }, product: { status: "ACTIVE" } }), false);
 });
+
+
+// Regressions found by the full-project test on 2026-12-15.
+test("SMS and push alerts follow the store's thresholds and the current webhook shape", async () => {
+  const f = await fixture();
+  const item = { lastPrice: 100, lastInventoryCount: 20 };
+  const settings = { priceDropAlerts: true, restockAlerts: true, priceDropMinPercent: 10, lowStockThreshold: 3 };
+  // 2026-07 payloads have no inventory_management field.
+  const kinds = (price, quantity, more = {}, live) => Array.from(f.api.alertKinds(item, { id: "22", price: String(price), inventory_quantity: quantity, inventory_policy: "deny", ...more }, settings, live));
+  assert.deepEqual(kinds(95, 20), [], "5% is below the store's smallest drop");
+  assert.deepEqual(kinds(90, 20), ["price_drop"]);
+  assert.deepEqual(kinds(100, 5), [], "above the store's low-stock level");
+  assert.deepEqual(kinds(100, 3), ["low_stock"]);
+  assert.deepEqual(kinds(100, 3, { inventory_management: null }), []);
+  assert.deepEqual(kinds(100, 3, {}, { tracked: false, available: true }), [], "Shopify says the stock is not tracked");
+  const variant = { inventoryQuantity: 5, inventoryItem: { tracked: true }, product: { status: "ACTIVE" } };
+  assert.equal(f.api.currentAlertValid({ kind: "low_stock" }, variant, 10), true);
+  assert.equal(f.api.currentAlertValid({ kind: "low_stock" }, variant, 3), false);
+});

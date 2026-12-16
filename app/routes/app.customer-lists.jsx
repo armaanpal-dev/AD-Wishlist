@@ -38,10 +38,12 @@ export const loader = async ({ request }) => {
   const lists = await listsWithCounts(db, shop, stats);
   const open = lists.find(list => list.id === url.searchParams.get("list")) || null;
   let members = null, memberError = null;
-  const page = Math.max(1, Math.min(10000, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
+  let page = Math.max(1, Math.min(10000, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
   if (open) {
     const manual = new Set((await db.customerListMember.findMany({ where: { listId: open.id, shop, mode: "include" }, select: { customerId: true } })).map(row => row.customerId));
     const ids = open.memberIds.sort((a, b) => (stats.get(b)?.savedNow ?? 0) - (stats.get(a)?.savedNow ?? 0) || a.localeCompare(b));
+    // Removing the last person on a page would otherwise leave an empty page open.
+    page = Math.min(page, Math.max(1, Math.ceil(ids.length / MEMBER_PAGE)));
     try { members = { page, total: ids.length, rows: await memberRows(admin, ids.slice((page - 1) * MEMBER_PAGE, page * MEMBER_PAGE), stats, manual) }; }
     catch { memberError = "Customer details could not be loaded from Shopify. Refresh to try again."; }
   }

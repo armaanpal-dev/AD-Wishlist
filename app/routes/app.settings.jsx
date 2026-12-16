@@ -3,7 +3,7 @@ import { useState } from "react";
 import PropTypes from "prop-types";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { requireIntegrationAccess, checkPlanLimit, hasIntegrationAccess } from "../utils/planLimit.server";
+import { checkPlanLimit, hasIntegrationAccess } from "../utils/planLimit.server";
 import { browserSettings } from "../utils/browser-settings.server";
 import { ensureAutomations, sendingStatus } from "../utils/marketing-emails.server";
 import { ALERT_KINDS, KIND_INFO } from "../utils/marketing-email";
@@ -70,7 +70,7 @@ export const action = async ({ request }) => {
   if (formData.get("intent") === "alerts") return saveAlerts(shop, formData);
 
   // Optional Klaviyo and Shopify Flow events, for stores that also run their own flows.
-  await requireIntegrationAccess(shop);
+  if (!await hasIntegrationAccess(shop)) return { error: "Integrations need an active paid plan with usage remaining. Nothing was saved." };
   const data = Object.fromEntries(formData);
   const privateKey = String(data.klaviyoPrivateKey || "").trim();
   if (privateKey.length > 512 || /[\r\n]/.test(privateKey)) return { error: "Enter a valid Klaviyo private key." };
@@ -148,7 +148,7 @@ export default function Settings() {
             <input type="hidden" name="intent" value="integrations" />
             <div className="adw-card__header"><div><h2 className="adw-card__title">Klaviyo and Shopify Flow (optional)</h2><p className="adw-card__subtitle">Only needed if you also run your own flows. Wishlist alerts above work without them.</p></div>
               {isFreePlan && <span className="adw-badge">Paid plans</span>}</div>
-            <fieldset disabled={isFreePlan || busy} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+            <fieldset disabled={!alerts.paid || busy} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
               <div className="adw-card__body adw-grid-2">
                 <label className="adw-field"><span className="adw-label">Klaviyo public API key (site ID)</span>
                   <input className="adw-input" id="klaviyoPublicId" name="klaviyoPublicId" defaultValue={settings.klaviyoPublicId || ""} placeholder="e.g. AB12CD" maxLength={64} /></label>
@@ -170,7 +170,7 @@ export default function Settings() {
             </fieldset>
             <div className="adw-card__footer">
               <span className="adw-help">{isFreePlan ? <>Available on paid plans. <Link to="/app/pricing">See plans</Link></> : "Events use the smallest price drop and low stock level set above."}</span>
-              <button type="submit" className="adw-btn" disabled={isFreePlan || busy}>Save integrations</button>
+              <button type="submit" className="adw-btn" disabled={!alerts.paid || busy}>Save integrations</button>
             </div>
           </Form>
         </div>

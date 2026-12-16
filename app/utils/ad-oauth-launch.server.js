@@ -12,7 +12,9 @@ export async function launchAdOAuth(provider, request) {
   try {
     const config = adOAuthConfig(provider);
     if (!config) throw new Response("Provider sign-in is not configured.", { status: 503 });
-    if (request.headers.get("Origin") !== config.origin || new URL(request.url).origin !== config.origin) throw new Response("Start this connection from the app.", { status: 403 });
+    // The Origin header is the cross-site check. request.url is not compared: behind the host's
+    // TLS proxy the app itself is reached over http, so it never equals the https address.
+    if (request.headers.get("Origin") !== config.origin) throw new Response("Start this connection from the app.", { status: 403 });
     if (request.headers.get("Content-Type")?.split(";")[0] !== "application/x-www-form-urlencoded") throw new Response("Invalid connection request.", { status: 400 });
     const form = await request.formData();
     const token = form.get("sessionToken");

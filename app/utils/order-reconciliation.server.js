@@ -4,6 +4,16 @@ import { attributedPurchases, decimal, money } from "./revenue.server.js";
 
 const marked = item => Array.isArray(item.properties) && item.properties.some(property => property.name === "_eventType" && property.value === "PURCHASE");
 
+// The cart remembers the wishlist an item came from. Signing in merges a guest list into the
+// account and deletes it, so an unknown ID falls back to the buyer's own wishlist.
+export async function orderWishlist(client, shop, claimedId, customerId) {
+  if (!claimedId) return null;
+  const claimed = await client.wishlist.findFirst({ where: { shop, id: claimedId }, select: { id: true } });
+  if (claimed) return claimed;
+  const customer = String(customerId ?? "").split("/").pop();
+  return /^[1-9]\d*$/.test(customer) ? client.wishlist.findFirst({ where: { shop, customerId: customer }, select: { id: true } }) : null;
+}
+
 // This is Shopify's recorded order state, not a cash settlement ledger.
 export function reconcileAmounts(payload) {
   const purchases = attributedPurchases(payload);
@@ -48,9 +58,14 @@ export function reconcileAmounts(payload) {
     if (payload.cancelled_at || ["voided", "refunded"].includes(payload.financial_status)) net = "0.000000";
     else if (known && ["pending", "authorized", "unpaid"].includes(payload.financial_status)) net = "0.000000";
     else if (known && ["paid", "partially_refunded"].includes(payload.financial_status)) net = decimal(gross - refunded);
-    return { ...row, netRevenue: gross === null ? null : net, refundedRevenue: known ? decimal(refunded) : null, financialStatus: typeof payload.financial_status === "string" ? payload.financial_status : "unknown" };
+    return { ...row, netRevenue: gross === null ? null : net, refundedRevenue: known ? decimal(refunded) : null, financialStatus: typeof payload.financial_status === "string" ? orderStatus(payload) : "unknown" };
   });
 }
+
+const UNPAID = ["pending", "authorized", "unpaid", "partially_paid"];
+// Shopify leaves a cancelled cash-on-delivery order "pending" for good. Saved as voided, it
+// stops counting as something the customer bought.
+const orderStatus = payload => payload.cancelled_at && UNPAID.includes(payload.financial_status) ? "voided" : payload.financial_status;
 
 export async function reconcileOrder(tx, shop, payload) {
   if (!/^\d+$/.test(String(payload.id || "")) || !Array.isArray(payload.line_items)) throw new Response("Incomplete order", { status: 400 });
@@ -60,7 +75,7 @@ export async function reconcileOrder(tx, shop, payload) {
   const rows = reconcileAmounts(payload);
   const existing = await tx.analytics.findMany({ where: { shop, orderId, eventType: "PURCHASE" } });
   if (!rows.length && !existing.length) return { skipped: true };
-  const signatureRows = rows.map(row => { const copy = { ...row }; delete copy.wishlistIds; return copy; }).sort((a, b) => a.variantId.localeCompare(b.variantId));
+  const signatureRows = rows.map(row => { const copy = { ...row, financialStatus: typeof payload.financial_status === "string" ? payload.financial_status : "unknown" }; delete copy.wishlistIds; return copy; }).sort((a, b) => a.variantId.localeCompare(b.variantId));
   const campaignMarkers = payload.line_items.map(line => [String(line.id), (Array.isArray(line.properties) ? line.properties : []).filter(p => ["_wgCampaignTouch", "_wishlistId"].includes(p.name)).map(p => [p.name, p.value]).sort()]).sort(([a], [b]) => a.localeCompare(b));
   const fingerprint = createHash("sha256").update(JSON.stringify({ rows: signatureRows, financialStatus: payload.financial_status, cancelled: Boolean(payload.cancelled_at), campaignMarkers, customer: payload.customer?.id || null })).digest("hex");
   const key = { shop_orderId: { shop, orderId } };
@@ -86,7 +101,7 @@ export async function reconcileOrder(tx, shop, payload) {
     }
     else {
       const claimed = row.wishlistIds.length === 1 ? row.wishlistIds[0] : null;
-      const owner = claimed ? await tx.wishlist.findFirst({ where: { id: claimed, shop }, select: { id: true } }) : null;
+      const owner = await orderWishlist(tx, shop, claimed, payload.customer?.id);
       const campaignId = await purchaseCampaign(tx, shop, payload, row.variantId, owner?.id);
       await tx.analytics.create({ data: { shop, orderId, eventType: "PURCHASE", productId: row.productId, variantId: row.variantId, revenue: row.revenue, quantity: row.quantity, currency: row.currency, ...(owner ? { wishlistId: owner.id } : {}), ...(campaignId ? { campaignId } : {}), ...updates } });
     }

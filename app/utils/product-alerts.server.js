@@ -2,28 +2,31 @@ import db from "../db.server";
 import * as shopify from "../shopify.server";
 import { withWishlistLock } from "./wishlist-store.server";
 import { hasIntegrationAccess } from "./planLimit.server";
-import { stockTransitions } from "./wishlist-rules";
+import { alertThresholds, payloadAvailability, priceDropReached, stockTransitions, tracksStock } from "./wishlist-rules";
 import { reserveChannelDispatch } from "./channel-dispatch.server";
 import { smsConfigured, validSmsPhone, recoverySms, sendRecoverySms } from "./sms.server";
 import { pushKeys, deliverPush } from "./push.server";
 
 const channels = ["twilio", "push"], DAY = 86400000;
-export function alertKinds(item, variant, settings) {
+// live is Shopify's own answer for the variant ({ available, tracked }), when it could be read.
+export function alertKinds(item, variant, settings, live) {
+  const { priceDropMinPercent, lowStockThreshold } = alertThresholds(settings);
   const price = Number(variant.price), inventory = variant.inventory_quantity;
   const kinds = [];
-  if (settings.priceDropAlerts && typeof item.lastPrice === "number" && Number.isFinite(item.lastPrice) && Number.isFinite(price) && price >= 0 && price < item.lastPrice) kinds.push("price_drop");
-  if (settings.restockAlerts && variant.inventory_management && Number.isInteger(inventory)) {
-    const transitions = stockTransitions(item.lastInventoryCount, inventory);
+  if (settings.priceDropAlerts && typeof item.lastPrice === "number" && priceDropReached(item.lastPrice, price, priceDropMinPercent)) kinds.push("price_drop");
+  if (settings.restockAlerts && (live ? live.tracked : tracksStock(variant)) && Number.isInteger(inventory)) {
+    const transitions = stockTransitions(item.lastInventoryCount, inventory, lowStockThreshold);
     for (const kind of ["back_in_stock", "low_stock"]) if (transitions.includes(kind)) kinds.push(kind);
   }
   return kinds;
 }
-export async function queueProductAlerts(shop, product, now = new Date()) {
+export async function queueProductAlerts(shop, product, now = new Date(), liveStock = new Map()) {
   const sourceAt = new Date(product.updated_at);
   if (!Number.isFinite(sourceAt.getTime()) || sourceAt > new Date(now.getTime() + 300000)) return { queued: 0, invalidSource: true };
   let queued = 0;
   for (const variant of product.variants || []) {
     if (!/^\d+$/.test(String(variant.id)) || !Number.isFinite(Number(variant.price)) || Number(variant.price) < 0) continue;
+    const live = liveStock.get(String(variant.id));
     let after = "", more = true;
     while (more) {
       const page = await withWishlistLock(shop, async tx => {
@@ -33,14 +36,14 @@ export async function queueProductAlerts(shop, product, now = new Date()) {
         let added = 0;
         for (const item of items) {
           if (item.alertSourceAt && sourceAt <= new Date(item.alertSourceAt)) continue;
-          const kinds = item.wishlist.customerId && sourceAt >= new Date(now.getTime() - DAY) ? alertKinds(item, variant, settings) : [];
+          const kinds = item.wishlist.customerId && sourceAt >= new Date(now.getTime() - DAY) ? alertKinds(item, variant, settings, live) : [];
           if (kinds.length) {
             const result = await tx.productAlertJob.createMany({ data: kinds.map(kind => ({ shop, itemId: item.id, kind, sourceAt, oldPrice: item.lastPrice, newPrice: Number(variant.price), expiresAt: new Date(sourceAt.getTime() + DAY) })), skipDuplicates: true });
             added += result.count;
           }
           const inventory = Number.isInteger(variant.inventory_quantity) ? variant.inventory_quantity : null;
           await tx.wishlistItem.update({ where: { id: item.id }, data: { alertSourceAt: sourceAt, lastPrice: Number(variant.price), lastInventoryCount: inventory,
-            variantItem: { ...(item.variantItem || {}), product_handle: String(product.handle || ""), price: Math.round(Number(variant.price) * 100), available: !variant.inventory_management || variant.inventory_policy === "continue" || inventory > 0 } } });
+            variantItem: { ...(item.variantItem || {}), product_handle: String(product.handle || ""), price: Math.round(Number(variant.price) * 100), available: live ? live.available : payloadAvailability(variant, item.variantItem?.available, inventory) } } });
         }
         return { last: items.at(-1)?.id || "", count: items.length, queued: added };
       });
@@ -49,11 +52,11 @@ export async function queueProductAlerts(shop, product, now = new Date()) {
   }
   return { queued };
 }
-export function currentAlertValid(job, variant) {
+export function currentAlertValid(job, variant, lowStockThreshold = 5) {
   if (!variant || variant.product?.status !== "ACTIVE") return false;
   if (job.kind === "price_drop") return Number.isFinite(Number(variant.price)) && Number(variant.price) >= 0 && Number(variant.price) < job.oldPrice && Number(variant.price) <= job.newPrice;
   if (!variant.inventoryItem?.tracked || !Number.isInteger(variant.inventoryQuantity)) return false;
-  return job.kind === "back_in_stock" ? variant.inventoryQuantity > 0 : job.kind === "low_stock" && variant.inventoryQuantity > 0 && variant.inventoryQuantity <= 5;
+  return job.kind === "back_in_stock" ? variant.inventoryQuantity > 0 : job.kind === "low_stock" && variant.inventoryQuantity > 0 && variant.inventoryQuantity <= lowStockThreshold;
 }
 export async function runProductAlerts(shop, now = new Date()) {
   const settings = await db.settings.findUnique({ where: { shop } }), provider = settings?.recoveryProvider;
@@ -74,7 +77,7 @@ export async function runProductAlerts(shop, now = new Date()) {
       if (!customerId || new Date(job.expiresAt) <= now || (job.kind === "price_drop" ? !settings.priceDropAlerts : !settings.restockAlerts) || await db.analytics.findFirst({ where: { shop, wishlistId: item.wishlist.id, variantId: item.variantId, eventType: "PURCHASE", createdAt: { gte: item.createdAt } } })) { await finish("skipped"); continue; }
       const response = await admin.graphql(`query ProductChannelAlert($variant: ID!, $customer: ID!, $sms: Boolean!) { productVariant(id: $variant) { id price inventoryQuantity inventoryItem { tracked } product { status } } customer(id: $customer) @include(if: $sms) { phone smsMarketingConsent { marketingState } } }`, { variables: { variant: `gid://shopify/ProductVariant/${item.variantId}`, customer: `gid://shopify/Customer/${customerId}`, sms: provider === "twilio" } });
       const json = await response.json(); if (json.errors || !json.data) throw new Error("Live product verification unavailable");
-      if (!currentAlertValid(job, json.data.productVariant) || provider === "twilio" && (!validSmsPhone(json.data.customer?.phone) || json.data.customer?.smsMarketingConsent?.marketingState !== "SUBSCRIBED")) { await finish("skipped"); continue; }
+      if (!currentAlertValid(job, json.data.productVariant, alertThresholds(settings).lowStockThreshold) || provider === "twilio" && (!validSmsPhone(json.data.customer?.phone) || json.data.customer?.smsMarketingConsent?.marketingState !== "SUBSCRIBED")) { await finish("skipped"); continue; }
       if (!await reserveChannelDispatch(shop, job, customerId, provider, now)) { await finish("skipped"); continue; }
       reserved = true;
       const messageItem = { ...item, notificationKind: job.kind };

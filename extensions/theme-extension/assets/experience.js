@@ -2,6 +2,8 @@
   if (window.wishlistExperienceLoaded) return;
   window.wishlistExperienceLoaded = true;
   const API = "/apps/wishlist";
+  // Market and language prefix, for example "/" or "/fr/".
+  const storeRoot = () => window.wishlistMarket?.root() || window.Shopify?.routes?.root || "/";
   let lists = [], items = [], selected = "", shared = false;
   let hidePrices = false;
   let cartAllowed = true, loginRequired = false;
@@ -26,11 +28,22 @@
   };
   async function request(path, body) {
     const response = await fetch(API + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: session(), ...body }) } : undefined);
-    const json = await response.json().catch(() => ({ error: "Unable to update wishlist. Refresh and try again." }));
+    // Some refusals are a short plain sentence rather than JSON; show that sentence.
+    const text = await response.text();
+    let json; try { json = JSON.parse(text); } catch { json = { error: response.status >= 400 && response.status < 500 && /^[^<>]{1,200}$/.test(text) ? text : "Unable to update wishlist. Refresh and try again." }; }
     if (!response.ok || json.error) throw new Error(json.error || "Unable to update wishlist. Please try again.");
     return json;
   }
-  const notify = text => { feedback.textContent = text; };
+  let noticeTimer;
+  const notify = text => {
+    feedback.textContent = text;
+    if (!text || dialog.open) return;
+    // The drawer is closed, so its own status line cannot be seen.
+    let notice = document.getElementById("wg-experience-notice");
+    if (!notice) { notice = element("p", "", { id: "wg-experience-notice", class: "wg-experience-notice", role: "status", "aria-live": "polite" }); document.body.append(notice); }
+    notice.textContent = text; notice.hidden = false;
+    clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { notice.hidden = true; }, 8000);
+  };
   const button = (text, action) => {
     const node = element("button", text, { type: "button" });
     node.addEventListener("click", async () => {
@@ -75,7 +88,16 @@
     }
     wrapper.append(table); return wrapper;
   }
+  // Redrawing replaces every control, so put keyboard focus back on the same one.
   function render() {
+    const controls = () => [...content.querySelectorAll("select, input, button, a")];
+    const name = node => `${node.tagName} ${node.getAttribute("aria-label") || node.textContent}`;
+    const active = content.contains(document.activeElement) ? document.activeElement : null;
+    const position = active ? controls().filter(node => name(node) === name(active)).indexOf(active) : -1;
+    draw();
+    if (position >= 0) controls().filter(node => name(node) === name(active))[position]?.focus();
+  }
+  function draw() {
     content.replaceChildren();
     const list = lists.find(row => row.id === selected);
     if (shared && list?.creator) content.append(element("p", `Curated by ${list.creator.name}. This creator may earn a commission from eligible purchases.`, { class: "wg-creator-disclosure" }));
@@ -139,7 +161,7 @@
       });
       cartButton.disabled = data.available === false || filled;
       if (cartAllowed) card.append(cartButton);
-      else card.append(element("a", loginRequired ? "Log in to add to cart" : "View product", { href: loginRequired ? "/account/login" : url }));
+      else card.append(element("a", loginRequired ? "Log in to add to cart" : "View product", { href: loginRequired ? `${storeRoot()}account/login` : url }));
       content.append(card);
     });
     const compare = rows.filter(item => selectedCompare.has(item.id));
@@ -193,7 +215,7 @@
     if (!Array.isArray(recent) || !recent.length) return;
     content.append(element("h3", "Recently viewed"));
     const links = element("div", null, { class: "wg-experience-actions" });
-    recent.filter(row => typeof row.handle === "string").slice(0, 12).forEach(row => links.append(element("a", row.title || row.handle, { href: `/products/${encodeURIComponent(row.handle)}` }))); content.append(links);
+    recent.filter(row => typeof row.handle === "string").slice(0, 12).forEach(row => links.append(element("a", row.title || row.handle, { href: `${storeRoot()}products/${encodeURIComponent(row.handle)}` }))); content.append(links);
   }
   async function open() {
     if (!dialog.open) dialog.showModal();
@@ -229,9 +251,12 @@
   }
   async function boot() {
     let recovered = false, recoveryError = "";
+    try { recovered = sessionStorage.getItem("wg-recovered") === "1"; sessionStorage.removeItem("wg-recovered"); } catch { /* Recovery still works without this note. */ }
     if (guestRecoveryToken) {
-      try { const result = await request("/guest-recovery", { intent: "confirm", token: guestRecoveryToken }); localStorage.setItem("wishlist_session_id", result.sessionId); recovered = true; }
-      catch (error) { recoveryError = error.message; }
+      try { const result = await request("/guest-recovery", { intent: "confirm", token: guestRecoveryToken }); localStorage.setItem("wishlist_session_id", result.sessionId); recovered = true;
+        // The page was drawn for the previous guest; start again with the recovered list.
+        sessionStorage.setItem("wg-recovered", "1"); location.reload(); return; }
+      catch (error) { if (!recovered) recoveryError = error.message; }
       guestRecoveryToken = "";
     }
     const config = await request("/customization");
@@ -319,17 +344,17 @@
       if (document.querySelector("#wg-guest-capture-form [role=alert], #wg-guest-capture-form [role=status]")) showGuestCapture();
     }
     if (config.floatingLauncher) {
-      const launcher = button("♡ Wishlist", () => config.wishlistDrawer ? open() : location.assign("/pages/wishlist")); launcher.className = "wg-experience-launcher"; document.body.append(launcher);
+      const launcher = button("♡ Wishlist", () => config.wishlistDrawer ? open() : location.assign(`${storeRoot()}pages/wishlist`)); launcher.className = "wg-experience-launcher"; document.body.append(launcher);
     }
     if (document.querySelector("#wishlist-grid-container")) {
       const manage = button("Manage lists, gifts & compare", open); manage.className = "wg-experience-manage"; document.querySelector("#wishlist-grid-container").before(manage);
     }
     if (new URL(location.href).searchParams.has("list_token")) await open();
     else if (recovered) { await open(); changed(); notify("Your guest list was recovered. Reminder delivery still follows your email preferences."); }
-    if (location.pathname.startsWith("/cart")) await cartSaveButtons();
+    if (location.pathname.startsWith(`${storeRoot()}cart`)) await cartSaveButtons();
     const match = location.pathname.match(/\/products\/([^/]+)/);
     if (match) {
-      const response = await fetch(`/products/${encodeURIComponent(decodeURIComponent(match[1]))}.js`);
+      const response = await fetch(`${storeRoot()}products/${encodeURIComponent(decodeURIComponent(match[1]))}.js`);
       if (response.ok) {
         const product = await response.json();
         let recent = []; try { recent = JSON.parse(localStorage.getItem("wishlist_recently_viewed") || "[]"); } catch { /* Optional cache. */ }
@@ -344,17 +369,17 @@
     }
   }
   async function cartSaveButtons() {
-    const response = await fetch("/cart.js"); if (!response.ok) return;
+    const response = await fetch(`${storeRoot()}cart.js`); if (!response.ok) return;
     const cart = await response.json();
     const region = element("section", null, { class: "wg-experience-cart" }); region.append(element("h2", "Save for later"));
     for (const item of cart.items) region.append(button(`Save ${item.product_title} for later`, async () => {
       await request("/wishlist", { status: "added", productId: String(item.product_id), variantId: String(item.variant_id) });
-      const removal = await fetch("/cart/change.js", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.key, quantity: 0 }) });
+      const removal = await fetch(`${storeRoot()}cart/change.js`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.key, quantity: 0 }) });
       if (!removal.ok) throw new Error("Saved to wishlist. Cart removal failed; the item remains in your cart.");
       changed(); location.reload();
     }));
     const main = document.querySelector("main") || document.body; main.append(region);
   }
-  const start = () => boot().catch(error => { if (feedback) notify(error.message); });
+  const start = () => boot().catch(error => { if (feedback) feedback.textContent = error.message; });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true }); else start();
 })();

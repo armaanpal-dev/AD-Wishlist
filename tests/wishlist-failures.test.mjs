@@ -70,7 +70,7 @@ for (const [name, graphql] of [
 }
 test("analytics failure rolls back the new wishlist and saved item", async () => {
   const f = fixture();
-  f.tx.analytics.create = async () => { throw new Error("Database unavailable"); };
+  f.tx.analytics.createMany = async () => { throw new Error("Database unavailable"); };
   const api = await load("app/routes/api.wishlist.jsx", f.mocks);
   const response = await api.action({ request: f.request({}) });
   assert.equal(response.status, 500);

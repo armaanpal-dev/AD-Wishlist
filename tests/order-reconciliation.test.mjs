@@ -114,6 +114,7 @@ function loyaltyWebhook({ program = { enabled: true }, paid = true, failLoyalty 
     [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => paid },
     [path.join(root, "app/utils/loyalty.server.js")]: {
       loyaltyProgram: row => ({ enabled: Boolean(row?.enabled), pointsPerUnit: 5 }),
+      markRewardsUsed: async () => {},
       reconcileLoyaltyOrder: async (tx, shop, payload, options) => { if (failLoyalty) throw new Error("loyalty failed"); seen.loyalty.push({ tx, shop, id: payload.id, canEarn: options.canEarn }); },
     },
   }).then(api => ({ api, seen, run: () => api.action({ request: new Request("https://app.test", { method: "POST" }) }) }));

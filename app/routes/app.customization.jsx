@@ -5,6 +5,7 @@ import db from "../db.server";
 import { useEffect, useRef, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { GET_MAIN_THEME } from "../graphQl/query";
+import { customCssError } from "../utils/custom-css";
 
 const pageCardImageRatios = new Set(["square", "portrait", "landscape"]);
 const pageCardImageFits = new Set(["contain", "cover"]);
@@ -36,15 +37,74 @@ const wishlistPageCardSettings = data => ({
   customCss: String(data.customCss || "").slice(0, 20000),
 });
 
+// What a store that never saved gets, and what "Reset" goes back to. These match how the
+// storefront looks before the first save, so publishing one change does not alter the rest.
+const DEFAULTS = {
+  cardIconColor: "#ff4d4d",
+  cardIconPosition: "top-right",
+  headerIconColor: "#000000",
+  headerCountBgColor: "#ff4d4d",
+  headerCountTextColor: "#ffffff",
+  headerCountOffsetX: 0,
+  headerCountOffsetY: 3,
+  pdpBtnLabel: "ADD TO WISHLIST",
+  pdpBtnAddedLabel: "ADDED TO WISHLIST",
+  pdpBtnBgColor: "#000000",
+  pdpBtnTextColor: "#ffffff",
+  pdpBtnIconColor: "#ffffff",
+  wishlistPageTitle: "My Wishlist",
+  wishlistPageTitleAlignment: "center",
+  wishlistPageFont: "inherit",
+  wishlistPageBtnLabel: "Add to Cart",
+  wishlistPageAddedBtnLabel: "Added to Cart",
+  wishlistPageBtnBgColor: "#000000",
+  wishlistPageAddedBtnBgColor: "#4CAF50",
+  wishlistPageBtnTextColor: "#ffffff",
+  wishlistPageRemoveIconColor: "#ff4d4d",
+  emptyWishlistText: "Your wishlist is empty.",
+  emptyWishlistTextColor: "#555555",
+  shopNowBtnText: "Shop Now",
+  shopNowBtnUrl: "/collections/all",
+  shopNowBtnBgColor: "#000000",
+  shopNowBtnTextColor: "#ffffff",
+  shareBtnBgColor: "#000000",
+  shareBtnIconColor: "#ffffff",
+  shareBtnPosition: "bottom-right",
+  shareIconStyle: "nodes",
+  fixedShareIconColor: "#000000",
+  shareBtnOffsetX: 30,
+  shareBtnOffsetY: 30,
+  productCardGridGap: 16,
+  productCardGridMobile: 2,
+  productCardGridTablet: 3,
+  productCardGridDesktop: 4,
+  productCardBorderColor: "#e8e8e8",
+  productCardBorderStyle: "solid",
+  productCardBorderWidth: 1,
+  productCardBorderRadius: 8,
+  ...wishlistPageCardSettings({}),
+  storeType: "retail",
+  allowCustomer: "",
+  hidePriceGuest: false,
+  showToast: true,
+  toastSavedText: "Item Saved",
+  toastRemovedText: "Item Removed",
+  toastBgColor: "#ffffff",
+  toastTextColor: "#333333",
+};
+
 export const loader = async ({ request }) => {
   const { session, admin } = await authenticate.admin(request);
   const url = new URL(request.url);
   const shopParam = url.searchParams.get("shop");
   const shop = session.shop;
 
-  const themeResponse = await admin.graphql(GET_MAIN_THEME);
-  const jsonRes = await themeResponse.json();
-  const themeId = jsonRes.data.themes.edges[0]?.node.id.split('/').pop();
+  // "current" is Shopify's own name for the live theme, used when its ID cannot be read.
+  let themeId = "current";
+  try {
+    const json = await (await admin.graphql(GET_MAIN_THEME)).json();
+    themeId = json.data?.themes?.edges?.[0]?.node.id.split("/").pop() || themeId;
+  } catch { /* The links below still open the live theme. */ }
   const storeName = shop.replace(".myshopify.com", "");
   const editThemeUrl = `https://admin.shopify.com/store/${storeName}/themes/${themeId}/editor`;
 
@@ -59,66 +119,7 @@ export const loader = async ({ request }) => {
 
   return {
     editThemeUrl,
-    customization: customization || {
-      cardIconColor: "#ff4d4d",
-      cardIconPosition: "top-right",
-      headerIconColor: "#ffffff",
-      headerCountBgColor: "#ff4d4d",
-      headerCountTextColor: "#ffffff",
-      headerCountOffsetX: 0,
-      headerCountOffsetY: 3,
-      pdpBtnLabel: "ADD TO WISHLIST",
-      pdpBtnAddedLabel: "ADDED TO WISHLIST",
-      pdpBtnBgColor: "#000000",
-      pdpBtnTextColor: "#ffffff",
-      wishlistPageTitle: "My Wishlist",
-      wishlistPageTitleAlignment: "center",
-      wishlistPageFont: "inherit",
-      wishlistPageBtnLabel: "Add to Cart",
-      wishlistPageAddedBtnLabel: "Added to Cart",
-      wishlistPageBtnBgColor: "#000000",
-      wishlistPageAddedBtnBgColor: "#4CAF50",
-      wishlistPageBtnTextColor: "#ffffff",
-      wishlistPageRemoveIconColor: "#ff4d4d",
-      emptyWishlistText: "Your wishlist is empty.",
-      emptyWishlistTextColor: "#555555",
-      shopNowBtnText: "Shop Now",
-      shopNowBtnUrl: "/collections/all",
-      shopNowBtnBgColor: "#000000",
-      shopNowBtnTextColor: "#ffffff",
-      shareBtnBgColor: "#000000",
-      shareBtnIconColor: "#ffffff",
-      shareBtnPosition: "bottom-right",
-      shareBtnOffsetX: 30,
-      shareBtnOffsetY: 30,
-      productCardGridGap: 5,
-      productCardGridMobile: 2,
-      productCardGridTablet: 3,
-      productCardGridDesktop: 4,
-      cardIconBgColor: "#ffffff",
-      cardIconInactiveColor: "#555555",
-      cardIconSize: 22,
-      pdpBtnFontSize: 14,
-      pdpBtnFontWeight: 600,
-      wishlistPageBgColor: "#ffffff",
-      wishlistPageTitleFontSize: 32,
-      wishlistPageTitleFontWeight: 600,
-      wishlistPageTextFontSize: 14,
-      wishlistPageTextFontWeight: 400,
-      shareDialogBgColor: "#ffffff",
-      shareDialogTextColor: "#202020",
-      shareDialogButtonBgColor: "#202020",
-      shareDialogButtonTextColor: "#ffffff",
-      customCss: "",
-      productCardBorderColor: "#e8e8e8",
-      productCardBorderStyle: "solid",
-      productCardBorderWidth: 1,
-      productCardBorderRadius: 8,
-      ...wishlistPageCardSettings({}),
-      storeType: "retail",
-      allowCustomer: "",
-      hidePriceGuest: false,
-    },
+    customization: customization || DEFAULTS,
   };
 };
 
@@ -127,9 +128,8 @@ export const action = async ({ request }) => {
   const formData = await request.formData();
   const data = Object.fromEntries(formData);
   const customCss = String(data.customCss || "");
-  if (customCss.length > 20000 || /@import|url\s*\(|expression\s*\(|<\/?style\b/i.test(customCss)) {
-    return { error: "Custom CSS is limited to 20,000 characters and cannot use @import, url(), expression(), or style tags." };
-  }
+  const cssError = customCssError(customCss);
+  if (cssError) return { error: cssError };
   const pageCardSettings = wishlistPageCardSettings(data);
   const shop = session.shop;
   const shopParam = new URL(request.url).searchParams.get("shop");
@@ -138,116 +138,65 @@ export const action = async ({ request }) => {
     throw new Response("Unauthorized shop", { status: 401 });
   }
 
-  const updatedCustomization = await db.customization.upsert({
-    where: { shop: session.shop },
-    update: {
-      cardIconColor: data.cardIconColor,
-      cardIconPosition: data.cardIconPosition || "top-right",
-      headerIconColor: data.headerIconColor,
-      headerCountBgColor: data.headerCountBgColor,
-      headerCountTextColor: data.headerCountTextColor,
-      headerCountOffsetX: parseInt(data.headerCountOffsetX, 10) || 0,
-      headerCountOffsetY: parseInt(data.headerCountOffsetY, 10) || 0,
-      pdpBtnLabel: data.pdpBtnLabel,
-      pdpBtnAddedLabel: data.pdpBtnAddedLabel,
-      pdpBtnBgColor: data.pdpBtnBgColor,
-      pdpBtnTextColor: data.pdpBtnTextColor,
-      pdpBtnIconColor: data.pdpBtnIconColor || "#ffffff",
-      wishlistPageTitle: data.wishlistPageTitle,
-      wishlistPageTitleAlignment: data.wishlistPageTitleAlignment,
-      wishlistPageFont: data.wishlistPageFont,
-      wishlistPageBtnLabel: data.wishlistPageBtnLabel,
-      wishlistPageAddedBtnLabel: data.wishlistPageAddedBtnLabel,
-      wishlistPageBtnBgColor: data.wishlistPageBtnBgColor,
-      wishlistPageAddedBtnBgColor: data.wishlistPageAddedBtnBgColor,
-      wishlistPageBtnTextColor: data.wishlistPageBtnTextColor,
-      wishlistPageRemoveIconColor: data.wishlistPageRemoveIconColor,
-      emptyWishlistText: data.emptyWishlistText,
-      emptyWishlistTextColor: data.emptyWishlistTextColor,
-      shopNowBtnText: data.shopNowBtnText,
-      shopNowBtnUrl: data.shopNowBtnUrl,
-      shopNowBtnBgColor: data.shopNowBtnBgColor,
-      shopNowBtnTextColor: data.shopNowBtnTextColor,
-      shareBtnBgColor: data.shareBtnBgColor,
-      shareBtnIconColor: data.shareBtnIconColor,
-      shareBtnPosition: data.shareBtnPosition,
-      shareIconStyle: data.shareIconStyle,
-      fixedShareIconColor: data.fixedShareIconColor,
-      shareBtnOffsetX: parseInt(data.shareBtnOffsetX, 10) || 30,
-      shareBtnOffsetY: parseInt(data.shareBtnOffsetY, 10) || 30,
-      productCardGridGap: parseInt(data.productCardGridGap, 10) || 5,
-      productCardGridMobile: parseInt(data.productCardGridMobile, 10) || 2,
-      productCardGridTablet: parseInt(data.productCardGridTablet, 10) || 3,
-      productCardGridDesktop: parseInt(data.productCardGridDesktop, 10) || 4,
-      productCardBorderColor: data.productCardBorderColor,
-      productCardBorderStyle: data.productCardBorderStyle,
-      productCardBorderWidth: parseInt(data.productCardBorderWidth, 10) || 0,
-      productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
-      ...pageCardSettings,
-      storeType: data.storeType || "retail",
-      allowCustomer: data.allowCustomer || "",
-      hidePriceGuest: data.hidePriceGuest === 'on' || data.hidePriceGuest === 'true' || data.hidePriceGuest === true,
-      showToast: data.showToast === 'on' || data.showToast === 'true' || data.showToast === true,
-      toastSavedText: data.toastSavedText || "Item Saved",
-      toastRemovedText: data.toastRemovedText || "Item Removed",
-      toastBgColor: data.toastBgColor || "#ffffff",
-      toastTextColor: data.toastTextColor || "#333333",
-    },
-    create: {
-      shop: session.shop,
-      cardIconColor: data.cardIconColor,
-      cardIconPosition: data.cardIconPosition || "top-right",
-      headerIconColor: data.headerIconColor,
-      headerCountBgColor: data.headerCountBgColor,
-      headerCountTextColor: data.headerCountTextColor,
-      headerCountOffsetX: parseInt(data.headerCountOffsetX, 10) || 0,
-      headerCountOffsetY: parseInt(data.headerCountOffsetY, 10) || 0,
-      pdpBtnLabel: data.pdpBtnLabel,
-      pdpBtnAddedLabel: data.pdpBtnAddedLabel,
-      pdpBtnBgColor: data.pdpBtnBgColor,
-      pdpBtnTextColor: data.pdpBtnTextColor,
-      pdpBtnIconColor: data.pdpBtnIconColor || "#ffffff",
-      wishlistPageTitle: data.wishlistPageTitle,
-      wishlistPageTitleAlignment: data.wishlistPageTitleAlignment,
-      wishlistPageFont: data.wishlistPageFont,
-      wishlistPageBtnLabel: data.wishlistPageBtnLabel,
-      wishlistPageAddedBtnLabel: data.wishlistPageAddedBtnLabel,
-      wishlistPageBtnBgColor: data.wishlistPageBtnBgColor,
-      wishlistPageAddedBtnBgColor: data.wishlistPageAddedBtnBgColor || "#4CAF50",
-      wishlistPageBtnTextColor: data.wishlistPageBtnTextColor,
-      wishlistPageRemoveIconColor: data.wishlistPageRemoveIconColor,
-      emptyWishlistText: data.emptyWishlistText,
-      emptyWishlistTextColor: data.emptyWishlistTextColor,
-      shopNowBtnText: data.shopNowBtnText,
-      shopNowBtnUrl: data.shopNowBtnUrl,
-      shopNowBtnBgColor: data.shopNowBtnBgColor,
-      shopNowBtnTextColor: data.shopNowBtnTextColor,
-      shareBtnBgColor: data.shareBtnBgColor,
-      shareBtnIconColor: data.shareBtnIconColor,
-      shareBtnPosition: data.shareBtnPosition || "bottom-right",
-      shareIconStyle: data.shareIconStyle || "nodes",
-      fixedShareIconColor: data.fixedShareIconColor || "#000000",
-      shareBtnOffsetX: parseInt(data.shareBtnOffsetX, 10) || 30,
-      shareBtnOffsetY: parseInt(data.shareBtnOffsetY, 10) || 30,
-      productCardGridGap: parseInt(data.productCardGridGap, 10) || 5,
-      productCardGridMobile: parseInt(data.productCardGridMobile, 10) || 2,
-      productCardGridTablet: parseInt(data.productCardGridTablet, 10) || 3,
-      productCardGridDesktop: parseInt(data.productCardGridDesktop, 10) || 4,
-      productCardBorderColor: data.productCardBorderColor || "#e8e8e8",
-      productCardBorderStyle: data.productCardBorderStyle || "solid",
-      productCardBorderWidth: parseInt(data.productCardBorderWidth, 10) || 0,
-      productCardBorderRadius: parseInt(data.productCardBorderRadius, 10) || 0,
-      ...pageCardSettings,
-      storeType: data.storeType || "retail",
-      allowCustomer: data.allowCustomer || "",
-      hidePriceGuest: data.hidePriceGuest === 'on' || data.hidePriceGuest === 'true' || data.hidePriceGuest === true,
-      showToast: data.showToast === 'on' || data.showToast === 'true' || data.showToast === true,
-      toastSavedText: data.toastSavedText || "Item Saved",
-      toastRemovedText: data.toastRemovedText || "Item Removed",
-      toastBgColor: data.toastBgColor || "#ffffff",
-      toastTextColor: data.toastTextColor || "#333333",
-    },
-  });
+  // Fields the form hides (toast texts while toasts are off, wholesale options on a retail
+  // store) are not submitted, and keep their saved values.
+  const text = name => data[name] === undefined ? undefined : data[name] || DEFAULTS[name];
+  const color = name => data[name] === undefined ? undefined : safeColor(data[name], DEFAULTS[name]);
+  const whole = (name, minimum, maximum) => boundedInteger(data[name], DEFAULTS[name], minimum, maximum);
+  const checked = name => data[name] === "on" || data[name] === "true";
+  const fields = {
+    cardIconColor: color("cardIconColor"),
+    cardIconPosition: text("cardIconPosition"),
+    headerIconColor: color("headerIconColor"),
+    headerCountBgColor: color("headerCountBgColor"),
+    headerCountTextColor: color("headerCountTextColor"),
+    headerCountOffsetX: whole("headerCountOffsetX", -100, 100),
+    headerCountOffsetY: whole("headerCountOffsetY", -100, 100),
+    pdpBtnLabel: data.pdpBtnLabel,
+    pdpBtnAddedLabel: data.pdpBtnAddedLabel,
+    pdpBtnBgColor: color("pdpBtnBgColor"),
+    pdpBtnTextColor: color("pdpBtnTextColor"),
+    pdpBtnIconColor: color("pdpBtnIconColor"),
+    wishlistPageTitle: data.wishlistPageTitle,
+    wishlistPageTitleAlignment: text("wishlistPageTitleAlignment"),
+    wishlistPageFont: text("wishlistPageFont"),
+    wishlistPageBtnLabel: data.wishlistPageBtnLabel,
+    wishlistPageAddedBtnLabel: data.wishlistPageAddedBtnLabel,
+    wishlistPageBtnBgColor: color("wishlistPageBtnBgColor"),
+    wishlistPageAddedBtnBgColor: color("wishlistPageAddedBtnBgColor"),
+    wishlistPageBtnTextColor: color("wishlistPageBtnTextColor"),
+    wishlistPageRemoveIconColor: color("wishlistPageRemoveIconColor"),
+    emptyWishlistText: data.emptyWishlistText,
+    emptyWishlistTextColor: color("emptyWishlistTextColor"),
+    shopNowBtnText: data.shopNowBtnText,
+    shopNowBtnUrl: data.shopNowBtnUrl,
+    shopNowBtnBgColor: color("shopNowBtnBgColor"),
+    shopNowBtnTextColor: color("shopNowBtnTextColor"),
+    shareBtnBgColor: color("shareBtnBgColor"),
+    shareBtnIconColor: color("shareBtnIconColor"),
+    shareBtnPosition: text("shareBtnPosition"),
+    shareIconStyle: text("shareIconStyle"),
+    fixedShareIconColor: color("fixedShareIconColor"),
+    shareBtnOffsetX: whole("shareBtnOffsetX", -100, 1000),
+    shareBtnOffsetY: whole("shareBtnOffsetY", -100, 1000),
+    productCardGridGap: whole("productCardGridGap", 0, 60),
+    productCardGridMobile: whole("productCardGridMobile", 1, 6),
+    productCardGridTablet: whole("productCardGridTablet", 1, 8),
+    productCardGridDesktop: whole("productCardGridDesktop", 1, 10),
+    productCardBorderColor: color("productCardBorderColor"),
+    productCardBorderStyle: text("productCardBorderStyle"),
+    productCardBorderWidth: whole("productCardBorderWidth", 0, 20),
+    productCardBorderRadius: whole("productCardBorderRadius", 0, 60),
+    ...pageCardSettings,
+    storeType: data.storeType || "retail",
+    ...(data.storeType === "wholesale" ? { allowCustomer: data.allowCustomer || "", hidePriceGuest: checked("hidePriceGuest") } : {}),
+    showToast: checked("showToast"),
+    toastSavedText: text("toastSavedText"),
+    toastRemovedText: text("toastRemovedText"),
+    toastBgColor: color("toastBgColor"),
+    toastTextColor: color("toastTextColor"),
+  };
+  const updatedCustomization = await db.customization.upsert({ where: { shop }, update: fields, create: { shop, ...fields } });
 
   return { success: true, customization: updatedCustomization };
 };
@@ -302,58 +251,7 @@ export default function Customization() {
   };
 
   const confirmReset = () => {
-    setFormState({
-      cardIconColor: "#ff4d4d",
-      cardIconPosition: "top-right",
-      headerIconColor: "#ffffff",
-      headerCountBgColor: "#ff4d4d",
-      headerCountTextColor: "#ffffff",
-      headerCountOffsetX: 0,
-      headerCountOffsetY: 3,
-      pdpBtnLabel: "ADD TO WISHLIST",
-      pdpBtnAddedLabel: "ADDED TO WISHLIST",
-      pdpBtnBgColor: "#000000",
-      pdpBtnTextColor: "#ffffff",
-      pdpBtnIconColor: "#ffffff",
-      wishlistPageTitle: "My Wishlist",
-      wishlistPageTitleAlignment: "center",
-      wishlistPageFont: "inherit",
-      wishlistPageBtnLabel: "Add to Cart",
-      wishlistPageAddedBtnLabel: "Added to Cart",
-      wishlistPageBtnBgColor: "#000000",
-      wishlistPageBtnTextColor: "#ffffff",
-      wishlistPageRemoveIconColor: "#ff4d4d",
-      emptyWishlistText: "Your wishlist is empty.",
-      emptyWishlistTextColor: "#555555",
-      shopNowBtnText: "Shop Now",
-      shopNowBtnUrl: "/collections/all",
-      shopNowBtnBgColor: "#000000",
-      shopNowBtnTextColor: "#ffffff",
-      shareBtnBgColor: "#000000",
-      shareBtnIconColor: "#ffffff",
-      shareBtnPosition: "bottom-right",
-      shareIconStyle: "nodes",
-      fixedShareIconColor: "#000000",
-      shareBtnOffsetX: 30,
-      shareBtnOffsetY: 30,
-      productCardGridGap: 5,
-      productCardGridMobile: 2,
-      productCardGridTablet: 3,
-      productCardGridDesktop: 4,
-      productCardBorderColor: "#e8e8e8",
-      productCardBorderStyle: "solid",
-      productCardBorderWidth: 1,
-      productCardBorderRadius: 8,
-      ...wishlistPageCardSettings({}),
-      storeType: "retail",
-      allowCustomer: "",
-      hidePriceGuest: false,
-      showToast: true,
-      toastSavedText: "Item Saved",
-      toastRemovedText: "Item Removed",
-      toastBgColor: "#ffffff",
-      toastTextColor: "#333333",
-    });
+    setFormState(DEFAULTS);
     resetModalRef.current?.hideOverlay();
     shopify.toast.show("Defaults applied. Click save to persist.");
   };
@@ -424,8 +322,8 @@ export default function Customization() {
       transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
     };
 
-    const offsetX = parseInt(formState.shareBtnOffsetX, 10) || 30;
-    const offsetY = parseInt(formState.shareBtnOffsetY, 10) || 30;
+    const offsetX = boundedInteger(formState.shareBtnOffsetX, 30, -100, 1000);
+    const offsetY = boundedInteger(formState.shareBtnOffsetY, 30, -100, 1000);
 
     const ox = `${offsetX}px`;
     const oy = pos.includes('top')
@@ -726,7 +624,7 @@ export default function Customization() {
                     <ColorField 
                       label="Button Heart Icon" 
                       name="pdpBtnIconColor" 
-                      value={formState.pdpBtnIconColor} 
+                      value={pdpBtnIconColor}
                       onChange={handleFieldChange} 
                     />
                   </div>
@@ -1117,6 +1015,8 @@ export default function Customization() {
               </s-section>
             </div>
 
+            {actionData?.error && <p role="alert" className="customizer-error">{actionData.error}</p>}
+
             {/* Bottom Actions Row */}
             <div className="bottom-actions-row">
               <s-button type="submit" variant="primary" disabled={isSaving}>
@@ -1208,20 +1108,13 @@ export default function Customization() {
                         style={{
                           backgroundColor: formState.headerCountBgColor || '#ff4d4d',
                           color: formState.headerCountTextColor || '#ffffff',
-                          transform: `translate(${formState.headerCountOffsetX || 0}px, ${-(formState.headerCountOffsetY || 3)}px)`
+                          // The storefront uses these as the badge's distance from the icon's top right corner.
+                          top: `${boundedInteger(formState.headerCountOffsetY, 3, -100, 100)}px`,
+                          right: `${boundedInteger(formState.headerCountOffsetX, 0, -100, 100)}px`
                         }}
                       >
                         {totalPreviewWishCount}
                       </span>
-                    </div>
-                    
-                    {/* Mock Share Button */}
-                    <div style={getShareBtnStyle()}>
-                      {formState.shareIconStyle === 'arrow_up' ? (
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={formState.fixedShareIconColor || '#000000'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-                      ) : (
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-                      )}
                     </div>
                     
                     {/* Mock Cart Bag */}
@@ -1262,6 +1155,7 @@ export default function Customization() {
                                 className={`mock-heart-overlay-btn ${formState.cardIconPosition || 'top-right'}`}
                                 onClick={() => handleGridHeartClick(item.id)}
                                 style={{
+                                  background: formState.cardIconBgColor || '#ffffff',
                                   transition: 'transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275)'
                                 }}
                               >
@@ -1465,13 +1359,11 @@ export default function Customization() {
               {/* Floating share button simulation */}
               {previewMode === 'wishlist' && (
                 <button type="button" aria-label="Preview sharing wishlist" style={getShareBtnStyle()} onClick={() => triggerToast("Copied Wishlist Share Link!")}>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="feather feather-share-2">
-                    <circle cx="18" cy="5" r="3"></circle>
-                    <circle cx="6" cy="12" r="3"></circle>
-                    <circle cx="18" cy="19" r="3"></circle>
-                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                  </svg>
+                  {formState.shareIconStyle === 'arrow_up' ? (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={formState.fixedShareIconColor || '#000000'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                      ) : (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                      )}
                 </button>
               )}
             </div>
@@ -1527,31 +1419,46 @@ const PremiumIcon = ({ name, size = 18, style = {} }) => {
   return <span style={{ display: 'inline-flex', alignItems: 'center', marginRight: '6px', verticalAlign: 'text-bottom', ...style }}>{icons[name] || icons.grid}</span>;
 };
 
-const ColorField = ({ label, name, value, onChange }) => (
-  <div className="premium-field-wrapper">
-    <label className="premium-label" htmlFor={name}>{label}</label>
-    <div className="color-picker-container">
-      <div className="color-swatch-circle" style={{ backgroundColor: value }}>
+const fullHex = text => {
+  const digits = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim())?.[1];
+  return digits ? `#${digits.length === 3 ? [...digits].map(digit => digit + digit).join("") : digits}` : null;
+};
+
+const ColorField = ({ label, name, value, onChange }) => {
+  // Only a complete color reaches the form ("ff0000" counts). The browser's color control turns
+  // anything else into black, so a half-typed value is put back when the box loses focus.
+  const [draft, setDraft] = useState(null);
+  return (
+    <div className="premium-field-wrapper">
+      <label className="premium-label" htmlFor={name}>{label}</label>
+      <div className="color-picker-container">
+        <div className="color-swatch-circle" style={{ backgroundColor: value }}>
+          <input
+            type="color"
+            id={name}
+            name={name}
+            value={value}
+            onChange={(e) => onChange(name, e.target.value)}
+          />
+        </div>
         <input
-          type="color"
-          id={name}
-          name={name}
-          value={value}
-          onChange={(e) => onChange(name, e.target.value)}
+          type="text"
+          className="premium-hex-input"
+          id={`${name}-hex`}
+          aria-label={`${label} hex value`}
+          value={draft ?? value}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            const color = fullHex(e.target.value);
+            if (color) onChange(name, color);
+          }}
+          onBlur={() => setDraft(null)}
+          maxLength={7}
         />
       </div>
-      <input
-        type="text"
-        className="premium-hex-input"
-        id={`${name}-hex`}
-        aria-label={`${label} hex value`}
-        value={value}
-        onChange={(e) => onChange(name, e.target.value)}
-        maxLength={7}
-      />
     </div>
-  </div>
-);
+  );
+};
 
 const TextField = ({ label, name, value, onChange, type = "text" }) => (
   <div className="premium-field-wrapper">
@@ -1715,7 +1622,7 @@ const TagsField = ({ label, name, value, onChange }) => {
             </button>
           </span>
         ))}
-        {tags.length === 0 && <span className="no-tags-notice">No authorized tags defined. Anyone can add to cart.</span>}
+        {tags.length === 0 && <span className="no-tags-notice">No authorized tags yet, so nobody can add to cart from the wishlist. Add at least one customer tag.</span>}
       </div>
     </div>
   );
@@ -1783,7 +1690,7 @@ const PremiumStyles = () => (
         }
         @media (max-width: 1024px) {
           .customization-layout {
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr);
           }
         }
 
@@ -1881,7 +1788,7 @@ const PremiumStyles = () => (
     }
     @media (max-width: 768px) {
       .setup-grid-cols {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 32px;
       }
     }
@@ -2079,7 +1986,7 @@ const PremiumStyles = () => (
     }
     @media (max-width: 600px) {
       .grid-2-col, .grid-3-col {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 12px;
       }
     }
@@ -2154,7 +2061,8 @@ const PremiumStyles = () => (
       border: 1px solid var(--luxury-border);
       padding: 8px 10px;
       border-radius: 4px;
-      width: 80px;
+      box-sizing: border-box;
+      width: 100px;
       text-align: center;
       background: #ffffff;
     }
@@ -2942,6 +2850,16 @@ const PremiumStyles = () => (
     .preview-toast-widget.active {
       transform: translateX(-50%) translateY(0);
       opacity: 1;
+    }
+
+    .customizer-error {
+      margin: 0 0 16px;
+      padding: 12px 14px;
+      border: 1px solid #f3b8b0;
+      border-radius: 8px;
+      background: #fff4f2;
+      color: #8e1f0b;
+      font-size: 13px;
     }
 
     /* Bottom actions saving row */

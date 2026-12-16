@@ -31,7 +31,7 @@
     transform: scale(1.1);
   }
   .wishlist-btn-container { pointer-events: auto !important; isolation: isolate; }
-  .wishlist-toggle-btn { min-width: 44px; min-height: 44px; pointer-events: auto; touch-action: manipulation; }
+  .wishlist-toggle-btn { min-width: 44px; min-height: 44px; pointer-events: auto; touch-action: manipulation; background: var(--wishlist-card-plate, transparent) !important; border-radius: 50% !important; }
   .wishlist-toggle-btn .wishlist-icon-svg { width: var(--wishlist-card-icon-size); height: var(--wishlist-card-icon-size); stroke: var(--wishlist-card-icon-inactive); }
   .wishlist-toggle-btn:disabled, .wishlist-product-page-btn:disabled { cursor: wait !important; opacity: .65; }
   .wishlist-toggle-btn:focus-visible {
@@ -135,44 +135,36 @@
 </style>
 
 <script>
-    const getMyshopifyDomain = '{{ shop.permanent_domain }}' || 'unknown-shop';
-    const customerId = '{{ customer.id }}' || null;
-  const customerTags = {{ customer.tags | json | default: '[]' }};
     window.wishlist_locale_iso = "{{ request.locale.iso_code }}";
     window.wishlist_is_primary_locale = {{ request.locale.primary }};
     window.wishlist_translations = {
-      pdp_btn: "{{ 'wishlist.pdp_btn' | t | escape }}",
-      pdp_btn_added: "{{ 'wishlist.pdp_btn_added' | t | escape }}",
-      page_title: "{{ 'wishlist.page_title' | t | escape }}",
-      btn_label: "{{ 'wishlist.btn_label' | t | escape }}",
-      added_btn_label: "{{ 'wishlist.added_btn_label' | t | escape }}",
-      empty_message: "{{ 'wishlist.empty_message' | t | escape }}",
-      shop_now: "{{ 'wishlist.shop_now' | t | escape }}",
-      sold_out: "{{ 'wishlist.sold_out' | t | escape }}"
+      pdp_btn: {{ 'wishlist.pdp_btn' | t | json }},
+      pdp_btn_added: {{ 'wishlist.pdp_btn_added' | t | json }},
+      page_title: {{ 'wishlist.page_title' | t | json }},
+      btn_label: {{ 'wishlist.btn_label' | t | json }},
+      added_btn_label: {{ 'wishlist.added_btn_label' | t | json }},
+      empty_message: {{ 'wishlist.empty_message' | t | json }},
+      shop_now: {{ 'wishlist.shop_now' | t | json }},
+      sold_out: {{ 'wishlist.sold_out' | t | json }},
+      remove_error: {{ 'wishlist.remove_error' | t | json }}
     };
 
 
-    // Get the CDN base URL for this store (strips theme/asset paths)
-    const getCdnBase = (function() {
-        const assetUrl = "{{ 'wishlist.js' | asset_url }}";
-        const shopIdMatch = assetUrl.match(/\/files\/1\/([^\/]+\/[^\/]+\/[^\/]+)/);
-        return shopIdMatch ? `https://cdn.shopify.com/s/files/1/${shopIdMatch[1]}` : 'https://cdn.shopify.com/s';
-    })();
-    
+    window.wishlistPageVariantIds = {% if product %}{{ product.variants | map: 'id' | json }}{% else %}[]{% endif %};
     // --- Global Liquid Data Map ---
     window.pageDataMap = window.pageDataMap || {
       {% if product %}
-        "{{ product.handle }}": Object.assign({{ product.variants.first | json }}, { "product_id": {{ product.id }}, "product_handle": "{{ product.handle }}", "product_image": "{{ product.featured_image | image_url: width: 600 }}", "product_title": "{{ product.title | escape }}" }),
+        {{ product.handle | json }}: Object.assign({{ product.variants.first | json }}, { "product_id": {{ product.id }}, "product_handle": {{ product.handle | json }}, "product_image": {% if product.featured_image %}{{ product.featured_image | image_url: width: 600 | json }}{% else %}""{% endif %}, "product_title": {{ product.title | json }} }),
       {% endif %}
       {% if collection %}
         {% for prod in collection.products %}
-          "{{ prod.handle }}": Object.assign({{ prod.variants.first | json }}, { "product_id": {{ prod.id }}, "product_handle": "{{ prod.handle }}", "product_image": "{{ prod.featured_image | image_url: width: 600 }}", "product_title": "{{ prod.title | escape }}" }){% unless forloop.last %},{% endunless %}
+          {{ prod.handle | json }}: Object.assign({{ prod.variants.first | json }}, { "product_id": {{ prod.id }}, "product_handle": {{ prod.handle | json }}, "product_image": {% if prod.featured_image %}{{ prod.featured_image | image_url: width: 600 | json }}{% else %}""{% endif %}, "product_title": {{ prod.title | json }} }){% unless forloop.last %},{% endunless %}
         {% endfor %}
       {% endif %}
       {% if search.results %}
         {% for item in search.results %}
           {% if item.object_type == 'product' %}
-            "{{ item.handle }}": Object.assign({{ item.variants.first | json }}, { "product_id": {{ item.id }}, "product_handle": "{{ item.handle }}", "product_image": "{{ item.featured_image | image_url: width: 600 }}", "product_title": "{{ item.title | escape }}" }){% unless forloop.last %},{% endunless %}
+            {{ item.handle | json }}: Object.assign({{ item.variants.first | json }}, { "product_id": {{ item.id }}, "product_handle": {{ item.handle | json }}, "product_image": {% if item.featured_image %}{{ item.featured_image | image_url: width: 600 | json }}{% else %}""{% endif %}, "product_title": {{ item.title | json }} }){% unless forloop.last %},{% endunless %}
           {% endif %}
         {% endfor %}
       {% endif %}
@@ -181,6 +173,24 @@
     (function () {
       if (window.wishlistInitialized) return;
       window.wishlistInitialized = true;
+
+      // Kept inside this function: a theme or another app may declare the same names, and a
+      // clash between two top-level names would stop this whole script from running.
+      const customerId = '{{ customer.id }}' || null;
+      // Market and language prefix, for example "/" or "/fr/".
+      const STORE_ROOT = window.Shopify?.routes?.root || '/';
+      // Browsers that block storage throw on every access. Keep the page working from memory.
+      const localStorage = window.__adWishlistStorage = window.__adWishlistStorage || (() => {
+        try {
+          const store = globalThis.localStorage;
+          store.setItem('wishlist_storage_test', '1');
+          store.removeItem('wishlist_storage_test');
+          return store;
+        } catch (e) {
+          const memory = new Map();
+          return { getItem: key => memory.has(key) ? memory.get(key) : null, setItem: (key, value) => { memory.set(key, String(value)); }, removeItem: key => { memory.delete(key); } };
+        }
+      })();
 
       const WISHLIST_KEY = 'shopify_wishlist';
       const SESSION_KEY = 'wishlist_session_id';
@@ -259,6 +269,9 @@
           const parsed = Number.parseInt(value, 10);
           return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
         };
+        // White is the default and has never been drawn behind card hearts, so only another color adds a plate.
+        const plate = String(data.cardIconBgColor || '').toLowerCase();
+        root.style.setProperty('--wishlist-card-plate', /^#[0-9a-f]{6}$/.test(plate) && plate !== '#ffffff' ? plate : 'transparent');
         root.style.setProperty('--wishlist-card-icon-size', `${integer(data.cardIconSize, 22, 16, 40)}px`);
         root.style.setProperty('--wishlist-pdp-btn-font-size', `${integer(data.pdpBtnFontSize, 14, 10, 24)}px`);
         root.style.setProperty('--wishlist-pdp-btn-font-weight', integer(data.pdpBtnFontWeight, 600, 300, 800));
@@ -302,6 +315,26 @@
         return customVal;
       }
 
+      // Above the card's own full-size link, below sticky headers, menus, drawers and popups.
+      const heartStyle = (target) => {
+        const pos = customConfig.cardIconPosition || 'top-right';
+        let topOffset = 10, bottomOffset = 10;
+        const badge = target ? target.querySelector('.card__badge, .badge, .sale-badge, .product-label') : null;
+        if (badge) {
+          const badgeClass = String(badge.getAttribute('class') || '').toLowerCase();
+          if (pos === 'bottom-left' && badgeClass.includes('bottom') && badgeClass.includes('left')) bottomOffset = 45;
+          else if (pos === 'bottom-right' && badgeClass.includes('bottom') && badgeClass.includes('right')) bottomOffset = 45;
+          else if (pos === 'top-left' && badgeClass.includes('top') && badgeClass.includes('left')) topOffset = 45;
+          else if (pos === 'top-right' && badgeClass.includes('top') && badgeClass.includes('right')) topOffset = 45;
+          else if (pos === 'bottom-left' && !badgeClass.includes('top') && !badgeClass.includes('right')) bottomOffset = 45;
+        }
+        let place = `top: ${topOffset}px; right: 10px;`;
+        if (pos === 'top-left') place = `top: ${topOffset}px; left: 10px;`;
+        if (pos === 'bottom-right') place = `bottom: ${bottomOffset}px; right: 10px;`;
+        if (pos === 'bottom-left') place = `bottom: ${bottomOffset}px; left: 10px;`;
+        return `position: absolute; z-index: 2; pointer-events: auto !important; ${place}`;
+      };
+
       const fetchCustomization = async () => {
         try {
           const res = await fetch(`${APP_URL}/customization`);
@@ -328,26 +361,7 @@
             
             // Re-apply position styles if they change
             document.querySelectorAll('.wishlist-btn-container').forEach(el => {
-                const pos = data.cardIconPosition || 'top-right';
-                const appendTarget = el.parentNode;
-                let topOffset = 10, bottomOffset = 10, leftOffset = 10, rightOffset = 10;
-                
-                const badge = appendTarget ? appendTarget.querySelector('.card__badge, .badge, .sale-badge, .product-label') : null;
-                if (badge) {
-                    const badgeClass = badge.className.toLowerCase();
-                    if (pos === 'bottom-left' && badgeClass.includes('bottom') && badgeClass.includes('left')) bottomOffset = 45;
-                    else if (pos === 'bottom-right' && badgeClass.includes('bottom') && badgeClass.includes('right')) bottomOffset = 45;
-                    else if (pos === 'top-left' && badgeClass.includes('top') && badgeClass.includes('left')) topOffset = 45;
-                    else if (pos === 'top-right' && badgeClass.includes('top') && badgeClass.includes('right')) topOffset = 45;
-                    else if (pos === 'bottom-left' && !badgeClass.includes('top') && !badgeClass.includes('right')) bottomOffset = 45;
-                }
-                
-                let positionStyles = `top: ${topOffset}px; right: ${rightOffset}px;`;
-                if (pos === 'top-left') positionStyles = `top: ${topOffset}px; left: ${leftOffset}px;`;
-                if (pos === 'bottom-right') positionStyles = `bottom: ${bottomOffset}px; right: ${rightOffset}px;`;
-                if (pos === 'bottom-left') positionStyles = `bottom: ${bottomOffset}px; left: ${leftOffset}px;`;
-                
-                el.style.cssText = `position: absolute; z-index: 100; ${positionStyles}`;
+                el.style.cssText = heartStyle(el.parentNode);
             });
             
             updateUI(); // Refresh UI with new labels/colors
@@ -376,10 +390,14 @@
         return false;
       };
 
+      // A rule, not per-element styles: it also covers hearts the theme adds later and
+      // the product button, whose own "display: flex !important" beat an inline style.
       const hideAllWishlistUI = () => {
-        document.querySelectorAll('.wishlist-btn-container, .wishlist-product-page-btn, .header__icon--wishlist').forEach(el => {
-          el.style.display = 'none';
-        });
+        if (document.getElementById('wishlist-hidden')) return;
+        const style = document.createElement('style');
+        style.id = 'wishlist-hidden';
+        style.textContent = 'body .wishlist-btn-container, body .wishlist-product-page-btn, body .header__icon--wishlist { display: none !important; }';
+        document.head.append(style);
       };
 
       // --- API Sync ---
@@ -389,16 +407,12 @@
         if (exceeded) return;
 
         const sid = checkCustomerSession();
+        const writes = wishlistWrites;
         try {
           const res = await fetch(`${APP_URL}/wishlist?customerId=${customerId || ''}&sessionId=${sid}`);
           const data = await res.json();
-          if (data.items) {
-            const dbIds = data.items.map(item => item.variantId.toString());
-            const dbHandles = data.items.map(item => item.variantItem?.product_handle).filter(Boolean);
-            localStorage.setItem(WISHLIST_KEY, JSON.stringify(dbIds));
-            localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(dbHandles));
-            updateUI();
-          }
+          // A heart pressed while this was loading is newer than the answer.
+          if (data.items && writes === wishlistWrites && !pendingWishlistHandles.size) storeServerItems(data.items);
         } catch (err) { console.error("Wishlist Sync Error:", err); }
       };
 
@@ -410,11 +424,9 @@
         // 1. If inside a form or modal container, check variant input/select first
         const form = (el && el.closest('form, product-form, .product-single, .shopify-section-main-product, dialog, .modal, quick-add-modal, [role="dialog"], .fancybox-inner, .mfp-content, .t4s-mfp-content, .drawer')) || document.querySelector('form[action*="/cart/add"], product-form');
         if (form) {
-          const checkedRadio = form.querySelector('input[name="id"]:checked, input[type="radio"][name*="option"]:checked');
-          if (checkedRadio && checkedRadio.value) return checkedRadio.value.toString();
-
-          const idInput = form.querySelector('select[name="id"], input[name="id"]:not([type="radio"]):not([name*="[id]"]), input[name="id"][type="hidden"], select.single-option-selector');
-          if (idInput && idInput.value) return idInput.value.toString();
+          // Only "id" fields hold a variant. Option fields hold text such as "Large" or "42".
+          const idInput = Array.from(form.querySelectorAll('[name="id"]')).find(input => (input.type !== 'radio' || input.checked) && /^\d+$/.test(input.value));
+          if (idInput) return idInput.value;
         }
 
         // 2. Check URL ?variant= query parameter if on main product page (not inside modal)
@@ -433,7 +445,7 @@
 
       const updateUI = () => {
         const wishlist = getWishlist();
-        const wishlistHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || [];
+        const wishlistHandles = savedHandles();
 
         document.querySelectorAll('.wishlist-btn-container, .wishlist-product-page-btn, .header__icon--wishlist').forEach((el) => {
           // Collection apps may reuse card HTML that already contains a heart.
@@ -539,7 +551,7 @@
 
       function createWishlistLink() {
          const wishlistLink = document.createElement('a');
-         wishlistLink.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
+         wishlistLink.href = `${STORE_ROOT}pages/${WISHLIST_PAGE_HANDLE}`;
          wishlistLink.className = 'header__icon header__icon--wishlist';
          wishlistLink.setAttribute('aria-label', 'View wishlist');
          wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; color: #000000; cursor: pointer; text-decoration: none; overflow: visible !important;';
@@ -549,8 +561,8 @@
             try {
               const result = await fetch(`${APP_URL}/handle/wishlist/page?handle=${WISHLIST_PAGE_HANDLE}`, { method: "POST" });
               if (!result.ok) throw new Error("Unable to prepare wishlist page");
-              window.location.href = `/pages/${WISHLIST_PAGE_HANDLE}`;
-            } catch (e) { window.location.href = `/pages/${WISHLIST_PAGE_HANDLE}`; }
+            } catch (e) { /* The page usually exists already. */ }
+            window.location.href = `${STORE_ROOT}pages/${WISHLIST_PAGE_HANDLE}`;
          });
          return wishlistLink;
       }
@@ -596,9 +608,17 @@
         }
       }
 
-      let isUpdating = false;
+      // Product handles in links are percent-encoded; Liquid, the cache and the server use plain text.
+      function productHandle(url) {
+        const part = String(url || '').split('/products/')[1]?.split(/[?#/]/)[0];
+        try { return part && decodeURIComponent(part); } catch (e) { return part; }
+      }
+
+      let isUpdating = false, updateAgain = false;
       function injectElements() {
-        if (isUpdating || isPlanExceeded) return;
+        if (isPlanExceeded) return;
+        // Cards added during the short pause below still need a heart once it ends.
+        if (isUpdating) { updateAgain = true; return; }
         isUpdating = true;
         injectHeaderIcon();
         document.querySelectorAll('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper').forEach((card) => {
@@ -610,7 +630,7 @@
               link = card;
           }
           if (!link) return;
-          const handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
+          const handle = productHandle(link.getAttribute('href'));
           if (handle) {
             let appendTarget = card.querySelector('.card__inner, .product-card__image-wrapper, .card__media, .t4s-product-img, .pr_lazy_img, .product-image, .product-item__image-wrapper, .grid-product__image-wrapper, .collection-item__image') || card;
             // A button cannot be nested inside a product link. Keep the overlay
@@ -622,24 +642,7 @@
             const div = document.createElement('div');
             div.className = 'wishlist-btn-container';
             div.setAttribute('data-product-id', handle);
-            const pos = customConfig.cardIconPosition || 'top-right';
-            let topOffset = 10, bottomOffset = 10, leftOffset = 10, rightOffset = 10;
-            
-            const badge = appendTarget.querySelector('.card__badge, .badge, .sale-badge, .product-label');
-            if (badge) {
-                const badgeClass = badge.className.toLowerCase();
-                if (pos === 'bottom-left' && badgeClass.includes('bottom') && badgeClass.includes('left')) bottomOffset = 45;
-                else if (pos === 'bottom-right' && badgeClass.includes('bottom') && badgeClass.includes('right')) bottomOffset = 45;
-                else if (pos === 'top-left' && badgeClass.includes('top') && badgeClass.includes('left')) topOffset = 45;
-                else if (pos === 'top-right' && badgeClass.includes('top') && badgeClass.includes('right')) topOffset = 45;
-                else if (pos === 'bottom-left' && !badgeClass.includes('top') && !badgeClass.includes('right')) bottomOffset = 45;
-            }
-            
-            let positionStyles = `top: ${topOffset}px; right: ${rightOffset}px;`;
-            if (pos === 'top-left') positionStyles = `top: ${topOffset}px; left: ${leftOffset}px;`;
-            if (pos === 'bottom-right') positionStyles = `bottom: ${bottomOffset}px; right: ${rightOffset}px;`;
-            if (pos === 'bottom-left') positionStyles = `bottom: ${bottomOffset}px; left: ${leftOffset}px;`;
-            div.style.cssText = `position: absolute; z-index: 2147483647 !important; pointer-events: auto !important; ${positionStyles}`;
+            div.style.cssText = heartStyle(appendTarget);
             div.innerHTML = `<button type="button" class="wishlist-toggle-btn" aria-label="Add to wishlist" aria-pressed="false" style="background: transparent; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: none;"><svg class="wishlist-icon-svg" style="overflow: visible;" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg></button>`;
             appendTarget.appendChild(div);
           }
@@ -650,7 +653,8 @@
             if (!productForm) return;
             if (productForm.querySelector('.wishlist-product-page-btn')) return;
 
-            let handle = window.location.pathname.split('/products/')[1]?.split('?')[0];
+            const pageHandle = productHandle(window.location.pathname);
+            let handle = pageHandle;
 
             // Check if this addBtn is inside a standard collection card or related product card
             const isCard = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, li');
@@ -670,9 +674,18 @@
             if (isCard && !isStrictModal && !isMainProduct) {
                 return;
             }
+            // The form's variant says whether this is the page's own product, even when the same
+            // column also lists other products.
+            const formVariant = addBtn.closest('form')?.querySelector('[name="id"]')?.value;
+            const isPageProduct = pageHandle && !isStrictModal && (window.wishlistPageVariantIds.some(id => String(id) === formVariant) ||
+              addBtn.closest('.product__info-wrapper, .product__info-container, .product-single, .shopify-section-main-product, .main-product'));
+            // #MainContent wraps whole collection pages too. A quick-add form inside another
+            // product's card already has that card's heart.
+            const cardHeart = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .collection-item, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper, li')?.querySelector('.wishlist-btn-container');
+            if (cardHeart && !isStrictModal && !isPageProduct) return;
 
             // Extract the handle robustly
-            if (!handle || window.location.pathname === '/' || !window.location.pathname.includes('/products/') || isStrictModal || isCard) {
+            if (!handle || isStrictModal || (isCard && !isPageProduct)) {
                 let link = null;
                 if (isStrictModal) {
                     link = isStrictModal.querySelector('a[href*="/products/"]');
@@ -687,7 +700,7 @@
                 }
 
                 if (link) {
-                    handle = link.getAttribute('href').split('/products/')[1]?.split('?')[0];
+                    handle = productHandle(link.getAttribute('href'));
                 }
 
                 if (!handle && isCard) {
@@ -703,34 +716,63 @@
                 btn.setAttribute('data-product-id', handle);
                 
                 const variantData = window.pageDataMap[handle];
-                let wishlistHandles = [];
-                try {
-                    wishlistHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || [];
-                } catch(e) {}
-                
-                const isActive = wishlistHandles.includes(handle) || (variantData && getWishlist().includes(variantData.id?.toString()));
+                const isActive = savedHandles().includes(handle) || (variantData && getWishlist().includes(variantData.id?.toString()));
                 const pdpBtnAdded = getTranslation('pdp_btn_added', customConfig.pdpBtnAddedLabel);
                 const pdpBtn = getTranslation('pdp_btn', customConfig.pdpBtnLabel);
                 
-                btn.innerHTML = `<svg class="wishlist-icon-svg" style="overflow: visible;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg><span class="wishlist-text">${isActive ? pdpBtnAdded : pdpBtn}</span>`;
+                btn.innerHTML = `<svg class="wishlist-icon-svg" style="overflow: visible;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg><span class="wishlist-text"></span>`;
+                btn.querySelector('.wishlist-text').textContent = isActive ? pdpBtnAdded : pdpBtn;
                 
                 productForm.appendChild(btn);
             }
         });
         updateUI();
-        setTimeout(() => { isUpdating = false; }, 100);
+        // Forget the changes made above; reacting to them would repeat this forever.
+        observer.takeRecords();
+        setTimeout(() => { isUpdating = false; if (updateAgain) { updateAgain = false; injectElements(); } }, 100);
       }
 
       const pendingWishlistHandles = new Set();
+      let wishlistWrites = 0;
+
+      function savedHandles() {
+        try { return JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || []; } catch (e) { return []; }
+      }
+
+      function storeServerItems(items) {
+        localStorage.setItem(WISHLIST_KEY, JSON.stringify(items.map(item => item.variantId.toString())));
+        localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(items.map(item => item.variantItem?.product_handle).filter(Boolean)));
+        updateUI();
+      }
+
+      async function loadProduct(handle) {
+        try {
+          const response = await fetch(`${window.Shopify?.routes?.root || '/'}products/${encodeURIComponent(handle)}.js`);
+          if (!response.ok) throw new Error('Product request failed');
+          const product = await response.json();
+          if (!product?.variants?.length) throw new Error('Product has no variants');
+          return product;
+        } catch (err) { throw new Error('Unable to load this product. Please try again.'); }
+      }
+
+      // True when the click landed in the heart's own card, not on a header, drawer or popup above it.
+      function inHeartCard(heart, target) {
+        const cards = '.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper', overlays = 'dialog, .modal, .drawer, quick-add-modal, [role="dialog"]';
+        if (!target?.closest || target.closest(overlays) !== heart.closest(overlays)) return false;
+        for (let card = heart.closest(cards); card; card = card.parentElement?.closest(cards)) if (card.contains(target)) return true;
+        return false;
+      }
+
       window.addEventListener('click', async (e) => {
         let btn = e.target.closest?.('.wishlist-toggle-btn, .wishlist-product-page-btn');
         // Some themes place a full-card link or pseudo-element above injected controls.
         // Recover a card-heart click by its visible hit area before the link navigates.
-        if (!btn && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+        // Keyboard and scripted clicks have no position (detail 0) and must not match a heart.
+        if (!btn && e.detail > 0 && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
           btn = Array.from(document.querySelectorAll('.wishlist-toggle-btn')).find((candidate) => {
             const rect = candidate.getBoundingClientRect();
-            return e.clientX >= rect.left && e.clientX <= rect.right &&
-              e.clientY >= rect.top && e.clientY <= rect.bottom;
+            return rect.width > 0 && e.clientX >= rect.left && e.clientX <= rect.right &&
+              e.clientY >= rect.top && e.clientY <= rect.bottom && inHeartCard(candidate, e.target);
           }) || null;
         }
         if (!btn) return;
@@ -741,6 +783,7 @@
         const handle = btn.closest('[data-product-id]')?.getAttribute('data-product-id');
         if (!handle || pendingWishlistHandles.has(handle)) return;
         pendingWishlistHandles.add(handle);
+        const write = ++wishlistWrites;
         btn.disabled = true;
         btn.setAttribute('aria-busy', 'true');
         try {
@@ -777,13 +820,7 @@
 
         // --- Fetch Missing Data & Update Variant ---
         if (!productData && (!variantData || (currentVariantId && variantData.id.toString() !== currentVariantId.toString()))) {
-            try {
-                const root = window.Shopify?.routes?.root || '/';
-                const response = await fetch(`${root}products/${encodeURIComponent(handle)}.js`);
-                if (!response.ok) throw new Error('Product request failed');
-                productData = await response.json();
-                if (!productData?.variants?.length) throw new Error('Product has no variants');
-            } catch (err) { throw new Error('Unable to load this product. Please try again.'); }
+            productData = await loadProduct(handle);
         }
 
         if (productData) {
@@ -816,53 +853,62 @@
         if (!variantData?.id) throw new Error('Unable to load this product. Please try again.');
         // ------------------------------------------
 
-        const variantId = variantData.id.toString();
-        let wishlist = getWishlist();
-        const isRemoving = wishlist.includes(variantId);
-        
+        let variantIds = [variantData.id.toString()];
+        let isRemoving = getWishlist().includes(variantIds[0]);
+        // A card heart stands for the whole product. Pressing a filled one removes every saved
+        // variant, not only the first variant the card happens to show.
+        const savedCopies = savedHandles().filter(value => value === handle).length;
+        if (!btn.classList.contains('wishlist-product-page-btn') && (savedCopies > 1 || (savedCopies && !isRemoving))) {
+          const product = productData || await loadProduct(handle);
+          const saved = product.variants.map(variant => variant.id.toString()).filter(id => getWishlist().includes(id));
+          if (saved.length) { variantIds = saved; isRemoving = true; }
+        }
+
+        // The list keeps one handle for each saved variant.
+        const remember = (ids) => {
+          localStorage.setItem(WISHLIST_KEY, JSON.stringify([...new Set([...getWishlist(), ...ids])]));
+          localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify([...savedHandles(), ...ids.map(() => handle)]));
+          updateUI();
+        };
+        const forget = (ids) => {
+          let copies = ids.length;
+          localStorage.setItem(WISHLIST_KEY, JSON.stringify(getWishlist().filter(id => !ids.includes(id))));
+          localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(savedHandles().filter(value => value !== handle || copies-- <= 0)));
+          updateUI();
+        };
+
         // Optimistic UI Update
-        wishlist = isRemoving ? wishlist.filter(id => id !== variantId) : [...wishlist, variantId];
-        localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist));
-
-        let wishlistHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || [];
-        wishlistHandles = isRemoving ? wishlistHandles.filter(h => h !== handle) : [...wishlistHandles, handle];
-        localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(wishlistHandles));
-
-        updateUI();
+        const unsent = [...variantIds];
+        if (isRemoving) forget(variantIds); else remember(variantIds);
 
         // Sync to Database
         try {
-          const response = await fetch(`${APP_URL}/wishlist`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              customerId: customerId,
-              sessionId: getSessionId(),
-              productId: variantData.product_id.toString(),
-              variantId: variantId,
-              variantItem: variantData,
-              status: isRemoving ? 'remove' : 'added'
-            })
-          });
+          let data;
+          while (unsent.length) {
+            const response = await fetch(`${APP_URL}/wishlist`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                customerId: customerId,
+                sessionId: getSessionId(),
+                productId: variantData.product_id.toString(),
+                variantId: unsent[0],
+                variantItem: variantData,
+                status: isRemoving ? 'remove' : 'added'
+              })
+            });
 
-          const data = await response.json();
-          if (!response.ok || data.error) throw new Error(data.error || "Unable to save wishlist");
+            data = await response.json();
+            if (!response.ok || data.error) throw new Error(data.error || "Unable to save wishlist");
+            unsent.shift();
+          }
           showWishlistToast(variantData.product_image, isRemoving ? (customConfig.toastRemovedText || "Item Removed") : (customConfig.toastSavedText || "Item Saved"), isRemoving);
           if (!isRemoving) document.dispatchEvent(new CustomEvent('wishlist:saved'));
-          if (data.items) {
-            const dbIds = data.items.map(item => item.variantId.toString());
-            const dbHandles = data.items.map(item => item.variantItem?.product_handle).filter(Boolean);
-            localStorage.setItem(WISHLIST_KEY, JSON.stringify(dbIds));
-            localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(dbHandles));
-            updateUI();
-          }
+          // With several hearts in progress, an answer may be missing the others.
+          if (data.items && write === wishlistWrites && pendingWishlistHandles.size === 1) storeServerItems(data.items);
         } catch (err) {
           // Roll back the optimistic state when authentication, quota, or networking fails.
-          const restored = isRemoving ? [...new Set([...getWishlist(), variantId])] : getWishlist().filter(id => id !== variantId);
-          localStorage.setItem(WISHLIST_KEY, JSON.stringify(restored));
-          const handles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles') || '[]');
-          localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(isRemoving ? [...new Set([...handles, handle])] : handles.filter(value => value !== handle)));
-          updateUI();
+          if (isRemoving) remember(unsent); else forget(unsent);
           showWishlistToast(null, err.message || "Unable to save wishlist. Please try again.", true);
         }
         } catch (err) {
@@ -875,6 +921,8 @@
       }, true);
 
       fetchCustomization();
+      // Notice a logout or a different account before anything can be saved under the old session.
+      checkCustomerSession();
       syncWithDB();
       const observer = new MutationObserver(injectElements);
       observer.observe(document.body, { childList: true, subtree: true });

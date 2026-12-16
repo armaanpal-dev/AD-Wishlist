@@ -7,6 +7,7 @@ import { ANNUAL_DISCOUNT_PERCENT } from "../billingPlanText/planDetails";
 import { useState } from "react";
 import { ensurePlanRecord } from "../utils/plan-record.server";
 import { canRole } from "../utils/roles";
+import { formatDate } from "../utils/customer-format";
 import styles from "../styles/pricing.css?url";
 
 export const links = () => [
@@ -92,12 +93,12 @@ export default function Pricing() {
           >
             {limitStatus.planName === "Free" ? (
               <s-text>
-                You&#39;ve used this month&#39;s Free plan limit of <b>{limitStatus.limit}</b> wishlist actions. Upgrade now to reactivate the wishlist on your storefront, or saving resumes on <b>{new Date(limitStatus.resetDate).toLocaleDateString()}</b>.
+                You&#39;ve used this month&#39;s Free plan limit of <b>{limitStatus.limit}</b> wishlist actions. Upgrade now to reactivate the wishlist on your storefront, or saving resumes on <b>{formatDate(limitStatus.resetDate)}</b>.
               </s-text>
             ) : (
               <s-text>
                 Your monthly limit of <b>{limitStatus.limit}</b> actions has been reached.
-                Upgrade to a higher plan or wait until <b>{new Date(limitStatus.resetDate).toLocaleDateString()}</b> for automatic renewal.
+                Upgrade to a higher plan or wait until <b>{formatDate(limitStatus.resetDate)}</b> for automatic renewal.
               </s-text>
             )}
 

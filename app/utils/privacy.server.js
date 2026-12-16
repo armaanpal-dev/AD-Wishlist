@@ -7,6 +7,10 @@ import { prepareAdErasure } from "./ad-erasure.server";
 // Singapore and Supabase in Tokyo), and a store with a lot of data takes longer anyway.
 export const ERASURE_TRANSACTION = { maxWait: 10_000, timeout: 60_000 };
 
+// Postgres accepts 32,767 values in one query, and a busy store has more alert events than that.
+const EVENT_CHUNK = 10_000;
+const eventChunks = events => Array.from({ length: Math.ceil(events.length / EVENT_CHUNK) }, (_, index) => events.slice(index * EVENT_CHUNK, (index + 1) * EVENT_CHUNK).map(event => event.id));
+
 export async function redactCustomer(shop, customerId, requestedOrders = []) {
   const customerIds = [String(customerId), `gid://shopify/Customer/${customerId}`];
   return db.$transaction(async tx => {
@@ -17,7 +21,12 @@ export async function redactCustomer(shop, customerId, requestedOrders = []) {
     const ownerScope = guestIds.length ? { OR: [{ customerId: { in: customerIds } }, { id: { in: guestIds } }] } : { customerId: { in: customerIds } };
     await tx.guestEmailProof.deleteMany({ where: { shop, customerId: { in: customerIds } } });
     const giftOrderIds = Array.isArray(requestedOrders) ? requestedOrders.map(String).filter(id => /^\d+$/.test(id)) : [];
-    if (giftOrderIds.length) await tx.giftOrder.deleteMany({ where: { shop, orderId: { in: giftOrderIds } } });
+    if (giftOrderIds.length) {
+      await tx.giftOrder.deleteMany({ where: { shop, orderId: { in: giftOrderIds } } });
+      // Purchases that could not be linked to a wishlist are found by the order itself.
+      await tx.analytics.deleteMany({ where: { shop, orderId: { in: giftOrderIds } } });
+      await tx.orderReconciliation.deleteMany({ where: { shop, orderId: { in: giftOrderIds } } });
+    }
     const orders = await tx.analytics.findMany({ where: { shop, wishlist: ownerScope }, select: { orderId: true } });
     await tx.analytics.deleteMany({ where: { shop, wishlist: ownerScope } });
     const orderIds = [...new Set(orders.map(row => row.orderId).filter(Boolean))];
@@ -29,7 +38,7 @@ export async function redactCustomer(shop, customerId, requestedOrders = []) {
       await tx.orderReconciliation.deleteMany({ where: { shop, orderId: { in: orderIds.filter(id => !retained.has(id)) } } });
     }
     const events = await tx.wishlistEvent.findMany({ where: { shop }, select: { id: true } });
-    await tx.notificationHistory.deleteMany({ where: { customerId: { in: customerIds }, eventId: { in: events.map(e => e.id) } } });
+    for (const ids of eventChunks(events)) await tx.notificationHistory.deleteMany({ where: { customerId: { in: customerIds }, eventId: { in: ids } } });
     await tx.dataRequest.deleteMany({ where: { shop, customerId: { in: customerIds } } });
     await tx.recoveryOffer.deleteMany({ where: { shop, customerId: { in: customerIds } } });
     await tx.pushSubscription.deleteMany({ where: { shop, customerId: { in: customerIds } } });
@@ -54,7 +63,7 @@ export async function redactShop(shop) {
     await prepareAdErasure(tx, shop);
     await tx.guestEmailProof.deleteMany({ where: { shop } });
     const events = await tx.wishlistEvent.findMany({ where: { shop }, select: { id: true } });
-    await tx.notificationHistory.deleteMany({ where: { eventId: { in: events.map(e => e.id) } } });
+    for (const ids of eventChunks(events)) await tx.notificationHistory.deleteMany({ where: { eventId: { in: ids } } });
     await tx.wishlistEvent.deleteMany({ where: { shop } });
     await tx.orderReconciliation.deleteMany({ where: { shop } });
     await tx.teamMember.deleteMany({ where: { shop } });
@@ -91,6 +100,7 @@ export async function redactShop(shop) {
 
 export async function exportCustomer(shop, customerId, requestedOrders = []) {
   const customerIds = [String(customerId), `gid://shopify/Customer/${customerId}`];
+  const giftOrderIds = Array.isArray(requestedOrders) ? requestedOrders.map(String).filter(id => /^\d+$/.test(id)) : [];
   const guestIds = (await db.guestRecovery.findMany({ where: { shop, customerId: { in: customerIds } }, select: { wishlistId: true } })).map(row => row.wishlistId);
   const wishlists = await db.wishlist.findMany({
     where: { shop, ...(guestIds.length ? { OR: [{ customerId: { in: customerIds } }, { id: { in: guestIds } }] } : { customerId: { in: customerIds } }) },
@@ -102,10 +112,11 @@ export async function exportCustomer(shop, customerId, requestedOrders = []) {
     },
   });
   const events = await db.wishlistEvent.findMany({ where: { shop }, select: { id: true } });
-  const notifications = await db.notificationHistory.findMany({ where: { customerId: { in: customerIds }, eventId: { in: events.map(e => e.id) } } });
-  const orderIds = [...new Set(wishlists.flatMap(row => (row.analytics || []).map(event => event.orderId)).filter(Boolean))];
+  const notifications = [];
+  for (const ids of eventChunks(events)) notifications.push(...await db.notificationHistory.findMany({ where: { customerId: { in: customerIds }, eventId: { in: ids } } }));
+  const unlinkedPurchases = giftOrderIds.length ? await db.analytics.findMany({ where: { shop, wishlistId: null, orderId: { in: giftOrderIds } } }) : [];
+  const orderIds = [...new Set([...wishlists.flatMap(row => (row.analytics || []).map(event => event.orderId)), ...giftOrderIds].filter(Boolean))];
   const orderReconciliations = orderIds.length ? await db.orderReconciliation.findMany({ where: { shop, orderId: { in: orderIds } } }) : [];
-  const giftOrderIds = Array.isArray(requestedOrders) ? requestedOrders.map(String).filter(id => /^\d+$/.test(id)) : [];
   let forecastProcessing = null;
   if (giftOrderIds.length) {
     const requested = giftOrderIds.map(id => `gid://shopify/Order/${id}`);
@@ -127,5 +138,5 @@ export async function exportCustomer(shop, customerId, requestedOrders = []) {
   const customerLists = await db.customerListMember.findMany({ where: { shop, customerId: { in: customerIds } }, select: { mode: true, createdAt: true, list: { select: { name: true } } } });
   const loyaltyPoints = await db.loyaltyTransaction.findMany({ where: { shop, customerId: { in: customerIds } }, select: { kind: true, sourceId: true, points: true, availableAt: true, note: true, createdAt: true } });
   const loyaltyRewards = await db.loyaltyReward.findMany({ where: { shop, customerId: { in: customerIds } }, select: { code: true, points: true, value: true, currency: true, status: true, expiresAt: true, createdAt: true } });
-  return { shop, customerId: String(customerId), wishlists, notifications, orderReconciliations, giftOrders, recoveryOffers, creatorPrograms, browserReminders, channelAttempts, advertisingConsent, guestEmailRequests, marketingEmails, customerLists, loyaltyPoints, loyaltyRewards, forecastProcessing };
+  return { shop, customerId: String(customerId), wishlists, unlinkedPurchases, notifications, orderReconciliations, giftOrders, recoveryOffers, creatorPrograms, browserReminders, channelAttempts, advertisingConsent, guestEmailRequests, marketingEmails, customerLists, loyaltyPoints, loyaltyRewards, forecastProcessing };
 }
