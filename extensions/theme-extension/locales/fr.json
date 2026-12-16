@@ -17,6 +17,14 @@
     "shop_now": "Acheter",
     "sold_out": "Épuisé",
     "remove_error": "Impossible de retirer cet article. Veuillez réessayer.",
+    "email_updates": {
+      "label": "M’envoyer des e-mails sur mes articles enregistrés",
+      "detail": "Vous recevrez aussi les nouveautés et offres de {shop}. Vous pouvez vous désabonner à tout moment.",
+      "on": "C’est fait. Nous vous écrirons au sujet de vos articles enregistrés.",
+      "off": "Vous ne recevrez plus d’e-mails sur votre liste de souhaits.",
+      "error": "Cela n’a pas fonctionné. Veuillez réessayer.",
+      "close": "Fermer"
+    },
     "loyalty": {
       "title": "Vos récompenses",
       "balance": "Vous avez {points} points",

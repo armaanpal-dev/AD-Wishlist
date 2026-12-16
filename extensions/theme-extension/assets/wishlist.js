@@ -632,6 +632,9 @@
 
       localStorage.setItem("shopify_wishlist_data", JSON.stringify(items));
       renderWishlist(items);
+      // The list is now tied to the signed-in shopper, so email-updates.js can ask about it.
+      window.ADWishlistLoaded = true;
+      document.dispatchEvent(new CustomEvent("wishlist:loaded"));
 
       // Trigger 3rd party currency converters immediately
       setTimeout(triggerCurrencyApps, 500);

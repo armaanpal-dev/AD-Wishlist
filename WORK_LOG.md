@@ -156,6 +156,7 @@ separate delivery paths; see the deployment section before publishing.
 | Export or import customer wishlists | `app/utils/customer-transfer.server.js`, `app/routes/app.customers.jsx` (Import button and `?download=` loader), `app/routes/app.customers.download.jsx` | One CSV/Excel file with "Customer", "Saved item" and "Purchase" rows, wishlist-app data only. Import reads "Saved item" rows of that file, or another wishlist app's export (email/customer ID plus variant ID, product ID, handle or ";"-separated product names, matched exactly and saved as the first variant), matches existing customers by ID then email, skips unknown customers/products with line-numbered reasons, stores items with status `imported` (no plan usage, never emailed) | Backend release; round-trip export → import on a second store, 2 MB/5,000-row limits, formula-looking values neutralized |
 | Customer lists used as email audiences | `app/routes/app.customer-lists.jsx`, `app/components/CustomerListForm.jsx` (create/edit form), `app/components/CustomerPicker.jsx` (select customers, with search and filters), `app/utils/list-rules.js` (ready-made choices, picker filters, rule wording, suggested names), `app/utils/customer-lists.server.js` | `CustomerList` + `CustomerListMember`. Members = rule matches (saved now/ever, bought or not, recent or stale saving, saved products) + customers added by hand − customers excluded by hand. Lists in use by an email cannot be deleted. Customers page "Add to list" uses `addCustomersToList`. The live count in the form is a read request (`?preview=`), so it adds no audit entries; so is the customer picker (`?pick=1`), which shows every signed-in customer with wishlist activity. "New customer" in the picker creates a customer in Shopify (`app/utils/customer-create.server.js`, intent `createCustomer`) and selects them. Someone added by hand may have no wishlist yet; emails reach them once they save an item. Up to 500 customers can be added at a time. A new rule needs the same key in `list-rules.js` and `DEFAULT_RULES` | Migration + backend release; rule edits, hand-picked add/remove, exclusion of rule matches, list deletion protection |
 | Wishlist email overview, on/off, the store's Brevo account and sender details | `app/routes/app.marketing.jsx`, `app/components/EmailAccountCard.jsx`, `app/utils/brevo-account.server.js`, `sendingStatus`/`sendingAccount` in `app/utils/marketing-emails.server.js` | Five emails (first reminder, second reminder, back in stock, price drop, low stock), 30-day activity, sender name and reply-to. Since 2026-12-16 every store connects its own Brevo account here: the key is checked with Brevo, stored encrypted, and the sender is picked from the addresses verified there. Turning an email on needs a connected account with a sender and a paid plan, and starts from that moment | Backend release (Railway needs `RECOVERY_CREDENTIAL_KEY`); connect a real Brevo account and verify a real inbox |
+| "Email me about my saved items" box in the store (subscribe shoppers with their permission) | `extensions/theme-extension/assets/email-updates.js`, `email-updates.css`, `snippets/email-updates.liquid` (texts, loader), `app/routes/api.email-updates.jsx`, `app/utils/email-updates.server.js`; on/off switch in `app/routes/app.marketing.jsx` (intent `ask`) | Signed-in shoppers only. On the wishlist page always; after a save only for someone who never chose. Never ticked in advance. Ticking sets email marketing to subscribed in Shopify; unticking stops wishlist emails only (`EmailPreference`), like the unsubscribe link. Hidden unless the store has an email on, a ready Brevo account and a paid plan. `Settings.marketingAskShoppers` | Migration + backend release, then extension release |
 | Email design, timing, audience, grouping, preview and test send | `app/routes/app.email-editor.jsx`, `app/utils/marketing-email.js` | Every section is editable, hideable and reorderable; colors, font, width, rounding; placeholders such as `{{customer_first_name}}`; desktop/mobile preview built by the same renderer as the sent email; test emails ("[Test]" subject, 20 per store per day) use the unsaved design. Reminders wait at least 5 minutes; back in stock, price drop and low stock may use 0 (send at once) | Backend release; save/reload, unsafe links rejected, footer/unsubscribe always last, test inbox |
 | Alerts & integrations page (wishlist alert switches, alert levels, Klaviyo/Flow) | `app/routes/app.settings.jsx` | Shown as "Alerts & integrations" under Settings. The "Wishlist alerts" card has separate switches for price drop, low stock and back in stock emails (the same `EmailAutomation` rows as the Email marketing page), the price drop percentage (1-90, default 10) and the low stock level (1-100 units, default 5) stored in `Settings`. The optional Klaviyo/Flow card is locked on the Free plan. The page no longer imports `app/styles/settings.css` | Migration + backend release; save/reload, turn each alert on/off, check the Free-plan lock and the email page shows the same state |
 | Loyalty program settings, members and point adjustments | `app/routes/app.loyalty.jsx`, `app/utils/loyalty.server.js` | `/app/loyalty`, its own Loyalty category. Points per $1, points needed for a reward, reward value, pending days, wishlist purchase bonus and code lifetime; top members, recent activity, manual add/remove of points by customer email. Turning the program on needs a paid plan. Rewards need the optional `write_discounts` permission, requested on this page with an "Allow discount codes" button. Also: points expiry (0 = never, default 12 months), "Where shoppers see it" (floating button left/right, a Rewards page the app creates at `/pages/rewards`, or customer accounts only) and a "Customer accounts" card linking to the customer account editor | Migration + backend release; turn on, pay a test order, wait out or shorten the pending days, redeem, refund; switch each display choice |
@@ -623,6 +624,8 @@ the uninstall handler deletes the store's saved app records.
 | `app/routes/app.recovery.jsx` | Authenticated recovery configuration, connection-presence indicators, queue counts, manual processing |
 | `app/routes/api.lists.jsx` | Signed storefront list management and public token read endpoints |
 | `app/routes/api.activity.jsx` | Signed, Shopify-validated product-view event writes |
+| `app/routes/api.email-updates.jsx` | Storefront read/save of the signed-in shopper's own email choice (`/apps/wishlist/email-updates`); JSON only, customer taken from Shopify's signature |
+| `app/utils/email-updates.server.js` | Decides whether the sign-up box is shown, on or off; subscribes in Shopify and records the wishlist-email opt-out |
 | `app/routes/api.unsubscribe.jsx` | Shop-bound email opt-out confirmation and POST mutation; covers recovery emails and the wishlist marketing emails |
 | `app/routes/internal.recovery.jsx` | Installed-shop, secret-authenticated cron endpoint; rejects missing/short secrets |
 | `scripts/run-recovery.mjs` | Runs one bounded recovery batch through the HTTPS cron endpoint |
@@ -645,10 +648,10 @@ usually returns data or processes an event instead of drawing a screen.
 | `app._index.jsx` | `/app` | App home dashboard in the shared `adw-*` style: authorized shop counts, all-time save/purchase-event analytics and full report link, plan/usage, task cards (alerts, loyalty, appearance), empty state, subscription refresh after approval |
 | `app.pricing.jsx` | `/app/pricing` | Free/Starter/Pro plan comparison, monthly/annual tabs, current plan and Shopify-hosted plan selection/change/cancellation |
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
-| `app.customers.jsx` | `/app/customers` | Wishlist customers: totals cards, table with email-marketing status, saved/bought counts and loyalty points, "With loyalty points" tab (`?view=points`), details popup (still saved / bought), select and add to a customer list, CSV/Excel export (`?download=1&format=`) and CSV import |
+| `app.customers.jsx` | `/app/customers` | Wishlist customers: totals cards, table with email-marketing status, saved/bought counts and loyalty points, "With loyalty points" tab (`?view=points`), details popup (still saved / bought, link to Shopify for customers who are not subscribed), select and add to a customer list, CSV/Excel export (`?download=1&format=`) and CSV import |
 | `app.customers.download.jsx` | `/app/customers/download` | File endpoint for the customer export; delegates to the Customers page loader |
 | `app.customer-lists.jsx` | `/app/customer-lists` | Create/edit/delete customer lists (rules and hand-picked), live count for unsaved rules (`?preview=`), customers to select from (`?pick=1`), create form opened on the picker (`?new=manual`), opens a new list after creating it (`?list=…&created=1`), view members, add selected customers or by email, create a customer (`createCustomer`), remove/exclude, restore exclusions |
-| `app.marketing.jsx` | `/app/marketing` | Wishlist email overview: on/off for all five emails, timing/audience/grouping summary, 30-day activity, sender name and reply-to |
+| `app.marketing.jsx` | `/app/marketing` | Wishlist email overview: on/off for all five emails, timing/audience/grouping summary, 30-day activity, why items were not sent, sender name and reply-to |
 | `app.email-editor.jsx` | `/app/email-editor?kind=` | Full email editor with live desktop/mobile preview and test send |
 | `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
 | `app.settings.jsx` | `/app/settings` | "Alerts & integrations": price drop, low stock and back in stock email switches and levels, plus optional Klaviyo/Flow settings |
@@ -688,6 +691,8 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `extensions/theme-extension/shopify.extension.toml` | Registers the theme app extension |
 | `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet and supplies the Wishlist Page runtime when the optional page block is absent; also loads `loyalty.js`/`loyalty.css` when the store shows the floating Rewards button or the shopper is on the Rewards page; roadmap assets are currently omitted |
 | `extensions/theme-extension/blocks/wishlist_page.liquid` | Dedicated original wishlist page block and Shopify context; loads the loyalty panel (`loyalty.css`, `loyalty.js`, `#wishlist-loyalty`, `loyalty-config` snippet); roadmap assets are currently omitted |
+| `extensions/theme-extension/snippets/email-updates.liquid` | Texts and loader for the email sign-up box; outputs nothing for guests and loads its files only on the wishlist page or after a save by someone not subscribed |
+| `extensions/theme-extension/assets/email-updates.js`, `email-updates.css` | The email sign-up box on the wishlist page and after a save |
 | `extensions/theme-extension/snippets/loyalty-config.liquid` | Loyalty texts in the shopper's language, the store paths and the guest sign-in link for `loyalty.js`; rendered by the app embed and the wishlist page block |
 | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | Product/header hearts, card/PDP injection and merchant styles, selected variants, cache/session sync, toasts, click handling; publishes the loyalty display choice (`window.ADWishlistLoyaltyConfig`, `adwishlist:loyalty` event) after loading customization |
 | `extensions/theme-extension/assets/wishlist.js` | Wishlist page rendering, live product enrichment, share/import, Remove, cart/drawer interaction; responsive item-count-aware grid and safe merchant style variables; loaded by either the optional page block or app-embed fallback |
@@ -725,6 +730,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `customer-loyalty-points.test.mjs` | Loyalty points on the Customers page: totals and waiting points per store, points tab, search, failed lookups, and removal of the settings Import / Export page |
 | `customer-lists-and-transfer.test.mjs` | List rules and membership, exclusions, CSV parsing, import skip reasons and `imported` status, export rows and formula neutralizing |
 | `marketing-emails.test.mjs` | Email design validation/escaping, Brevo request, the store's own sending account, waiting when Brevo refuses the account, back-in-stock/price drop/low stock queues (levels, 7-day limit, replays), send-time re-check, one alert per kind per day, reminder delivery and skips, grouping, list/unsubscribe checks, expiry, retries, plan gate and test-send cap (in-memory database) |
+| `email-updates.test.mjs` | Email sign-up box: when it is shown, subscribe/stop, refused requests, storefront behavior in a small fake page, translations in six languages |
 | `marketing-pages.test.mjs` | Email marketing, email editor and customer lists pages: actions, store scoping, key never returned, activation rules and rendering |
 | `rules-and-plans.test.mjs` | Invalid input, import boundaries, stock rules, plans, prices, and usage limits |
 | `pricing.test.mjs` | Displayed prices, trial, Free limit and plan feature lines (paid features listed, vague claims rejected); no Billing API config, charge creation/cancellation or hardcoded price/trial remains |
@@ -10087,3 +10093,82 @@ Changed:
 - The changes in this entry were not committed, pushed or deployed when written. No customer was created in a real store.
 - Creating a customer does not send them anything. They still have to sign in to the store and save an item.
 - The app does not show why an email was skipped; the reasons exist in the code (`SKIP_REASONS`) but only counts are shown.
+
+## 2026-12-16 - Show why a wishlist email was not sent
+
+**Reported.** The owner saved an item, waited, and no second reminder arrived.
+
+**Deployment seen.** The owner pushed the previous entry's changes (`b674b1f`). Railway shows the deployment as successful, started 2026-12-16 18:19 UTC.
+
+**Investigation (live logs only, read only; the live database was not read).**
+- The save reached the app at 18:20:05 UTC (`POST /api/wishlist`, 200). With a 5 minute wait it was due at 18:25:05.
+- The worker run at 18:25:26 took 4.3 seconds; runs before it took about 1.2. Runs after it returned to 1.2 seconds by 18:27:36. From this, the item was most likely handled once at 18:25:26 and is not being retried on every run.
+- The logs do not say whether the email was sent, skipped or turned away by Brevo. The result is stored with the email, but the page showed only counts.
+
+**Before → after (by surface).**
+- Admin frontend: Email marketing shows "Why not sent:" under an email, with each reason and how many items, for the last 30 days. Example: "1 × the customer is not subscribed to email marketing in Shopify". The "Skipped items" card points to it.
+- Backend: `marketingActivity` also groups by the stored reason; the wording in `SKIP_REASONS` is plainer.
+- Database, storefront, customer-account extension and external services: no change. No migration. When and to whom emails are sent did not change.
+
+**Files.** `app/utils/marketing-emails.server.js`, `app/routes/app.marketing.jsx`, `WORK_LOG.md`; tests `marketing-emails`, `marketing-pages`.
+
+**Checks run.** `npm test`: 957 passed, 0 failed. ESLint on `app`, `tests` and `scripts`, type checks and the production build passed.
+
+**Limits and not verified.**
+- Not committed, pushed or deployed when written, and not seen in an installed store or a browser.
+- The actual reason for the owner's missing email is not known yet. The new line also covers emails handled before it was added, because the reasons were already stored.
+
+## 2026-12-17 - Cause of the missing reminder, and where to subscribe a customer
+
+**Cause found.** The owner's screenshot of the customer popup shows their own test account as "Not subscribed". Wishlist emails go only to customers subscribed to email marketing in Shopify, so the reminder for it is skipped. This fits the log findings in the entry above; the stored reason itself was not read.
+
+**Requested.** (1) Where the option is. (2) Treat everyone as subscribed by default until they unsubscribe.
+
+**Before → after (by surface).**
+- Admin frontend, Customers, details popup: for a customer who is "Not subscribed", a new button "Open in Shopify to subscribe" opens that customer in Shopify in a new tab, with a note to use "Edit marketing settings" if they agreed. It is not shown for customers who are subscribed, unsubscribed, waiting for confirmation or without an email.
+- Backend, database, storefront, customer-account extension and external services: no change. No migration. Who receives emails did not change.
+
+**Not built: everyone subscribed by default.** Put to the owner as a decision, for these reasons:
+- Brevo is the only service these emails use. Its anti-spam policy asks for each contact's active, explicit consent and proof of it, says pre-ticked boxes do not count, and can suspend an account at once.
+- Marking customers as subscribed in Shopify would record a permission they did not give, and other apps would rely on it. It would also affect every store that uses the app.
+- Shopify asks merchants to send promotions only to customers who agreed. Many countries also require permission first.
+- Suggested instead: ask shoppers on the storefront when they save an item, and subscribe those who say yes.
+
+**Files.** `app/routes/app.customers.jsx`, `WORK_LOG.md`; test `customer-loyalty-points`.
+
+**Checks run.** `npm test`: 958 passed, 0 failed. ESLint on `app`, `tests` and `scripts`, type checks and the production build passed. Real page code in headless Edge with made-up customers: popup opened for four subscription states, plus phone width; no page errors and no sideways scrolling.
+
+**Limits and not verified.** Not committed, pushed or deployed when written. The button was not clicked through to a real Shopify admin.
+
+## 2026-12-17 - "Email me about my saved items" box in the store
+
+**Requested.** After reading why subscribing everyone by default was not built (entry above), the owner asked for the suggested check box instead.
+
+**Before → after (by surface).**
+- Storefront (theme extension):
+  - Before: a shopper could only become subscribed through the store's own forms or by the merchant in Shopify. After: signed-in shoppers get a box "Email me about my saved items", with "You'll also get news and offers from (store). You can unsubscribe at any time." It is never ticked in advance.
+  - After a save: shown in a corner, at most once per visit, only to someone who is not subscribed and never chose. Closing or answering it is remembered on that device, and it does not open again.
+  - Wishlist page: always above the list, showing the current choice, so it can be ticked or unticked. A choice that could not be saved is undone with a message.
+  - Guests see nothing, because wishlist emails go only to signed-in customers. Texts in six languages.
+- Backend: new `/api/email-updates` (app proxy, open to every installed store). The customer comes from Shopify's signature, never from the request. The box is hidden unless an email is on, the Brevo account is ready, the plan is paid and the shopper has a wishlist. Waiting-for-confirmation, invalid and removed addresses are left to Shopify.
+- Admin frontend: Email marketing has a "Get more subscribers" card with a switch for the box, on by default.
+- Database: **migration** `20261217090000_ask_shoppers_to_subscribe` adds `Settings.marketingAskShoppers` (default true). No existing data is changed.
+- External services: Shopify `customerEmailMarketingConsentUpdate` (single opt-in) when a shopper ticks the box. It uses the `write_customers` permission the app already has. Unticking stops wishlist emails only and does not change Shopify, like the unsubscribe link in the emails.
+- Customer-account extension: no change.
+
+**Files.**
+- New: `extensions/theme-extension/assets/email-updates.js`, `email-updates.css`, `extensions/theme-extension/snippets/email-updates.liquid`, `app/routes/api.email-updates.jsx`, `app/utils/email-updates.server.js`, the migration, `tests/email-updates.test.mjs`
+- Changed: `extensions/theme-extension/assets/wishlist.js` (announces that the list has loaded), both theme blocks, six locale files, `app/routes/app.marketing.jsx`, `app/utils/storefront.server.js`, `prisma/schema.prisma`
+- Tests: also `marketing-pages`, `rollout`
+
+**Checks run.**
+- `npm test`: 966 passed, 0 failed. ESLint on `app`, `tests`, `scripts` and the theme extension, type checks, the production build, `prisma validate` and `shopify theme check` (13 files, no offenses) passed.
+- The real theme files in headless Edge with a pretend store: after a save, failed save, tick, later save, wishlist page, untick, phone width in German, closed and next visit; also the admin card. No page errors and no sideways scrolling.
+
+**Release needed, in this order.** 1. Push to `main` (Railway applies the migration and serves the new address). 2. `shopify app deploy` for the theme extension, then release the version. Until step 2 shoppers see no box.
+
+**Limits and not verified.**
+- Not committed, pushed, deployed or released when written. Not tried in an installed store or against real Shopify; the migration was not run against a database here.
+- Stores that require a confirmation email (double opt-in, for example for Germany) are not detected: a tick subscribes directly. Such a store should switch the box off.
+- Items skipped before the shopper ticked the box are not emailed afterwards.
+- Translations were written with the feature and not reviewed by native speakers.

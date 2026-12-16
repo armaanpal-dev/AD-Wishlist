@@ -506,3 +506,19 @@ test("emails wait when the store's currency cannot be read", async () => {
   const result = await (await sender({ admin: blind })).runMarketingEmails(SHOP, NOW, { client, transport });
   assert.equal(sent.length, 0); assert.equal(result.disabled, "shop"); assert.equal(client.state.jobs[0].status, "pending");
 });
+
+test("the activity summary says why saved items got no email", async () => {
+  const { marketingActivity } = await sender();
+  const row = (status, reason, count, kind = "second_reminder") => ({ kind, status, reason, _count: { _all: count } });
+  const client = { marketingEmailJob: {
+    groupBy: async ({ by, where }) => { assert.equal(where.shop, SHOP); assert.deepEqual([...by], ["kind", "status", "reason"]);
+      return [row("sent", null, 4), row("pending", null, 1), row("pending", "retrying", 1), row("pending", "no_credits", 2), row("skipped", "purchased", 1), row("skipped", "not_subscribed", 3), row("failed", "provider_error", 1), row("skipped", "not_low", 5, "low_stock")]; },
+    findMany: async () => [{ kind: "second_reminder" }, { kind: "second_reminder" }],
+  } };
+  const activity = JSON.parse(JSON.stringify(await marketingActivity(client, SHOP, NOW)));
+  const { reasons, ...counts } = activity.second_reminder;
+  assert.deepEqual(counts, { emails: 2, pending: 4, skipped: 4, failed: 1 });
+  assert.deepEqual(reasons[0], { text: "the customer is not subscribed to email marketing in Shopify", count: 3 });
+  assert.equal(reasons.length, 4, "account problems have their own message, and waiting without a reason needs none");
+  assert.deepEqual(activity.low_stock.reasons, [{ text: "the item is no longer low in stock", count: 5 }]); assert.deepEqual(activity.first_reminder.reasons, []);
+});

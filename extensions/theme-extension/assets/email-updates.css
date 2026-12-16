@@ -1,0 +1,13 @@
+/* "Email me about my saved items": on the wishlist page, and in a corner after a save (--ask). */
+.wishlist-email-updates { box-sizing: border-box; position: relative; max-width: 560px; margin: 0 auto 24px; padding: 14px 16px; border: 1px solid #e3e3e3; border-radius: 8px; background: #fff; color: #202223; font-family: inherit; text-align: left; }
+.wishlist-email-updates__label { display: flex; align-items: flex-start; gap: 10px; margin: 0; color: inherit; font-size: 15px; font-weight: 600; line-height: 1.4; letter-spacing: normal; text-transform: none; cursor: pointer; }
+.wishlist-email-updates__label input[type="checkbox"] { appearance: auto; flex: 0 0 auto; position: static; width: 18px; height: 18px; margin: 1px 0 0; opacity: 1; accent-color: #202223; cursor: pointer; }
+.wishlist-email-updates__label input:focus-visible, .wishlist-email-updates__close:focus-visible { outline: 2px solid #005bd3; outline-offset: 2px; }
+.wishlist-email-updates__detail, .wishlist-email-updates__status { margin: 4px 0 0 28px; color: #5c5f62; font-size: 13px; line-height: 1.45; letter-spacing: normal; }
+.wishlist-email-updates__status { color: #202223; font-weight: 600; }
+.wishlist-email-updates__status:empty { display: none; }
+
+/* Above the "Item Saved" message and the Rewards button, which sit in the bottom corners. */
+.wishlist-email-updates--ask { position: fixed; bottom: 88px; left: 50%; z-index: 2147483000; width: calc(100vw - 24px); max-width: 420px; margin: 0; padding-right: 48px; box-shadow: 0 6px 24px rgb(0 0 0 / 18%); transform: translateX(-50%); }
+.wishlist-email-updates__close { position: absolute; top: 4px; right: 4px; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #5c5f62; font-size: 24px; line-height: 1; cursor: pointer; }
+@media (min-width: 990px) { .wishlist-email-updates--ask { bottom: 24px; } }

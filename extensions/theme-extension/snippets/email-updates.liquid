@@ -1,0 +1,41 @@
+{%- comment -%}
+  "Email me about my saved items" for signed-in shoppers. Rendered by the app embed and the
+  wishlist page block. Guests get nothing, and the box's own files load only on the wishlist
+  page or after an item is saved by someone who is not subscribed yet.
+{%- endcomment -%}
+{%- if customer and customer.email != blank -%}
+<script>
+  (function () {
+    if (window.wishlist_email_updates) return;
+    var config = window.wishlist_email_updates = {
+      customer: {{ customer.id | json }},
+      subscribed: {{ customer.accepts_marketing | json }},
+      shop: {{ shop.name | json }},
+      root: {{ routes.root_url | json }},
+      saved: false,
+      text: {
+        label: {{ 'wishlist.email_updates.label' | t | json }},
+        detail: {{ 'wishlist.email_updates.detail' | t | json }},
+        on: {{ 'wishlist.email_updates.on' | t | json }},
+        off: {{ 'wishlist.email_updates.off' | t | json }},
+        error: {{ 'wishlist.email_updates.error' | t | json }},
+        close: {{ 'wishlist.email_updates.close' | t | json }}
+      }
+    };
+    var started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      var style = document.createElement('link');
+      style.rel = 'stylesheet'; style.href = {{ 'email-updates.css' | asset_url | json }};
+      document.head.appendChild(style);
+      var script = document.createElement('script');
+      script.src = {{ 'email-updates.js' | asset_url | json }}; script.defer = true;
+      document.head.appendChild(script);
+    }
+    document.addEventListener('wishlist:saved', function () { if (!config.subscribed) { config.saved = true; start(); } });
+    document.addEventListener('wishlist:loaded', start);
+    if (window.ADWishlistLoaded) start();
+  })();
+</script>
+{%- endif -%}

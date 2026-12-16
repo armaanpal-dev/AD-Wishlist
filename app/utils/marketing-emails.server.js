@@ -371,16 +371,17 @@ export async function runMarketingEmails(shop, now = new Date(), { client = db, 
 }
 
 export const SKIP_REASONS = {
-  no_customer: "No signed-in customer", unsubscribed: "Unsubscribed from wishlist emails", not_in_list: "Not on the chosen list",
-  removed: "Item removed before sending", purchased: "Already bought", no_email: "No email address", not_subscribed: "Not subscribed to marketing email",
-  not_available: "Sold out or unavailable", provider_error: "Brevo rejected it", retrying: "Retrying", expired: "Could not be sent in time",
-  price_back_up: "Price went back up", not_low: "No longer low in stock",
+  no_customer: "the shopper was not signed in", unsubscribed: "the customer unsubscribed from wishlist emails", not_in_list: "the customer is not in the list chosen under “Send to”",
+  removed: "the item was removed from the wishlist", purchased: "the customer already bought the item", no_email: "the customer has no email address in Shopify",
+  not_subscribed: "the customer is not subscribed to email marketing in Shopify", not_available: "the item is sold out or not available",
+  provider_error: "Brevo did not accept the email", retrying: "Brevo did not accept the email yet, trying again", expired: "it could not be sent in time",
+  price_back_up: "the price went back up", not_low: "the item is no longer low in stock",
 };
 
 export async function marketingActivity(client, shop, now = new Date()) {
   const since = new Date(now.getTime() - 30 * 86400000);
   const [statuses, messages] = await Promise.all([
-    client.marketingEmailJob.groupBy({ by: ["kind", "status"], where: { shop, createdAt: { gte: since } }, _count: { _all: true } }),
+    client.marketingEmailJob.groupBy({ by: ["kind", "status", "reason"], where: { shop, createdAt: { gte: since } }, _count: { _all: true } }),
     client.marketingEmailJob.findMany({ where: { shop, status: "sent", sentAt: { gte: since } }, distinct: ["messageId"], select: { kind: true } }),
   ]);
   return Object.fromEntries(EMAIL_KINDS.map(kind => [kind, {
@@ -388,5 +389,8 @@ export async function marketingActivity(client, shop, now = new Date()) {
     pending: statuses.filter(row => row.kind === kind && ["pending", "sending"].includes(row.status)).reduce((sum, row) => sum + row._count._all, 0),
     skipped: statuses.filter(row => row.kind === kind && row.status === "skipped").reduce((sum, row) => sum + row._count._all, 0),
     failed: statuses.filter(row => row.kind === kind && row.status === "failed").reduce((sum, row) => sum + row._count._all, 0),
+    // Why saved items got no email, most common first. Account problems have their own message on the page.
+    reasons: statuses.filter(row => row.kind === kind && row.status !== "sent" && Object.hasOwn(SKIP_REASONS, row.reason || ""))
+      .map(row => ({ text: SKIP_REASONS[row.reason], count: row._count._all })).sort((a, b) => b.count - a.count),
   }]));
 }

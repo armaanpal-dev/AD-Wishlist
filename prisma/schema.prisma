@@ -308,6 +308,8 @@ model Settings {
   marketingUseOwnBrevo        Boolean  @default(false)
   marketingTestDate           String   @default("")
   marketingTestCount          Int      @default(0)
+  // Offer "Email me about my saved items" to signed-in shoppers on the storefront.
+  marketingAskShoppers        Boolean  @default(true)
   // Wishlist alert emails: smallest price drop (percent) and the "low stock" unit count.
   priceDropMinPercent         Int      @default(10)
   lowStockThreshold           Int      @default(5)

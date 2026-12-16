@@ -17,6 +17,14 @@
     "shop_now": "Shop Now",
     "sold_out": "Sold out",
     "remove_error": "Couldn't remove this item. Please try again.",
+    "email_updates": {
+      "label": "Email me about my saved items",
+      "detail": "You'll also get news and offers from {shop}. You can unsubscribe at any time.",
+      "on": "Done. We'll email you about your saved items.",
+      "off": "You won't get wishlist emails anymore.",
+      "error": "That didn't work. Please try again.",
+      "close": "Close"
+    },
     "loyalty": {
       "title": "Your rewards",
       "balance": "You have {points} points",

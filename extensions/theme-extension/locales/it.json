@@ -17,6 +17,14 @@
     "shop_now": "Acquista Ora",
     "sold_out": "Esaurito",
     "remove_error": "Impossibile rimuovere questo articolo. Riprova.",
+    "email_updates": {
+      "label": "Inviatemi email sui miei articoli salvati",
+      "detail": "Riceverai anche novità e offerte da {shop}. Puoi annullare l’iscrizione in qualsiasi momento.",
+      "on": "Fatto. Ti scriveremo sui tuoi articoli salvati.",
+      "off": "Non riceverai più email sulla tua lista dei desideri.",
+      "error": "Non ha funzionato. Riprova.",
+      "close": "Chiudi"
+    },
     "loyalty": {
       "title": "I tuoi premi",
       "balance": "Hai {points} punti",

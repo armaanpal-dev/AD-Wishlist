@@ -6,6 +6,8 @@ const originalProxyPaths = new Set([
   "/api/handle/wishlist/page",
   // Wishlist emails go out from every installed store, so their unsubscribe link must too.
   "/api/unsubscribe",
+  // "Email me about my saved items" for signed-in shoppers.
+  "/api/email-updates",
   // Loyalty points and rewards on the storefront wishlist page.
   "/api/loyalty",
 ]);

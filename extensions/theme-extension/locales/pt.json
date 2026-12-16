@@ -17,6 +17,14 @@
     "shop_now": "Compre Agora",
     "sold_out": "Esgotado",
     "remove_error": "Não foi possível remover este item. Tente novamente.",
+    "email_updates": {
+      "label": "Enviem-me e-mails sobre os meus itens guardados",
+      "detail": "Também vai receber novidades e ofertas de {shop}. Pode cancelar a subscrição a qualquer momento.",
+      "on": "Feito. Vamos enviar-lhe e-mails sobre os seus itens guardados.",
+      "off": "Já não vai receber e-mails sobre a sua lista de desejos.",
+      "error": "Não funcionou. Tente novamente.",
+      "close": "Fechar"
+    },
     "loyalty": {
       "title": "Suas recompensas",
       "balance": "Você tem {points} pontos",

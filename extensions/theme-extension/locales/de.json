@@ -17,6 +17,14 @@
     "shop_now": "Jetzt einkaufen",
     "sold_out": "Ausverkauft",
     "remove_error": "Dieser Artikel konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
+    "email_updates": {
+      "label": "Schickt mir E-Mails zu meinen gespeicherten Artikeln",
+      "detail": "Du erhältst auch Neuigkeiten und Angebote von {shop}. Du kannst dich jederzeit abmelden.",
+      "on": "Erledigt. Wir schreiben dir zu deinen gespeicherten Artikeln.",
+      "off": "Du erhältst keine Wunschlisten-E-Mails mehr.",
+      "error": "Das hat nicht geklappt. Bitte versuche es erneut.",
+      "close": "Schließen"
+    },
     "loyalty": {
       "title": "Deine Prämien",
       "balance": "Du hast {points} Punkte",

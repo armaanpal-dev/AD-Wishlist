@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { load, root } from "./helpers/modules.mjs";
 import { loadAdminRoute, renderAdmin } from "./helpers/render-admin.mjs";
 import { loyaltyBalance, loyaltyBalances } from "../app/utils/loyalty.server.js";
@@ -94,4 +96,22 @@ test("Import / Export settings is gone everywhere", async () => {
   assert.equal(isOriginalAdminPath("/app/settings-transfer"), false);
   for (const name of ["app/routes/app.settings-transfer.jsx", "app/utils/settings-transfer.server.js"]) await assert.rejects(access(file(name)), name);
   assert.match(await readFile(file("app/routes/app.customers.jsx"), "utf8"), /Import customer wishlists/, "customer import stays");
+});
+
+test("customer details link to Shopify only for someone who has not chosen yet", async () => {
+  // The popup opens on a click, so this starts the page with it open.
+  const open = async marketing => {
+    const customer = { ...page.customers[0], marketing };
+    let first = true;
+    const react = { ...React, useState: initial => initial === null && first ? (first = false, [customer, () => {}]) : React.useState(initial) };
+    const api = await loadAdminRoute("app.customers", { data: page, mocks: { react } });
+    return renderToStaticMarkup(React.createElement(api.default));
+  };
+  const link = `href="https://admin.shopify.com/store/${SHOP.replace(".myshopify.com", "")}/customers/1"`;
+  const html = await open("NOT_SUBSCRIBED");
+  assert.ok(html.includes(link)); assert.match(html, /Open in Shopify to subscribe/); assert.match(html, /If they agreed to marketing emails/);
+  for (const state of ["SUBSCRIBED", "UNSUBSCRIBED", "PENDING", "NO_EMAIL"]) {
+    const other = await open(state);
+    assert.match(other, /Still in wishlist/); assert.ok(!other.includes("admin.shopify.com"), state);
+  }
 });

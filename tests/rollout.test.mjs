@@ -32,5 +32,6 @@ test("the storefront loyalty panel is open to every installed store, like the wi
   });
   const context = await api.authenticateStorefront(new Request("https://app.test/api/loyalty?logged_in_customer_id=42"));
   assert.equal(context.shop, "any.myshopify.com"); assert.equal(context.customerId, "42");
+  assert.equal((await api.authenticateStorefront(new Request("https://app.test/api/email-updates?logged_in_customer_id=42"))).customerId, "42", "so is the email sign-up box");
   await assert.rejects(api.authenticateStorefront(new Request("https://app.test/api/lists")), error => error.status === 404, "roadmap paths stay closed");
 });

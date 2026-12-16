@@ -75,6 +75,10 @@ test("email marketing page never returns the Brevo key and only turns emails on 
   assert.match((await post(ready, { intent: "toggle", kind: "back_in_stock", active: "true" })).success, /Back in stock is on\. It covers changes from now on/);
   assert.match((await post(ready, { intent: "toggle", kind: "second_reminder", active: "true" })).success, /items customers save from now on, not earlier ones/);
   await post(ready, { intent: "toggle", kind: "back_in_stock", active: "true" });
+  const box = [], asks = await marketing({ writes: box });
+  assert.match((await post(asks, { intent: "ask", active: "false" })).success, /sign-up box is off/); assert.match((await post(asks, { intent: "ask", active: "true" })).success, /sign-up box is on/);
+  assert.deepEqual(plain(box), [{ marketingAskShoppers: false }, { marketingAskShoppers: true }]);
+  assert.equal((await loadPage(asks)).askShoppers, true, "on unless the store switches it off"); assert.equal((await loadPage(await marketing({ settings: { marketingAskShoppers: false } }))).askShoppers, false);
   const activation = updates.at(-1);
   assert.equal(activation.where.shop, SHOP); assert.equal(activation.data.active, true); assert.ok(activation.data.activatedAt, "starts from now");
   assert.equal(activation.where.active, false, "an email that is already on keeps its start time");
@@ -170,7 +174,7 @@ test("the email editor saves a validated design, checks the list belongs to the 
 });
 
 test("marketing pages render their main controls", async () => {
-  const automations = EMAIL_KINDS.map(kind => ({ kind, active: kind === "first_reminder", delay: "1 hour", grouping: "customer", audience: "All subscribed wishlist customers", subject: "Hello <there>", activity: { emails: 1, pending: 0, skipped: 2, failed: 0 } }));
+  const automations = EMAIL_KINDS.map(kind => ({ kind, active: kind === "first_reminder", delay: "1 hour", grouping: "customer", audience: "All subscribed wishlist customers", subject: "Hello <there>", activity: { emails: 1, pending: 0, skipped: 2, failed: 0, reasons: kind === "second_reminder" ? [{ text: "the customer is not subscribed to email marketing in Shopify", count: 2 }] : [] } }));
   const render = sending => renderAdmin("app.marketing", { automations, paid: true, recoveryEnabled: false, sending: { senderEmail: "", senderName: "", replyTo: "", problem: "", ...sending } });
   const marketing = await render({ connected: false, ready: false });
   for (const text of ["Wishlist emails", "First reminder", "Second reminder", "Back in stock", "Turn on", "Turn off", "Connect your email account", "Generate a new API key", 'name="brevoApiKey"']) assert.ok(marketing.includes(text), text);
@@ -179,7 +183,10 @@ test("marketing pages render their main controls", async () => {
   for (const text of ["Your email account", "Send from", "hello@store.test", "Your emails are waiting", "No credits left.", "Use a different key", "Disconnect"]) assert.ok(connected.includes(text), text);
   assert.doesNotMatch(connected, /name="brevoApiKey"/); assert.ok(connected.indexOf("Your email account") > connected.indexOf("Automatic emails</h2>"));
   assert.match(marketing, /href="\/app\/email-editor\?kind=back_in_stock"/);
+  assert.match(marketing, /aria-label="Turn off the sign-up box"/); assert.match(marketing, /Shoppers see it once your email account is connected/); assert.doesNotMatch(connected, /Shoppers see it once/);
   assert.match(marketing, /Hello &lt;there&gt;/);
+  assert.equal(marketing.split("Why not sent:").length, 2, "only an email with unsent items explains itself");
+  assert.match(marketing, /2 × the customer is not subscribed to email marketing in Shopify/);
 
   const kind = "first_reminder";
   const editor = await renderAdmin("app.email-editor", { kind, lists: [{ id: "l1", name: "VIP" }], paid: true, sending: { ready: true }, shop: { name: "Fixture & Co", url: "https://fixture.example" },

@@ -41,6 +41,7 @@ export const loader = async ({ request }) => {
   return {
     paid,
     recoveryEnabled: Boolean(settings?.recoveryEnabled),
+    askShoppers: settings?.marketingAskShoppers !== false,
     sending: { ...status, problem: problemText(problem), senderEmail: settings?.emailSender || "", senderName: settings?.marketingSenderName || "", replyTo: settings?.marketingReplyTo || "" },
     automations: automations.map(row => ({
       kind: row.kind, active: row.active, delay: describeDelay(row.delayMinutes), grouping: row.grouping,
@@ -69,6 +70,11 @@ export const action = async ({ request }) => {
     // Turning on an email that is already on (for example from an old tab) keeps its start time.
     await db.emailAutomation.updateMany({ where: { shop, kind, active: !active }, data: { active, ...(active ? { activatedAt: new Date() } : {}) } });
     return { success: `${KIND_INFO[kind].label} is ${active ? "on" : "off"}.${active ? ` It covers ${REMINDER_KINDS.includes(kind) ? "items customers save" : "changes"} from now on, not earlier ones.` : ""}` };
+  }
+  if (intent === "ask") {
+    const marketingAskShoppers = form.get("active") === "true";
+    await db.settings.upsert({ where: { shop }, create: { shop, marketingAskShoppers }, update: { marketingAskShoppers } });
+    return { success: `The sign-up box is ${marketingAskShoppers ? "on" : "off"} in your store.` };
   }
   if (intent === "sending") {
     const senderName = String(form.get("senderName") || "").replace(/["<>\r\n]/g, "").trim().slice(0, 70);
@@ -115,7 +121,7 @@ export const action = async ({ request }) => {
 };
 
 export default function MarketingPage() {
-  const { automations, sending, paid, recoveryEnabled } = useLoaderData();
+  const { automations, sending, paid, recoveryEnabled, askShoppers = true } = useLoaderData();
   const result = useActionData();
   const navigation = useNavigation();
   const busy = navigation.state === "submitting";
@@ -148,7 +154,7 @@ export default function MarketingPage() {
         <section className="adw-stats" aria-label="Last 30 days">
           <Stat icon="send" label="Emails sent" value={formatCount(totals.emails)} hint="Last 30 days, all wishlist emails" />
           <Stat icon="clock" tone="blue" label="Waiting to send" value={formatCount(totals.pending)} hint="Saved items queued for an email" />
-          <Stat icon="eyeOff" tone="amber" label="Skipped items" value={formatCount(totals.skipped)} hint="Bought, removed, unsubscribed or sold out" />
+          <Stat icon="eyeOff" tone="amber" label="Skipped items" value={formatCount(totals.skipped)} hint="The reason is shown under each email" />
           <Stat icon="mail" tone="green" label="Emails on" value={`${automations.filter(row => row.active).length} of ${automations.length}`} hint={sending.ready ? `Sent from ${sending.senderEmail}` : "Connect your email account first"} />
         </section>
 
@@ -168,6 +174,7 @@ export default function MarketingPage() {
                   {row.active && REMINDER_KINDS.includes(row.kind) && <span>Only for items saved after you turned it on</span>}
                 </p>
                 <p className="adw-automation__facts"><span>Last 30 days: {formatCount(row.activity.emails)} sent</span><span>{formatCount(row.activity.pending)} waiting</span><span>{formatCount(row.activity.skipped)} skipped</span>{row.activity.failed > 0 && <span style={{ color: "var(--adw-red)" }}>{formatCount(row.activity.failed)} failed</span>}</p>
+                {row.activity.reasons?.length > 0 && <p className="adw-automation__facts"><strong>Why not sent:</strong>{row.activity.reasons.map(reason => <span key={reason.text}>{formatCount(reason.count)} × {reason.text}</span>)}</p>}
               </div>
               <div className="adw-row" style={{ flexWrap: "nowrap" }}>
                 <Form method="post">
@@ -178,6 +185,22 @@ export default function MarketingPage() {
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="adw-card">
+          <div className="adw-card__header"><div><h2 className="adw-card__title">Get more subscribers</h2><p className="adw-card__subtitle">Emails go only to people who agreed to get them. This box asks your shoppers for you.</p></div></div>
+          <div className="adw-automation">
+            <span className="adw-automation__icon"><AdwIcon name="users" /></span>
+            <div style={{ minWidth: 0 }}>
+              <div className="adw-row"><h3 className="adw-automation__title">“Email me about my saved items” box</h3><span className={`adw-badge ${askShoppers ? "adw-badge--success" : ""}`}>{askShoppers ? "On" : "Off"}</span></div>
+              <p className="adw-muted adw-small" style={{ marginTop: 2 }}>Signed-in shoppers see it on your wishlist page, and once after they save an item if they are not subscribed yet. Ticking it subscribes them to your email marketing in Shopify.</p>
+              {askShoppers && !(paid && sending.ready && automations.some(row => row.active)) && <p className="adw-automation__facts"><span>Shoppers see it once your email account is connected and at least one email above is on.</span></p>}
+            </div>
+            <Form method="post">
+              <input type="hidden" name="intent" value="ask" /><input type="hidden" name="active" value={askShoppers ? "false" : "true"} />
+              <button type="submit" className={`adw-btn ${askShoppers ? "" : "adw-btn--primary"}`} disabled={busy} aria-label={askShoppers ? "Turn off the sign-up box" : "Turn on the sign-up box"}>{askShoppers ? "Turn off" : "Turn on"}</button>
+            </Form>
+          </div>
         </div>
 
         {sending.ready && account}

@@ -253,7 +253,7 @@ export default function CustomersPage() {
             </div>
           )}
         </div>
-        {openCustomer && <CustomerDetails customer={openCustomer} showLoyalty={showLoyalty} currency={shopCurrency} onClose={() => setOpenCustomer(null)} />}
+        {openCustomer && <CustomerDetails customer={openCustomer} shop={shop} showLoyalty={showLoyalty} currency={shopCurrency} onClose={() => setOpenCustomer(null)} />}
       </div>
     </s-page>
   );
@@ -317,7 +317,7 @@ function ImportCard({ fetcher, result, onClose }) {
   );
 }
 
-function CustomerDetails({ customer, showLoyalty, currency, onClose }) {
+function CustomerDetails({ customer, shop, showLoyalty, currency, onClose }) {
   const [tab, setTab] = useState("saved");
   useEffect(() => {
     const close = event => { if (event.key === "Escape") onClose(); };
@@ -353,6 +353,12 @@ function CustomerDetails({ customer, showLoyalty, currency, onClose }) {
             )}
           </div>
           <p className="adw-muted adw-small" style={{ marginTop: 10 }}>Email marketing: {marketingLabel(customer.marketing)}{customer.marketing === "SUBSCRIBED" ? ". Wishlist emails can be sent to this customer." : ". Wishlist emails are only sent to subscribed customers."}</p>
+          {customer.marketing === "NOT_SUBSCRIBED" && (
+            <div className="adw-row" style={{ marginTop: 8 }}>
+              <a className="adw-btn adw-btn--small" href={`https://admin.shopify.com/store/${shop.replace(/\.myshopify\.com$/, "")}/customers/${customer.id}`} target="_blank" rel="noreferrer">Open in Shopify to subscribe</a>
+              <span className="adw-muted adw-small">If they agreed to marketing emails, choose “Edit marketing settings” there.</span>
+            </div>
+          )}
           <div className="adw-tabs" role="tablist" style={{ margin: "14px -20px 0" }}>
             <button type="button" role="tab" className="adw-tab" aria-selected={tab === "saved"} onClick={() => setTab("saved")}>Still in wishlist ({customer.items.length})</button>
             <button type="button" role="tab" className="adw-tab" aria-selected={tab === "bought"} onClick={() => setTab("bought")}>Bought ({customer.purchases.length})</button>
@@ -395,7 +401,7 @@ function Metric({ label, value }) {
 Stat.propTypes = { icon: PropTypes.string.isRequired, tone: PropTypes.string, label: PropTypes.string.isRequired, value: PropTypes.node, hint: PropTypes.node };
 MarketingBadge.propTypes = { state: PropTypes.string };
 ImportCard.propTypes = { fetcher: PropTypes.object.isRequired, result: PropTypes.object, onClose: PropTypes.func.isRequired };
-CustomerDetails.propTypes = { customer: PropTypes.object.isRequired, showLoyalty: PropTypes.bool, currency: PropTypes.string, onClose: PropTypes.func.isRequired };
+CustomerDetails.propTypes = { customer: PropTypes.object.isRequired, shop: PropTypes.string.isRequired, showLoyalty: PropTypes.bool, currency: PropTypes.string, onClose: PropTypes.func.isRequired };
 Metric.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.node };
 
 export const headers = boundary.headers;
