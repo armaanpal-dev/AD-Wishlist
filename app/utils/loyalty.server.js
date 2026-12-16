@@ -158,6 +158,17 @@ export async function loyaltyBalance(client, shop, customerId, now = new Date())
   return { available, pending };
 }
 
+// Every customer's points at once, for the admin Customers page: Map(customerId -> points in
+// total and how many of them cannot be spent yet). Same rule as loyaltyBalance above.
+export async function loyaltyBalances(client, shop, now = new Date()) {
+  const [totals, waiting] = await Promise.all([
+    client.loyaltyTransaction.groupBy({ by: ["customerId"], where: { shop }, _sum: { points: true } }),
+    client.loyaltyTransaction.groupBy({ by: ["customerId"], where: { shop, points: { gt: 0 }, availableAt: { gt: now } }, _sum: { points: true } }),
+  ]);
+  const pending = new Map(waiting.map(row => [row.customerId, row._sum.points || 0]));
+  return new Map(totals.map(row => [row.customerId, { points: row._sum.points || 0, pending: pending.get(row.customerId) || 0 }]));
+}
+
 const addMonths = (date, months) => {
   const next = new Date(date);
   next.setUTCMonth(next.getUTCMonth() + months);

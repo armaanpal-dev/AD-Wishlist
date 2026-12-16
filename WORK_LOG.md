@@ -151,20 +151,19 @@ separate delivery paths; see the deployment section before publishing.
 | Attributed order amounts and currency totals | `app/utils/revenue.server.js`, `app/routes/webhooks.order_create.jsx`, `app/routes/app.analytics.jsx` | Nullable quantity/currency/revenue fields in `Analytics`; `20261027000000_purchase_revenue` migration | Migrate before backend release; check discounted multi-line orders, retries, currencies, and historical exclusions |
 | Paid/refunded/cancelled item values | `app/utils/order-reconciliation.server.js`, `app/routes/webhooks.orders_updated.jsx`, `app/utils/revenue.server.js` | Analytics net/refund/status fields, OrderReconciliation guard, create handler, both Shopify app TOMLs | Migrate then release backend and webhook configuration; test partial refunds, stale/conflicting snapshots, currency changes, and privacy cleanup |
 | Shopify-native recovery email trigger | `extensions/wishlist-reminder-ready/shopify.extension.toml`, `app/utils/recovery.server.js`, `app/routes/app.recovery.jsx` | Settings default provider; existing Flow helper and customer consent | Release/register Flow trigger and backend, publish store workflows with Shopify Messaging emails, configure queue worker; verify actual runs/inbox |
-| Customer list, search, pagination, or details popup | `app/routes/app.customers.jsx`, `app/utils/wishlist-customers.server.js`, `app/utils/customer-insights.server.js`, `app/utils/customer-format.js` | Begins with the authenticated shop's wishlist owners; ten per page. Columns: email-marketing status, saved now, ever saved, items bought through the wishlist and amount spent through the wishlist. The popup shows the same counts plus "Still in wishlist" and "Bought" tabs. Purchases get product title/image from Shopify by variant, so they still show after the wishlist is cleared | Backend release; cleared wishlists, deleted products, refunds, raw/GID IDs, search by name/email/count, pagination and store boundaries |
+| Customer list, search, pagination, or details popup | `app/routes/app.customers.jsx`, `app/utils/wishlist-customers.server.js`, `app/utils/customer-insights.server.js`, `app/utils/customer-format.js` | Begins with the authenticated shop's wishlist owners; ten per page. Columns: email-marketing status, saved now, ever saved, items bought through the wishlist and amount spent through the wishlist. The popup shows the same counts plus "Still in wishlist" and "Bought" tabs. Purchases get product title/image from Shopify by variant, so they still show after the wishlist is cleared. Since 2026-12-16 a "Loyalty points" column and popup box show when the program is on or any points exist (`loyaltyBalances` in `app/utils/loyalty.server.js`); the "With loyalty points" tab (`?view=points`) lists everyone with points, including customers without a wishlist, who cannot join customer lists | Backend release; cleared wishlists, deleted products, refunds, raw/GID IDs, search by name/email/count, pagination and store boundaries |
 | Customer page totals (people, items, value, bought) | `storeTotals` in `app/utils/customer-insights.server.js`, cards in `app/routes/app.customers.jsx` | People = signed-in wishlist customers + guest wishlists with items; saved value uses each item's last recorded price (`WishlistItem.lastPrice`) in the store currency; bought value sums wishlist PURCHASE events per currency, net of refunds when known. Only purchases made through the wishlist are counted, never a customer's full order history | Backend release; compare with Analytics and a test order |
 | Export or import customer wishlists | `app/utils/customer-transfer.server.js`, `app/routes/app.customers.jsx` (Import button and `?download=` loader), `app/routes/app.customers.download.jsx` | One CSV/Excel file with "Customer", "Saved item" and "Purchase" rows, wishlist-app data only. Import reads "Saved item" rows of that file, or another wishlist app's export (email/customer ID plus variant ID, product ID, handle or ";"-separated product names, matched exactly and saved as the first variant), matches existing customers by ID then email, skips unknown customers/products with line-numbered reasons, stores items with status `imported` (no plan usage, never emailed) | Backend release; round-trip export → import on a second store, 2 MB/5,000-row limits, formula-looking values neutralized |
-| Customer lists used as email audiences | `app/routes/app.customer-lists.jsx`, `app/utils/customer-lists.server.js` | `CustomerList` + `CustomerListMember`. Members = rule matches (saved now/ever, bought or not, recent or stale saving, saved products) + customers added by hand − customers excluded by hand. Lists in use by an email cannot be deleted. Customers page "Add to list" uses `addCustomersToList` | Migration + backend release; rule edits, hand-picked add/remove, exclusion of rule matches, list deletion protection |
-| Wishlist email overview, on/off and sender details | `app/routes/app.marketing.jsx`, `sendingStatus`/`sendingAccount` in `app/utils/marketing-emails.server.js` | Five emails (first reminder, second reminder, back in stock, price drop, low stock), 30-day activity, sender name and reply-to. Since 2026-12-14 every store sends through the app's own Brevo account; merchants connect nothing and the store's own Brevo option was removed from the page. Turning an email on needs the app's sending account to be configured and a paid plan, and starts from that moment | Migration + backend release + Railway variables; verify a real inbox |
+| Customer lists used as email audiences | `app/routes/app.customer-lists.jsx`, `app/components/CustomerListForm.jsx` (create/edit form), `app/utils/list-rules.js` (ready-made choices, rule wording, suggested names), `app/utils/customer-lists.server.js` | `CustomerList` + `CustomerListMember`. Members = rule matches (saved now/ever, bought or not, recent or stale saving, saved products) + customers added by hand − customers excluded by hand. Lists in use by an email cannot be deleted. Customers page "Add to list" uses `addCustomersToList`. The live count in the form is a read request (`?preview=`), so it adds no audit entries. A new rule needs the same key in `list-rules.js` and `DEFAULT_RULES` | Migration + backend release; rule edits, hand-picked add/remove, exclusion of rule matches, list deletion protection |
+| Wishlist email overview, on/off, the store's Brevo account and sender details | `app/routes/app.marketing.jsx`, `app/components/EmailAccountCard.jsx`, `app/utils/brevo-account.server.js`, `sendingStatus`/`sendingAccount` in `app/utils/marketing-emails.server.js` | Five emails (first reminder, second reminder, back in stock, price drop, low stock), 30-day activity, sender name and reply-to. Since 2026-12-16 every store connects its own Brevo account here: the key is checked with Brevo, stored encrypted, and the sender is picked from the addresses verified there. Turning an email on needs a connected account with a sender and a paid plan, and starts from that moment | Backend release (Railway needs `RECOVERY_CREDENTIAL_KEY`); connect a real Brevo account and verify a real inbox |
 | Email design, timing, audience, grouping, preview and test send | `app/routes/app.email-editor.jsx`, `app/utils/marketing-email.js` | Every section is editable, hideable and reorderable; colors, font, width, rounding; placeholders such as `{{customer_first_name}}`; desktop/mobile preview built by the same renderer as the sent email; test emails ("[Test]" subject, 20 per store per day) use the unsaved design. Reminders wait at least 5 minutes; back in stock, price drop and low stock may use 0 (send at once) | Backend release; save/reload, unsafe links rejected, footer/unsubscribe always last, test inbox |
 | Alerts & integrations page (wishlist alert switches, alert levels, Klaviyo/Flow) | `app/routes/app.settings.jsx` | Shown as "Alerts & integrations" under Settings. The "Wishlist alerts" card has separate switches for price drop, low stock and back in stock emails (the same `EmailAutomation` rows as the Email marketing page), the price drop percentage (1-90, default 10) and the low stock level (1-100 units, default 5) stored in `Settings`. The optional Klaviyo/Flow card is locked on the Free plan. The page no longer imports `app/styles/settings.css` | Migration + backend release; save/reload, turn each alert on/off, check the Free-plan lock and the email page shows the same state |
 | Loyalty program settings, members and point adjustments | `app/routes/app.loyalty.jsx`, `app/utils/loyalty.server.js` | `/app/loyalty`, its own Loyalty category. Points per $1, points needed for a reward, reward value, pending days, wishlist purchase bonus and code lifetime; top members, recent activity, manual add/remove of points by customer email. Turning the program on needs a paid plan. Rewards need the optional `write_discounts` permission, requested on this page with an "Allow discount codes" button. Also: points expiry (0 = never, default 12 months), "Where shoppers see it" (floating button left/right, a Rewards page the app creates at `/pages/rewards`, or customer accounts only) and a "Customer accounts" card linking to the customer account editor | Migration + backend release; turn on, pay a test order, wait out or shorten the pending days, redeem, refund; switch each display choice |
-| Export/import transferable store settings | `app/routes/app.settings-transfer.jsx`, `app/utils/settings-transfer.server.js` | Versioned JSON backup of appearance, experience and safe preferences; secrets, identifiers, customer data, wishlists, analytics and billing excluded | Backend release; cross-store import, schema validation, credential exclusion, malicious input rejection and role access |
 | Customization editor controls or preview | `app/routes/app.customization.jsx` | Much of this screen's styling is the `PremiumStyles` block inside that same file; card heart, PDP wishlist button, wishlist page typography/background/card layout, share popup, and store CSS controls | Apply wishlist style migration and release backend + theme extension; check preview, reset/cancel, Save, reload and live rendering |
 | Which customization fields are saved | Action and loader in `app/routes/app.customization.jsx` | `Customization` model and storefront consumption of each field; wishlist page cards, card heart, PDP button, typography, page background, share popup and custom CSS are merchant-configurable | Apply the new wishlist style migration; release backend and theme extension; check preview, reset/cancel, Save, reload and responsive storefront layout |
 | Shopify Flow email templates page (shown as "Shopify Flow templates") | `app/routes/app.template_customize.jsx`, `app/styles/settings.css` | `app/constants/emailTemplates.js` contains the template HTML. This is the older Flow/Shopify Messaging path; the app's own Brevo emails are edited in `app.email-editor.jsx` | Backend release; choose a template, inspect/copy HTML, save settings |
 | Email HTML structure/content | `app/constants/emailTemplates.js` | Flow `.flow` templates and customer metafields used for actual delivery | Backend release plus update the installed Flow/email setup when needed; send a test email |
-| Customer data requests page or export links | `app/routes/app.data-requests.jsx` | `webhooks.customers.data_request.jsx` creates records; `privacy.server.js` gathers the data | Backend release; use a test privacy request and download its export |
+| Customer data requests page or export links | `app/routes/app.data-requests.jsx` | Since 2026-12-16 the menu shows it only when the store has a request (`hasDataRequests` in `app/routes/app.jsx` and `app/utils/admin-navigation.js`). Do not delete the page or webhook: Shopify rejects App Store apps that do not handle these requests. `webhooks.customers.data_request.jsx` creates records; `privacy.server.js` gathers the data | Backend release; use a test privacy request and download its export |
 | Login page or login error wording | `app/routes/auth.login/route.jsx`, `app/routes/auth.login/error.server.jsx` | `app/shopify.server.js` owns Shopify authentication setup | Backend release; test a valid store and an invalid store name |
 | App's privacy policy page | Hosted on the owner's own website (not in this code since 2026-12-08); its link is set in the Partner Dashboard app listing | Ensure wording matches what the app actually stores and does | Update the website page; no app release needed |
 | App-wide HTML/head tags, fonts, or metadata | `app/root.jsx` | Page-level metadata may also be exported by an individual route | Backend release; inspect several admin pages |
@@ -396,12 +395,15 @@ and the item must still be saved, not bought, and available. A price drop email 
 skipped if the price went back up, and a low stock email if stock is no longer low.
 "One email per customer" gathers all of that customer's eligible saved reminder items;
 "one per item" sends separately.
-Since 2026-12-14 every store's emails go through the app's own Brevo account
-(`MARKETING_BREVO_API_KEY`, `MARKETING_SENDER_EMAIL`), so merchants never connect an
-email service. There is no daily cap unless the operator sets
-`MARKETING_SHARED_DAILY_LIMIT` to a positive number. Any delivery limit then comes from
-the app's Brevo plan, which the operator must size for all stores. The old
-"own Brevo account" columns stay in the database but the app no longer uses them. Every email
+Since 2026-12-16 every store sends through its own Brevo account, connected on the Email
+marketing page. There is no shared account and no Railway email variable. The key is
+checked with Brevo (`GET /v3/senders`), stored encrypted in `Settings.brevoApiKey`
+(`app/utils/brevo-account.server.js`, using `RECOVERY_CREDENTIAL_KEY`), and the sender is
+chosen from the verified addresses in that account. Sending limits are those of the
+store's Brevo plan. If Brevo turns the account away (key deleted, unknown IP blocked, no
+credits, account not allowed to send), the store's emails wait, are tried again every
+hour and do not use up a retry; the page says what to fix. They still expire after three
+days. Disconnecting turns every wishlist email off. Every email
 carries an unsubscribe link and List-Unsubscribe headers. Older recovery emails
 (`app.recovery.jsx`) are a separate system; the Email marketing page warns when both are on.
 
@@ -442,7 +444,8 @@ product details from Shopify by variant, so they stay visible after the wishlist
 
 Customer data requests is an export-request queue. It is not the customer list. A signed
 `customers/data_request` webhook creates an export record; the merchant downloads it and
-delivers it through the verified support process. An empty queue can be normal when no
+delivers it through the verified support process. The page is in the menu only while the
+store has a request. An empty queue can be normal when no
 requests are stored for that shop.
 
 Customer/shop redaction and app uninstall use deletion handlers. These are real data
@@ -513,11 +516,14 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/customer-transfer.server.js` | Wishlist customer export rows (CSV/Excel), CSV parsing, import of "Saved item" rows, and `customerIdsByEmail` |
 | `app/utils/customer-lists.server.js` | Customer list rules, member resolution (rules + hand-picked − excluded), counts, membership checks used before sending, add/remove members |
 | `app/utils/marketing-email.js` | Email kinds (`EMAIL_KINDS`, `REMINDER_KINDS`, `ALERT_KINDS`), default designs including price drop and low stock, placeholders such as `{{product_price}}` and `{{product_old_price}}`, design validation (`normalizeDesign`) and the HTML/text renderer shared by the editor preview and the sender |
-| `app/utils/marketing-emails.server.js` | Wishlist email sending: the app's shared Brevo account, Brevo API call, default automations, reminder discovery, per-send checks (including the price drop and low stock re-check and the one-per-day alert limit), grouping, retries/expiry, test emails and 30-day activity |
+| `app/utils/marketing-emails.server.js` | Wishlist email sending: the store's own Brevo account, Brevo API call, waiting when Brevo turns the account away, default automations, reminder discovery, per-send checks (including the price drop and low stock re-check and the one-per-day alert limit), grouping, retries/expiry, test emails and 30-day activity |
 | `app/utils/marketing-queue.server.js` | Queues back-in-stock, price drop and low stock email jobs from the product webhook (kept separate so the webhook does not load the sender) |
 | `app/utils/loyalty.server.js` | Loyalty program rules: saved settings and their limits, points for an order, refund/cancel adjustments, balances, reward codes (Shopify discount code creation), manual adjustments, the admin summary, points expiry, storefront display choice (`storefrontConfig`, `loyaltyRules`, `customerLoyalty`) and the Rewards page (`ensureRewardsPage`). No database or Shopify imports; callers pass them in |
 | `app/utils/loyalty-jobs.server.js` | Daily `loyalty-expiry` task: expires points for inactive members in batches of 200 and records the run time when a store is done |
 | `app/components/AdwIcon.js` | Small line icons used by the redesigned admin pages |
+| `app/components/EmailAccountCard.jsx` | Email marketing card: connect the store's Brevo account, choose the sender, change the key, disconnect |
+| `app/components/CustomerListForm.jsx` | Create/edit form for a customer list: ready-made choices, only the rules in use, suggested name, live customer count |
+| `app/utils/list-rules.js` | Browser-safe list form helpers: rule wording and limits, ready-made choices, unfinished-rule check, suggested and non-repeating names |
 | `app/utils/klaviyo.server.js` | Sends Klaviyo events and reports delivery failure |
 | `app/utils/flow.server.js` | Sends Shopify Flow trigger events and validates mutation results |
 | `app/utils/privacy.server.js` | Builds customer exports (including wishlist-email history, list memberships, loyalty points and reward codes) and deletes customer/shop records in order, including marketing email jobs, automations, customer lists and loyalty records. The erasure transactions use `ERASURE_TRANSACTION` (10 s to get a connection, 60 s to finish) instead of Prisma's 5 s default |
@@ -608,6 +614,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/recovery-schedule.js` | Pure 1/24/72/168-hour reminder schedule |
 | `app/utils/recovery.server.js` | Leased reminder processing, consent checks, purchase/opt-out suppression, retries, and provider selection |
 | `app/utils/email.server.js` | Brevo direct email transport and plain-text recovery messages |
+| `app/utils/brevo-account.server.js` | The store's Brevo key (encrypt/read), verified sender list, and plain-language reasons Brevo turns an account away |
 | `app/utils/brevo-config.server.js` | Optional ignored local env loading and exact-shop credential fallback; credentials never go to the storefront |
 | `app/routes/app.reports.jsx` | Authenticated Reports admin screen and CSV/XLSX downloads |
 | `app/routes/app.experience.jsx` | Authenticated storefront experience controls |
@@ -636,9 +643,9 @@ usually returns data or processes an event instead of drawing a screen.
 | `app._index.jsx` | `/app` | App home dashboard in the shared `adw-*` style: authorized shop counts, all-time save/purchase-event analytics and full report link, plan/usage, task cards (alerts, loyalty, appearance), empty state, subscription refresh after approval |
 | `app.pricing.jsx` | `/app/pricing` | Free/Starter/Pro plan comparison, monthly/annual tabs, current plan and Shopify-hosted plan selection/change/cancellation |
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
-| `app.customers.jsx` | `/app/customers` | Wishlist customers: totals cards, table with email-marketing status and saved/bought counts, details popup (still saved / bought), select and add to a customer list, CSV/Excel export (`?download=1&format=`) and CSV import |
+| `app.customers.jsx` | `/app/customers` | Wishlist customers: totals cards, table with email-marketing status, saved/bought counts and loyalty points, "With loyalty points" tab (`?view=points`), details popup (still saved / bought), select and add to a customer list, CSV/Excel export (`?download=1&format=`) and CSV import |
 | `app.customers.download.jsx` | `/app/customers/download` | File endpoint for the customer export; delegates to the Customers page loader |
-| `app.customer-lists.jsx` | `/app/customer-lists` | Create/edit/delete customer lists (rules and hand-picked), view members, add by email, remove/exclude, restore exclusions |
+| `app.customer-lists.jsx` | `/app/customer-lists` | Create/edit/delete customer lists (rules and hand-picked), live count for unsaved rules (`?preview=`), opens a new list after creating it (`?list=…&created=1`), view members, add by email, remove/exclude, restore exclusions |
 | `app.marketing.jsx` | `/app/marketing` | Wishlist email overview: on/off for all five emails, timing/audience/grouping summary, 30-day activity, sender name and reply-to |
 | `app.email-editor.jsx` | `/app/email-editor?kind=` | Full email editor with live desktop/mobile preview and test send |
 | `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
@@ -646,7 +653,6 @@ usually returns data or processes an event instead of drawing a screen.
 | `app.loyalty.jsx` | `/app/loyalty` | Loyalty program settings, totals, top members, recent activity and manual point changes |
 | `api.loyalty.jsx` | `/api/loyalty` (storefront `/apps/wishlist/loyalty`) | Signed storefront endpoint: program rules and display choice for guests, balance/pending/codes/expiry date for the signed-in customer, POST to redeem points for a code |
 | `api.customer.loyalty.jsx` | `/api/customer/loyalty` | Customer-account session-token endpoint for the Orders page block: the customer's points, codes, expiry date and Rewards page address; POST to redeem. Private, never cached |
-| `app.settings-transfer.jsx` | `/app/settings-transfer` | Export/import a versioned, allowlisted JSON backup of transferable store settings |
 | `app.template_customize.jsx` | `/app/template_customize` | Shopify Flow email HTML preview/copy and branding/navigation settings (navigation label: "Shopify Flow templates") |
 | `app.data-requests.jsx` | `/app/data-requests` | Lists the shop's privacy exports; `?id=...` downloads a record |
 | `api.wishlist.jsx` | `/api/wishlist` | Read/shared-read, add, remove, cart event, bulk import, merge, metadata sync |
@@ -713,8 +719,10 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `deep-audit-backend.test.mjs`, `deep-audit-jobs.test.mjs`, `deep-audit-admin.test.mjs`, `deep-audit-storefront.test.mjs` | Regression tests for the 2026-12-16 full audit: server rules, background jobs, admin pages, and theme extension scripts |
 | `review-fixes.test.mjs` | Original security, merging, quota, privacy, billing, and stock regressions |
 | `wishlist-customers.test.mjs` | Customers page data: store-scoped owners, legacy IDs, purchase details after a cleared wishlist, search/pagination, totals, export/import/add-to-list actions and rendering |
+| `customer-list-form.test.mjs` | Create/edit list form: ready-made choices, unfinished rules, suggested names, live count with exclusions and store scoping, opening the new list |
+| `customer-loyalty-points.test.mjs` | Loyalty points on the Customers page: totals and waiting points per store, points tab, search, failed lookups, and removal of the settings Import / Export page |
 | `customer-lists-and-transfer.test.mjs` | List rules and membership, exclusions, CSV parsing, import skip reasons and `imported` status, export rows and formula neutralizing |
-| `marketing-emails.test.mjs` | Email design validation/escaping, Brevo request, shared sending account, back-in-stock/price drop/low stock queues (levels, 7-day limit, replays), send-time re-check, one alert per kind per day, reminder delivery and skips, grouping, list/unsubscribe checks, expiry, retries, plan gate and test-send cap (in-memory database) |
+| `marketing-emails.test.mjs` | Email design validation/escaping, Brevo request, the store's own sending account, waiting when Brevo refuses the account, back-in-stock/price drop/low stock queues (levels, 7-day limit, replays), send-time re-check, one alert per kind per day, reminder delivery and skips, grouping, list/unsubscribe checks, expiry, retries, plan gate and test-send cap (in-memory database) |
 | `marketing-pages.test.mjs` | Email marketing, email editor and customer lists pages: actions, store scoping, key never returned, activation rules and rendering |
 | `rules-and-plans.test.mjs` | Invalid input, import boundaries, stock rules, plans, prices, and usage limits |
 | `pricing.test.mjs` | Displayed prices, trial, Free limit and plan feature lines (paid features listed, vague claims rejected); no Billing API config, charge creation/cancellation or hardcoded price/trial remains |
@@ -1028,9 +1036,8 @@ bytes, base64), and optional values: the Shopify App Pricing Partner API trio
 `SHOPIFY_PARTNER_ID`, `SHOPIFY_PARTNER_APP_ID` and `SHOPIFY_PARTNER_API_ACCESS_TOKEN`
 (Partner API client with Manage apps; all three or none), `SHOPIFY_APP_HANDLE` (overrides
 the handle read from Shopify), `APP_ROADMAP_SHOPS`,
-`WEB_PUSH_*`, and the shared wishlist-email account `MARKETING_BREVO_API_KEY` +
-`MARKETING_SENDER_EMAIL` (a sender verified in that Brevo account; both or neither) with
-optional `MARKETING_SHARED_DAILY_LIMIT` (emails per store per UTC day; no cap when unset). Do not set `HOST` on Railway. Set `PORT=3000`, the port the Railway
+`WEB_PUSH_*`. Wishlist emails need no email variable: each store connects its own Brevo
+account, and `RECOVERY_CREDENTIAL_KEY` encrypts its key. Do not set `HOST` on Railway. Set `PORT=3000`, the port the Railway
 domains forward to. `RECOVERY_CRON_SECRET` is optional: without it, startup makes a
 random one each time.
 Turn off Supabase's Data API, or enable row-level security on every table.
@@ -1064,7 +1071,7 @@ the app to troubleshoot without reviewing the stored data and recovery plan.
 | Header link has a missing/empty wishlist page | App embed enabled, signed app-proxy response, wishlist page runtime and customer/guest session | `wishlist_in_products.liquid` fallback, `wishlist_page.liquid` optional block, `wishlist.js`, proxy auth; open AD Wishlist in Shopify Admin if the proxy reports `Shop not installed` |
 | HTTP 401 with `Shop not installed` | Is the app's offline store session present and valid? | Storefront auth/Shopify session storage; open app in that shop's Admin to authenticate |
 | HTTP 400 on a direct backend API call | Was it supposed to come through the signed app proxy? | Auth/input validation; do not remove security to make an unsigned test pass |
-| No customer data requests | Are there actual stored privacy export requests for this shop? | Data-request handler, `DataRequest`, request page; use Customers Growth for normal customer lists |
+| No customer data requests, or no Data requests page in the menu | The menu shows it only when a request exists. Are there actual stored privacy export requests for this shop? | Data-request handler, `DataRequest`, request page; use Customers Growth for normal customer lists |
 | Shopify customer/product enrichment fails | Granted scopes, Shopify error response, deleted/missing object | GraphQL files, customers/analytics loaders, permissions and authorization |
 | Quota seems higher than visible item count | Usage counts historical ADD events | `planLimit.server.js`, Analytics records, selected usage window |
 | No notification email | Plan/settings, signed-in customer/email, event transition, activated external automation | Product/wishlist handlers, Flow/Klaviyo helpers, installed workflows |
@@ -9653,3 +9660,146 @@ Changed:
 - Not committed, pushed or deployed when this was written, and not seen on an installed store or a real theme. Passing tests do not prove there are no other bugs.
 - Not tried for real: Shopify billing, Brevo, Klaviyo, Meta/Google/Pinterest/TikTok and browser push.
 - Found but not changed: the Flow template files appear to point at another app's triggers and need exporting again from a store; a loyalty code is not returned when its order is cancelled; a link shared as a guest is empty after that guest signs in; a late uninstall or deletion message after a reinstall could affect the new install; a Meta draft can stay "uncertain"; every wishlist read takes the store lock and updates a customer field, which may be slow on busy stores; the Flow "check wishlist" action answers yes for any saved item when no product is given.
+
+## 2026-12-16 - Simpler way to create a customer list
+
+**Request.** Explain the Data requests page, and make it easy to create a list on the Customer lists page. The owner approved the suggested design before it was built.
+
+**Problem.** The form showed a name, a switch and six rule fields at once, with no starting point. The number of customers was visible only after saving. A hand-picked list was created empty and nothing opened to add people to it.
+
+**Before → after.**
+- **Admin frontend (Customer lists page only).**
+  - "Create list" starts with seven choices: Saved 3+ items, Saved never bought, Active recently, Gone quiet, Wishlist buyers, Saved a product, Pick customers myself. The first one is already chosen.
+  - Only the rules in use are shown. "Add another rule" holds the rest. All earlier rules are still available.
+  - The name is filled in from the rules until the merchant types one, and does not repeat an existing name.
+  - The number of matching customers updates while rules change, before saving.
+  - After creating, the new list opens. For a hand-picked list the email box is ready for typing.
+  - Edit uses the same form and shows the saved rules. Rules are still kept when switched off.
+  - An unfinished rule (empty number, no product chosen) must be completed before saving. Before, it was ignored without a message, which could widen the list to every wishlist customer.
+- **Backend.** The page's loader answers `?preview=` with a count from the same member rules as saved lists, limited to the signed-in store. Creating a list now redirects to it. If counting fails, the form says so and saving still works.
+- **Database, storefront, customer-account extension, external services.** No change. Existing lists and the emails using them are unchanged. No migration or setting.
+
+**Files.**
+- New: `app/components/CustomerListForm.jsx`, `app/utils/list-rules.js`, `tests/customer-list-form.test.mjs`
+- Changed: `app/routes/app.customer-lists.jsx`, `app/styles/admin-ui.css`, `tests/marketing-pages.test.mjs`, `tests/deep-audit-admin.test.mjs`, `WORK_LOG.md`
+
+**Checks actually run (local).**
+- `npm test`: 937 passed before, 947 after, 0 failed. ESLint, type checks and production build passed.
+- The real page, loader, action and list rules ran in headless Edge with made-up customers and a stand-in for Shopify and the database: every choice, add/remove rule, product choice, failed count, quick typing (one request), create, hand-picked list and add by email, edit, rules off and on. No page errors, and nothing wider than the screen at 390 px.
+
+**Release needs.** Backend release only.
+
+**Not verified / limitations.**
+- Not committed, pushed or deployed when this was written, and not seen in an installed store. Shopify's real product picker was replaced by a stand-in.
+- The count includes customers who are not subscribed to email marketing; emails still go only to subscribers.
+
+## 2026-12-16 - Loyalty points on the Customers page, and Import / Export settings removed
+
+**Request.** Show loyalty points on the Customers page. Remove the Import / Export page from Settings, which the owner does not need. Explain the "Data requests" tab under Customers (no change made to it).
+
+**Problem.** Points were visible only on the Loyalty page, and only for the 25 customers with the most. The Customers page lists wishlist customers, but points are earned on any paid order, so a column alone would have missed customers without a wishlist.
+
+**Before → after.**
+- **Admin frontend.**
+  - Customers: new "Loyalty points" column. It shows all points, and how many are still in the waiting period. The details popup shows the same, with how many can be spent now.
+  - Customers: new "With loyalty points" tab (`?view=points`) with everyone who has points, most first, including customers without a wishlist. Search there uses name, email or number of points. Customers without a wishlist cannot be ticked for a customer list, because lists only contain wishlist customers.
+  - The column and tabs appear only when the loyalty program is on or someone has points. If points cannot be read, the page still works and leaves them out.
+  - Loyalty: the Top members text says it shows 25 customers and where to see everyone.
+  - Settings: the Import / Export page and its menu entry are gone. An old link to it no longer opens. Import and export of customer wishlists on the Customers page stay.
+- **Backend.** `loyaltyBalances` adds up points per customer for the signed-in store, with the same rule shoppers see. The settings import/export code is deleted.
+- **Database, storefront, customer-account extension, external services.** No change. No migration or setting. Saved settings are untouched.
+
+**Files.**
+- New: `tests/customer-loyalty-points.test.mjs`
+- Changed: `app/routes/app.customers.jsx`, `app/routes/app.loyalty.jsx`, `app/utils/loyalty.server.js`, `app/utils/wishlist-customers.server.js`, `app/utils/customer-insights.server.js` (`blank` is now the exported `emptyStats`), `app/utils/admin-navigation.js`, `app/utils/launch-mode.js`, `app/utils/roles.js`, `app/utils/custom-css.js`, `tests/admin-navigation.test.mjs`, `tests/deep-audit-admin.test.mjs`, `tests/deep-audit-backend.test.mjs`, `WORK_LOG.md`
+- Deleted: `app/routes/app.settings-transfer.jsx`, `app/utils/settings-transfer.server.js`, `tests/settings-transfer.test.mjs`
+
+**Checks actually run (local).**
+- `npm test`: 947 passed, 0 failed (5 tests of the deleted page removed, 5 added). ESLint, type checks and production build passed.
+- The real Customers page ran in headless Edge with made-up customers and points: both tabs, totals and waiting points, select all, popup, search by name and by points, and switching back. No page errors, and nothing wider than the screen at 390 px.
+
+**Release needs.** Backend release only.
+
+**Not verified / limitations.**
+- Not committed, pushed or deployed when this was written, and not seen in an installed store.
+- The customer CSV/Excel export does not include loyalty points.
+
+## 2026-12-16 - Data requests hidden from the menu until it is needed
+
+**Request.** The owner asked to delete the Data requests feature because it is rarely needed.
+
+**Decision.** It was hidden, not deleted. Shopify's [privacy rules](https://shopify.dev/docs/apps/build/compliance/privacy-law-compliance) require every App Store app to handle customer data requests and give the data to the store owner; an app that does not is rejected in review. This page is the only place to download that file.
+
+**Before → after.**
+- **Admin frontend.** Before: "Data requests" was always under Customers. After: it is in the menu only when the store has at least one stored request. The page, its download and its address are unchanged. Staff roles are unchanged.
+- **Backend.** The app layout checks whether the store has a request (one small read per load). If the check fails, the menu shows the page. The Shopify webhook still saves every request.
+- **Database, storefront, customer-account extension, external services.** No change. No stored request was deleted.
+
+**Files.** Changed: `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `tests/admin-navigation.test.mjs`, `tests/plan-record.test.mjs`, `WORK_LOG.md`
+
+**Checks actually run (local).** `npm test`: 949 passed, 0 failed, including new tests that the page is hidden without requests, shown with one, limited to the signed-in store, and never shown to a role that may not see customers. ESLint, type checks and production build passed.
+
+**Release needs.** Backend release only.
+
+**Not verified / limitations.** Not committed, pushed or deployed when this was written, and not seen in an installed store. A store that already has a stored request, including a test one, keeps seeing the page.
+
+## 2026-12-16 - Why wishlist emails do not send: the live email settings are missing
+
+**Problem reported.** The owner asked why the email feature does not work. The app shows "Email sending isn't available yet. Emails are sent by AD Wishlist, so there is nothing for you to connect. Please contact AD Wishlist support."
+
+**What was checked (read only, nothing changed in production).**
+- GitHub shows the latest push (`392963f`, which includes `000c2ac`) deployed successfully to Railway production on 2026-12-16.
+- Railway production, service AD-Wishlist: `MARKETING_BREVO_API_KEY` and `MARKETING_SENDER_EMAIL` are not set. Only names were checked; no secret values were read out or stored.
+- The last 400 live log lines: the Email marketing and email editor pages load normally.
+- Code: `sendingAccount` and `sendingStatus` in `app/utils/marketing-emails.server.js` need both variables. Without them the app refuses to turn emails on, send a test, or send anything.
+
+**Root cause.** Setup, not a code bug. The two variables were listed as a release need on 2026-12-13 and 2026-12-14 but were never added in Railway.
+
+**Before → after.** No code, database or production change was made.
+
+**Superseded the same day:** the owner chose one email account per store, so these Railway variables are no longer used. See the next entry.
+
+**What the owner must do.**
+1. In Brevo: verify the sender address (and its domain), and create an API key. An API key starts with `xkeysib-`; an SMTP key (`xsmtpsib-`) does not work.
+2. In Railway, service AD-Wishlist, Variables: add `MARKETING_BREVO_API_KEY` and `MARKETING_SENDER_EMAIL`, then deploy. Never put the key in this file, in code or in a chat.
+3. In the app: send a test email from the email editor, then turn each email on.
+
+**Not verified yet.** No real Brevo email has been sent, so another problem could still appear after the variables are added. If Brevo refuses the test, check the sender and any IP restriction on the Brevo account first.
+
+## 2026-12-16 - Each store sends wishlist emails from its own Brevo account
+
+**Requested.** The owner asked for every user to have their own email service. This reverses the 2026-12-14 choice of one shared account, which was never set up in production (see the entry above).
+
+**Before → after (by surface).**
+- Admin frontend:
+  - Email marketing. Before: "Email sending isn't available yet", with nothing the merchant could do. After: a "Connect your email account" card with four steps and one field for the Brevo API key. Once connected, the merchant picks "Send from" among the addresses verified in their Brevo account, sets the sender name and reply-to, can use a different key, or disconnect (asks first; turns all wishlist emails off).
+  - Clear messages for an unknown key, an SMTP key pasted by mistake, blocked IP addresses, no credits, an account not allowed to send, and Brevo not answering.
+  - Settings and the email editor now say "Connect your email account first" with a link.
+  - Pricing: "Emails sent for you, nothing to connect" became "Emails from your own address, through your Brevo account".
+  - Style: fields side by side in a two-column grid now line up (also affects Customers, Loyalty, Settings and Dashboard where such fields exist).
+- Backend:
+  - `sendingAccount` uses only the store's own key and sender. The shared account, its variables (`MARKETING_BREVO_API_KEY`, `MARKETING_SENDER_EMAIL`, `MARKETING_SHARED_DAILY_LIMIT`) and the daily-limit code were removed.
+  - If Brevo turns the whole account away, that store's emails wait one hour without using up a retry, instead of failing after three tries. Connecting an account releases them at once.
+  - The older recovery emails share the same saved key. They read the encrypted key, and the recovery page now saves it encrypted too.
+- Database: no migration. `Settings.brevoApiKey` now holds an encrypted value; plain-text keys saved earlier still work. `marketingUseOwnBrevo` stays unused.
+- External services: new call `GET https://api.brevo.com/v3/senders` when connecting, when changing the sender, and when the Email marketing page is open for a connected store.
+- Storefront and customer-account extension: unchanged.
+
+**Files.**
+- New: `app/utils/brevo-account.server.js`, `app/components/EmailAccountCard.jsx`
+- Changed: `app/routes/app.marketing.jsx`, `app/routes/app.settings.jsx`, `app/routes/app.email-editor.jsx`, `app/routes/app.recovery.jsx`, `app/utils/marketing-emails.server.js`, `app/utils/brevo-config.server.js`, `app/billingPlanText/text.js`, `app/styles/admin-ui.css`, `prisma/schema.prisma` (comment only), `docs/app-store-listing.md`
+- Tests: `marketing-emails`, `marketing-pages`, `email`, `recovery`, `alert-settings`, `pricing`
+
+**Checks run.**
+- `npm test`: 952 passed, 0 failed. ESLint, type checks and the production build passed.
+- Real page code in headless Edge with a made-up Brevo, database and encryption: connect, wrong key, change sender, turn on, blocked IP, new key, account without senders, disconnect, phone width. No page errors, no sideways scrolling, key not present in the page.
+- The real Brevo API, with a made-up key: both endpoints answer 401 with code `unauthorized` and "Key not found".
+- Railway production: `RECOVERY_CREDENTIAL_KEY` is set and has the right format (value not shown).
+
+**Configuration.** No new Railway variable. Do not change or remove `RECOVERY_CREDENTIAL_KEY`: saved keys would become unreadable and every store would have to connect again.
+
+**Limits and not verified.**
+- Not committed, pushed or deployed. No real Brevo account was connected and no real email was sent.
+- The blocked-IP, no-credits and not-allowed answers follow Brevo's documented codes and wording expectations; they were not seen from a real account. An unexpected answer falls back to the normal retry.
+- Brevo is the only service these emails can send through. Klaviyo and Shopify Flow still receive events separately in Settings.
+- If a store's Brevo account blocks unknown IP addresses, the merchant must turn that off in Brevo.

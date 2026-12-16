@@ -9,9 +9,12 @@ const NOW = new Date("2026-12-13T12:00:00Z");
 const ago = minutes => new Date(NOW.getTime() - minutes * 60000);
 const isDate = value => Object.prototype.toString.call(value) === "[object Date]";
 
+// The store's own connected Brevo account.
+const OWN = { brevoApiKey: "test-key-not-real", emailSender: "wishlist@example.test" };
+
 // A tiny in-memory stand-in for the Prisma calls the sender makes.
-function memoryDb({ automations = [], wishlists = [], items = [], purchases = [], jobs = [], settings = null, preferences = [] } = {}) {
-  const state = { automations, wishlists, items, purchases, jobs, settings: settings ? [{ shop: SHOP, ...settings }] : [], preferences, lists: [], members: [] };
+function memoryDb({ automations = [], wishlists = [], items = [], purchases = [], jobs = [], settings = {}, preferences = [] } = {}) {
+  const state = { automations, wishlists, items, purchases, jobs, settings: settings ? [{ shop: SHOP, ...OWN, ...settings }] : [], preferences, lists: [], members: [] };
   let sequence = 0;
   const matches = (row, where = {}) => Object.entries(where).every(([key, condition]) => {
     if (key === "wishlist") return matches(state.wishlists.find(wishlist => wishlist.id === row.wishlistId) || {}, condition);
@@ -108,7 +111,6 @@ async function sender({ planCalls = { count: 0 }, paid = true, admin } = {}) {
     [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async shop => { assert.equal(shop, SHOP); planCalls.count++; return paid; } },
   }, { AbortSignal });
 }
-const SHARED = { MARKETING_BREVO_API_KEY: "test-key-not-real", MARKETING_SENDER_EMAIL: "wishlist@example.test" };
 const subscribed = (first, email) => ({ firstName: first, lastName: "Test", defaultEmailAddress: { emailAddress: email, marketingState: "SUBSCRIBED" } });
 
 test("designs are validated: unsafe links, colors and HTML never reach the email", () => {
@@ -145,18 +147,15 @@ test("placeholders fill subject, links and product details", () => {
   assert.deepEqual({ ...design.delayParts(4320) }, { amount: 3, unit: "days" });
 });
 
-test("sending account: every store sends through the app's Brevo account, with no daily cap unless the operator sets one", async () => {
+test("sending account: each store sends only through the Brevo account it connected", async () => {
   const api = await sender();
-  // Merchants never connect their own email service; old own-account settings are ignored.
-  assert.equal(api.sendingAccount({ marketingUseOwnBrevo: true, brevoApiKey: "k", emailSender: "me@store.test" }, {}, SHARED).mode, "shared");
-  assert.equal(api.sendingAccount({ marketingUseOwnBrevo: true, brevoApiKey: "k", emailSender: "me@store.test" }, {}, SHARED).apiKey, SHARED.MARKETING_BREVO_API_KEY);
-  assert.equal(api.sendingAccount({}, {}, SHARED).dailyLimit, null, "unlimited by default");
-  const shared = api.sendingAccount({ marketingSenderName: "Fixture <Shop>" }, { contactEmail: "owner@example.test" }, { ...SHARED, MARKETING_SHARED_DAILY_LIMIT: "5" });
-  assert.equal(shared.mode, "shared"); assert.equal(shared.dailyLimit, 5); assert.equal(shared.senderName, "Fixture Shop"); assert.equal(shared.replyTo, "owner@example.test");
-  for (const value of ["0", "-3", "abc", ""]) assert.equal(api.sendingAccount({}, {}, { ...SHARED, MARKETING_SHARED_DAILY_LIMIT: value }).dailyLimit, null, value);
-  assert.equal(api.sendingAccount({}, {}, {}), null);
-  assert.equal(api.sendingStatus({}, SHARED).ready, true); assert.equal(api.sendingStatus({ marketingUseOwnBrevo: true }, SHARED).ready, true);
-  assert.equal(api.sendingStatus({}, {}).ready, false);
+  assert.deepEqual({ ...api.sendingAccount({ ...OWN, marketingSenderName: "Fixture <Shop>" }, { contactEmail: "owner@example.test" }) },
+    { apiKey: OWN.brevoApiKey, senderEmail: OWN.emailSender, senderName: "Fixture Shop", replyTo: "owner@example.test" });
+  for (const settings of [null, {}, { brevoApiKey: OWN.brevoApiKey, emailSender: "" }, { emailSender: OWN.emailSender }]) {
+    assert.equal(api.sendingAccount(settings, {}), null); assert.equal(api.sendingStatus(settings).ready, false);
+  }
+  assert.deepEqual({ ...api.sendingStatus({ brevoApiKey: "k", emailSender: "" }) }, { connected: true, ready: false }, "a sender must still be chosen");
+  assert.equal(api.sendingStatus(OWN).ready, true);
 });
 
 test("Brevo requests carry unsubscribe headers and an idempotency key", async () => {
@@ -261,7 +260,7 @@ test("price-drop and low-stock emails re-check Shopify before sending and go at 
   const { admin } = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") }, inventory: { 303: 3 } });
   const api = await sender({ admin });
   const { sent, transport } = brevo();
-  const result = await api.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport });
+  const result = await api.runMarketingEmails(SHOP, NOW, { client, transport });
   assert.equal(result.sent, 2);
   const status = id => client.state.jobs.filter(job => job.id === id).map(job => `${job.status}:${job.reason || ""}`)[0];
   assert.equal(status("j1"), "sent:");
@@ -275,7 +274,7 @@ test("price-drop and low-stock emails re-check Shopify before sending and go at 
   client.state.items.push({ id: "i4", wishlistId: "w11", productId: "4", variantId: "304", status: "added", createdAt: ago(5000) });
   client.state.jobs.push({ id: "j4", shop: SHOP, kind: "price_drop", wishlistId: "w11", itemId: "i4", productId: "4", variantId: "304", triggerKey: "price:100>40", baseAt: NOW, nextAttemptAt: NOW, status: "pending", attempts: 0, createdAt: NOW });
   const later = new Date(NOW.getTime() + 3600000);
-  assert.equal((await api.runMarketingEmails(SHOP, later, { client, environment: SHARED, transport })).sent, 0);
+  assert.equal((await api.runMarketingEmails(SHOP, later, { client, transport })).sent, 0);
   const waiting = client.state.jobs.find(job => job.id === "j4");
   assert.equal(waiting.status, "pending"); assert.equal(+new Date(waiting.nextAttemptAt), NOW.getTime() + 86400000); assert.equal(waiting.attempts, 0, "waiting is not a failed attempt");
 
@@ -285,7 +284,7 @@ test("price-drop and low-stock emails re-check Shopify before sending and go at 
     jobs: [{ id: "j5", shop: SHOP, kind: "low_stock", wishlistId: "w11", itemId: "i3", productId: "3", variantId: "303", triggerKey: "low:y", baseAt: ago(1), nextAttemptAt: ago(1), status: "pending", attempts: 0, createdAt: ago(1) }] });
   const stocked = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") }, inventory: { 303: 40 } });
   const restockedApi = await sender({ admin: stocked.admin });
-  await restockedApi.runMarketingEmails(SHOP, NOW, { client: restocked, environment: SHARED, transport });
+  await restockedApi.runMarketingEmails(SHOP, NOW, { client: restocked, transport });
   assert.equal(restocked.state.jobs[0].status, "skipped"); assert.equal(restocked.state.jobs[0].reason, "not_low");
 
   // Stock that Shopify does not track has no real count, so a low number is not "running low".
@@ -293,7 +292,7 @@ test("price-drop and low-stock emails re-check Shopify before sending and go at 
     items: [{ id: "i3", wishlistId: "w11", productId: "3", variantId: "303", status: "added", createdAt: ago(5000) }],
     jobs: [{ id: "j6", shop: SHOP, kind: "low_stock", wishlistId: "w11", itemId: "i3", productId: "3", variantId: "303", triggerKey: "low:z", baseAt: ago(1), nextAttemptAt: ago(1), status: "pending", attempts: 0, createdAt: ago(1) }] });
   const untracked = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") }, inventory: { 303: 2 }, untracked: ["303"] });
-  await (await sender({ admin: untracked.admin })).runMarketingEmails(SHOP, NOW, { client: untrackedStore, environment: SHARED, transport });
+  await (await sender({ admin: untracked.admin })).runMarketingEmails(SHOP, NOW, { client: untrackedStore, transport });
   assert.equal(untrackedStore.state.jobs[0].status, "skipped"); assert.equal(untrackedStore.state.jobs[0].reason, "not_low");
 });
 
@@ -322,7 +321,7 @@ test("reminders go once per customer to subscribed customers, leaving out bought
   const planCalls = { count: 0 };
   const api = await sender({ admin, planCalls });
   const { sent, transport } = brevo();
-  const result = await api.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport });
+  const result = await api.runMarketingEmails(SHOP, NOW, { client, transport });
   assert.equal(result.sent, 1);
   assert.equal(sent.length, 1);
   const [email] = sent;
@@ -336,10 +335,10 @@ test("reminders go once per customer to subscribed customers, leaving out bought
   assert.deepEqual(status("i5"), ["skipped:purchased"]);
   assert.deepEqual(status("i6"), [], "guests have no customer to email");
   assert.deepEqual(status("i7"), [], "imported items never trigger reminders");
-  const again = await api.runMarketingEmails(SHOP, new Date(NOW.getTime() + 60000), { client, environment: SHARED, transport });
+  const again = await api.runMarketingEmails(SHOP, new Date(NOW.getTime() + 60000), { client, transport });
   assert.equal(again.sent, 0); assert.equal(sent.length, 1, "nothing is sent twice");
   assert.equal(planCalls.count, 1, "idle runs stop before the plan and Shopify lookups");
-  const due = await api.runMarketingEmails(SHOP, new Date(NOW.getTime() + 31 * 60000), { client, environment: SHARED, transport });
+  const due = await api.runMarketingEmails(SHOP, new Date(NOW.getTime() + 31 * 60000), { client, transport });
   assert.equal(due.sent, 1); assert.match(sent[1].body.htmlContent, /Product &lt;103&gt;/); assert.deepEqual(status("i3"), ["sent:"], "its own reminder once due");
 });
 
@@ -352,7 +351,7 @@ test("items bought outside the wishlist button are left out of reminders; cancel
   const { admin } = shopifyAdmin({ customers: { ...people, 11: { ...people[11], orders } } });
   const api = await sender({ admin });
   const { sent, transport } = brevo();
-  await api.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport });
+  await api.runMarketingEmails(SHOP, NOW, { client, transport });
   const status = id => client.state.jobs.filter(job => job.itemId === id).map(job => `${job.status}:${job.reason || ""}`);
   assert.deepEqual(status("i2"), ["skipped:purchased"], "bought another size of the same product after saving it");
   assert.deepEqual(status("i1"), ["sent:"], "a cancelled order and an order from before the save do not count");
@@ -366,7 +365,7 @@ test("one email per item, unsubscribe and list membership are respected", async 
   const { admin } = shopifyAdmin({ customers: people });
   const api = await sender({ admin });
   const { sent, transport } = brevo();
-  await api.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport });
+  await api.runMarketingEmails(SHOP, NOW, { client, transport });
   assert.equal(sent.length, 2, "Ana's two due items each get an email; the third is not due yet");
   assert.ok(sent.every(email => email.body.to[0].email === "ana@example.test"));
   assert.deepEqual(client.state.jobs.filter(job => job.wishlistId === "w13").map(job => job.reason), ["unsubscribed"]);
@@ -376,7 +375,7 @@ test("one email per item, unsubscribe and list membership are respected", async 
   listed.state.members.push({ listId: "vip", shop: SHOP, customerId: "13", mode: "include" });
   listed.state.automations[0].listId = "vip";
   const second = brevo();
-  await api.runMarketingEmails(SHOP, NOW, { client: listed, environment: SHARED, transport: second.transport });
+  await api.runMarketingEmails(SHOP, NOW, { client: listed, transport: second.transport });
   assert.equal(second.sent.length, 0);
   assert.deepEqual(listed.state.jobs.filter(job => job.wishlistId === "w11").map(job => job.reason), ["not_in_list", "not_in_list"]);
 });
@@ -384,18 +383,18 @@ test("one email per item, unsubscribe and list membership are respected", async 
 test("unconfigured sending waits, overdue emails expire and provider failures retry then fail", async () => {
   const { admin } = shopifyAdmin({ customers: people });
   const api = await sender({ admin });
-  const waiting = reminderStore();
-  assert.equal((await api.runMarketingEmails(SHOP, NOW, { client: waiting, environment: {}, transport: brevo().transport })).disabled, "sender");
+  const waiting = reminderStore({ settings: null });
+  assert.equal((await api.runMarketingEmails(SHOP, NOW, { client: waiting, transport: brevo().transport })).disabled, "sender");
   assert.ok(waiting.state.jobs.length && waiting.state.jobs.every(job => job.status === "pending"));
   const later = new Date(NOW.getTime() + 4 * 86400000);
-  await api.runMarketingEmails(SHOP, later, { client: waiting, environment: {}, transport: brevo().transport });
+  await api.runMarketingEmails(SHOP, later, { client: waiting, transport: brevo().transport });
   assert.ok(waiting.state.jobs.every(job => job.status === "skipped" && job.reason === "expired"), "not sent days late");
 
   const failing = reminderStore();
   const provider = brevo({ fail: true });
   for (let attempt = 0; attempt < 3; attempt++) {
     const at = new Date(NOW.getTime() + attempt * 31 * 60000);
-    const result = await api.runMarketingEmails(SHOP, at, { client: failing, environment: SHARED, transport: provider.transport });
+    const result = await api.runMarketingEmails(SHOP, at, { client: failing, transport: provider.transport });
     assert.equal(result.failed, 1, `attempt ${attempt + 1}`);
   }
   const ana = failing.state.jobs.filter(job => job.wishlistId === "w11" && job.itemId !== "i3");
@@ -404,24 +403,34 @@ test("unconfigured sending waits, overdue emails expire and provider failures re
   assert.ok(later3.status === "pending" && later3.attempts < 3, "the item that became due later keeps its own retries");
 });
 
-test("the shared daily limit defers emails to the next day without using up a retry", async () => {
-  const client = reminderStore({ jobs: [{ id: "earlier", shop: SHOP, kind: "first_reminder", wishlistId: "w12", itemId: "old", status: "sent", sentAt: NOW, messageId: "m0", attempts: 1, triggerKey: "saved" }] });
-  const { admin } = shopifyAdmin({ customers: people });
-  const api = await sender({ admin });
-  const { sent, transport } = brevo();
-  const result = await api.runMarketingEmails(SHOP, NOW, { client, environment: { ...SHARED, MARKETING_SHARED_DAILY_LIMIT: "1" }, transport });
-  assert.equal(result.deferred, 1); assert.equal(sent.length, 0);
-  const ana = client.state.jobs.filter(job => job.wishlistId === "w11");
-  assert.ok(ana.length && ana.every(job => job.status === "pending" && job.attempts === 0 && +new Date(job.nextAttemptAt) === Date.UTC(2026, 11, 14)), JSON.stringify(ana.map(job => [job.status, job.attempts, job.nextAttemptAt])));
+test("when Brevo turns the account away, emails wait for the merchant without using up a retry", async () => {
+  for (const [status, body, reason] of [[401, { code: "unauthorized", message: "Key not found" }, "key_refused"], [401, { code: "unauthorized", message: "Unrecognised IP address 203.0.113.9" }, "ip_blocked"],
+    [402, { code: "not_enough_credits" }, "no_credits"], [400, { code: "not_enough_credits" }, "no_credits"], [403, { code: "permission_denied" }, "account_refused"]]) {
+    const client = reminderStore();
+    const { admin } = shopifyAdmin({ customers: people });
+    const api = await sender({ admin });
+    let calls = 0;
+    const result = await api.runMarketingEmails(SHOP, NOW, { client, transport: async () => { calls++; return Response.json(body, { status }); } });
+    assert.equal(calls, 1, `${reason}: the rest of the store's emails are not tried`); assert.equal(result.failed, 0); assert.equal(result.deferred, 1);
+    const waiting = client.state.jobs.filter(job => job.status === "pending");
+    assert.ok(waiting.length && waiting.every(job => job.reason === reason && job.attempts === 0 && +new Date(job.nextAttemptAt) === +NOW + 3600000), JSON.stringify(waiting));
+    assert.equal(await api.sendingProblem(client, SHOP), reason);
+
+    // Connecting a working account sends them on the next run.
+    await api.releaseWaitingEmails(client, SHOP, NOW);
+    const { sent, transport } = brevo();
+    await api.runMarketingEmails(SHOP, NOW, { client, transport });
+    assert.ok(sent.length > 0, reason); assert.equal(await api.sendingProblem(client, SHOP), null);
+  }
 });
 
 test("free plans and inactive emails send nothing", async () => {
   const { admin } = shopifyAdmin({ customers: people });
   const free = await sender({ admin, paid: false });
   const client = reminderStore();
-  assert.equal((await free.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport: brevo().transport })).disabled, "plan");
+  assert.equal((await free.runMarketingEmails(SHOP, NOW, { client, transport: brevo().transport })).disabled, "plan");
   client.state.automations[0].active = false;
-  assert.equal((await free.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport: brevo().transport })).disabled, "inactive");
+  assert.equal((await free.runMarketingEmails(SHOP, NOW, { client, transport: brevo().transport })).disabled, "inactive");
 });
 
 test("test emails need a valid address and a sending account, and are capped per day", async () => {
@@ -429,12 +438,15 @@ test("test emails need a valid address and a sending account, and are capped per
   const api = await sender({ admin });
   const client = memoryDb({ settings: { marketingTestDate: "", marketingTestCount: 0 } });
   const { sent, transport } = brevo();
-  const args = { client, admin, shop: SHOP, kind: "first_reminder", design: design.defaultDesign("first_reminder"), now: NOW, environment: SHARED, transport };
+  const args = { client, admin, shop: SHOP, kind: "first_reminder", design: design.defaultDesign("first_reminder"), now: NOW, transport };
   assert.match((await api.sendTestEmail({ ...args, to: "nope" })).error, /valid email/);
-  assert.match((await api.sendTestEmail({ ...args, to: "me@example.test", environment: {} })).error, /isn’t available yet/);
+  assert.match((await api.sendTestEmail({ ...args, to: "me@example.test", client: memoryDb({ settings: null }) })).error, /Connect your email account/);
   assert.match((await api.sendTestEmail({ ...args, to: "me@example.test" })).success, /accepted/);
   assert.equal(sent[0].body.subject, "[Test] You left something you love");
   assert.match(sent[0].body.htmlContent, /Sample dress/, "previews use the store's own products");
+  assert.equal(sent[0].headers["api-key"], OWN.brevoApiKey); assert.equal(sent[0].body.sender.email, OWN.emailSender);
+  const refused = async () => Response.json({ code: "unauthorized", message: "Key not found" }, { status: 401 });
+  assert.match((await api.sendTestEmail({ ...args, client: memoryDb(), transport: refused, to: "me@example.test" })).error, /doesn’t recognize the saved API key/);
   for (let i = 1; i < api.TEST_SENDS_PER_DAY; i++) await api.sendTestEmail({ ...args, to: "me@example.test" });
   assert.match((await api.sendTestEmail({ ...args, to: "me@example.test" })).error, /up to 20 test emails/);
   assert.equal(sent.length, 20);
@@ -465,10 +477,10 @@ function dropStore() {
 test("the price a drop is measured from moves only when the alert was really sent", async () => {
   const { admin } = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") } });
   const failing = dropStore();
-  await (await sender({ admin })).runMarketingEmails(SHOP, NOW, { client: failing, environment: SHARED, transport: brevo({ fail: true }).transport });
+  await (await sender({ admin })).runMarketingEmails(SHOP, NOW, { client: failing, transport: brevo({ fail: true }).transport });
   assert.equal(failing.state.items[0].alertPrice, 100);
   const working = dropStore();
-  await (await sender({ admin })).runMarketingEmails(SHOP, NOW, { client: working, environment: SHARED, transport: brevo().transport });
+  await (await sender({ admin })).runMarketingEmails(SHOP, NOW, { client: working, transport: brevo().transport });
   assert.equal(working.state.jobs[0].status, "sent");
   assert.equal(working.state.items[0].alertPrice, 40);
 });
@@ -478,10 +490,10 @@ test("an email whose answer was lost is retried soon with the same key and never
   const client = dropStore(); const keys = [];
   const api = await sender({ admin });
   const key = options => JSON.parse(options.body).headers.idempotencyKey ?? JSON.parse(options.body).headers.IdempotencyKey ?? JSON.parse(options.body).headers["Idempotency-Key"];
-  await api.runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport: async (_url, options) => { keys.push(key(options)); throw new Error("The operation was aborted due to timeout"); } });
+  await api.runMarketingEmails(SHOP, NOW, { client, transport: async (_url, options) => { keys.push(key(options)); throw new Error("The operation was aborted due to timeout"); } });
   assert.equal(client.state.jobs[0].status, "pending");
   assert.equal(+new Date(client.state.jobs[0].nextAttemptAt) - +NOW, 600000, "the key is only remembered for a while");
-  const result = await api.runMarketingEmails(SHOP, new Date(+NOW + 660000), { client, environment: SHARED, transport: async (_url, options) => { keys.push(key(options)); return Response.json({ code: "duplicate_parameter", message: "Duplicate request" }, { status: 400 }); } });
+  const result = await api.runMarketingEmails(SHOP, new Date(+NOW + 660000), { client, transport: async (_url, options) => { keys.push(key(options)); return Response.json({ code: "duplicate_parameter", message: "Duplicate request" }, { status: 400 }); } });
   assert.equal(result.sent, 1); assert.equal(client.state.jobs[0].status, "sent", "Brevo already sent it the first time");
   assert.equal(keys.length, 2); assert.equal(keys[0], keys[1]);
   assert.match(keys[0], /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -491,6 +503,6 @@ test("emails wait when the store's currency cannot be read", async () => {
   const { admin } = shopifyAdmin({ customers: { 11: subscribed("Ana", "ana@example.test") } });
   const blind = { graphql: async (query, options) => query.includes("MarketingShopProfile") ? { json: async () => ({ errors: [{ message: "Throttled" }] }) } : admin.graphql(query, options) };
   const client = dropStore(), { sent, transport } = brevo();
-  const result = await (await sender({ admin: blind })).runMarketingEmails(SHOP, NOW, { client, environment: SHARED, transport });
+  const result = await (await sender({ admin: blind })).runMarketingEmails(SHOP, NOW, { client, transport });
   assert.equal(sent.length, 0); assert.equal(result.disabled, "shop"); assert.equal(client.state.jobs[0].status, "pending");
 });

@@ -18,7 +18,8 @@ const groups = [
   { id: "customers", label: "Customers", pages: [
     page("/app/customers", "Customers"),
     page("/app/creators", "Creator collections", { roadmap: true }),
-    page("/app/data-requests", "Data requests", { plan: false }),
+    // Shopify requires apps to hand this file to the store, so the page stays but only shows when needed.
+    page("/app/data-requests", "Data requests", { plan: false, onlyWithRequests: true }),
   ] },
   { id: "marketing", label: "Marketing", pages: [
     page("/app/marketing", "Email marketing", { also: ["/app/email-editor"] }),
@@ -45,7 +46,6 @@ const groups = [
   ] },
   { id: "settings", label: "Settings", pages: [
     page("/app/settings", "Alerts & integrations"),
-    page("/app/settings-transfer", "Import / Export"),
     page("/app/connections", "Hydrogen", { roadmap: true, plan: false }),
     page("/app/security", "Data retention", { roadmap: true, plan: false }),
     page("/app/audit", "Audit history", { roadmap: true, plan: false }),
@@ -56,10 +56,10 @@ const groups = [
   ] },
 ];
 
-export function adminNavigation({ access, hasPlan, roadmapFeaturesEnabled }) {
+export function adminNavigation({ access, hasPlan, roadmapFeaturesEnabled, hasDataRequests = false }) {
   const role = access?.role || "legacy";
   return groups.map(group => ({ ...group, pages: group.pages.filter(item =>
-    (!item.plan || hasPlan) && (!item.roadmap || roadmapFeaturesEnabled) &&
+    (!item.plan || hasPlan) && (!item.roadmap || roadmapFeaturesEnabled) && (!item.onlyWithRequests || hasDataRequests) &&
     (permissionForPath(item.href) === "pricing.read" || canRole(role, permissionForPath(item.href)) || item.unconfigured && !access?.configured)
   ).map(({ href, label, also }) => ({ href, label, ...(also ? { also } : {}) })) })).filter(group => group.pages.length);
 }

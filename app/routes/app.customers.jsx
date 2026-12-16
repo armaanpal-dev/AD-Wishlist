@@ -7,6 +7,7 @@ import db from "../db.server";
 import { wishlistCustomers } from "../utils/wishlist-customers.server";
 import { customerStats, storeTotals } from "../utils/customer-insights.server";
 import { listsWithCounts, addCustomersToList, DEFAULT_RULES, MAX_LISTS } from "../utils/customer-lists.server";
+import { loyaltyBalances } from "../utils/loyalty.server";
 import { buildCustomerExport, importCustomerWishlists, MAX_IMPORT_BYTES } from "../utils/customer-transfer.server";
 import { csv } from "../utils/reports";
 import { spreadsheet } from "../utils/spreadsheet.server";
@@ -34,14 +35,20 @@ export const loader = async ({ request }) => {
   const search = (url.searchParams.get("search") || "").trim().slice(0, 200);
   const cursor = Number(url.searchParams.get("cursor") || 1);
   const page = Number.isSafeInteger(cursor) && cursor > 0 ? Math.min(cursor, 10000) : 1;
+  const view = url.searchParams.get("view") === "points" ? "points" : "wishlist";
   const empty = { customers: [], pageInfo: { hasNextPage: false, hasPreviousPage: page > 1, startCursor: String(Math.max(1, page - 1)) } };
   let stats, totals = null, lists = [], result = empty, customerError = null;
   try {
     stats = await customerStats(db, shop);
     [totals, lists] = await Promise.all([storeTotals(db, shop, stats), listsWithCounts(db, shop, stats)]);
   } catch { stats = undefined; }
+  let loyalty = null, program = null;
   try {
-    result = await wishlistCustomers({ db, admin, shop, search, page, stats });
+    [program, loyalty] = await Promise.all([db.loyaltyProgram.findUnique({ where: { shop }, select: { enabled: true } }), loyaltyBalances(db, shop)]);
+  } catch { /* The page works without points; they are left out instead of shown as zero. */ }
+  try {
+    if (view === "points" && !loyalty) throw new Error("Loyalty points unavailable");
+    result = await wishlistCustomers({ db, admin, shop, search, page, stats, loyalty, view });
   } catch {
     customerError = "Customer details could not be loaded. Refresh to retry, and check that the app has access to customer data.";
   }
@@ -51,7 +58,8 @@ export const loader = async ({ request }) => {
     const json = await response.json();
     shopCurrency = json.data?.shop?.currencyCode || null;
   } catch { /* Do not invent a currency if Shopify is unavailable. */ }
-  return { ...result, shop, searchQuery: search, shopCurrency, customerError, totals,
+  return { ...result, shop, searchQuery: search, shopCurrency, customerError, totals, view,
+    showLoyalty: Boolean(loyalty && (program?.enabled || loyalty.size)), pointsCustomers: loyalty ? [...loyalty.values()].filter(row => row.points > 0).length : 0,
     lists: lists.map(list => ({ id: list.id, name: list.name, count: list.count })) };
 };
 
@@ -93,7 +101,7 @@ export const action = async ({ request }) => {
 };
 
 export default function CustomersPage() {
-  const { customers, pageInfo, searchQuery, shopCurrency, shop, customerError, totals, lists = [] } = useLoaderData();
+  const { customers, pageInfo, searchQuery, shopCurrency, shop, customerError, totals, lists = [], view = "wishlist", showLoyalty = false, pointsCustomers = 0 } = useLoaderData();
   const navigate = useNavigate();
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -112,13 +120,15 @@ export default function CustomersPage() {
   useEffect(() => { if (submitted.current === searchQuery) submitted.current = null; else setSearchValue(searchQuery); }, [searchQuery]);
   useEffect(() => setSelected([]), [customers]);
   useEffect(() => {
-    const timer = setTimeout(() => { const search = searchValue.trim().slice(0, 200); if (search !== searchQuery) { submitted.current = search; submit({ search }, { method: "get" }); } }, 450);
+    const timer = setTimeout(() => { const search = searchValue.trim().slice(0, 200); if (search !== searchQuery) { submitted.current = search; submit({ search, ...(view === "points" ? { view } : {}) }, { method: "get" }); } }, 450);
     return () => clearTimeout(timer);
-  }, [searchValue, searchQuery, submit]);
+  }, [searchValue, searchQuery, submit, view]);
   useEffect(() => { if (listFetcher.data?.success) setNewListName(""); }, [listFetcher.data]);
 
-  const go = cursor => navigate(`?${new URLSearchParams({ cursor, search: searchQuery })}`);
-  const allSelected = customers.length > 0 && selected.length === customers.length;
+  const go = cursor => navigate(`?${new URLSearchParams({ cursor, search: searchQuery, ...(view === "points" ? { view } : {}) })}`);
+  // Lists only ever contain wishlist customers, so others cannot be picked for one.
+  const selectable = customers.filter(customer => customer.hasWishlist !== false);
+  const allSelected = selectable.length > 0 && selected.length === selectable.length;
   const toggle = id => setSelected(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
   const addToList = () => listFetcher.submit({ intent: "addToList", listId: target, newListName, customerIds: selected.join(",") }, { method: "post" });
   const people = totals ? totals.customers + totals.guests : null;
@@ -153,14 +163,22 @@ export default function CustomersPage() {
         {!showImport && importResult?.result && <div className="adw-banners"><div className="adw-banner adw-banner--success" role="status"><span>Imported {plural(importResult.result.imported, "saved item")}.</span></div></div>}
 
         <div className="adw-card">
+          {(showLoyalty || view === "points") && (
+            <div className="adw-tabs" role="tablist" aria-label="Customers to show">
+              <button type="button" role="tab" className="adw-tab" aria-selected={view === "wishlist"} onClick={() => navigate("/app/customers")}>With a wishlist</button>
+              <button type="button" role="tab" className="adw-tab" aria-selected={view === "points"} onClick={() => navigate("/app/customers?view=points")}>With loyalty points ({formatCount(pointsCustomers)})</button>
+            </div>
+          )}
           <div className="adw-toolbar">
             <label className="adw-search">
               <AdwIcon name="search" />
-              <input type="search" value={searchValue} onChange={event => setSearchValue(event.target.value)} placeholder="Search by name, email or item count"
-                aria-label="Search wishlist customers by name, email or item count" />
+              <input type="search" value={searchValue} onChange={event => setSearchValue(event.target.value)} placeholder={`Search by name, email or ${view === "points" ? "points" : "item count"}`}
+                aria-label={view === "points" ? "Search customers with loyalty points by name, email or points" : "Search wishlist customers by name, email or item count"} />
             </label>
             <span className="adw-muted adw-small" aria-live="polite">{loading ? "Loading…" : customerError ? "" : `${customers.length} shown on this page`}</span>
           </div>
+
+          {view === "points" && <p className="adw-bulkbar adw-muted">Most points first, including customers who have no wishlist. To add or remove points, use the Loyalty page.</p>}
 
           {selected.length > 0 && (
             <div className="adw-bulkbar" role="region" aria-label="Selected customers">
@@ -183,21 +201,22 @@ export default function CustomersPage() {
           ) : customers.length === 0 ? (
             <div className="adw-empty">
               <span className="adw-empty__icon"><AdwIcon name="heart" size={22} /></span>
-              <p className="adw-empty__title">{searchQuery ? `No wishlist customers match “${searchQuery}”.` : "No signed-in customers with wishlist activity yet."}</p>
-              <p>{searchQuery ? "Try a different name, email or item count." : "When signed-in shoppers save products, they appear here with what they saved and bought."}</p>
+              <p className="adw-empty__title">{searchQuery ? `No ${view === "points" ? "" : "wishlist "}customers match “${searchQuery}”.` : view === "points" ? "No customers have loyalty points yet." : "No signed-in customers with wishlist activity yet."}</p>
+              <p>{searchQuery ? `Try a different name, email or ${view === "points" ? "number of points" : "item count"}.` : view === "points" ? "Customers appear here after their first paid order with the loyalty program on." : "When signed-in shoppers save products, they appear here with what they saved and bought."}</p>
             </div>
           ) : (
             <div className="adw-table-wrap">
               <table className="adw-table">
                 <thead>
                   <tr>
-                    <th className="adw-table__check"><input type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? [] : customers.map(customer => customer.id))} aria-label="Select every customer on this page" /></th>
+                    <th className="adw-table__check"><input type="checkbox" disabled={!selectable.length} checked={allSelected} onChange={() => setSelected(allSelected ? [] : selectable.map(customer => customer.id))} aria-label="Select every customer on this page" /></th>
                     <th>Customer</th>
                     <th>Email marketing</th>
                     <th className="adw-num">Saved now</th>
                     <th className="adw-num">Ever saved</th>
                     <th className="adw-num">Bought</th>
                     <th className="adw-num">Spent through wishlist</th>
+                    {showLoyalty && <th className="adw-num">Loyalty points</th>}
                     <th>Last saved</th>
                     <th><span className="adw-muted">Details</span></th>
                   </tr>
@@ -205,7 +224,7 @@ export default function CustomersPage() {
                 <tbody>
                   {customers.map(customer => (
                     <tr key={customer.id}>
-                      <td><input type="checkbox" checked={selected.includes(customer.id)} onChange={() => toggle(customer.id)} aria-label={`Select ${customer.name}`} /></td>
+                      <td><input type="checkbox" disabled={customer.hasWishlist === false} checked={selected.includes(customer.id)} onChange={() => toggle(customer.id)} aria-label={customer.hasWishlist === false ? `${customer.name} has no wishlist, so cannot join a list` : `Select ${customer.name}`} /></td>
                       <td>
                         <div className="adw-person">
                           <span className="adw-avatar" aria-hidden="true">{initials(customer.name)}</span>
@@ -217,6 +236,7 @@ export default function CustomersPage() {
                       <td className="adw-num">{formatCount(customer.everSaved)}</td>
                       <td className="adw-num">{formatCount(customer.boughtItems)}</td>
                       <td className="adw-num">{formatMoneyList(customer.bought)}</td>
+                      {showLoyalty && <td className="adw-num">{formatCount(customer.loyalty?.points)}{customer.loyalty?.pending > 0 && <div className="adw-muted adw-small adw-nowrap">{formatCount(customer.loyalty.pending)} still waiting</div>}</td>}
                       <td className="adw-nowrap">{formatDate(customer.lastSavedAt)}</td>
                       <td><button type="button" className="adw-btn adw-btn--small" onClick={() => setOpenCustomer(customer)}>View</button></td>
                     </tr>
@@ -235,7 +255,7 @@ export default function CustomersPage() {
             </div>
           )}
         </div>
-        {openCustomer && <CustomerDetails customer={openCustomer} currency={shopCurrency} onClose={() => setOpenCustomer(null)} />}
+        {openCustomer && <CustomerDetails customer={openCustomer} showLoyalty={showLoyalty} currency={shopCurrency} onClose={() => setOpenCustomer(null)} />}
       </div>
     </s-page>
   );
@@ -299,7 +319,7 @@ function ImportCard({ fetcher, result, onClose }) {
   );
 }
 
-function CustomerDetails({ customer, currency, onClose }) {
+function CustomerDetails({ customer, showLoyalty, currency, onClose }) {
   const [tab, setTab] = useState("saved");
   useEffect(() => {
     const close = event => { if (event.key === "Escape") onClose(); };
@@ -327,6 +347,12 @@ function CustomerDetails({ customer, currency, onClose }) {
             <Metric label="Still in wishlist" value={formatCount(customer.savedNow)} />
             <Metric label="Bought through wishlist" value={formatCount(customer.boughtItems)} />
             <Metric label="Spent through wishlist" value={formatMoneyList(customer.bought, formatMoney(0, currency) || "0")} />
+            {showLoyalty && customer.loyalty && (
+              <div className="adw-metric" style={{ gridColumn: "1 / -1" }}>
+                <p className="adw-metric__label">Loyalty points</p><p className="adw-metric__value">{formatCount(customer.loyalty.points)}</p>
+                {customer.loyalty.pending > 0 && <p className="adw-muted adw-small">{formatCount(Math.max(0, customer.loyalty.points - customer.loyalty.pending))} can be spent now · {formatCount(customer.loyalty.pending)} still in the waiting period</p>}
+              </div>
+            )}
           </div>
           <p className="adw-muted adw-small" style={{ marginTop: 10 }}>Email marketing: {marketingLabel(customer.marketing)}{customer.marketing === "SUBSCRIBED" ? ". Wishlist emails can be sent to this customer." : ". Wishlist emails are only sent to subscribed customers."}</p>
           <div className="adw-tabs" role="tablist" style={{ margin: "14px -20px 0" }}>
@@ -371,7 +397,7 @@ function Metric({ label, value }) {
 Stat.propTypes = { icon: PropTypes.string.isRequired, tone: PropTypes.string, label: PropTypes.string.isRequired, value: PropTypes.node, hint: PropTypes.node };
 MarketingBadge.propTypes = { state: PropTypes.string };
 ImportCard.propTypes = { fetcher: PropTypes.object.isRequired, result: PropTypes.object, onClose: PropTypes.func.isRequired };
-CustomerDetails.propTypes = { customer: PropTypes.object.isRequired, currency: PropTypes.string, onClose: PropTypes.func.isRequired };
+CustomerDetails.propTypes = { customer: PropTypes.object.isRequired, showLoyalty: PropTypes.bool, currency: PropTypes.string, onClose: PropTypes.func.isRequired };
 Metric.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.node };
 
 export const headers = boundary.headers;

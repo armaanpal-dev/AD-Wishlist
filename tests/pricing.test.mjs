@@ -28,7 +28,7 @@ test("plan features name only what each plan really includes", async () => {
   const text = await load("app/billingPlanText/text.js");
   const [free, starter, pro] = text.planData;
   const all = [...free.features, ...starter.features, ...pro.features].join(" | ");
-  for (const feature of ["Wishlist reminder emails", "Price drop, low stock and back in stock emails", "Emails sent for you, nothing to connect", "Loyalty points and reward codes"]) assert.ok(starter.features.includes(feature), feature);
+  for (const feature of ["Wishlist reminder emails", "Price drop, low stock and back in stock emails", "Emails from your own address, through your Brevo account", "Loyalty points and reward codes"]) assert.ok(starter.features.includes(feature), feature);
   assert.equal(pro.features[0], "Everything in Starter");
   // Vague or unbuilt claims stay out of the plan cards (App Store requirement 4.3: accurate listing).
   assert.doesNotMatch(all, /\badvanced\b|highly configurable|\bbest\b|#1|\bAI\b|\bSMS\b|\bPOS\b/i);

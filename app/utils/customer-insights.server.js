@@ -26,7 +26,7 @@ const shortDecimal = amount => decimal(amount).replace(/(\.\d{2}\d*?)0+$/, "$1")
 const moneyList = totals => [...totals].map(([currency, amount]) => ({ currency, amount: shortDecimal(amount) })).sort((a, b) => a.currency.localeCompare(b.currency));
 const roundPrice = value => Math.round(value * 100) / 100;
 
-function blank(customerId) {
+export function emptyStats(customerId) {
   return { customerId, wishlistIds: [], savedNow: 0, everSaved: 0, boughtItems: 0, purchaseEvents: 0, bought: [], unpricedPurchases: 0,
     savedValue: 0, unpricedItems: 0, lastSavedAt: null, firstSavedAt: null, productIds: [], variantIds: [] };
 }
@@ -49,7 +49,7 @@ export async function customerStats(db, shop, { customerIds } = {}) {
   const spent = new Map();
   for (const owner of owners) {
     const id = rawCustomerId(owner.customerId);
-    const row = stats.get(id) || blank(id);
+    const row = stats.get(id) || emptyStats(id);
     row.wishlistIds.push(owner.id);
     const seen = variants.get(id) || new Set();
     const products = new Set(row.productIds);

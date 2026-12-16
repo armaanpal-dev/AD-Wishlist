@@ -130,7 +130,7 @@ for (const mode of ["SUBSCRIBED", "UNSUBSCRIBED", "disabled", "rejected"]) test(
     [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { email: "test@example.test", emailMarketingConsent: { marketingState: consent } } } }) }) } }) } },
     [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
     [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: () => assert.fail("Wrong provider") },
-    [path.join(root, "app/utils/email.server.js")]: { recoveryEmail() {}, sendBrevoEmail: () => assert.fail("Wrong provider") },
+    [path.join(root, "app/utils/email.server.js")]: { validEmail: () => true, recoveryEmail() {}, sendBrevoEmail: () => assert.fail("Wrong provider") },
     [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async (_admin, handle, payload) => { sent.push({ handle, payload }); return mode !== "rejected"; } },
   });
   const result = await api.runRecovery("a.myshopify.com", new Date("2026-10-27"));
@@ -154,7 +154,7 @@ for (const subscribed of [true, false]) test(`Brevo recovery respects app unsubs
     [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { email: "test@example.test", emailMarketingConsent: { marketingState: "SUBSCRIBED" } } } }) }) } }) } },
     [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
     [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: () => assert.fail("Wrong provider") },
-    [path.join(root, "app/utils/email.server.js")]: { recoveryEmail: () => ({ subject: "Wishlist", text: "Fixture reminder" }), sendBrevoEmail: async (_settings, email) => { sent.push(email); return true; } },
+    [path.join(root, "app/utils/email.server.js")]: { validEmail: () => true, recoveryEmail: () => ({ subject: "Wishlist", text: "Fixture reminder" }), sendBrevoEmail: async (_settings, email) => { sent.push(email); return true; } },
   });
   const result = await api.runRecovery("a.myshopify.com", new Date("2026-10-27"));
   assert.equal(sent.length, subscribed ? 1 : 0); assert.equal(writes.at(-1).status, subscribed ? "sent" : "skipped"); assert.equal(result.sent, subscribed ? 1 : 0);

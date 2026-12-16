@@ -50,7 +50,7 @@ async function saveAlerts(shop, form) {
   const turningOn = ALERT_KINDS.filter(kind => wanted[kind] && !current.find(row => row.kind === kind)?.active);
   if (turningOn.length) {
     const settings = await db.settings.findUnique({ where: { shop } });
-    if (!sendingStatus(settings).ready) return { error: "Email sending isn’t available yet. Please contact AD Wishlist support." };
+    if (!sendingStatus(settings).ready) return { error: "Connect your email account on the Email marketing page before turning alerts on." };
     if (!await hasIntegrationAccess(shop)) return { error: "Alert emails need an active paid plan with usage remaining." };
   }
   const levels = { priceDropMinPercent: minPercent, lowStockThreshold: threshold };
@@ -104,7 +104,7 @@ export default function Settings() {
           <div>
             <p className="adw-header__eyebrow">Settings</p>
             <h1>Alerts &amp; integrations</h1>
-            <p className="adw-header__subtitle">Tell shoppers when something they saved gets cheaper, runs low or comes back. AD Wishlist sends the emails for you in your store’s name, with nothing to connect.</p>
+            <p className="adw-header__subtitle">Tell shoppers when something they saved gets cheaper, runs low or comes back. The emails go out in your store’s name, from the email account you connect.</p>
           </div>
           <div className="adw-header__actions"><Link className="adw-btn" to="/app/marketing"><AdwIcon name="mail" />All wishlist emails</Link></div>
         </header>
@@ -113,7 +113,7 @@ export default function Settings() {
           {result?.error && <div className="adw-banner adw-banner--critical" role="alert">{result.error}</div>}
           {message && <div className="adw-banner adw-banner--success" role="status">{message}</div>}
           {limitStatus?.isExceeded && <div className="adw-banner adw-banner--warning"><span><strong>Wishlist actions are paused.</strong> This store reached its plan limit. <Link to="/app/pricing">See plans</Link></span></div>}
-          {!alerts.sendingReady && <div className="adw-banner adw-banner--warning"><span><strong>Email sending isn’t available yet.</strong> Alerts are sent by AD Wishlist, so there is nothing for you to connect. Please contact AD Wishlist support.</span></div>}
+          {!alerts.sendingReady && <div className="adw-banner adw-banner--warning"><span><strong>Connect your email account first.</strong> Alerts are sent from your own Brevo account. <Link to="/app/marketing">Connect it</Link></span></div>}
           {!alerts.paid && <div className="adw-banner adw-banner--warning"><span><strong>Alert emails need a paid plan.</strong> You can set them up and edit their design now. <Link to="/app/pricing">See plans</Link></span></div>}
         </div>
 

@@ -229,7 +229,7 @@ export default function LoyaltyPage() {
 
         <div className="adw-grid-2">
           <div className="adw-card">
-            <div className="adw-card__header"><div><h2 className="adw-card__title">Top members</h2><p className="adw-card__subtitle">The customers with the most points, including points still waiting.</p></div></div>
+            <div className="adw-card__header"><div><h2 className="adw-card__title">Top members</h2><p className="adw-card__subtitle">The 25 customers with the most points, including points still waiting. Everyone with points is on the Customers page, under “With loyalty points”.</p></div></div>
             {summary.members.length ? (
               <div className="adw-table-wrap"><table className="adw-table">
                 <thead><tr><th scope="col">Customer</th><th scope="col">Points</th><th scope="col">Last activity</th></tr></thead>

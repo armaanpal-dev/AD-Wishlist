@@ -1,5 +1,5 @@
 import { GET_CUSTOMERS_BY_IDS, SEARCH_CUSTOMERS } from "../graphQl/query.js";
-import { customerStats, purchaseValue, rawCustomerId } from "./customer-insights.server.js";
+import { customerStats, emptyStats, purchaseValue, rawCustomerId } from "./customer-insights.server.js";
 
 const rawVariantId = value => String(value || "").replace(/^gid:\/\/shopify\/ProductVariant\//, "");
 export const PAGE_SIZE = 10;
@@ -44,14 +44,18 @@ function customerRow(node, stats) {
   };
 }
 
-// Begin with this store's wishlist owners, never the general customer directory.
+// Begin with this store's wishlist owners, never the general customer directory. The
+// "points" view begins with this store's loyalty members instead; they may have no wishlist.
 // Shopify nodes also verifies that a customer still exists in the current store.
-export async function wishlistCustomers({ db, admin, shop, search = "", page = 1, pageSize = PAGE_SIZE, stats: knownStats }) {
-  const stats = knownStats || await customerStats(db, shop);
+export async function wishlistCustomers({ db, admin, shop, search = "", page = 1, pageSize = PAGE_SIZE, stats: knownStats, loyalty = null, view = "wishlist" }) {
+  const owners = knownStats || await customerStats(db, shop);
+  const byPoints = view === "points";
+  const pointsOf = id => loyalty?.get(id)?.points || 0;
+  const stats = byPoints ? new Map([...(loyalty?.keys() || [])].filter(id => pointsOf(id) > 0).map(id => [id, owners.get(id) || emptyStats(id)])) : owners;
   const countSearch = /^\d+$/.test(search);
   const ids = [...stats.keys()].filter(id => !countSearch ||
-    [stats.get(id).savedNow, stats.get(id).everSaved, stats.get(id).boughtItems].includes(Number(search))
-  ).sort((a, b) => stats.get(b).savedNow - stats.get(a).savedNow || stats.get(b).everSaved - stats.get(a).everSaved || a.localeCompare(b));
+    (byPoints ? [pointsOf(id)] : [stats.get(id).savedNow, stats.get(id).everSaved, stats.get(id).boughtItems]).includes(Number(search))
+  ).sort((a, b) => (byPoints ? pointsOf(b) - pointsOf(a) : 0) || stats.get(b).savedNow - stats.get(a).savedNow || stats.get(b).everSaved - stats.get(a).everSaved || a.localeCompare(b));
   const offset = (page - 1) * pageSize;
   const found = [];
   const foundIds = new Set();
@@ -59,7 +63,8 @@ export async function wishlistCustomers({ db, admin, shop, search = "", page = 1
   const addCustomer = node => {
     const id = rawCustomerId(node?.id);
     if (!stats.has(id) || foundIds.has(id)) return;
-    const row = customerRow(node, stats.get(id));
+    // null: points could not be read, which must not look like zero points.
+    const row = { ...customerRow(node, stats.get(id)), hasWishlist: owners.has(id), loyalty: loyalty ? loyalty.get(id) || { points: 0, pending: 0 } : null };
     if (search && !countSearch && !`${row.name} ${row.email}`.toLocaleLowerCase().includes(needle)) return;
     foundIds.add(id);
     found.push(row);

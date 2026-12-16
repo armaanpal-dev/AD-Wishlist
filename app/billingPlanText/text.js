@@ -32,13 +32,13 @@ export let planData = [
     limit: "1500 wishlist actions per month",
     badge: "Best Match",
     trialDays: trialText,
-    // Only features every Starter store has today. Emails are sent by the app, so
-    // merchants connect no email service.
+    // Only features every Starter store has today. Emails go out through the Brevo
+    // account each store connects.
     features: [
       "Everything in Free",
       "Wishlist reminder emails",
       "Price drop, low stock and back in stock emails",
-      "Emails sent for you, nothing to connect",
+      "Emails from your own address, through your Brevo account",
       "Loyalty points and reward codes",
       "Klaviyo and Shopify Flow events"
     ]

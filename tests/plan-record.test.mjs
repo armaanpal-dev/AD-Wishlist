@@ -101,3 +101,14 @@ test("ensurePlanRecord returns an existing plan without writing", async () => {
   const { ensurePlanRecord } = await load("app/utils/plan-record.server.js", { [dbPath]: { default: db } });
   assert.equal((await ensurePlanRecord(shop)).planName, "Pro Monthly");
 });
+
+test("the app menu asks only about this store's data requests, and shows the page if that check fails", async () => {
+  const request = new Request("https://app.test/app");
+  const flag = async findFirst => {
+    const db = racingDb(); db.dataRequest = { findFirst };
+    return (await (await appLayout(db)).loader({ request })).hasDataRequests;
+  };
+  assert.equal(await flag(async ({ where }) => { assert.equal(where.shop, shop); return null; }), false);
+  assert.equal(await flag(async () => ({ id: "r1" })), true);
+  assert.equal(await flag(async () => { throw new Error("database down"); }), true);
+});

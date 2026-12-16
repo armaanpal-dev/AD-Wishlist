@@ -2,6 +2,7 @@ import { Link, Outlet, useLoaderData, useLocation, useRouteError } from "react-r
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { authenticate } from "../shopify.server";
+import db from "../db.server";
 import { ensurePlanRecord } from "../utils/plan-record.server";
 import { adminNavigation, activeAdminGroup, adminGroupHref } from "../utils/admin-navigation";
 import { roadmapForShop } from "../utils/rollout.server";
@@ -12,6 +13,13 @@ export const links = () => [
   { rel: "stylesheet", href: adminUiStyles },
   { rel: "stylesheet", href: navigationStyles },
 ];
+
+// "Data requests" joins the menu only once a customer has asked for their data. If this
+// check fails the page is shown, so a request is never hidden by mistake.
+async function storeHasDataRequests(shop) {
+  try { return Boolean(await db.dataRequest.findFirst({ where: { shop }, select: { id: true } })); }
+  catch { return true; }
+}
 
 export const loader = async ({ request }) => {
   const { session, access } = await authenticate.admin(request);
@@ -27,14 +35,15 @@ export const loader = async ({ request }) => {
     access,
     roadmapFeaturesEnabled: roadmapForShop(shop),
     hasPlan: !!dbPlan,
+    hasDataRequests: await storeHasDataRequests(shop),
     currentPlan: dbPlan.planName,
   };
 };
 
 export default function App() {
-  const { apiKey, hasPlan, access, roadmapFeaturesEnabled } = useLoaderData();
+  const { apiKey, hasPlan, access, roadmapFeaturesEnabled, hasDataRequests } = useLoaderData();
   const { pathname } = useLocation();
-  const navigation = adminNavigation({ access, hasPlan, roadmapFeaturesEnabled });
+  const navigation = adminNavigation({ access, hasPlan, roadmapFeaturesEnabled, hasDataRequests });
   const activeGroup = activeAdminGroup(navigation, pathname);
 
   return (

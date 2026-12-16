@@ -5,6 +5,7 @@ import { hasIntegrationAccess } from "./planLimit.server";
 import { validEmail } from "./email.server";
 import { customerInList } from "./customer-lists.server";
 import { rawCustomerId } from "./customer-insights.server";
+import { ACCOUNT_PROBLEMS, BREVO_PROBLEMS, brevoKey, brevoProblem } from "./brevo-account.server.js";
 import { EMAIL_KINDS, KIND_INFO, REMINDER_KINDS, SAMPLE_ITEMS, defaultDesign, normalizeDesign, renderMarketingEmail } from "./marketing-email.js";
 import { alertThresholds } from "./marketing-queue.server.js";
 
@@ -13,6 +14,8 @@ export const TEST_SENDS_PER_DAY = 20;
 const REMINDER_LOOKBACK_MS = 2 * 86400000;
 // An email that could not go out within three days of its send time is dropped, not sent late.
 export const EXPIRE_AFTER_MS = 3 * 86400000;
+// How long a store's emails wait when Brevo turns its whole account away.
+const ACCOUNT_RETRY_MS = 3600000;
 const BATCH_MESSAGES = 50;
 const DAY_MS = 86400000;
 // Alert emails that a customer could get several times in a row are capped at one a day per kind.
@@ -20,24 +23,30 @@ const DAILY_ALERT_KINDS = ["price_drop", "low_stock"];
 
 const senderName = value => String(value || "").replace(/["<>\r\n]/g, "").trim().slice(0, 70);
 const dayKey = now => now.toISOString().slice(0, 10);
-const nextUtcDay = now => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 
-// Every store sends through the app's own Brevo account, so merchants never connect an
-// email service. Older "own Brevo account" settings are ignored. There is no daily cap
-// per store unless the app operator sets MARKETING_SHARED_DAILY_LIMIT to a positive number.
-export function sendingAccount(settings, profile = {}, environment = process.env) {
+// Every store sends through the Brevo account it connected, from a sender verified there.
+// There is no shared account to fall back on; sending limits are those of the store's Brevo plan.
+export function sendingAccount(settings, profile = {}) {
   const name = senderName(settings?.marketingSenderName) || senderName(profile.name) || "Your store";
   const replyTo = validEmail(settings?.marketingReplyTo) ? settings.marketingReplyTo : validEmail(profile.contactEmail) ? profile.contactEmail : "";
-  if (!environment.MARKETING_BREVO_API_KEY || !validEmail(environment.MARKETING_SENDER_EMAIL)) return null;
-  const limit = Number(environment.MARKETING_SHARED_DAILY_LIMIT);
-  return { mode: "shared", apiKey: environment.MARKETING_BREVO_API_KEY, senderEmail: environment.MARKETING_SENDER_EMAIL, senderName: name, replyTo,
-    dailyLimit: environment.MARKETING_SHARED_DAILY_LIMIT && Number.isSafeInteger(limit) && limit > 0 ? limit : null };
+  const apiKey = brevoKey(settings);
+  if (!apiKey || !validEmail(settings.emailSender)) return null;
+  return { apiKey, senderEmail: settings.emailSender, senderName: name, replyTo };
 }
 
-export function sendingStatus(settings, environment = process.env) {
-  const shared = Boolean(environment.MARKETING_BREVO_API_KEY && validEmail(environment.MARKETING_SENDER_EMAIL));
-  return { shared, ready: shared };
+export function sendingStatus(settings) {
+  const connected = Boolean(brevoKey(settings));
+  return { connected, ready: connected && validEmail(settings.emailSender) };
 }
+
+// Why Brevo is holding up this store's waiting emails, if it is.
+export async function sendingProblem(client, shop) {
+  const job = await client.marketingEmailJob.findFirst({ where: { shop, status: "pending", reason: { in: ACCOUNT_PROBLEMS } }, select: { reason: true } });
+  return job?.reason || null;
+}
+// After the merchant connects an account, emails held up by the old one go out on the next run.
+export const releaseWaitingEmails = (client, shop, now = new Date()) =>
+  client.marketingEmailJob.updateMany({ where: { shop, status: "pending", reason: { in: ACCOUNT_PROBLEMS } }, data: { reason: null, nextAttemptAt: now } });
 
 export async function sendBrevoMarketing(account, { to, toName, subject, html, text, unsubscribeUrl, idempotencyKey }, transport = fetch) {
   if (!account?.apiKey || !validEmail(account.senderEmail) || !validEmail(to) || !subject || !html) return { ok: false };
@@ -59,7 +68,8 @@ export async function sendBrevoMarketing(account, { to, toName, subject, html, t
     try { reply = await response.json(); } catch { /* Accepted or refused without a body. */ }
     // An earlier attempt with this key got through even though its answer never reached us.
     const repeated = !response.ok && Boolean(idempotencyKey) && ["duplicate_parameter", "duplicate_request"].includes(reply?.code);
-    return { ok: response.ok || repeated, messageId: reply?.messageId || null };
+    const ok = response.ok || repeated;
+    return { ok, messageId: reply?.messageId || null, ...(ok ? {} : { problem: brevoProblem(response.status, reply) }) };
   } catch { return { ok: false, uncertain: true }; }
 }
 
@@ -148,18 +158,18 @@ export async function reserveTestSend(client, shop, now = new Date()) {
   return counted.count > 0;
 }
 
-export async function sendTestEmail({ client = db, admin, shop, kind, design, to, now = new Date(), environment = process.env, transport = fetch }) {
+export async function sendTestEmail({ client = db, admin, shop, kind, design, to, now = new Date(), transport = fetch }) {
   if (!EMAIL_KINDS.includes(kind)) return { error: "Choose an email to test." };
   if (!validEmail(String(to || "").trim())) return { error: "Enter a valid email address for the test." };
   const settings = await client.settings.findUnique({ where: { shop } });
   const profile = await shopProfile(admin, shop);
-  const account = sendingAccount(settings, profile, environment);
-  if (!account) return { error: "Email sending isn’t available yet. Please contact AD Wishlist support." };
+  const account = sendingAccount(settings, profile);
+  if (!account) return { error: "Connect your email account on the Email marketing page first." };
   if (!await reserveTestSend(client, shop, now)) return { error: `You can send up to ${TEST_SENDS_PER_DAY} test emails per day. Try again tomorrow.` };
   const message = renderMarketingEmail({ design: normalizeDesign(design, kind), kind, shopName: profile.name, shopUrl: profile.url, unsubscribeUrl: profile.url,
     customer: { firstName: "Alex", lastName: "Sample" }, items: await sampleItems(admin, profile) });
   const result = await sendBrevoMarketing(account, { to: String(to).trim(), subject: `[Test] ${message.subject}`, html: message.html, text: message.text, unsubscribeUrl: profile.url }, transport);
-  return result.ok ? { success: `Test email accepted by Brevo for ${String(to).trim()}. Check the inbox (and spam folder) in a minute.` } : { error: "Brevo did not accept the test email. Check the sending account and try again." };
+  return result.ok ? { success: `Test email accepted by Brevo for ${String(to).trim()}. Check the inbox (and spam folder) in a minute.` } : { error: BREVO_PROBLEMS[result.problem] || "Brevo did not accept the test email. Check your sender address in Brevo and try again." };
 }
 
 const DISCOVERY_PAGE = 500, DISCOVERY_PAGES = 20;
@@ -183,11 +193,6 @@ async function discoverReminders(client, shop, automations, now) {
 }
 
 const finish = (client, ids, data) => ids.length ? client.marketingEmailJob.updateMany({ where: { id: { in: ids } }, data: { lockedUntil: null, ...data } }) : null;
-
-async function sentToday(client, shop, now) {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  return (await client.marketingEmailJob.findMany({ where: { shop, status: "sent", sentAt: { gte: start } }, distinct: ["messageId"], select: { messageId: true } })).length;
-}
 
 // Recent orders catch items bought without the wishlist button (for example from the
 // product page), which the app's own purchase records do not see.
@@ -227,7 +232,7 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
     if (recent.length) {
       // Waiting for tomorrow's slot is not a failed attempt.
       const last = Math.max(...recent.map(row => new Date(row.sentAt).getTime()));
-      await finish(client, jobs.map(job => job.id), { status: "pending", nextAttemptAt: new Date(last + DAY_MS), attempts: { decrement: 1 } });
+      await finish(client, jobs.map(job => job.id), { status: "pending", reason: null, nextAttemptAt: new Date(last + DAY_MS), attempts: { decrement: 1 } });
       return { skipped: 0 };
     }
   }
@@ -278,11 +283,6 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
   skipped += unavailable.length;
   for (const [reason, list] of changed) { await skip(list, reason); skipped += list.length; }
   if (!ready.length) return { skipped };
-  if (account.dailyLimit && await sentToday(client, shop, now) >= account.dailyLimit) {
-    // A daily-limit deferral is not a failed attempt.
-    await finish(client, ready.map(job => job.id), { status: "pending", nextAttemptAt: nextUtcDay(now), attempts: { decrement: 1 } });
-    return { skipped, deferred: true };
-  }
   const preference = wishlist.emailPreference || await client.emailPreference.upsert({ where: { wishlistId: wishlist.id }, update: {}, create: { wishlistId: wishlist.id, unsubscribeToken: randomBytes(24).toString("hex") } });
   // The primary domain: myshopify.com redirects there, and one-click unsubscribe requests do not follow redirects.
   const unsubscribeUrl = `${profile.url || `https://${shop}`}/apps/wishlist/unsubscribe?token=${preference.unsubscribeToken}`;
@@ -297,6 +297,14 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
   const messageId = randomUUID();
   const result = await sendBrevoMarketing(account, { to: email, toName: `${customer.firstName || ""} ${customer.lastName || ""}`.trim(), subject: message.subject, html: message.html,
     text: message.text, unsubscribeUrl, idempotencyKey: emailKey(automation.kind, ready) }, transport);
+  if (result.problem) {
+    // Brevo turned the store's whole account away, so this is not a failed attempt and the
+    // store's other emails would meet the same answer. They all wait for the merchant to fix it.
+    const wait = { reason: result.problem, nextAttemptAt: new Date(now.getTime() + ACCOUNT_RETRY_MS) };
+    await finish(client, ready.map(job => job.id), { status: "pending", attempts: { decrement: 1 }, ...wait });
+    await client.marketingEmailJob.updateMany({ where: { shop, status: "pending", nextAttemptAt: { lt: wait.nextAttemptAt } }, data: wait });
+    return { skipped, deferred: true };
+  }
   if (!result.ok) throw Object.assign(new Error("Brevo rejected the email"), { jobs: ready, uncertain: result.uncertain });
   await finish(client, ready.map(job => job.id), { status: "sent", sentAt: now, messageId: result.messageId ? String(result.messageId).slice(0, 200) : messageId, reason: null });
   if (automation.kind === "price_drop") {
@@ -308,7 +316,7 @@ async function deliverGroup({ client, admin, shop, automation, jobs, profile, ac
   return { skipped, sent: 1 };
 }
 
-export async function runMarketingEmails(shop, now = new Date(), { client = db, environment = process.env, transport = fetch } = {}) {
+export async function runMarketingEmails(shop, now = new Date(), { client = db, transport = fetch } = {}) {
   const result = { sent: 0, skipped: 0, failed: 0, deferred: 0 };
   const automations = await client.emailAutomation.findMany({ where: { shop, active: true } });
   if (!automations.length) return { ...result, disabled: "inactive" };
@@ -328,7 +336,7 @@ export async function runMarketingEmails(shop, now = new Date(), { client = db, 
   const profile = await shopProfile(admin, shop);
   // Without the store's details, prices would show in the wrong currency; try again next run.
   if (profile.unavailable) return { ...result, disabled: "shop" };
-  const account = sendingAccount(settings, profile, environment);
+  const account = sendingAccount(settings, profile);
   if (!account) return { ...result, disabled: "sender" };
   const deadline = Date.now() + 60000;
   for (const automation of automations) {

@@ -1,20 +1,19 @@
 import { boundary } from "@shopify/shopify-app-react-router/server";
-import { useLoaderData, useActionData, useNavigation, Form, Link } from "react-router";
-import { useEffect, useState } from "react";
+import { redirect, useLoaderData, useActionData, useNavigation, Form, Link } from "react-router";
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { GET_CUSTOMERS_BY_IDS } from "../graphQl/query.js";
 import { customerStats } from "../utils/customer-insights.server";
-import { listsWithCounts, normalizeRules, removeCustomerFromList, addCustomersToList, MAX_LISTS } from "../utils/customer-lists.server";
+import { listsWithCounts, normalizeRules, resolveMembers, removeCustomerFromList, addCustomersToList, MAX_LISTS } from "../utils/customer-lists.server";
 import { customerIdsByEmail } from "../utils/customer-transfer.server";
 import { KIND_INFO } from "../utils/marketing-email";
 import { AdwIcon } from "../components/AdwIcon";
+import { CustomerListForm } from "../components/CustomerListForm.jsx";
 import { formatCount, formatMoneyList, initials, marketingLabel, MARKETING_TONES } from "../utils/customer-format";
 
 const MEMBER_PAGE = 25;
-// Browser copy of the empty rule set (the server module cannot be bundled for the browser).
-const EMPTY_RULES = { minSavedNow: null, minEverSaved: null, bought: "any", savedWithinDays: null, notSavedWithinDays: null, productIds: [] };
 
 async function memberRows(admin, ids, stats, manual) {
   if (!ids.length) return [];
@@ -30,10 +29,27 @@ async function memberRows(admin, ids, stats, manual) {
   });
 }
 
+// Counts the customers unsaved rules would give, for the form. The key is sent back so the
+// page can ignore an answer to rules that have changed since. A failure never breaks the form.
+async function previewCount(shop, key) {
+  try {
+    const { listId, rules } = JSON.parse(key);
+    const [list, stats] = await Promise.all([
+      listId ? db.customerList.findFirst({ where: { id: String(listId), shop }, select: { members: { select: { customerId: true, mode: true } } } }) : null,
+      customerStats(db, shop),
+    ]);
+    return { key, count: resolveMembers({ useRules: true, rules, members: list?.members }, stats).size };
+  } catch (error) {
+    console.error("Customer list count failed", error?.name || "Error");
+    return { key, count: null };
+  }
+}
+
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
   const url = new URL(request.url);
+  if (url.searchParams.has("preview")) return { preview: await previewCount(shop, url.searchParams.get("preview")) };
   const stats = await customerStats(db, shop);
   const lists = await listsWithCounts(db, shop, stats);
   const open = lists.find(list => list.id === url.searchParams.get("list")) || null;
@@ -47,7 +63,7 @@ export const loader = async ({ request }) => {
     try { members = { page, total: ids.length, rows: await memberRows(admin, ids.slice((page - 1) * MEMBER_PAGE, page * MEMBER_PAGE), stats, manual) }; }
     catch { memberError = "Customer details could not be loaded from Shopify. Refresh to try again."; }
   }
-  return { shop, wishlistCustomers: stats.size, maxLists: MAX_LISTS, openId: open?.id || null, members, memberError, memberPageSize: MEMBER_PAGE,
+  return { shop, wishlistCustomers: stats.size, maxLists: MAX_LISTS, openId: open?.id || null, created: Boolean(open) && url.searchParams.get("created") === "1", members, memberError, memberPageSize: MEMBER_PAGE,
     // Member IDs stay on the server; the page gets counts and summaries only.
     lists: lists.map(list => ({ id: list.id, name: list.name, useRules: list.useRules, rules: list.rules, summary: list.summary, count: list.count, included: list.included, excluded: list.excluded, usedBy: list.usedBy })) };
 };
@@ -75,10 +91,11 @@ export const action = async ({ request }) => {
     if (intent === "create") {
       if (await db.customerList.count({ where: { shop } }) >= MAX_LISTS) return { error: `A store can have up to ${MAX_LISTS} lists.` };
       const created = await db.customerList.create({ data: { shop, ...data }, select: { id: true } });
-      return { success: `Created ${name}.`, openId: created.id };
+      // Open the new list, so adding customers by hand is the next thing on screen.
+      return redirect(`/app/customer-lists?list=${created.id}&created=1`);
     }
     await db.customerList.updateMany({ where: { id: owned.id, shop }, data });
-    return { success: `Saved ${name}.` };
+    return { success: `Changes to “${name}” are saved.` };
   }
   if (intent === "delete") {
     // Deleting a list in use would silently widen that email to every subscribed customer.
@@ -111,13 +128,16 @@ export const action = async ({ request }) => {
 };
 
 export default function CustomerListsPage() {
-  const { lists, openId, members, memberError, memberPageSize, maxLists, wishlistCustomers } = useLoaderData();
+  const { lists, openId, created, members, memberError, memberPageSize, maxLists, wishlistCustomers } = useLoaderData();
   const result = useActionData();
   const navigation = useNavigation();
   const busy = navigation.state === "submitting";
+  // "new", the list being edited, or null.
   const [editing, setEditing] = useState(null);
   useEffect(() => { if (result?.success && !result.error) setEditing(null); }, [result]);
+  useEffect(() => { if (created) setEditing(null); }, [created, openId]);
   const open = lists.find(list => list.id === openId);
+  const notice = result?.error || result?.success || (created && open ? `Created “${open.name}”. ${open.useRules ? `${formatCount(open.count)} ${open.count === 1 ? "customer is" : "customers are"} in it now.` : "Now add customers by email below."}` : "");
 
   return (
     <s-page heading="Customer lists">
@@ -129,15 +149,15 @@ export default function CustomerListsPage() {
           </div>
           <div className="adw-header__actions">
             <Link className="adw-btn" to="/app/marketing"><AdwIcon name="mail" />Email marketing</Link>
-            <button type="button" className="adw-btn adw-btn--primary" onClick={() => setEditing({ id: null, name: "", useRules: true, rules: EMPTY_RULES })} disabled={lists.length >= maxLists}><AdwIcon name="plus" />Create list</button>
+            <button type="button" className="adw-btn adw-btn--primary" onClick={() => setEditing("new")} disabled={lists.length >= maxLists}><AdwIcon name="plus" />Create list</button>
           </div>
         </header>
 
-        {(result?.error || result?.success) && (
-          <div className="adw-banners"><div className={`adw-banner adw-banner--${result.error ? "critical" : "success"}`} role={result.error ? "alert" : "status"}>{result.error || result.success}</div></div>
+        {notice && (
+          <div className="adw-banners"><div className={`adw-banner adw-banner--${result?.error ? "critical" : "success"}`} role={result?.error ? "alert" : "status"}>{notice}</div></div>
         )}
 
-        {editing && <ListEditor key={editing.id || "new"} list={editing} busy={busy} onCancel={() => setEditing(null)} />}
+        {editing && <CustomerListForm key={editing.id || "new"} list={editing === "new" ? null : editing} names={lists.filter(list => list.id !== editing.id).map(list => list.name)} busy={busy} onCancel={() => setEditing(null)} />}
 
         <div className="adw-card">
           <div className="adw-card__header">
@@ -149,6 +169,7 @@ export default function CustomerListsPage() {
               <span className="adw-empty__icon"><AdwIcon name="list" size={22} /></span>
               <p className="adw-empty__title">No lists yet</p>
               <p>Without a list, each email goes to every subscribed wishlist customer. Create a list to send to a smaller group, such as customers who saved 3 or more items.</p>
+              {!editing && <button type="button" className="adw-btn adw-btn--primary" style={{ marginTop: 8 }} onClick={() => setEditing("new")}>Create your first list</button>}
             </div>
           ) : (
             <div className="adw-table-wrap">
@@ -179,7 +200,7 @@ export default function CustomerListsPage() {
           )}
         </div>
 
-        {open && <Members list={open} members={members} error={memberError} pageSize={memberPageSize} busy={busy} />}
+        {open && <Members key={open.id} list={open} created={created} members={members} error={memberError} pageSize={memberPageSize} busy={busy} />}
       </div>
     </s-page>
   );
@@ -198,66 +219,18 @@ function DeleteList({ list }) {
   );
 }
 
-function ListEditor({ list, busy, onCancel }) {
-  const [useRules, setUseRules] = useState(list.useRules);
-  const [products, setProducts] = useState(list.rules?.productIds || []);
-  const rules = list.rules || EMPTY_RULES;
-  const pick = async () => {
-    try {
-      const picked = await window.shopify?.resourcePicker({ type: "product", multiple: 25, selectionIds: products.map(product => ({ id: `gid://shopify/Product/${product.id}` })) });
-      if (picked) setProducts(picked.map(product => ({ id: String(product.id).split("/").pop(), title: product.title })));
-    } catch { /* The picker was closed. */ }
-  };
-  return (
-    <div className="adw-card" style={{ marginBottom: 16 }}>
-      <Form method="post">
-        <div className="adw-card__header"><h2 className="adw-card__title">{list.id ? `Edit ${list.name}` : "Create a list"}</h2></div>
-        <div className="adw-card__body">
-          <input type="hidden" name="intent" value={list.id ? "update" : "create"} />
-          {list.id && <input type="hidden" name="listId" value={list.id} />}
-          <input type="hidden" name="products" value={JSON.stringify(products)} />
-          <label className="adw-field"><span className="adw-label">List name</span><input className="adw-input" name="name" defaultValue={list.name} maxLength={80} required placeholder="For example: Saved 3+ items" /></label>
-          <div className="adw-divider" />
-          <label className="adw-switch"><input type="checkbox" name="useRules" checked={useRules} onChange={event => setUseRules(event.target.checked)} /><span className="adw-switch__track" />Add customers automatically when they match these rules</label>
-          <p className="adw-help" style={{ marginTop: 6 }}>Customers must match every rule you fill in. Leave a rule empty to ignore it. Turn rules off for a hand-picked list.</p>
-          {/* Rules stay saved while switched off, so turning them back on restores them. */}
-          <fieldset style={{ border: 0, padding: 0, margin: "14px 0 0", opacity: useRules ? 1 : .55 }} aria-describedby={useRules ? undefined : "rules-off"}>
-            {!useRules && <p id="rules-off" className="adw-help" style={{ marginBottom: 10 }}>Rules are off: only customers added by hand are in this list.</p>}
-            <div className="adw-inline-fields">
-              <label className="adw-field"><span className="adw-label">Items saved now, at least</span><input className="adw-input" type="number" min="0" max="10000" name="minSavedNow" defaultValue={rules.minSavedNow ?? ""} /></label>
-              <label className="adw-field"><span className="adw-label">Items ever saved, at least</span><input className="adw-input" type="number" min="0" max="10000" name="minEverSaved" defaultValue={rules.minEverSaved ?? ""} /></label>
-              <label className="adw-field"><span className="adw-label">Bought through the wishlist</span>
-                <select className="adw-select" name="bought" defaultValue={rules.bought || "any"}><option value="any">Either</option><option value="yes">Has bought</option><option value="no">Has not bought</option></select></label>
-              <label className="adw-field"><span className="adw-label">Saved something in the last … days</span><input className="adw-input" type="number" min="0" max="3650" name="savedWithinDays" defaultValue={rules.savedWithinDays ?? ""} /></label>
-              <label className="adw-field"><span className="adw-label">Saved nothing in the last … days</span><input className="adw-input" type="number" min="0" max="3650" name="notSavedWithinDays" defaultValue={rules.notSavedWithinDays ?? ""} /></label>
-            </div>
-            <div className="adw-field" style={{ marginTop: 14 }}>
-              <span className="adw-label">Saved any of these products</span>
-              <div className="adw-row">
-                <button type="button" className="adw-btn adw-btn--small" onClick={pick}><AdwIcon name="plus" />Choose products</button>
-                {products.map(product => (
-                  <span className="adw-badge adw-badge--plain" key={product.id}>{product.title || `Product ${product.id}`}
-                    <button type="button" className="adw-btn adw-btn--plain adw-btn--small" style={{ minHeight: 18, padding: 0 }} onClick={() => setProducts(current => current.filter(entry => entry.id !== product.id))} aria-label={`Remove ${product.title || product.id}`}><AdwIcon name="close" size={12} /></button>
-                  </span>
-                ))}
-                {!products.length && <span className="adw-help">Any product</span>}
-              </div>
-            </div>
-          </fieldset>
-        </div>
-        <div className="adw-card__footer">
-          <span className="adw-help">You can add or remove customers by hand after saving.</span>
-          <div className="adw-row"><button type="button" className="adw-btn" onClick={onCancel}>Cancel</button><button type="submit" className="adw-btn adw-btn--primary" disabled={busy}>{busy ? "Saving…" : "Save list"}</button></div>
-        </div>
-      </Form>
-    </div>
-  );
-}
-
-function Members({ list, members, error, pageSize, busy }) {
+function Members({ list, created, members, error, pageSize, busy }) {
   const pages = members ? Math.max(1, Math.ceil(members.total / pageSize)) : 1;
+  const card = useRef(null), emails = useRef(null);
+  // A new list opens below the others: bring it into view, ready for typing when it is filled by hand.
+  const byHand = created && !list.useRules;
+  useEffect(() => {
+    if (!created) return;
+    card.current?.scrollIntoView({ block: "nearest" });
+    if (byHand) emails.current?.focus();
+  }, [created, byHand]);
   return (
-    <div className="adw-card" style={{ marginTop: 16 }}>
+    <div className="adw-card" style={{ marginTop: 16 }} ref={card}>
       <div className="adw-card__header">
         <div><h2 className="adw-card__title">Customers in {list.name}</h2><p className="adw-card__subtitle">{formatCount(list.count)} customers. Emails still go only to those subscribed to email marketing.</p></div>
         {list.excluded > 0 && (
@@ -266,11 +239,11 @@ function Members({ list, members, error, pageSize, busy }) {
       </div>
       <Form method="post" className="adw-toolbar" style={{ alignItems: "flex-end" }}>
         <input type="hidden" name="intent" value="addEmails" /><input type="hidden" name="listId" value={list.id} />
-        <label className="adw-field" style={{ flex: "1 1 320px" }}><span className="adw-label">Add customers by email</span><input className="adw-input" name="emails" placeholder="name@example.com, another@example.com" /></label>
+        <label className="adw-field" style={{ flex: "1 1 320px" }}><span className="adw-label">Add customers by email</span><input className="adw-input" name="emails" ref={emails} placeholder="name@example.com, another@example.com" /></label>
         <button type="submit" className="adw-btn adw-btn--primary" disabled={busy}>Add</button>
       </Form>
       {error ? <div className="adw-card__body"><div className="adw-banner adw-banner--critical" role="alert">{error}</div></div>
-        : !members?.rows.length ? <div className="adw-empty"><p className="adw-empty__title">No customers in this list yet</p><p>{list.useRules ? "No wishlist customer matches the rules right now. Add customers by email, or edit the rules." : "Add customers by email, or select them on the Customers page."}</p></div>
+        : !members?.rows.length ? <div className="adw-empty"><p className="adw-empty__title">No customers in this list yet</p><p>{list.useRules ? "No wishlist customer matches the rules right now. Add customers by email, or edit the rules." : <>Add customers by email, or select them on the <Link to="/app/customers">Customers page</Link>.</>}</p></div>
         : (
           <div className="adw-table-wrap">
             <table className="adw-table">
@@ -303,7 +276,6 @@ function Members({ list, members, error, pageSize, busy }) {
 }
 
 DeleteList.propTypes = { list: PropTypes.object.isRequired };
-ListEditor.propTypes = { list: PropTypes.object.isRequired, busy: PropTypes.bool, onCancel: PropTypes.func.isRequired };
-Members.propTypes = { list: PropTypes.object.isRequired, members: PropTypes.object, error: PropTypes.string, pageSize: PropTypes.number.isRequired, busy: PropTypes.bool };
+Members.propTypes = { list: PropTypes.object.isRequired, created: PropTypes.bool, members: PropTypes.object, error: PropTypes.string, pageSize: PropTypes.number.isRequired, busy: PropTypes.bool };
 
 export const headers = boundary.headers;

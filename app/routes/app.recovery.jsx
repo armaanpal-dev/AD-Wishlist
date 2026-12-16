@@ -6,6 +6,7 @@ import { requireIntegrationAccess } from "../utils/planLimit.server";
 import { runRecovery } from "../utils/recovery.server";
 import { validEmail } from "../utils/email.server";
 import { resolveEmailSettings } from "../utils/brevo-config.server";
+import { sealBrevoKey } from "../utils/brevo-account.server";
 import { mailchimpConfigured, omnisendConfigured } from "../utils/recovery-providers.server";
 import { smsConfigured, validSmsPhone, validTwilioAccount, validTwilioToken } from "../utils/sms.server";
 import { credentialVaultReady, sealCredential } from "../utils/credential-vault.server";
@@ -59,12 +60,13 @@ export async function action({ request }) {
   }
   const key = String(form.get("brevoApiKey") || "").trim();
   if (key.length > 512) return { error: "Invalid API key." };
+  if (key && !credentialVaultReady()) return { error: "The app operator must configure credential encryption before connecting Brevo." };
   const sender = String(form.get("sender") || "").trim();
   const senderName = String(form.get("senderName") || "AD Wishlist").trim();
   if (senderName.length > 100 || (sender && !validEmail(sender))) return { error: "Enter a valid sender email and a name of at most 100 characters." };
   if (enabled && provider === "klaviyo" && !settings?.klaviyoPrivateKey) return { error: "Connect Klaviyo in Settings before enabling recovery." };
   if (enabled && provider === "brevo" && (!(key || settings?.brevoApiKey) || !validEmail(sender))) return { error: "Add a Brevo API key and verified sender email before enabling recovery." };
-  const updates = { recoveryEnabled: enabled, guestRecoveryEnabled, recoveryProvider: provider, ...providerUpdates, ...(provider === "brevo" ? { emailSender: sender, emailSenderName: senderName, ...(key ? { brevoApiKey: key } : {}) } : {}), ...((provider === "shopify" || guestRecoveryEnabled) && enabled ? { shopifyFlowEnabled: true } : {}) };
+  const updates = { recoveryEnabled: enabled, guestRecoveryEnabled, recoveryProvider: provider, ...providerUpdates, ...(provider === "brevo" ? { emailSender: sender, emailSenderName: senderName, ...(key ? { brevoApiKey: sealBrevoKey(key, session.shop) } : {}) } : {}), ...((provider === "shopify" || guestRecoveryEnabled) && enabled ? { shopifyFlowEnabled: true } : {}) };
   await db.settings.upsert({ where: { shop: session.shop }, create: { shop: session.shop, ...updates }, update: updates });
   return { success: true };
 }

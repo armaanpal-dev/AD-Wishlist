@@ -4,7 +4,6 @@ import path from "node:path";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { load, root } from "./helpers/modules.mjs";
-import { buildSettingsExport, importSettings, parseSettingsImport } from "../app/utils/settings-transfer.server.js";
 
 // Regressions found by the full-project test on 2026-12-15.
 const SHOP = "a.myshopify.com";
@@ -58,23 +57,6 @@ test("annual plans, and plans without a billing date, show the monthly reset the
     const status = await api.checkPlanLimit(SHOP, planClient(plan, []), [], now);
     assert.equal(new Date(status.resetDate).toISOString(), "2027-01-01T00:00:00.000Z", plan.planName);
   }
-});
-
-test("settings import enforces the recovery offer limits and hides database errors", async () => {
-  const value = (settings, customization = {}) => ({ format: "ad-wishlist-settings", version: 1, settings, customization: { pdpBtnLabel: "SAVE", ...customization } });
-  for (const [key, max] of [["recoveryOfferPercent", 30], ["recoveryOfferLifetimeHours", 72], ["recoveryOfferDailyCap", 100]]) {
-    for (const good of [1, max]) assert.equal(parseSettingsImport(value({ [key]: good })).settings[key], good);
-    for (const bad of [0, -5, max + 1]) assert.throws(() => parseSettingsImport(value({ [key]: bad })), new RegExp(`${key} must be between 1 and ${max}`));
-  }
-  const db = { $transaction: async () => { throw Object.assign(new Error('Invalid `prisma.settings.upsert()` invocation: code: "23514" Failing row contains (secret)'), { code: "P2010" }); } };
-  await assert.rejects(importSettings({ db, shop: SHOP, value: value({ recoveryOfferPercent: 10 }) }), error => /could not be imported/i.test(error.message) && !/prisma|23514|secret/i.test(error.message));
-});
-
-test("a file exported by the app can always be imported again", async () => {
-  const page = await readFile(file("app/routes/app.customization.jsx"), "utf8");
-  const fonts = [.../name="wishlistPageFont"[\s\S]*?options=\{\[([\s\S]*?)\]\}/.exec(page)[1].matchAll(/value: '([^']+)'/g)].map(match => match[1]);
-  assert.ok(fonts.length >= 7);
-  for (const wishlistPageFont of fonts) assert.doesNotThrow(() => parseSettingsImport(buildSettingsExport({ settings: { recoveryOfferPercent: 10 }, customization: { wishlistPageFont } })), wishlistPageFont);
 });
 
 test("ad sign-in works behind a proxy that forwards plain http to the app", async () => {

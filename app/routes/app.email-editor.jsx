@@ -62,7 +62,7 @@ export const action = async ({ request }) => {
   let active = form.get("active") === "true", warning = "";
   if (active && !current.active) {
     const settings = await db.settings.findUnique({ where: { shop } });
-    if (!sendingStatus(settings).ready) { active = false; warning = "Saved, but the email stays off until sending is set up on the Email marketing page."; }
+    if (!sendingStatus(settings).ready) { active = false; warning = "Saved, but the email stays off until you connect your email account on the Email marketing page."; }
     else if (!await hasIntegrationAccess(shop)) { active = false; warning = "Saved, but the email stays off: wishlist emails need an active paid plan."; }
   }
   // Turning an email on starts from now, so items saved while it was off are not emailed.
@@ -156,7 +156,7 @@ function Editor({ data }) {
   return (
     <>
       <div className="adw-banners">
-        {!sending.ready && <div className="adw-banner adw-banner--warning"><span><strong>Sending isn’t set up.</strong> You can design this email now. <Link to="/app/marketing">Set up sending</Link> to turn it on or send a test.</span></div>}
+        {!sending.ready && <div className="adw-banner adw-banner--warning"><span><strong>Connect your email account first.</strong> You can design this email now. <Link to="/app/marketing">Connect your account</Link> to turn it on or send a test.</span></div>}
         {!paid && <div className="adw-banner adw-banner--warning"><span>Wishlist emails send on paid plans. <Link to="/app/pricing">See plans</Link></span></div>}
         {saver.data?.error && <div className="adw-banner adw-banner--critical" role="alert">{saver.data.error}</div>}
         {saver.data?.warning && <div className="adw-banner adw-banner--warning" role="status">{saver.data.warning}</div>}

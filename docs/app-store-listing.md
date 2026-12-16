@@ -127,7 +127,7 @@ on an installed store. Plan names stay under 18 characters.
 | Plan | Features to enter |
 | --- | --- |
 | Free | Wishlist buttons on product and collection pages; Guest wishlists, no account needed; Wishlist in customer accounts; Share wishlists and add saved items to cart; Wishlist analytics |
-| Starter | Everything in Free; Wishlist reminder emails; Price drop, low stock and back in stock emails; Emails sent for you, nothing to connect; Loyalty points and reward codes; Klaviyo and Shopify Flow events |
+| Starter | Everything in Free; Wishlist reminder emails; Price drop, low stock and back in stock emails; Emails from your own address, through your Brevo account; Loyalty points and reward codes; Klaviyo and Shopify Flow events |
 | Pro | Everything in Starter; No monthly wishlist limit; Priority support |
 
 Keep "Priority support" only while support really answers Pro stores first. Starter and

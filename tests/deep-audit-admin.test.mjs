@@ -102,8 +102,8 @@ test("removing the last person on a list page falls back to a page that exists",
   const list = { id: "l1", name: "VIP", useRules: false, rules: {}, summary: "", count: 25, included: 25, excluded: 0, usedBy: [], memberIds: Array.from({ length: 25 }, (_, index) => String(index + 1)) };
   const admin = { graphql: async (_query, { variables }) => ({ json: async () => ({ data: { nodes: variables.ids.map(id => ({ id, firstName: "A", lastName: "B" })) } }) }) };
   const route = await loadAdminRoute("app.customer-lists", { mocks: { ...shopify(admin),
-    [file("app/utils/customer-insights.server.js")]: { customerStats: async () => new Map(), purchaseValue() {}, rawCustomerId: String, storeTotals() {} },
-    [file("app/utils/customer-lists.server.js")]: { listsWithCounts: async () => [list], MAX_LISTS: 50, normalizeRules: value => value, addCustomersToList() {}, removeCustomerFromList() {} },
+    [file("app/utils/customer-insights.server.js")]: { customerStats: async () => new Map(), emptyStats() {}, purchaseValue() {}, rawCustomerId: String, storeTotals() {} },
+    [file("app/utils/customer-lists.server.js")]: { listsWithCounts: async () => [list], MAX_LISTS: 50, normalizeRules: value => value, resolveMembers() {}, addCustomersToList() {}, removeCustomerFromList() {} },
     [file("app/db.server.js")]: { default: { customerListMember: { findMany: async () => [] } } } } });
   const result = plain(await route.loader({ request: new Request("https://app.test/app/customer-lists?list=l1&page=2") }));
   assert.equal(result.members.page, 1); assert.equal(result.members.rows.length, 25);

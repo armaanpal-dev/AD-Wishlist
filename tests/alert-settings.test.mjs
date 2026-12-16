@@ -67,7 +67,7 @@ test("alert levels are checked, and emails only turn on when sending works on a 
   assert.equal(calls.upserts.length + calls.updates.length, 0, "nothing is saved when a level is wrong");
 
   const notReady = await settingsRoute({ ready: false });
-  assert.match((await post(notReady.api, { intent: "alerts", low_stock: "on", priceDropMinPercent: "10", lowStockThreshold: "5" })).error, /sending isn’t available/);
+  assert.match((await post(notReady.api, { intent: "alerts", low_stock: "on", priceDropMinPercent: "10", lowStockThreshold: "5" })).error, /Connect your email account/);
   assert.match((await post(notReady.api, { intent: "alerts", priceDropMinPercent: "10", lowStockThreshold: "5" })).success, /saved/i, "turning emails off always works");
 
   const free = await settingsRoute({ paid: false });

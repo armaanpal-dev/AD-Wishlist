@@ -300,8 +300,9 @@ model Settings {
   footerNav3Label             String   @default("Unsubscribe")
   footerNav3Url               String   @default("#")
 
-  // Marketing emails sent by the app through Brevo. An empty sender name means the
-  // store name; the merchant's own Brevo account reuses brevoApiKey/emailSender above.
+  // Wishlist emails go out through the store's own Brevo account: brevoApiKey (encrypted)
+  // and emailSender above. An empty sender name means the store name.
+  // marketingUseOwnBrevo is no longer used.
   marketingSenderName         String   @default("")
   marketingReplyTo            String   @default("")
   marketingUseOwnBrevo        Boolean  @default(false)

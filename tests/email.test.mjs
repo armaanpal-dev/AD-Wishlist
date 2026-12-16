@@ -4,6 +4,7 @@ import test from "node:test";
 import { recoveryEmail, sendBrevoEmail } from "../app/utils/email.server.js";
 import { load, root } from "./helpers/modules.mjs";
 import { resolveEmailSettings } from "../app/utils/brevo-config.server.js";
+import { brevoKey, sealBrevoKey } from "../app/utils/brevo-account.server.js";
 
 const settings = { brevoApiKey: "test-only-key", emailSender: "sender@example.test", emailSenderName: "Fixture store" };
 test("environment credentials apply only to the configured merchant and database keys take priority", () => {
@@ -39,4 +40,20 @@ test("unsubscribe is POST-only, token-bound, and isolated to the signed shop", a
   const page = await api.loader({ request: new Request(url) }); assert.equal(page.status, 200); assert.equal(query, undefined); assert.match(await page.text(), /method="post"/);
   const response = await api.action({ request: new Request(url, { method: "POST" }) }); assert.equal(response.status, 200); assert.equal(query.where.wishlist.shop, "fixture.myshopify.com"); assert.equal(query.data.subscribed, false);
   await assert.rejects(api.action({ request: new Request("https://app.test?token=bad", { method: "POST" }) }), error => error.status === 400);
+});
+
+test("a saved Brevo key is encrypted for one store, and older plain-text keys still work", () => {
+  const before = process.env.RECOVERY_CREDENTIAL_KEY;
+  try {
+    process.env.RECOVERY_CREDENTIAL_KEY = Buffer.alloc(32, 7).toString("base64");
+    const sealed = sealBrevoKey("xkeysib-fixture", "fixture.myshopify.com");
+    assert.doesNotMatch(sealed, /xkeysib|fixture/);
+    assert.equal(brevoKey({ shop: "fixture.myshopify.com", brevoApiKey: sealed }), "xkeysib-fixture");
+    assert.equal(resolveEmailSettings({ brevoApiKey: sealed }, "fixture.myshopify.com", {}).brevoApiKey, "xkeysib-fixture", "recovery emails read it too");
+    assert.equal(brevoKey({ shop: "other.myshopify.com", brevoApiKey: sealed }), "", "another store cannot use it");
+    process.env.RECOVERY_CREDENTIAL_KEY = Buffer.alloc(32, 8).toString("base64");
+    assert.equal(brevoKey({ shop: "fixture.myshopify.com", brevoApiKey: sealed }), "", "an unreadable key counts as not connected");
+    assert.equal(brevoKey({ shop: "fixture.myshopify.com", brevoApiKey: "xkeysib-older" }), "xkeysib-older");
+    assert.equal(brevoKey(null), "");
+  } finally { if (before === undefined) delete process.env.RECOVERY_CREDENTIAL_KEY; else process.env.RECOVERY_CREDENTIAL_KEY = before; }
 });

@@ -5,29 +5,43 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { hasIntegrationAccess } from "../utils/planLimit.server";
 import { validEmail } from "../utils/email.server";
-import { ensureAutomations, marketingActivity, sendingStatus } from "../utils/marketing-emails.server";
+import { ensureAutomations, marketingActivity, releaseWaitingEmails, sendingProblem, sendingStatus } from "../utils/marketing-emails.server";
+import { BREVO_PROBLEMS, brevoKey, listBrevoSenders, sealBrevoKey } from "../utils/brevo-account.server";
+import { credentialVaultReady } from "../utils/credential-vault.server";
 import { KIND_INFO, describeDelay } from "../utils/marketing-email";
 import { AdwIcon } from "../components/AdwIcon";
+import { EmailAccountCard } from "../components/EmailAccountCard.jsx";
 import { formatCount } from "../utils/customer-format";
 
 const KIND_ICONS = { first_reminder: "clock", second_reminder: "heart", back_in_stock: "box", price_drop: "tag", low_stock: "bell" };
 
+const UNREACHABLE = "Brevo didn’t answer. Try again in a minute.";
+const problemText = problem => problem ? BREVO_PROBLEMS[problem] || UNREACHABLE : "";
+
 export const loader = async ({ request }) => {
   const { session } = await authenticate.admin(request);
   const shop = session.shop;
-  const [settings, automations, activity, lists, paid] = await Promise.all([
+  // The page asks for the account's verified addresses on its own, after it has opened.
+  if (new URL(request.url).searchParams.has("senders")) {
+    const key = brevoKey(await db.settings.findUnique({ where: { shop } }));
+    if (!key) return { senders: [], problem: "" };
+    const { senders, problem } = await listBrevoSenders(key);
+    return { senders, problem: problemText(problem) };
+  }
+  const [settings, automations, activity, lists, paid, problem] = await Promise.all([
     db.settings.findUnique({ where: { shop } }),
     ensureAutomations(db, shop),
     marketingActivity(db, shop),
     db.customerList.findMany({ where: { shop }, select: { id: true, name: true } }),
     hasIntegrationAccess(shop).catch(() => false),
+    sendingProblem(db, shop),
   ]);
   const status = sendingStatus(settings);
   const listNames = new Map(lists.map(list => [list.id, list.name]));
   return {
     paid,
     recoveryEnabled: Boolean(settings?.recoveryEnabled),
-    sending: { ...status, senderName: settings?.marketingSenderName || "", replyTo: settings?.marketingReplyTo || "" },
+    sending: { ...status, problem: problemText(problem), senderEmail: settings?.emailSender || "", senderName: settings?.marketingSenderName || "", replyTo: settings?.marketingReplyTo || "" },
     automations: automations.map(row => ({
       kind: row.kind, active: row.active, delay: describeDelay(row.delayMinutes), grouping: row.grouping,
       audience: row.listId ? listNames.get(row.listId) || "A deleted list" : "All subscribed wishlist customers",
@@ -47,7 +61,7 @@ export const action = async ({ request }) => {
     const active = form.get("active") === "true";
     if (active) {
       const settings = await db.settings.findUnique({ where: { shop } });
-      if (!sendingStatus(settings).ready) return { error: "Email sending isn’t available yet. Please contact AD Wishlist support." };
+      if (!sendingStatus(settings).ready) return { error: "Connect your email account and choose a sender address first." };
       if (!await hasIntegrationAccess(shop)) return { error: "Wishlist emails need an active paid plan with usage remaining." };
     }
     await ensureAutomations(db, shop);
@@ -60,10 +74,42 @@ export const action = async ({ request }) => {
     const senderName = String(form.get("senderName") || "").replace(/["<>\r\n]/g, "").trim().slice(0, 70);
     const replyTo = String(form.get("replyTo") || "").trim().slice(0, 254);
     if (replyTo && !validEmail(replyTo)) return { error: "Enter a valid reply-to email address, or leave it empty." };
-    // Only the name and reply-to address are the merchant's; the sending account is the app's.
-    const updates = { marketingSenderName: senderName, marketingReplyTo: replyTo };
-    await db.settings.upsert({ where: { shop }, create: { shop, ...updates }, update: updates });
+    const senderEmail = String(form.get("senderEmail") || "").trim();
+    const settings = await db.settings.findUnique({ where: { shop } });
+    const key = brevoKey(settings);
+    if (!key) return { error: "Connect your email account first." };
+    if (!senderEmail) return { error: "Choose the address your emails come from." };
+    if (senderEmail !== settings.emailSender) {
+      const { senders, problem } = await listBrevoSenders(key);
+      if (problem) return { error: problemText(problem) };
+      if (!senders.some(sender => sender.email === senderEmail)) return { error: "That address isn’t verified in your Brevo account. Verify it in Brevo, then choose it here." };
+    }
+    await db.settings.update({ where: { shop }, data: { marketingSenderName: senderName, marketingReplyTo: replyTo, emailSender: senderEmail } });
     return { success: "Sender details saved." };
+  }
+  if (intent === "connect") {
+    const key = String(form.get("brevoApiKey") || "").trim();
+    if (!key) return { error: "Paste your Brevo API key first." };
+    if (key.startsWith("xsmtpsib-")) return { error: "That is an SMTP key. Create an API key in Brevo instead; it starts with xkeysib-." };
+    if (!/^[\x21-\x7e]{10,512}$/.test(key)) return { error: "That doesn’t look like a Brevo API key. Copy it again from Brevo." };
+    if (!credentialVaultReady()) return { error: "Keys can’t be stored safely right now. Please contact AD Wishlist support." };
+    const { senders, problem } = await listBrevoSenders(key);
+    if (problem === "key_refused") return { error: "Brevo doesn’t recognize that key. Copy it again from Brevo, or create a new one." };
+    if (problem) return { error: problemText(problem) };
+    const settings = await db.settings.findUnique({ where: { shop } });
+    const kept = senders.find(sender => sender.email === settings?.emailSender);
+    const updates = { brevoApiKey: sealBrevoKey(key, shop), emailSender: (kept || senders[0])?.email || "" };
+    await db.settings.upsert({ where: { shop }, create: { shop, ...updates }, update: updates });
+    await releaseWaitingEmails(db, shop);
+    return { success: updates.emailSender ? `Connected. Emails will come from ${updates.emailSender}.` : "Connected. Next, add and verify a sender address in Brevo, then choose it here." };
+  }
+  if (intent === "disconnect") {
+    const settings = await db.settings.findUnique({ where: { shop } });
+    // The older recovery emails use the same account when they are set to Brevo.
+    const updates = { brevoApiKey: null, emailSender: "", ...(settings?.recoveryProvider === "brevo" ? { recoveryEnabled: false } : {}) };
+    await db.settings.updateMany({ where: { shop }, data: updates });
+    await db.emailAutomation.updateMany({ where: { shop, active: true }, data: { active: false } });
+    return { success: "Disconnected. All wishlist emails are off." };
   }
   return { error: "Unknown action." };
 };
@@ -74,6 +120,9 @@ export default function MarketingPage() {
   const navigation = useNavigation();
   const busy = navigation.state === "submitting";
   const totals = automations.reduce((sum, row) => ({ emails: sum.emails + row.activity.emails, pending: sum.pending + row.activity.pending, skipped: sum.skipped + row.activity.skipped }), { emails: 0, pending: 0, skipped: 0 });
+
+  // First on the page until it is set up, then out of the way below the emails.
+  const account = <EmailAccountCard sending={sending} result={result} busy={busy} />;
 
   return (
     <s-page heading="Email marketing">
@@ -89,16 +138,18 @@ export default function MarketingPage() {
         <div className="adw-banners">
           {result?.error && <div className="adw-banner adw-banner--critical" role="alert">{result.error}</div>}
           {result?.success && <div className="adw-banner adw-banner--success" role="status">{result.success}</div>}
-          {!sending.ready && <div className="adw-banner adw-banner--warning"><span><strong>Email sending isn’t available yet.</strong> Emails are sent by AD Wishlist, so there is nothing for you to connect. Please contact AD Wishlist support.</span></div>}
+          {sending.ready && sending.problem && <div className="adw-banner adw-banner--warning"><span><strong>Your emails are waiting.</strong> {sending.problem} AD Wishlist tries again every hour.</span></div>}
           {!paid && <div className="adw-banner adw-banner--warning"><span><strong>Wishlist emails need a paid plan.</strong> You can design and test emails now; they send once the store is on a paid plan. <Link to="/app/pricing">See plans</Link></span></div>}
           {recoveryEnabled && <div className="adw-banner"><span><strong>Older recovery emails are also on.</strong> Customers could get two reminders for the same item. Consider turning off recovery emails in the recovery settings.</span></div>}
         </div>
+
+        {!sending.ready && account}
 
         <section className="adw-stats" aria-label="Last 30 days">
           <Stat icon="send" label="Emails sent" value={formatCount(totals.emails)} hint="Last 30 days, all wishlist emails" />
           <Stat icon="clock" tone="blue" label="Waiting to send" value={formatCount(totals.pending)} hint="Saved items queued for an email" />
           <Stat icon="eyeOff" tone="amber" label="Skipped items" value={formatCount(totals.skipped)} hint="Bought, removed, unsubscribed or sold out" />
-          <Stat icon="mail" tone="green" label="Emails on" value={`${automations.filter(row => row.active).length} of ${automations.length}`} hint={sending.ready ? "Sent by AD Wishlist in your store’s name" : "Sending not available yet"} />
+          <Stat icon="mail" tone="green" label="Emails on" value={`${automations.filter(row => row.active).length} of ${automations.length}`} hint={sending.ready ? `Sent from ${sending.senderEmail}` : "Connect your email account first"} />
         </section>
 
         <div className="adw-card">
@@ -120,7 +171,7 @@ export default function MarketingPage() {
               <div className="adw-row" style={{ flexWrap: "nowrap" }}>
                 <Form method="post">
                   <input type="hidden" name="intent" value="toggle" /><input type="hidden" name="kind" value={row.kind} /><input type="hidden" name="active" value={row.active ? "false" : "true"} />
-                  <button type="submit" className={`adw-btn ${row.active ? "" : "adw-btn--primary"}`} disabled={busy}>{row.active ? "Turn off" : "Turn on"}</button>
+                  <button type="submit" className={`adw-btn ${row.active || !sending.ready ? "" : "adw-btn--primary"}`} disabled={busy}>{row.active ? "Turn off" : "Turn on"}</button>
                 </Form>
                 <Link className="adw-btn" to={`/app/email-editor?kind=${row.kind}`}><AdwIcon name="edit" />Edit</Link>
               </div>
@@ -128,18 +179,7 @@ export default function MarketingPage() {
           ))}
         </div>
 
-        <div className="adw-card">
-          <Form method="post">
-            <input type="hidden" name="intent" value="sending" />
-            <div className="adw-card__header"><div><h2 className="adw-card__title">Sender details</h2><p className="adw-card__subtitle">AD Wishlist sends every email for you, with no email account to connect. Customers see your store name as the sender.</p></div>
-              <span className={`adw-badge ${sending.ready ? "adw-badge--success" : "adw-badge--warning"}`}>{sending.ready ? "Ready" : "Not available"}</span></div>
-            <div className="adw-card__body adw-grid-2">
-              <label className="adw-field"><span className="adw-label">Sender name</span><input className="adw-input" name="senderName" defaultValue={sending.senderName} maxLength={70} placeholder="Your store name" /><span className="adw-help">Leave empty to use your store name.</span></label>
-              <label className="adw-field"><span className="adw-label">Reply-to email</span><input className="adw-input" type="email" name="replyTo" defaultValue={sending.replyTo} maxLength={254} placeholder="Your store contact email" /><span className="adw-help">Where customer replies go. Leave empty to use your store’s contact email.</span></label>
-            </div>
-            <div className="adw-card__footer"><span className="adw-help">Every email includes an unsubscribe link. Customers who unsubscribe get no more wishlist emails from this store.</span><button type="submit" className="adw-btn adw-btn--primary" disabled={busy}>Save sender details</button></div>
-          </Form>
-        </div>
+        {sending.ready && account}
       </div>
     </s-page>
   );
