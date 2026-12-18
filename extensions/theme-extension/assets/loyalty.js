@@ -18,6 +18,8 @@
     sign_in: "Sign in to earn points on every order.",
     redeem: "Get {reward} off for {points} points",
     redeem_points: "Points to redeem",
+    redeem_minimum: "Redeem at least {points} points.",
+    redeem_too_many: "You only have {points} available points.",
     delete: "Delete",
     delete_confirm: "Delete this unused coupon and return {points} points?",
     deleted: "Coupon deleted. {points} points were returned.",
@@ -85,7 +87,7 @@
       progress: Math.min(100, Math.round(available / state.rewardPoints * 100)),
       action: needed === 0 && state.canRedeem ? text("redeem", { reward: reward, points: count(state.rewardPoints) }) : null,
       codes: (state.rewards || []).map(function (item) {
-        return { code: item.code, label: text("code", { reward: money(item.value, item.currency), code: item.code }), reward: money(item.value, item.currency), expires: text("expires", { date: day(item.expiresAt) }), canDelete: Boolean(state.canDelete) };
+        return { code: item.code, label: text("code", { reward: money(item.value, item.currency), code: item.code }), reward: money(item.value, item.currency), expires: text("expires", { date: day(item.expiresAt) }) };
       }),
       rules: rules,
       signedIn: true
@@ -130,11 +132,19 @@
       pointsLabel.htmlFor = pointsInput.id;
       container.appendChild(pointsLabel);
       container.appendChild(pointsInput);
+      var pointsError = element("p", "wishlist-loyalty__validation");
+      pointsError.setAttribute("role", "alert");
+      pointsError.hidden = true;
+      container.appendChild(pointsError);
       var button = element("button", "wishlist-loyalty__redeem button", view.action);
       button.type = "button";
       function updateRedeemLabel() {
         var points = Number(pointsInput.value);
         var value = points * Number(state.rewardValue) / Number(state.rewardPoints);
+        pointsError.textContent = points > Number(pointsInput.max)
+          ? text("redeem_too_many", { points: count(Number(pointsInput.max)) })
+          : points > 0 && points < Number(state.rewardPoints) ? text("redeem_minimum", { points: count(state.rewardPoints) }) : "";
+        pointsError.hidden = !pointsError.textContent;
         button.textContent = Number.isSafeInteger(points) && points >= Number(state.rewardPoints) && points <= Number(pointsInput.max)
           ? text("redeem", { reward: money(value, state.currency), points: count(points) }) : view.action;
         button.disabled = !Number.isSafeInteger(points) || points < Number(state.rewardPoints) || points > Number(pointsInput.max);
@@ -161,14 +171,12 @@
         if (navigator.clipboard) navigator.clipboard.writeText(item.code).then(function () { copy.textContent = text("copied"); }).catch(function () {});
       });
       controls.appendChild(copy);
-      if (item.canDelete) {
-        var remove = element("button", "wishlist-loyalty__delete", text("delete"));
-        remove.type = "button";
-        remove.addEventListener("click", function () {
-          if (window.confirm(text("delete_confirm", { points: count(state.rewards.find(function (reward) { return reward.code === item.code; })?.points || 0) }))) deleteReward(container, remove, item.code, variant);
-        });
-        controls.appendChild(remove);
-      }
+      var remove = element("button", "wishlist-loyalty__delete", text("delete"));
+      remove.type = "button";
+      remove.addEventListener("click", function () {
+        if (window.confirm(text("delete_confirm", { points: count(state.rewards.find(function (reward) { return reward.code === item.code; })?.points || 0) }))) deleteReward(container, remove, item.code, variant);
+      });
+      controls.appendChild(remove);
       row.appendChild(controls);
       container.appendChild(row);
     });

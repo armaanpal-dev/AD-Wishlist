@@ -10488,3 +10488,13 @@ Changed:
 **Files.** Changed `app/routes/app.loyalty.jsx`, `app/routes/api.loyalty.jsx`, `app/routes/api.customer.loyalty.jsx`, `app/utils/loyalty.server.js`, `extensions/customer-account-ui/src/LoyaltyBlock.jsx`, `extensions/customer-account-ui/src/OrderStatusBlock.jsx`, both customer-account locale files, `extensions/customer-account-ui/README.md`, `extensions/theme-extension/assets/loyalty.js`, `extensions/theme-extension/assets/loyalty.css`, and this guide. Existing file-map entries now include Profile composition and safe deletion; no new files or database migration were required.
 
 **Checks and limitations.** `npx prisma generate`, `npm run typecheck`, `npm run build`, `shopify app build --no-input` and `git diff --check` passed. Shopify's usage count is asynchronously updated, so deletion also checks for matching orders; after release, test both an unused and used code, ensure points return only after successful deletion, and confirm that the Profile and Orders blocks both render. Automated tests and live interactive acceptance were not run. These local changes are not deployed, and the separate decimal-value migration from the preceding entry must be applied before releasing arbitrary-point rewards.
+
+## 2026-12-18 - Explain invalid redemption amounts and show coupon deletion
+
+**Follow-up.** The owner reported that entering more points than available gave no explanation and the coupon list still had no Delete option.
+
+**Change.** Storefront and customer-account inputs now show an inline message when the entered amount exceeds the available points or is below the redemption minimum; invalid values keep the Redeem button disabled. Every active coupon now has a visible Delete action. The server still enforces customer/shop ownership, Shopify usage checks and unused-only deletion. If the store has not granted the read/write discount scopes, it explains that discount access must be allowed from the Loyalty settings instead of silently hiding the action.
+
+**Files and effects.** Changed `app/utils/loyalty.server.js`, `extensions/theme-extension/assets/loyalty.js`, `extensions/theme-extension/assets/loyalty.css`, both customer-account locale files, `extensions/customer-account-ui/src/LoyaltyBlock.jsx` and this guide. Admin setting and database schema are unchanged; no live coupon, balance, deployment or migration was changed.
+
+**Checks.** `npm run typecheck`, `npm run build`, `shopify app build --no-input` and `git diff --check` passed. Tests were not run. Live storefront/customer-account behavior remains unverified until these local changes are released.

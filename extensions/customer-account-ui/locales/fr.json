@@ -12,6 +12,8 @@
     "expiresOn": "Vos points expirent le {{date}} si vous n’en gagnez ou n’en utilisez pas d’ici là.",
     "redeem": "Obtenir {{reward}} de réduction pour {{points}} points",
     "pointsToRedeem": "Points à échanger",
+    "tooManyPoints": "Vous avez seulement {{points}} points disponibles.",
+    "minimumPoints": "Échangez au moins {{points}} points.",
     "delete": "Supprimer",
     "confirmDelete": "Supprimer ce coupon inutilisé et récupérer ses points ?",
     "confirm": "Supprimer le coupon",

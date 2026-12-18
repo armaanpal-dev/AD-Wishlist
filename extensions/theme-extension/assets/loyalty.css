@@ -15,6 +15,7 @@
 .wishlist-loyalty__redeem { margin-top: 8px; cursor: pointer; }
 .wishlist-loyalty__points-label { display: block; margin-top: 8px; }
 .wishlist-loyalty__points { box-sizing: border-box; display: block; width: 100%; max-width: 16rem; margin: 4px 0 8px; padding: 8px; font: inherit; }
+.wishlist-loyalty__validation { margin: -4px 0 10px; color: #b42318; font-size: 0.9em; }
 .wishlist-loyalty__redeem[disabled] { cursor: progress; opacity: 0.6; }
 .wishlist-loyalty__message { margin: 10px 0 0; font-weight: 600; }
 .wishlist-loyalty__code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(0, 0, 0, 0.15); }
@@ -70,6 +71,7 @@
 .adw-loyalty-panel .wishlist-loyalty__fill { border-radius: inherit; background: linear-gradient(90deg, #7056c8, #b195ff); }
 .adw-loyalty-panel .wishlist-loyalty__points-label { margin: 0 0 7px; color: #514b60; font-size: 13px; font-weight: 650; }
 .adw-loyalty-panel .wishlist-loyalty__points { max-width: none; margin: 0 0 12px; padding: 11px 12px; border: 1px solid #ddd7e9; border-radius: 11px; background: #fff; color: #211936; }
+.adw-loyalty-panel .wishlist-loyalty__validation { margin: -5px 0 12px; color: #a32632; font-size: 12px; }
 .adw-loyalty-panel .wishlist-loyalty__redeem { display: block; width: 100%; min-height: 48px; margin: 0; padding: 10px 16px; border: 0; border-radius: 12px; background: #241638; color: #fff; font: inherit; font-weight: 700; line-height: 1.35; box-shadow: 0 5px 13px rgba(36, 22, 56, 0.16); }
 .adw-loyalty-panel .wishlist-loyalty__redeem:hover:not(:disabled) { background: #39245a; }
 .adw-loyalty-panel .wishlist-loyalty__redeem[disabled] { cursor: not-allowed; opacity: 0.45; }

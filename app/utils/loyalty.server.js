@@ -252,8 +252,11 @@ const REWARD_DELETE = `#graphql
 export async function deleteUnusedReward({ client, lock, admin, shop, customerId, code, scopes = [], now = new Date() }) {
   const customer = rawId(customerId);
   const normalizedCode = String(code || "").trim().toUpperCase();
-  if (!/^\d+$/.test(customer) || !/^WL-[A-Z0-9]{8}$/.test(normalizedCode) || !scopes.includes("read_discounts") || !scopes.includes("write_discounts")) {
+  if (!/^\d+$/.test(customer) || !/^WL-[A-Z0-9]{8}$/.test(normalizedCode)) {
     return { error: "This reward cannot be deleted right now." };
+  }
+  if (!scopes.includes("read_discounts") || !scopes.includes("write_discounts")) {
+    return { error: "Allow discount access in the Loyalty program settings before deleting a coupon." };
   }
   const reward = await client.loyaltyReward.findFirst({ where: { shop, customerId: customer, code: normalizedCode, status: "active", expiresAt: { gt: now } } });
   if (!reward || !reward.discountId) return { error: "This reward is no longer available." };

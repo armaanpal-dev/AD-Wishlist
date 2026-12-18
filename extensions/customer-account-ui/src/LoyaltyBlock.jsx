@@ -104,6 +104,11 @@ export function LoyaltyBlock() {
   const reward = money(state.rewardValue);
   const selectedPoints = Number(redeemPoints);
   const selectedReward = money(selectedPoints * state.rewardValue / state.rewardPoints);
+  const redeemError = selectedPoints > available
+    ? t('loyalty.tooManyPoints', {points: count(available)})
+    : selectedPoints > 0 && selectedPoints < state.rewardPoints
+      ? t('loyalty.minimumPoints', {points: count(state.rewardPoints)})
+      : '';
 
   return (
     <s-stack direction="block" gap="base">
@@ -121,6 +126,7 @@ export function LoyaltyBlock() {
       {needed === 0 && state.canRedeem && (
         <>
           <s-number-field label={t('loyalty.pointsToRedeem')} value={redeemPoints} min={state.rewardPoints} max={available} step={1} controls="stepper" inputMode="numeric" onChange={(event) => setRedeemPoints(/** @type {HTMLInputElement} */ (event.currentTarget).value)} />
+          {redeemError && <s-text tone="critical">{redeemError}</s-text>}
           <s-button variant="primary" loading={busy} disabled={!Number.isSafeInteger(selectedPoints) || selectedPoints < state.rewardPoints || selectedPoints > available} onClick={redeem}>
             {t('loyalty.redeem', {reward: selectedReward, points: count(selectedPoints)})}
           </s-button>
@@ -134,8 +140,8 @@ export function LoyaltyBlock() {
           <s-text color="subdued">{t('loyalty.useBy', {date: day(item.expiresAt)})}</s-text>
           <s-button variant="secondary" commandFor={`loyalty-code-${item.code}`}>{t('loyalty.copy')}</s-button>
           <s-clipboard-item id={`loyalty-code-${item.code}`} text={item.code} />
-          {state.canDelete && confirmDelete !== item.code && <s-button variant="secondary" disabled={busy} onClick={() => setConfirmDelete(item.code)}>{t('loyalty.delete')}</s-button>}
-          {state.canDelete && confirmDelete === item.code && (
+          {confirmDelete !== item.code && <s-button variant="secondary" disabled={busy} onClick={() => setConfirmDelete(item.code)}>{t('loyalty.delete')}</s-button>}
+          {confirmDelete === item.code && (
             <s-stack direction="inline" gap="base" alignItems="center">
               <s-text>{t('loyalty.confirmDelete')}</s-text>
               <s-button variant="primary" loading={busy} onClick={() => deleteReward(item.code)}>{t('loyalty.confirm')}</s-button>

@@ -12,6 +12,8 @@
     "expiresOn": "Your points expire on {{date}} unless you earn or spend some before then.",
     "redeem": "Get {{reward}} off for {{points}} points",
     "pointsToRedeem": "Points to redeem",
+    "tooManyPoints": "You only have {{points}} available points.",
+    "minimumPoints": "Redeem at least {{points}} points.",
     "redeemed": "Your reward code is ready. Use it at checkout.",
     "delete": "Delete",
     "confirmDelete": "Delete this unused coupon and return its points?",
