@@ -45,7 +45,7 @@ export const loader = async ({ request }) => {
     } catch { page = { handle: row.rewardsPageHandle, title: null, missing: false }; }
   }
   return {
-    program: loyaltyProgram(row), currency, paid, discountsAllowed: granted.includes("write_discounts"), rewardsPage: page,
+    program: loyaltyProgram(row), currency, paid, discountsAllowed: granted.includes("write_discounts"), discountReadsAllowed: granted.includes("read_discounts"), rewardsPage: page,
     storeHandle: shop.replace(/\.myshopify\.com$/, ""),
     summary: { ...summary, members: summary.members.map(named), recent: summary.recent.map(named) },
   };
@@ -111,7 +111,7 @@ const DISPLAY_OPTIONS = [
 ];
 
 export default function LoyaltyPage() {
-  const { program, currency, paid, discountsAllowed, summary, rewardsPage: page = null, storeHandle = "" } = useLoaderData();
+  const { program, currency, paid, discountsAllowed, discountReadsAllowed, summary, rewardsPage: page = null, storeHandle = "" } = useLoaderData();
   const result = useActionData();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
@@ -139,10 +139,10 @@ export default function LoyaltyPage() {
           {result?.error && <div className="adw-banner adw-banner--critical" role="alert">{result.error}</div>}
           {result?.success && <div className="adw-banner adw-banner--success" role="status">{result.success}</div>}
           {!paid && <div className="adw-banner adw-banner--warning"><span><strong>The loyalty program needs a paid plan.</strong> You can set it up now and turn it on after upgrading. <Link to="/app/pricing">See plans</Link></span></div>}
-          {!discountsAllowed && (
+          {(!discountsAllowed || !discountReadsAllowed) && (
             <div className="adw-banner adw-banner--warning">
-              <span><strong>Allow discount codes so shoppers can spend their points.</strong> Rewards are one-use discount codes that AD Wishlist creates in your store. Shoppers keep earning points until you allow this.</span>
-              <button type="button" className="adw-btn adw-btn--primary" onClick={allowDiscounts}>Allow discount codes</button>
+              <span><strong>Allow discount access for loyalty rewards.</strong> AD Wishlist needs permission to create coupons and check whether a coupon was used before returning points for a deletion.</span>
+              <button type="button" className="adw-btn adw-btn--primary" onClick={allowDiscounts}>Allow discount access</button>
             </div>
           )}
         </div>

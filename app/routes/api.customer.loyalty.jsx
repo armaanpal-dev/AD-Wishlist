@@ -2,7 +2,7 @@ import { authenticate, unauthenticated } from "../shopify.server";
 import db from "../db.server";
 import { hasIntegrationAccess } from "../utils/planLimit.server";
 import { withWishlistLock } from "../utils/wishlist-store.server";
-import { customerLoyalty, grantedScopes, loyaltyProgram, loyaltyRules, redeemReward } from "../utils/loyalty.server";
+import { customerLoyalty, deleteUnusedReward, grantedScopes, loyaltyProgram, loyaltyRules, redeemReward } from "../utils/loyalty.server";
 
 // Loyalty block in Shopify customer accounts (extensions/customer-account-ui). The customer
 // comes only from Shopify's signed session token; identities in the URL are ignored. It is
@@ -34,7 +34,8 @@ export async function loader({ request }) {
       db.session.findFirst({ where: { shop, isOnline: false }, select: { scope: true } }),
     ]);
     const rewardsUrl = program.storefrontDisplay === "page" && program.rewardsPageHandle ? `https://${shop}/pages/${program.rewardsPageHandle}` : null;
-    return respond(cors, { ...loyaltyRules(program, true), balance, rewards, pointsExpireOn, canRedeem: grantedScopes(installed).includes("write_discounts"), rewardsUrl });
+    const scopes = grantedScopes(installed);
+    return respond(cors, { ...loyaltyRules(program, true), balance, rewards, pointsExpireOn, canRedeem: scopes.includes("write_discounts"), canDelete: scopes.includes("read_discounts") && scopes.includes("write_discounts"), rewardsUrl });
   } catch (error) {
     console.error("Customer loyalty read failed", error?.name || "Error");
     return respond(cors, { error: "Internal Server Error" }, 500);
@@ -51,7 +52,10 @@ export async function action({ request }) {
   if (!program || !store) return respond(cors, { error: "Rewards are not available right now." }, 400);
   try {
     const body = await request.json().catch(() => ({}));
-    const result = await redeemReward({ client: db, lock: withWishlistLock, admin: store.admin, shop, customerId, program, points: body.points, scopes: grantedScopes(store.session) });
+    const scopes = grantedScopes(store.session);
+    const result = body.intent === "delete"
+      ? await deleteUnusedReward({ client: db, lock: withWishlistLock, admin: store.admin, shop, customerId, code: body.code, scopes })
+      : await redeemReward({ client: db, lock: withWishlistLock, admin: store.admin, shop, customerId, program, points: body.points, scopes });
     return respond(cors, result, result.error ? 400 : 200);
   } catch (error) {
     // Without the CORS headers the account page could not read the answer at all.

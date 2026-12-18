@@ -1,6 +1,7 @@
 import '@shopify/ui-extensions/preact';
 import {render} from 'preact';
 import {useEffect, useState} from 'preact/hooks';
+import {LoyaltyBlock} from './LoyaltyBlock.jsx';
 
 export default async () => {
   render(<Extension />, document.body);
@@ -121,6 +122,7 @@ function Extension() {
         </s-stack>
       )}
       {data?.shop && <s-button href={`https://${data.shop}/pages/wishlist`} target="_blank">View and manage wishlist</s-button>}
+      <LoyaltyBlock />
     </s-stack>
   );
 }

@@ -20,12 +20,13 @@ async function request(method, body) {
   return fetch(`${APP_URL}/api/customer/loyalty`, {method, headers: {Authorization: `Bearer ${token}`, ...(body ? {'Content-Type': 'application/json'} : {})}, ...(body ? {body: JSON.stringify(body)} : {})});
 }
 
-function LoyaltyBlock() {
+export function LoyaltyBlock() {
   const [state, setState] = useState(/** @type {any} */ (null));
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [redeemPoints, setRedeemPoints] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState('');
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -57,6 +58,23 @@ function LoyaltyBlock() {
       const response = await request('POST', {points: Number(redeemPoints)});
       const json = await response.json().catch(() => ({}));
       setMessage(json.error || t('loyalty.redeemed'));
+    } catch (error) {
+      console.error(error);
+      setMessage(t('loyalty.error'));
+    } finally {
+      setBusy(false);
+      setRefresh((value) => value + 1);
+    }
+  }
+
+  async function deleteReward(code) {
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await request('POST', {intent: 'delete', code});
+      const json = await response.json().catch(() => ({}));
+      setMessage(json.error || t('loyalty.deleted', {points: count(json.points)}));
+      setConfirmDelete('');
     } catch (error) {
       console.error(error);
       setMessage(t('loyalty.error'));
@@ -116,6 +134,14 @@ function LoyaltyBlock() {
           <s-text color="subdued">{t('loyalty.useBy', {date: day(item.expiresAt)})}</s-text>
           <s-button variant="secondary" commandFor={`loyalty-code-${item.code}`}>{t('loyalty.copy')}</s-button>
           <s-clipboard-item id={`loyalty-code-${item.code}`} text={item.code} />
+          {state.canDelete && confirmDelete !== item.code && <s-button variant="secondary" disabled={busy} onClick={() => setConfirmDelete(item.code)}>{t('loyalty.delete')}</s-button>}
+          {state.canDelete && confirmDelete === item.code && (
+            <s-stack direction="inline" gap="base" alignItems="center">
+              <s-text>{t('loyalty.confirmDelete')}</s-text>
+              <s-button variant="primary" loading={busy} onClick={() => deleteReward(item.code)}>{t('loyalty.confirm')}</s-button>
+              <s-button variant="secondary" disabled={busy} onClick={() => setConfirmDelete('')}>{t('loyalty.keep')}</s-button>
+            </s-stack>
+          )}
         </s-stack>
       ))}
       <s-text color="subdued">

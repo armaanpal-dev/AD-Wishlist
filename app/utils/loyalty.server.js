@@ -226,7 +226,7 @@ export async function customerLoyalty(client, shop, customerId, program, now = n
 
 export async function customerRewards(client, shop, customerId, now = new Date()) {
   const rows = await client.loyaltyReward.findMany({ where: { shop, customerId: rawId(customerId), status: "active", expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, take: 10 });
-  return rows.map(row => ({ code: row.code, value: Number(row.value), currency: row.currency, expiresAt: new Date(row.expiresAt).toISOString() }));
+  return rows.map(row => ({ code: row.code, points: row.points, value: Number(row.value), currency: row.currency, expiresAt: new Date(row.expiresAt).toISOString() }));
 }
 
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -236,6 +236,60 @@ const REWARD_CODE = `#graphql
   mutation LoyaltyRewardCode($discount: DiscountCodeBasicInput!) {
     discountCodeBasicCreate(basicCodeDiscount: $discount) { codeDiscountNode { id } userErrors { field message code } }
   }`;
+
+const REWARD_USAGE = `#graphql
+  query LoyaltyRewardUsage($id: ID!, $query: String!) {
+    node(id: $id) { ... on DiscountCodeNode { codeDiscount { ... on DiscountCodeBasic { asyncUsageCount } } } }
+    orders(first: 1, query: $query) { nodes { id } }
+  }`;
+const REWARD_DELETE = `#graphql
+  mutation LoyaltyRewardDelete($id: ID!) {
+    discountCodeDelete(id: $id) { deletedCodeDiscountId userErrors { field message code } }
+  }`;
+
+// Remove only this customer's active reward. Shopify's usage counter plus an order
+// search protects against returning points for a code already used at checkout.
+export async function deleteUnusedReward({ client, lock, admin, shop, customerId, code, scopes = [], now = new Date() }) {
+  const customer = rawId(customerId);
+  const normalizedCode = String(code || "").trim().toUpperCase();
+  if (!/^\d+$/.test(customer) || !/^WL-[A-Z0-9]{8}$/.test(normalizedCode) || !scopes.includes("read_discounts") || !scopes.includes("write_discounts")) {
+    return { error: "This reward cannot be deleted right now." };
+  }
+  const reward = await client.loyaltyReward.findFirst({ where: { shop, customerId: customer, code: normalizedCode, status: "active", expiresAt: { gt: now } } });
+  if (!reward || !reward.discountId) return { error: "This reward is no longer available." };
+  let usage;
+  try {
+    const response = await admin.graphql(REWARD_USAGE, { variables: { id: reward.discountId, query: `discount_code:${normalizedCode}` } });
+    const json = await response.json();
+    if (json.errors?.length) throw new Error("Reward usage lookup failed");
+    usage = json.data;
+  } catch {
+    return { error: "We couldn't check whether this code was used. Please try again later." };
+  }
+  if (Number(usage?.node?.codeDiscount?.asyncUsageCount) > 0 || usage?.orders?.nodes?.length) {
+    await client.loyaltyReward.updateMany({ where: { id: reward.id, shop, customerId: customer, status: "active" }, data: { status: "used" } });
+    return { error: "This code has already been used and can't be deleted." };
+  }
+  if (usage?.node) {
+    try {
+      const response = await admin.graphql(REWARD_DELETE, { variables: { id: reward.discountId } });
+      const json = await response.json();
+      const deletedId = json.data?.discountCodeDelete?.deletedCodeDiscountId;
+      if (json.errors?.length || json.data?.discountCodeDelete?.userErrors?.length || deletedId !== reward.discountId) throw new Error("Reward code deletion failed");
+    } catch {
+      return { error: "We couldn't delete this code. Your points are unchanged; please try again." };
+    }
+  }
+  const removed = await lock(shop, async tx => {
+    const current = await tx.loyaltyReward.findFirst({ where: { id: reward.id, shop, customerId: customer, status: "active" } });
+    if (!current) return false;
+    await tx.loyaltyTransaction.create({ data: { shop, customerId: customer, kind: "adjust", sourceId: `loyalty-reward-delete:${reward.id}`, points: reward.points, availableAt: now, note: `Unused reward ${normalizedCode} deleted; points returned` } });
+    await tx.loyaltyReward.update({ where: { id: reward.id }, data: { status: "deleted" } });
+    return true;
+  });
+  if (!removed) return { error: "The code was deleted, but points couldn't be returned automatically. Contact the store for help." };
+  return { deleted: true, points: reward.points };
+}
 
 // The balance is checked and the points spent under the store lock, so two clicks cannot
 // spend the same points twice. The Shopify call happens after; if it fails the points

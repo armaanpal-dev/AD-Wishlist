@@ -50,23 +50,43 @@
 }
 .adw-loyalty-panel {
   position: fixed; bottom: 76px; z-index: 901;
-  width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 560px); overflow: auto;
-  border-radius: 14px; background: #fff; color: #1a1a1a;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
+  width: min(390px, calc(100vw - 28px)); max-height: min(78vh, 680px); overflow: auto;
+  border: 1px solid rgba(52, 35, 91, 0.1); border-radius: 22px; background: #fff; color: #211936;
+  box-shadow: 0 20px 64px rgba(28, 17, 53, 0.24);
 }
 .adw-loyalty-panel[hidden] { display: none; }
 .adw-loyalty-panel--left { left: 16px; }
 .adw-loyalty-panel--right { right: 16px; }
-.adw-loyalty-panel .wishlist-loyalty { width: auto; margin: 0; border: 0; border-radius: 0; background: transparent; }
+.adw-loyalty-panel .wishlist-loyalty { width: auto; margin: 0; border: 0; border-radius: 0; background: transparent; padding: 22px 20px 24px; }
 .adw-loyalty-panel__close {
-  position: sticky; top: 8px; float: right; margin: 8px 8px 0 0;
-  width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.06); color: inherit;
+  position: sticky; top: 10px; float: right; z-index: 2; margin: 10px 10px -46px 0;
+  width: 36px; height: 36px; border: 1px solid #ece8f3; border-radius: 50%; background: #fff; color: inherit;
   font-size: 22px; line-height: 1; cursor: pointer;
 }
+.adw-loyalty-panel .wishlist-loyalty__title { padding: 5px 46px 0 0; margin-bottom: 18px; color: #211936; font-size: 21px; font-weight: 750; letter-spacing: -0.025em; }
+.adw-loyalty-panel .wishlist-loyalty__line { color: #716b7c; font-size: 14px; line-height: 1.45; }
+.adw-loyalty-panel .wishlist-loyalty__line--0 { margin: 0 0 8px; color: #211936; font-size: 24px; font-weight: 750; letter-spacing: -0.035em; }
+.adw-loyalty-panel .wishlist-loyalty__bar { height: 9px; margin: 16px 0 18px; background: #eeeaf5; }
+.adw-loyalty-panel .wishlist-loyalty__fill { border-radius: inherit; background: linear-gradient(90deg, #7056c8, #b195ff); }
+.adw-loyalty-panel .wishlist-loyalty__points-label { margin: 0 0 7px; color: #514b60; font-size: 13px; font-weight: 650; }
+.adw-loyalty-panel .wishlist-loyalty__points { max-width: none; margin: 0 0 12px; padding: 11px 12px; border: 1px solid #ddd7e9; border-radius: 11px; background: #fff; color: #211936; }
+.adw-loyalty-panel .wishlist-loyalty__redeem { display: block; width: 100%; min-height: 48px; margin: 0; padding: 10px 16px; border: 0; border-radius: 12px; background: #241638; color: #fff; font: inherit; font-weight: 700; line-height: 1.35; box-shadow: 0 5px 13px rgba(36, 22, 56, 0.16); }
+.adw-loyalty-panel .wishlist-loyalty__redeem:hover:not(:disabled) { background: #39245a; }
+.adw-loyalty-panel .wishlist-loyalty__redeem[disabled] { cursor: not-allowed; opacity: 0.45; }
+.adw-loyalty-panel .wishlist-loyalty__code { display: grid; grid-template-columns: 1fr auto; gap: 7px 10px; margin-top: 12px; padding: 13px; border: 1px solid #eeeaf4; border-radius: 14px; background: #faf9fc; }
+.adw-loyalty-panel .wishlist-loyalty__coupon-value { color: #51406e; font-size: 13px; font-weight: 700; }
+.adw-loyalty-panel .wishlist-loyalty__code-text { align-self: center; color: #211936; font-size: 14px; }
+.adw-loyalty-panel .wishlist-loyalty__code-expiry { grid-column: 1; color: #777182; font-size: 12px; }
+.adw-loyalty-panel .wishlist-loyalty__coupon-actions { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; justify-content: center; gap: 7px; }
+.adw-loyalty-panel .wishlist-loyalty__copy, .adw-loyalty-panel .wishlist-loyalty__delete { min-height: 34px; padding: 6px 10px; border: 1px solid #dcd5e8; border-radius: 9px; background: #fff; color: #403253; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.adw-loyalty-panel .wishlist-loyalty__delete { border-color: #f0d8d8; color: #a23d45; }
+.adw-loyalty-panel .wishlist-loyalty__message { padding: 10px 12px; border-radius: 10px; background: #f2eef9; color: #44325f; font-size: 13px; }
+.adw-loyalty-panel .wishlist-loyalty__how { margin-top: 20px; color: #373044; }
+.adw-loyalty-panel .wishlist-loyalty__rules { color: #716b7c; font-size: 12px; line-height: 1.5; }
 @media (max-width: 480px) {
   .adw-loyalty-launcher { bottom: 14px; }
   .adw-loyalty-launcher--left { left: 14px; }
   .adw-loyalty-launcher--right { right: 14px; }
-  .adw-loyalty-panel { bottom: 70px; }
+  .adw-loyalty-panel { bottom: 70px; max-height: min(82vh, 680px); }
 }
 @media print { .adw-loyalty-launcher, .adw-loyalty-panel { display: none !important; } }

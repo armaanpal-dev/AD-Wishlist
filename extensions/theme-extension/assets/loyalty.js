@@ -18,6 +18,9 @@
     sign_in: "Sign in to earn points on every order.",
     redeem: "Get {reward} off for {points} points",
     redeem_points: "Points to redeem",
+    delete: "Delete",
+    delete_confirm: "Delete this unused coupon and return {points} points?",
+    deleted: "Coupon deleted. {points} points were returned.",
     code: "{reward} off: {code}",
     expires: "Use by {date}",
     copy: "Copy code",
@@ -82,7 +85,7 @@
       progress: Math.min(100, Math.round(available / state.rewardPoints * 100)),
       action: needed === 0 && state.canRedeem ? text("redeem", { reward: reward, points: count(state.rewardPoints) }) : null,
       codes: (state.rewards || []).map(function (item) {
-        return { code: item.code, label: text("code", { reward: money(item.value, item.currency), code: item.code }), expires: text("expires", { date: day(item.expiresAt) }) };
+        return { code: item.code, label: text("code", { reward: money(item.value, item.currency), code: item.code }), reward: money(item.value, item.currency), expires: text("expires", { date: day(item.expiresAt) }), canDelete: Boolean(state.canDelete) };
       }),
       rules: rules,
       signedIn: true
@@ -102,7 +105,7 @@
     if (!view) { container.hidden = true; return; }
     container.hidden = false;
     container.appendChild(element(variant === "page" ? "h2" : "h3", "wishlist-loyalty__title", view.title));
-    view.lines.forEach(function (line) { container.appendChild(element("p", "wishlist-loyalty__line", line)); });
+    view.lines.forEach(function (line, index) { container.appendChild(element("p", "wishlist-loyalty__line wishlist-loyalty__line--" + index, line)); });
     if (view.progress !== null) {
       var bar = element("div", "wishlist-loyalty__bar");
       bar.setAttribute("role", "progressbar");
@@ -148,14 +151,25 @@
     }
     view.codes.forEach(function (item) {
       var row = element("div", "wishlist-loyalty__code");
-      row.appendChild(element("span", "wishlist-loyalty__code-text", item.label));
+      row.appendChild(element("span", "wishlist-loyalty__coupon-value", item.reward + " off"));
+      row.appendChild(element("span", "wishlist-loyalty__code-text", item.code));
       row.appendChild(element("span", "wishlist-loyalty__code-expiry", item.expires));
+      var controls = element("div", "wishlist-loyalty__coupon-actions");
       var copy = element("button", "wishlist-loyalty__copy", text("copy"));
       copy.type = "button";
       copy.addEventListener("click", function () {
         if (navigator.clipboard) navigator.clipboard.writeText(item.code).then(function () { copy.textContent = text("copied"); }).catch(function () {});
       });
-      row.appendChild(copy);
+      controls.appendChild(copy);
+      if (item.canDelete) {
+        var remove = element("button", "wishlist-loyalty__delete", text("delete"));
+        remove.type = "button";
+        remove.addEventListener("click", function () {
+          if (window.confirm(text("delete_confirm", { points: count(state.rewards.find(function (reward) { return reward.code === item.code; })?.points || 0) }))) deleteReward(container, remove, item.code, variant);
+        });
+        controls.appendChild(remove);
+      }
+      row.appendChild(controls);
       container.appendChild(row);
     });
     if (!view.signedIn && window.wishlist_loyalty_login_url && variant !== "panel") {
@@ -183,6 +197,14 @@
     fetch(endpoint(), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" }, body: "intent=redeem&points=" + encodeURIComponent(points) })
       .then(function (response) { return response.json().catch(function () { return {}; }); })
       .then(function (result) { return load(container, result && result.error ? result.error : null, variant); })
+      .catch(function () { load(container, text("error"), variant); });
+  }
+
+  function deleteReward(container, button, code, variant) {
+    button.disabled = true;
+    fetch(endpoint(), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" }, body: "intent=delete&code=" + encodeURIComponent(code) })
+      .then(function (response) { return response.json().catch(function () { return {}; }); })
+      .then(function (result) { return load(container, result && result.error ? result.error : result && result.deleted ? text("deleted", { points: count(result.points) }) : null, variant); })
       .catch(function () { load(container, text("error"), variant); });
   }
 

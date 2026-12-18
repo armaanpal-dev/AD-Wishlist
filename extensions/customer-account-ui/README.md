@@ -4,8 +4,9 @@
 
 This extension has two blocks:
 
-- **Wishlist** (`src/OrderStatusBlock.jsx`, target `customer-account.profile.block.render`)
-  for the Profile page.
+- **Wishlist and loyalty points** (`src/OrderStatusBlock.jsx`, target
+  `customer-account.profile.block.render`) for the Profile page. The wishlist remains
+  at the top, and the loyalty panel appears below it when the program is enabled.
 - **Loyalty points** (`src/LoyaltyBlock.jsx`, target
   `customer-account.order-index.block.render`) for the Orders page, the page customers
   see first after signing in. It shows the customer's points, points on the way,
