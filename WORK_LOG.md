@@ -1145,6 +1145,46 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:90d21c969add2bb6925c2dad6953bb26088037f8 -->
+### Push 90d21c9: recorded 2026-12-18T12:29:02.619Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/90d21c969add2bb6925c2dad6953bb26088037f8).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/54d01e5f13c0f256aeed0119fe6b66bd5bac7ff6...90d21c969add2bb6925c2dad6953bb26088037f8).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [90d21c9](https://github.com/armaanpal-dev/AD-Wishlist/commit/90d21c969add2bb6925c2dad6953bb26088037f8) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [deb8c37](https://github.com/armaanpal-dev/AD-Wishlist/commit/deb8c37af7f1297291845496e8d4be0491135bc1) Loylty Coupon
+- [b07689d](https://github.com/armaanpal-dev/AD-Wishlist/commit/b07689d1db34b8e7ff4942cbe482334c6cc6a31b) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [SHOPIFY\_REVIEW\_READINESS.md](<SHOPIFY_REVIEW_READINESS.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.customer.loyalty.jsx](<app/routes/api.customer.loyalty.jsx>).
+- Changed: [app/routes/api.loyalty.jsx](<app/routes/api.loyalty.jsx>).
+- Changed: [app/utils/loyalty.server.js](<app/utils/loyalty.server.js>).
+- Changed: [extensions/customer-account-ui/locales/en.default.json](<extensions/customer-account-ui/locales/en.default.json>).
+- Changed: [extensions/customer-account-ui/locales/fr.json](<extensions/customer-account-ui/locales/fr.json>).
+- Changed: [extensions/customer-account-ui/src/LoyaltyBlock.jsx](<extensions/customer-account-ui/src/LoyaltyBlock.jsx>).
+- Changed: [extensions/theme-extension/assets/loyalty.css](<extensions/theme-extension/assets/loyalty.css>).
+- Changed: [extensions/theme-extension/assets/loyalty.js](<extensions/theme-extension/assets/loyalty.js>).
+- Changed: [extensions/theme-extension/locales/de.json](<extensions/theme-extension/locales/de.json>).
+- Changed: [extensions/theme-extension/locales/en.default.json](<extensions/theme-extension/locales/en.default.json>).
+- Changed: [extensions/theme-extension/locales/es.json](<extensions/theme-extension/locales/es.json>).
+- Changed: [extensions/theme-extension/locales/fr.json](<extensions/theme-extension/locales/fr.json>).
+- Changed: [extensions/theme-extension/locales/it.json](<extensions/theme-extension/locales/it.json>).
+- Changed: [extensions/theme-extension/locales/pt.json](<extensions/theme-extension/locales/pt.json>).
+- Added: [prisma/migrations/20261218120000\_decimal\_loyalty\_reward\_values/migration.sql](<prisma/migrations/20261218120000_decimal_loyalty_reward_values/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:54d01e5f13c0f256aeed0119fe6b66bd5bac7ff6 -->
 ### Push 54d01e5: recorded 2026-12-18T10:23:37.321Z
 
