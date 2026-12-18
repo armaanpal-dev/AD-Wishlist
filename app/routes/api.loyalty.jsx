@@ -29,8 +29,10 @@ export async function action({ request }) {
   if (!customerId) return data({ error: "Sign in to use your points." }, { status: 401, headers: privateHeaders });
   const program = await openProgram(shop);
   if (!program) return data({ error: "Rewards are not available right now." }, { status: 400, headers: privateHeaders });
+  let points = null;
+  try { const body = await request.formData(); points = body.get("points"); } catch {}
   try {
-    const result = await redeemReward({ client: db, lock: withWishlistLock, admin, shop, customerId, program, scopes: grantedScopes(session) });
+    const result = await redeemReward({ client: db, lock: withWishlistLock, admin, shop, customerId, program, points, scopes: grantedScopes(session) });
     return data(result, { status: result.error ? 400 : 200, headers: privateHeaders });
   } catch (error) {
     console.error("Storefront reward redemption failed", error?.name || "Error");

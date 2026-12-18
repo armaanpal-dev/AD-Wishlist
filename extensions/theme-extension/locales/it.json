@@ -36,6 +36,7 @@
       "earn": "Guadagna {points} punti per ogni {amount} speso.",
       "sign_in": "Accedi per guadagnare punti con ogni ordine.",
       "redeem": "Ottieni {reward} di sconto per {points} punti",
+      "redeem_points": "Punti da riscattare",
       "code": "{reward} di sconto: {code}",
       "expires": "Da usare entro il {date}",
       "copy": "Copia codice",

@@ -36,6 +36,7 @@
       "earn": "Gagnez {points} points pour chaque {amount} dépensé.",
       "sign_in": "Connectez-vous pour gagner des points à chaque commande.",
       "redeem": "Obtenez {reward} de réduction pour {points} points",
+      "redeem_points": "Points à échanger",
       "code": "{reward} de réduction : {code}",
       "expires": "À utiliser avant le {date}",
       "copy": "Copier le code",

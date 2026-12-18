@@ -13,6 +13,8 @@
 .wishlist-loyalty__bar { height: 8px; margin: 12px 0; overflow: hidden; border-radius: 999px; background: rgba(0, 0, 0, 0.08); }
 .wishlist-loyalty__fill { display: block; height: 100%; border-radius: inherit; background: currentColor; }
 .wishlist-loyalty__redeem { margin-top: 8px; cursor: pointer; }
+.wishlist-loyalty__points-label { display: block; margin-top: 8px; }
+.wishlist-loyalty__points { box-sizing: border-box; display: block; width: 100%; max-width: 16rem; margin: 4px 0 8px; padding: 8px; font: inherit; }
 .wishlist-loyalty__redeem[disabled] { cursor: progress; opacity: 0.6; }
 .wishlist-loyalty__message { margin: 10px 0 0; font-weight: 600; }
 .wishlist-loyalty__code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(0, 0, 0, 0.15); }

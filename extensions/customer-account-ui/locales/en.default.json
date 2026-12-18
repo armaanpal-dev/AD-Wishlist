@@ -11,6 +11,7 @@
     "progressLabel": "Points toward your next reward",
     "expiresOn": "Your points expire on {{date}} unless you earn or spend some before then.",
     "redeem": "Get {{reward}} off for {{points}} points",
+    "pointsToRedeem": "Points to redeem",
     "redeemed": "Your reward code is ready. Use it at checkout.",
     "error": "Something went wrong. Please try again.",
     "codeValue": "{{reward}} off",

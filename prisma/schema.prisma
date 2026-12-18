@@ -959,7 +959,7 @@ model LoyaltyReward {
   shop       String
   customerId String
   points     Int
-  value      Int
+  value      Decimal  @db.Decimal(16, 3)
   currency   String
   code       String
   discountId String?

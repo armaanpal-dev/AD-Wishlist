@@ -226,7 +226,7 @@ export async function customerLoyalty(client, shop, customerId, program, now = n
 
 export async function customerRewards(client, shop, customerId, now = new Date()) {
   const rows = await client.loyaltyReward.findMany({ where: { shop, customerId: rawId(customerId), status: "active", expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, take: 10 });
-  return rows.map(row => ({ code: row.code, value: row.value, currency: row.currency, expiresAt: new Date(row.expiresAt).toISOString() }));
+  return rows.map(row => ({ code: row.code, value: Number(row.value), currency: row.currency, expiresAt: new Date(row.expiresAt).toISOString() }));
 }
 
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -240,26 +240,32 @@ const REWARD_CODE = `#graphql
 // The balance is checked and the points spent under the store lock, so two clicks cannot
 // spend the same points twice. The Shopify call happens after; if it fails the points
 // are given back.
-export async function redeemReward({ client, lock, admin, shop, customerId, program, scopes = [], now = new Date() }) {
+export async function redeemReward({ client, lock, admin, shop, customerId, program, points, scopes = [], now = new Date() }) {
   const customer = rawId(customerId);
   if (!program?.enabled || !scopes.includes("write_discounts") || !/^\d+$/.test(customer)) return { error: "Rewards are not available right now." };
+  const requestedPoints = points == null || points === "" ? program.rewardPoints : Number(points);
+  if (!Number.isSafeInteger(requestedPoints) || requestedPoints < program.rewardPoints || requestedPoints > MAX_POINTS) return { error: `Choose at least ${program.rewardPoints} points.` };
+  let fractionDigits = 2;
+  try { fractionDigits = new Intl.NumberFormat("en", { style: "currency", currency: program.currency }).resolvedOptions().maximumFractionDigits; } catch {}
+  const value = Number((requestedPoints * program.rewardValue / program.rewardPoints).toFixed(fractionDigits));
+  if (!Number.isFinite(value) || value <= 0) return { error: "That points amount cannot create a reward in this currency." };
   const code = rewardCode();
   const expiresAt = new Date(now.getTime() + program.rewardExpiryDays * DAY_MS);
   const reward = await lock(shop, async tx => {
     await expireInactivePoints(tx, shop, customer, program, now);
     const { available } = await loyaltyBalance(tx, shop, customer, now);
-    if (available < program.rewardPoints) return null;
-    const created = await tx.loyaltyReward.create({ data: { shop, customerId: customer, points: program.rewardPoints, value: program.rewardValue, currency: program.currency, code, status: "pending", expiresAt } });
-    await tx.loyaltyTransaction.create({ data: { shop, customerId: customer, kind: "redeem", sourceId: created.id, points: -program.rewardPoints, availableAt: now, note: `Reward ${code}` } });
+    if (available < requestedPoints) return null;
+    const created = await tx.loyaltyReward.create({ data: { shop, customerId: customer, points: requestedPoints, value, currency: program.currency, code, status: "pending", expiresAt } });
+    await tx.loyaltyTransaction.create({ data: { shop, customerId: customer, kind: "redeem", sourceId: created.id, points: -requestedPoints, availableAt: now, note: `Reward ${code}` } });
     return created;
   });
-  if (!reward) return { error: `You need ${program.rewardPoints} points for a reward.` };
+  if (!reward) return { error: `You need ${requestedPoints} available points for that reward.` };
   let discountId = null;
   try {
     const json = await (await admin.graphql(REWARD_CODE, { variables: { discount: {
       title: `Loyalty reward ${code}`, code, startsAt: now.toISOString(), endsAt: expiresAt.toISOString(),
       context: { customers: { add: [`gid://shopify/Customer/${customer}`] } },
-      customerGets: { value: { discountAmount: { amount: program.rewardValue.toFixed(2), appliesOnEachItem: false } }, items: { all: true } },
+      customerGets: { value: { discountAmount: { amount: value.toFixed(fractionDigits), appliesOnEachItem: false } }, items: { all: true } },
       appliesOncePerCustomer: true, usageLimit: 1,
     } } })).json();
     discountId = json.data?.discountCodeBasicCreate?.codeDiscountNode?.id || null;
@@ -272,7 +278,7 @@ export async function redeemReward({ client, lock, admin, shop, customerId, prog
     return { error: "We couldn’t create your reward, so your points were not used. Please try again later." };
   }
   await client.loyaltyReward.update({ where: { id: reward.id }, data: { status: "active", discountId } });
-  return { reward: { code, value: program.rewardValue, currency: program.currency, expiresAt: expiresAt.toISOString() } };
+  return { reward: { code, points: requestedPoints, value, currency: program.currency, expiresAt: expiresAt.toISOString() } };
 }
 
 // If the app stops between spending the points and recording the code, the reward stays

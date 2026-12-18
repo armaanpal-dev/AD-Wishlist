@@ -15,9 +15,9 @@ const APP_URL = 'https://adwishlistapp.anotherdev.in';
 /** @param {string} key @param {Record<string, string | number>} [values] */
 const t = (key, values) => String(shopify.i18n.translate(key, values));
 
-async function request(method) {
+async function request(method, body) {
   const token = await shopify.sessionToken.get();
-  return fetch(`${APP_URL}/api/customer/loyalty`, {method, headers: {Authorization: `Bearer ${token}`}});
+  return fetch(`${APP_URL}/api/customer/loyalty`, {method, headers: {Authorization: `Bearer ${token}`, ...(body ? {'Content-Type': 'application/json'} : {})}, ...(body ? {body: JSON.stringify(body)} : {})});
 }
 
 function LoyaltyBlock() {
@@ -25,6 +25,7 @@ function LoyaltyBlock() {
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [redeemPoints, setRedeemPoints] = useState('');
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -35,7 +36,10 @@ function LoyaltyBlock() {
         const response = await request('GET');
         if (!response.ok) throw new Error(`Request failed: ${response.status}`);
         const json = await response.json();
-        if (!cancelled) setState(json);
+        if (!cancelled) {
+          setState(json);
+          setRedeemPoints(String(Math.floor(Number(json.balance?.available) || 0)));
+        }
       } catch (error) {
         console.error(error);
         if (!cancelled) setFailed(true);
@@ -50,7 +54,7 @@ function LoyaltyBlock() {
     setBusy(true);
     setMessage('');
     try {
-      const response = await request('POST');
+      const response = await request('POST', {points: Number(redeemPoints)});
       const json = await response.json().catch(() => ({}));
       setMessage(json.error || t('loyalty.redeemed'));
     } catch (error) {
@@ -80,6 +84,8 @@ function LoyaltyBlock() {
   const pending = Math.max(0, Number(state.balance?.pending) || 0);
   const needed = Math.max(0, state.rewardPoints - available);
   const reward = money(state.rewardValue);
+  const selectedPoints = Number(redeemPoints);
+  const selectedReward = money(selectedPoints * state.rewardValue / state.rewardPoints);
 
   return (
     <s-stack direction="block" gap="base">
@@ -95,9 +101,12 @@ function LoyaltyBlock() {
       </s-text>
       {state.pointsExpireOn && available > 0 && <s-text color="subdued">{t('loyalty.expiresOn', {date: day(state.pointsExpireOn)})}</s-text>}
       {needed === 0 && state.canRedeem && (
-        <s-button variant="primary" loading={busy} onClick={redeem}>
-          {t('loyalty.redeem', {reward, points: count(state.rewardPoints)})}
-        </s-button>
+        <>
+          <s-number-field label={t('loyalty.pointsToRedeem')} value={redeemPoints} min={state.rewardPoints} max={available} step={1} controls="stepper" inputMode="numeric" onChange={(event) => setRedeemPoints(/** @type {HTMLInputElement} */ (event.currentTarget).value)} />
+          <s-button variant="primary" loading={busy} disabled={!Number.isSafeInteger(selectedPoints) || selectedPoints < state.rewardPoints || selectedPoints > available} onClick={redeem}>
+            {t('loyalty.redeem', {reward: selectedReward, points: count(selectedPoints)})}
+          </s-button>
+        </>
       )}
       {message && <s-banner>{message}</s-banner>}
       {(state.rewards || []).map((/** @type {any} */ item) => (

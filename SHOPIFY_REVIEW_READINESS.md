@@ -1,23 +1,23 @@
 # Shopify review readiness — 2026-12-17
 
-**Recommendation at the time of the 2026-12-17 audit: hold submission.** Local dependency and code fixes are now complete and pass the checks listed below. Submission still requires release-environment configuration, Shopify organization access, and installed-store acceptance. This is an audit, not a Shopify approval or a claim that every bug has been found.
+**Recommendation from the initial 2026-12-17 audit: hold submission.** A live recheck on 2026-12-18 confirms the latest successful Railway deployment and active Shopify app version, valid Partner API access, the review store's active subscription, and a valid current app configuration. Keep the submission on hold until the review-store theme and interactive journeys described below are verified. This is an audit, not a Shopify approval or a claim that every bug has been found.
 
 Reviewed local commit `2578d81` (`Subscription Setting`) plus the working tree. No application code, production configuration, customer data, plans, or deployments were changed. Existing untracked `.claude/` files were left alone.
 
 ## Local remediation status - 2026-12-18
 
-The initial findings below are retained as the dated audit record. Local code has since been changed; these fixes have not been pushed, deployed, or checked in the installed review store.
+The initial findings below are retained as the dated audit record. Live deployment/version evidence is recorded in the later recheck section. Interactive installed-store acceptance remains incomplete.
 
 | Finding from initial audit | Local action and current evidence |
 | --- | --- |
 | Production dependency advisories | Updated React Router, Vite, Prisma support dependencies, GraphQL codegen and lint tooling. Full `npm audit --audit-level=moderate` reports zero vulnerabilities. CI now runs the full audit. |
-| Billing entitlement fallback | Removed Admin API charge-state fallback. Effective entitlements now require the Partner API; absent/unknown results preserve the saved plan, and paid plan changes are disabled until configuration exists. Added periodic reconciliation through the authenticated worker and a readiness check. Partner variables still need to be configured in the release environment. |
+| Billing entitlement fallback | Removed Admin API charge-state fallback. Effective entitlements now require the Partner API; absent/unknown results preserve the saved plan, and paid plan changes are disabled until configuration exists. Added periodic reconciliation through the authenticated worker and a readiness check. Production Partner API access now authenticates, and the review store returns its active Pro annual subscription. |
 | Consent behavior | Replaced direct Shopify consent mutation with Shopify's native newsletter form, including explicit unticked consent and Shopify-managed confirmation/challenge behavior. Wishlist email preference can be enabled only after Shopify reports subscribed status. |
 | Theme extension version validation | Fixed the signup detail's `{shop}` translation substitution so Shopify Liquid parses it; `shopify app build --no-input` now passes the theme extension check and builds both extensions. |
 | Submission information and public pages | Added a reviewer walkthrough and accurate original-feature scope. `/privacy` links to the supplied canonical policy; support and AD Wishlist terms pages are app-owned. Public pages use approved values only and do not expose private environment configuration. Actual listing details still require dashboard inspection. |
-| Unused scopes and callback | Removed order-write/metaobject scopes and corrected the OAuth callback path. Shopify CLI validation remains blocked because the signed-in CLI account lacks organization access. |
+| Unused scopes and callback | Removed order-write/metaobject scopes from the current requested scopes and corrected the OAuth callback path. Current Shopify config validation passes. The review store still has grants from an older install that are no longer requested. |
 
-Final clean-install checks: `npm test` 965 passed, 0 failed; lint, typecheck, production build, GraphQL Codegen and the full npm audit all passed. The changed 11 Liquid/theme files passed Shopify Liquid validation with no warnings. The final recommendation remains **hold** until release configuration, Shopify validation and installed-store acceptance are observed.
+Final clean-install checks: `npm test` 965 passed, 0 failed; lint, typecheck, production build, GraphQL Codegen and the full npm audit all passed. The changed 11 Liquid/theme files passed Shopify Liquid validation with no warnings. `shopify app build --no-input` also passes after the Liquid fix. Production configuration and Shopify config validation are now confirmed; the recommendation remains **hold** until the test-store theme setup and interactive installed-store acceptance are complete.
 
 ## Checks actually completed
 
@@ -120,17 +120,27 @@ This covers Shopify's selected locally checkable requirements, not every App Sto
 
 ## Release evidence and surface effects
 
-### Read-only production configuration check - 2026-12-18
+### Initial read-only production configuration check - 2026-12-18 (superseded below)
 
 The readiness command was run using the linked Railway `AD-Wishlist` production environment and connected successfully to the Supabase database for `another-shpyfy-store.myshopify.com`. The database reported no pending or failed migrations, and the configured `RECOVERY_CREDENTIAL_KEY` passed its format check. Worker configuration passed its static readiness check.
 
-The owner supplied Partner organization ID `3420039`, app ID `457214296065` and a Partner API token. These were added to Railway production variables without triggering a deployment. A read-only Partner API identity query returned HTTP 200 and confirmed the token can read the matching `AD Wishlist` app. The final readiness report passed billing configuration, encryption format, migration status and worker configuration, but returned `configurationReady: false` and `liveVerified: false` because there is no unexpired offline Shopify session for the review store. This identity query does not prove the token can read a specific shop's active subscription or confirm Shopify-hosted plan setup. Recovery and advertising integrations are unconfigured; those are informational for the original wishlist review.
+The owner supplied Partner organization ID `3420039`, app ID `457214296065` and a Partner API token. These were added to Railway production variables without triggering a deployment. An initial read-only Partner API identity query returned HTTP 200 and confirmed the matching app. At that time no unexpired offline session existed. A later recheck below found the review store installed and verified its active subscription. Recovery and advertising integrations are unconfigured; those are informational for the original wishlist review.
 
-The Supabase check and Partner identity query were read-only. No database writes, store-admin API calls, charges, messages, app deployment, commits, pushes, or extension releases occurred. The Partner organization ID, app ID and token were added to Railway variables; they will be used by the app after a subsequent deployment. Do not rotate the recovery key: it is already configured and must remain stable to decrypt existing provider credentials. See the [2026-12-18 production readiness investigation](WORK_LOG.md#2026-12-18---read-only-live-release-readiness-check) in the work log. The local remediation below is still unpublished, and the installed-store acceptance run remains outstanding.
+The initial Supabase check and Partner identity query were read-only. The Partner organization ID, app ID and token were added to Railway variables without triggering a deployment. Do not rotate the recovery key: it is already configured and must remain stable to decrypt existing provider credentials. See the [initial production readiness investigation](WORK_LOG.md#2026-12-18---read-only-live-release-readiness-check) in the work log.
 
-This audit changes documentation only. Admin frontend, storefront, customer-account extension, backend, database and external-service behavior are unchanged. No migration or configuration was applied. No commit, push, deployment, extension release, or installed-store verification was performed. The commit above identifies reviewed source only; it is not a verified deployment identifier.
+### Live release and review-store recheck - 2026-12-18
 
-The earlier work log says the new email box requires both the database/backend migration and Shopify extension release. Do not infer those releases from local tests or Git history. Record the actual backend run, applied migrations, released Shopify version and fresh-store acceptance evidence before marking ready.
+Railway reports successful production deployment `409b374e-762b-4eae-b40f-b7e440bfa3e9`, commit `b07689d1db34b8e7ff4942cbe482334c6cc6a31b`. Shopify CLI reports app version `ad-wishlist-20` (`gid://shopify/Version/1301944500225`) active. The deployed commit contains the parser-safe `{shop}` capture fix. `shopify app config validate --json --no-input` returns `valid: true` with no issues.
+
+The production readiness command now reports `configurationReady: true`, with billing variables, recovery-key format, migrations and the review-store offline installation passing. Read-only Admin API authentication succeeds for `another-shpyfy-store.myshopify.com`; current requested scopes include all six required by this source. The Partner API `activeSubscription` query succeeds and returns Pro annual. The store's existing installation still has grants for `write_orders`, metaobject and discount scopes that the current app does not request. No grant was revoked.
+
+Public `/support` and `/terms` return 200, `/privacy` redirects to the supplied policy, and the app root redirects to sign-in. Browser inspection confirms the review store's Dawn storefront and `/pages/wishlist` render the live Wishlist extension: `ad-wishlist-20` assets load, the home page has wishlist controls, and the wishlist page shows a saved variant, price, remove control and Add to Cart. There were no browser console errors on the wishlist page. An earlier check for specific theme settings filenames falsely reported missing activation; the browser evidence supersedes that heuristic. The authenticated Shopify App Store listing is still Draft and reports one blocker: the required App testing information `Screencast URL` is blank. Customer-account blocks, complete wishlist interactions, consent and actual email delivery, and valid privacy webhooks still need acceptance testing. The readiness script deliberately retains `liveVerified: false` until those journeys are observed.
+
+These checks were read-only; no theme settings, scopes, customers, plans, listing fields, messages, or deployments were changed. The public screencast still needs to be supplied in the Partner listing. The remaining manual acceptance steps are documented in [SHOPIFY_REVIEW_TESTING.md](SHOPIFY_REVIEW_TESTING.md). See the [latest live investigation](WORK_LOG.md#2026-12-18---browser-confirmation-of-the-live-wishlist-and-listing-blocker) in the work log.
+
+At the time of the initial audit, no commit, push, deployment, extension release or installed-store verification had been observed. The later release and live-store evidence above supersedes that snapshot.
+
+The migration and active Shopify app version are now observed. Record the interactive storefront, account, billing, email and privacy acceptance evidence before marking the review store fully verified.
 
 ## Resources
 

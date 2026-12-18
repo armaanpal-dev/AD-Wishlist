@@ -11,6 +11,7 @@
     "progressLabel": "Points vers votre prochaine récompense",
     "expiresOn": "Vos points expirent le {{date}} si vous n’en gagnez ou n’en utilisez pas d’ici là.",
     "redeem": "Obtenir {{reward}} de réduction pour {{points}} points",
+    "pointsToRedeem": "Points à échanger",
     "redeemed": "Votre code de récompense est prêt. Utilisez-le au paiement.",
     "error": "Une erreur s’est produite. Veuillez réessayer.",
     "codeValue": "{{reward}} de réduction",

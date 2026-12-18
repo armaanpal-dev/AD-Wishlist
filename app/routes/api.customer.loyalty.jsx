@@ -50,7 +50,8 @@ export async function action({ request }) {
   try { store = program ? await unauthenticated.admin(shop) : null; } catch { store = null; }
   if (!program || !store) return respond(cors, { error: "Rewards are not available right now." }, 400);
   try {
-    const result = await redeemReward({ client: db, lock: withWishlistLock, admin: store.admin, shop, customerId, program, scopes: grantedScopes(store.session) });
+    const body = await request.json().catch(() => ({}));
+    const result = await redeemReward({ client: db, lock: withWishlistLock, admin: store.admin, shop, customerId, program, points: body.points, scopes: grantedScopes(store.session) });
     return respond(cors, result, result.error ? 400 : 200);
   } catch (error) {
     // Without the CORS headers the account page could not read the answer at all.

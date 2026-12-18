@@ -17,6 +17,7 @@
     earn: "Earn {points} points for every {amount} you spend.",
     sign_in: "Sign in to earn points on every order.",
     redeem: "Get {reward} off for {points} points",
+    redeem_points: "Points to redeem",
     code: "{reward} off: {code}",
     expires: "Use by {date}",
     copy: "Copy code",
@@ -45,7 +46,8 @@
   }
   function money(amount, currency) {
     try {
-      return new Intl.NumberFormat(locale(), { style: "currency", currency: currency, maximumFractionDigits: amount % 1 ? 2 : 0 }).format(amount);
+      var currencyDigits = new Intl.NumberFormat(locale(), { style: "currency", currency: currency }).resolvedOptions().maximumFractionDigits;
+      return new Intl.NumberFormat(locale(), { style: "currency", currency: currency, maximumFractionDigits: amount % 1 ? currencyDigits : 0 }).format(amount);
     } catch (error) {
       return amount + " " + currency;
     }
@@ -113,9 +115,30 @@
       container.appendChild(bar);
     }
     if (view.action) {
+      var pointsInput = element("input", "wishlist-loyalty__points");
+      pointsInput.id = "adw-loyalty-points-" + variant;
+      pointsInput.type = "number";
+      pointsInput.min = String(state.rewardPoints);
+      pointsInput.max = String(Math.floor(Number(state.balance && state.balance.available) || 0));
+      pointsInput.step = "1";
+      pointsInput.value = pointsInput.max;
+      pointsInput.setAttribute("aria-label", text("redeem_points"));
+      var pointsLabel = element("label", "wishlist-loyalty__points-label", text("redeem_points"));
+      pointsLabel.htmlFor = pointsInput.id;
+      container.appendChild(pointsLabel);
+      container.appendChild(pointsInput);
       var button = element("button", "wishlist-loyalty__redeem button", view.action);
       button.type = "button";
-      button.addEventListener("click", function () { redeem(container, button, variant); });
+      function updateRedeemLabel() {
+        var points = Number(pointsInput.value);
+        var value = points * Number(state.rewardValue) / Number(state.rewardPoints);
+        button.textContent = Number.isSafeInteger(points) && points >= Number(state.rewardPoints) && points <= Number(pointsInput.max)
+          ? text("redeem", { reward: money(value, state.currency), points: count(points) }) : view.action;
+        button.disabled = !Number.isSafeInteger(points) || points < Number(state.rewardPoints) || points > Number(pointsInput.max);
+      }
+      pointsInput.addEventListener("input", updateRedeemLabel);
+      button.addEventListener("click", function () { redeem(container, button, variant, pointsInput.value); });
+      updateRedeemLabel();
       container.appendChild(button);
     }
     if (message) {
@@ -155,9 +178,9 @@
       .catch(function () { container.hidden = variant !== "widget"; if (variant === "widget") container.textContent = text("error"); return null; });
   }
 
-  function redeem(container, button, variant) {
+  function redeem(container, button, variant, points) {
     button.disabled = true;
-    fetch(endpoint(), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" }, body: "intent=redeem" })
+    fetch(endpoint(), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" }, body: "intent=redeem&points=" + encodeURIComponent(points) })
       .then(function (response) { return response.json().catch(function () { return {}; }); })
       .then(function (result) { return load(container, result && result.error ? result.error : null, variant); })
       .catch(function () { load(container, text("error"), variant); });
