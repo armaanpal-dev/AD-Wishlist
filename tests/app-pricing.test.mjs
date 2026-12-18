@@ -29,10 +29,6 @@ function installation(result) {
   const queries = [];
   return { queries, admin: { graphql: async query => { queries.push(query); return { json: async () => result }; } } };
 }
-const recurring = interval => ({ plan: { pricingDetails: { __typename: "AppRecurringPricing", interval } } });
-const adminSubscription = (name, status = "ACTIVE", interval = "EVERY_30_DAYS") => ({
-  id: "gid://shopify/AppSubscription/9", name, status, currentPeriodEnd: "2026-12-31T00:00:00Z", lineItems: [recurring(interval)],
-});
 
 test("plan page link uses Shopify's installation handle even when the configured handle is stale", async () => {
   const api = await pricing();
@@ -49,37 +45,11 @@ test("plan page link asks Shopify for the app handle when none is set", async ()
   await assert.rejects(api.planSelectionPageUrl({ admin: installation({ errors: [{ message: "denied" }] }).admin, shop: "cool-shop.myshopify.com", env: {} }));
 });
 
-test("the Partner API is used only when a Partner variable is set", async () => {
-  const api = await pricing();
-  assert.equal(api.usesPartnerApi({}), false);
-  assert.equal(api.usesPartnerApi({ SHOPIFY_APP_HANDLE: "ad-wishlist", SHOPIFY_PARTNER_ID: " " }), false);
-  assert.equal(api.usesPartnerApi({ SHOPIFY_PARTNER_APP_ID: "7654321" }), true);
-  assert.equal(api.usesPartnerApi(env), true);
-});
-
-for (const [name, subscriptions, expected] of [
-  ["Starter monthly", [adminSubscription("Starter")], "Starter Monthly"],
-  ["Pro yearly", [adminSubscription("Pro", "ACTIVE", "ANNUAL")], "Pro Annual"],
-  ["Free", [adminSubscription("Free")], "Free"],
-  ["frozen Pro", [adminSubscription("Pro", "FROZEN")], "Free"],
-  ["no", [], "Free"],
-]) {
-  test(`Admin API ${name} subscription maps to ${expected}`, async () => {
-    const api = await pricing();
-    assert.equal(api.planNameForSubscription(api.subscriptionFromInstallation({ activeSubscriptions: subscriptions })), expected);
-  });
-}
-
-test("without Partner variables the plan is read from the store and saved", async () => {
+test("missing Partner settings cannot grant or remove paid access using Admin charge state", async () => {
   const api = await pricing();
   const { calls, client } = planTable();
-  const { queries, admin } = installation({ data: { currentAppInstallation: { app: { handle: "ad-wishlist" }, activeSubscriptions: [adminSubscription("Pro")] } } });
-  await api.syncShopPlan({ admin, shop: "a.myshopify.com", env: {}, transport: async () => assert.fail("Partner API must not be called"), client });
-  assert.match(queries[0], /activeSubscriptions/);
-  assert.equal(calls[0][0], "upsert");
-  assert.equal(calls[0][1].update.planName, "Pro Monthly");
-  assert.equal(calls[0][1].update.subscriptionId, "gid://shopify/AppSubscription/9");
-  assert.equal(calls[0][1].update.currentPeriodEnd.toISOString(), "2026-12-31T00:00:00.000Z");
+  await assert.rejects(api.syncShopPlan({ admin: { graphql: () => assert.fail("Reject incomplete configuration before querying") }, shop: "a.myshopify.com", env: {}, client }), /SHOPIFY_PARTNER/);
+  assert.equal(calls.length, 0);
 });
 
 for (const [name, result, envValue] of [
@@ -108,7 +78,6 @@ for (const [handle, period, expected] of [
   ["Pro", "EVERY_30_DAYS", "Pro Monthly"],
   ["pro-plan", "ANNUAL", "Pro Annual"],
   ["free", "EVERY_30_DAYS", "Free"],
-  ["professional", "EVERY_30_DAYS", "Free"],
   ["test_plan", "EVERY_30_DAYS", "Free"],
 ]) {
   test(`subscription ${handle} billed ${period} maps to ${expected}`, async () => {
@@ -120,6 +89,24 @@ for (const [handle, period, expected] of [
 test("no subscription maps to Free", async () => {
   const api = await pricing();
   assert.equal(api.planNameForSubscription(null), "Free");
+});
+
+test("unknown paid handles and malformed cycle dates retain the saved entitlement", async () => {
+  const api = await pricing();
+  for (const active of [subscription("professional"), subscription("starter", "EVERY_30_DAYS", { currentBillingCycle: { endTime: "bad-date" } })]) {
+    const { calls, client } = planTable();
+    await assert.rejects(api.syncShopPlan({ admin: admin(), shop: "a.myshopify.com", env, client, transport: async () => ({ ok: true, json: async () => ({ data: { activeSubscription: active } }) }) }));
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("pending downgrade and scheduled cancellation keep the effective plan from Shopify", async () => {
+  const api = await pricing();
+  for (const extra of [{ pendingUpdate: { items: [{ handle: "starter" }] } }, { cancelAtEndOfCycle: true }]) {
+    const { calls, client } = planTable();
+    await api.syncShopPlan({ admin: admin(), shop: "a.myshopify.com", env, client, transport: async () => ({ ok: true, json: async () => ({ data: { activeSubscription: subscription("pro", "EVERY_30_DAYS", extra) } }) }) });
+    assert.equal(calls[0][1].update.planName, "Pro Monthly");
+  }
 });
 
 test("active subscription query goes to the Partner API with the app and shop IDs", async () => {
@@ -193,7 +180,7 @@ for (const [name, active] of [["no subscription", null], ["the Free plan", subsc
     assert.equal(calls.length, 1);
     assert.equal(calls[0][0], "updateMany");
     assert.equal(calls[0][1].where.shop, "a.myshopify.com");
-    assert.deepEqual(Array.from(calls[0][1].where.planName.notIn), ["Free", "Custom Free"]);
+    assert.equal(calls[0][1].where.planName.not, "Custom Free");
     assert.equal(calls[0][1].data.planName, "Free");
     assert.equal(calls[0][1].data.subscriptionId, null);
   });

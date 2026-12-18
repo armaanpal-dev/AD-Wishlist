@@ -23,7 +23,10 @@
       "on": "Done. We'll email you about your saved items.",
       "off": "You won't get wishlist emails anymore.",
       "error": "That didn't work. Please try again.",
-      "close": "Close"
+      "close": "Close",
+      "subscribe": "Subscribe",
+      "confirmation": "Check your email and confirm if the store asks you to. Wishlist emails start only after your subscription is active.",
+      "preference": "This changes wishlist emails only. Your other email subscriptions stay the same."
     },
     "loyalty": {
       "title": "Your rewards",

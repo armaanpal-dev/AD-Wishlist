@@ -11,8 +11,8 @@ const reply = (value, status = 200) => data(value, { status, headers: privateHea
 export async function loader({ request }) {
   const { shop, customerId, admin } = await authenticateStorefront(request);
   try {
-    const { show, on, ask } = await emailUpdates({ client: db, admin, shop, customerId });
-    return reply(show ? { show, on, ask } : { show: false });
+    const { show, on, ask, signup } = await emailUpdates({ client: db, admin, shop, customerId });
+    return reply(show ? { show, on, ask, signup } : { show: false });
   } catch (error) {
     console.error("Email updates could not be read", error?.name || "Error");
     return reply({ show: false }, 503);

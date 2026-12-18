@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "recovery:run": "node scripts/run-recovery.mjs",
+    "review:check": "node scripts/check-release-readiness.mjs",
     "test": "node --experimental-vm-modules --test tests/*.test.mjs",
     "test:coverage": "node --experimental-vm-modules --experimental-test-coverage --test-coverage-exclude=tests/** --test tests/*.test.mjs",
     "build": "react-router build",
@@ -28,10 +29,9 @@
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
-    "@react-router/dev": "^7.12.0",
-    "@react-router/fs-routes": "^7.12.0",
-    "@react-router/node": "^7.12.0",
-    "@react-router/serve": "^7.12.0",
+    "@react-router/dev": "7.18.8",
+    "@react-router/node": "7.18.8",
+    "@react-router/serve": "7.18.8",
     "@shopify/app-bridge-react": "^4.2.4",
     "@shopify/shopify-app-react-router": "^1.1.0",
     "@shopify/shopify-app-session-storage-prisma": "^9.0.0",
@@ -41,13 +41,13 @@
     "prop-types": "^15.8.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router": "^7.12.0",
+    "react-router": "7.18.8",
     "vite-tsconfig-paths": "^5.1.4",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.12",
-    "@shopify/api-codegen-preset": "^1.2.0",
+    "@shopify/api-codegen-preset": "^3.0.1",
     "@shopify/polaris-types": "1.0.1",
     "@types/eslint": "^9.6.1",
     "@types/node": "^22.18.8",
@@ -61,10 +61,10 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^4.6.2",
-    "graphql-config": "^5.1.1",
+    "graphql-config": "^6.0.0",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3",
-    "vite": "^6.3.6"
+    "vite": "^6.4.6"
   },
   "workspaces": [
     "extensions/*"
@@ -73,7 +73,18 @@
     "@shopify/plugin-cloudflare"
   ],
   "overrides": {
-    "p-map": "^4.0.0"
+    "p-map": "^4.0.0",
+    "@prisma/config": {
+      "deepmerge-ts": "^8.0.2",
+      "effect": "^3.22.6"
+    },
+    "@graphql-tools/utils": "12.1.0",
+    "minimatch@>=7": "11.0.17",
+    "file-entry-cache": "^10.1.4",
+    "semver": "^7.8.6",
+    "lodash": "^4.18.1",
+    "cross-spawn@^7": "^7.1.1",
+    "ws@^8": "^8.23.3"
   },
   "author": "dell"
 }

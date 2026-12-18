@@ -1,5 +1,5 @@
 import { checkPlanLimit } from "../utils/planLimit.server";
-import { planSelectionPageUrl, syncShopPlan } from "../utils/app-pricing.server";
+import { partnerApiSettings, planSelectionPageUrl, syncShopPlan } from "../utils/app-pricing.server";
 import { useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import { planData } from "../billingPlanText/text";
@@ -34,6 +34,8 @@ export const loader = async ({ request }) => {
   const limitStatus = await checkPlanLimit(shop);
   let planPageUrl = null;
   try {
+    // Do not offer paid approval while the app cannot verify the resulting access.
+    partnerApiSettings();
     planPageUrl = await planSelectionPageUrl({ admin, shop });
   } catch (e) {
     console.error("[Billing] Plan selection page unavailable:", e);

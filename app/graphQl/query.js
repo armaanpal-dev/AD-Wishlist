@@ -35,7 +35,7 @@ export const GET_CUSTOMER_EMAIL = `
 `;
 
 export const GET_MAIN_THEME = `#graphql
-  query {
+  query getMainTheme {
     themes(first: 10, roles: MAIN) {
       edges {
         node {

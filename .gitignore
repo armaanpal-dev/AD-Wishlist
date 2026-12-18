@@ -5,6 +5,7 @@ tests/*.log
 .DS_Store
 
 /.cache
+/app/types/
 /build
 /app/build
 /public/build/

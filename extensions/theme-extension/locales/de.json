@@ -23,7 +23,10 @@
       "on": "Erledigt. Wir schreiben dir zu deinen gespeicherten Artikeln.",
       "off": "Du erhältst keine Wunschlisten-E-Mails mehr.",
       "error": "Das hat nicht geklappt. Bitte versuche es erneut.",
-      "close": "Schließen"
+      "close": "Schließen",
+      "subscribe": "Abonnieren",
+      "confirmation": "Prüfe deine E-Mails und bestätige, falls der Shop dich darum bittet. Wunschlisten-E-Mails beginnen erst, wenn dein Abonnement aktiv ist.",
+      "preference": "Dies ändert nur Wunschlisten-E-Mails. Deine anderen E-Mail-Abonnements bleiben unverändert."
     },
     "loyalty": {
       "title": "Deine Prämien",

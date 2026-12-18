@@ -1,9 +1,34 @@
+{% doc %}
+  Renders the signed-in shopper's newsletter signup using Shopify's native form.
+  @param {string} block_id - Unique theme app block ID.
+{% enddoc %}
 {%- comment -%}
   "Email me about my saved items" for signed-in shoppers. Rendered by the app embed and the
   wishlist page block. Guests get nothing, and the box's own files load only on the wishlist
   page or after an item is saved by someone who is not subscribed yet.
 {%- endcomment -%}
 {%- if customer and customer.email != blank -%}
+{%- assign signup_id = 'wishlist-email-signup-' | append: block_id -%}
+<div hidden data-wishlist-signup-container>
+  {%- form 'customer', id: signup_id, class: 'wishlist-email-updates__signup' -%}
+    <input type="hidden" name="contact[tags]" value="newsletter">
+    <input type="hidden" name="contact[email]" value="{{ customer.email | escape }}">
+    <p>{{ 'wishlist.email_updates.detail' | t | replace: '{shop}', shop.name | escape }}</p>
+    <label class="wishlist-email-updates__label">
+      <input type="checkbox" required name="contact[accepts_marketing]" value="true">
+      <span>{{ 'wishlist.email_updates.label' | t | escape }}</span>
+    </label>
+    <button type="submit">{{ 'wishlist.email_updates.subscribe' | t | escape }}</button>
+    <p>{{ 'wishlist.email_updates.confirmation' | t | escape }}</p>
+    {%- if form.errors -%}
+      <div role="alert">{{ form.errors | default_errors }}</div>
+      <script>document.currentScript.parentElement.parentElement.hidden = false;</script>
+    {%- elsif form.posted_successfully? -%}
+      <p role="status">{{ 'wishlist.email_updates.confirmation' | t | escape }}</p>
+      <script>document.currentScript.parentElement.parentElement.hidden = false;</script>
+    {%- endif -%}
+  {%- endform -%}
+</div>
 <script>
   (function () {
     if (window.wishlist_email_updates) return;
@@ -12,10 +37,12 @@
       subscribed: {{ customer.accepts_marketing | json }},
       shop: {{ shop.name | json }},
       root: {{ routes.root_url | json }},
+      signupForm: {{ signup_id | json }},
       saved: false,
       text: {
         label: {{ 'wishlist.email_updates.label' | t | json }},
         detail: {{ 'wishlist.email_updates.detail' | t | json }},
+        preference: {{ 'wishlist.email_updates.preference' | t | json }},
         on: {{ 'wishlist.email_updates.on' | t | json }},
         off: {{ 'wishlist.email_updates.off' | t | json }},
         error: {{ 'wishlist.email_updates.error' | t | json }},

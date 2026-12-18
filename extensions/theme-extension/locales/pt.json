@@ -23,7 +23,10 @@
       "on": "Feito. Vamos enviar-lhe e-mails sobre os seus itens guardados.",
       "off": "Já não vai receber e-mails sobre a sua lista de desejos.",
       "error": "Não funcionou. Tente novamente.",
-      "close": "Fechar"
+      "close": "Fechar",
+      "subscribe": "Subscrever",
+      "confirmation": "Verifique o seu email e confirme se a loja pedir. Os emails de favoritos começam quando a subscrição estiver ativa.",
+      "preference": "Isto altera apenas os emails de favoritos. As outras subscrições não mudam."
     },
     "loyalty": {
       "title": "Suas recompensas",

@@ -23,7 +23,10 @@
       "on": "Listo. Te escribiremos sobre tus artículos guardados.",
       "off": "Ya no recibirás correos sobre tu lista de deseos.",
       "error": "No ha funcionado. Inténtalo de nuevo.",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "subscribe": "Suscribirse",
+      "confirmation": "Revisa tu correo y confirma si la tienda te lo pide. Los correos de favoritos comienzan cuando tu suscripción esté activa.",
+      "preference": "Esto solo cambia los correos de favoritos. Tus otras suscripciones no cambian."
     },
     "loyalty": {
       "title": "Tus recompensas",

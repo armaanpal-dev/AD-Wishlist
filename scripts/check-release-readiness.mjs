@@ -3,10 +3,15 @@ import { readdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { roadmapEnabledForShop } from "../app/utils/launch-mode.js";
 
-export async function releaseReadiness({ client, shop, migrations, environment = process.env, now = new Date() }) {
+export async function releaseReadiness({ client, shop, migrations, environment = process.env, now = new Date(), includeRoadmap = false }) {
   if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop || "")) throw new Error("Specify an exact myshopify.com store hostname.");
   const checks = [];
   const add = (name, state, detail) => checks.push({ name, state, detail });
+  const billingReady = /^\d{1,20}$/.test(environment.SHOPIFY_PARTNER_ID || "")
+    && Boolean(String(environment.SHOPIFY_PARTNER_API_ACCESS_TOKEN || "").trim())
+    && /^(?:\d{1,20}|gid:\/\/shopify\/App\/\d{1,20})$/.test(environment.SHOPIFY_PARTNER_APP_ID || "");
+  add("billing_configuration", billingReady ? "pass" : "blocked", "Shopify App Pricing requires SHOPIFY_PARTNER_ID, SHOPIFY_PARTNER_APP_ID and SHOPIFY_PARTNER_API_ACCESS_TOKEN. Presence/format only; permissions and plan setup need live verification.");
+  add("credential_encryption", /^[A-Za-z0-9+/]{43}=$/.test(environment.RECOVERY_CREDENTIAL_KEY || "") ? "pass" : "blocked", "Connected Brevo/provider credentials require a stable 32-byte base64 RECOVERY_CREDENTIAL_KEY. Value is never included in this report.");
   let migrationReady = false;
   try {
     const rows = await client.$queryRaw`SELECT migration_name, finished_at, rolled_back_at FROM "_prisma_migrations"`;
@@ -37,8 +42,8 @@ export async function releaseReadiness({ client, shop, migrations, environment =
     } catch { add("integration_configuration", "unknown", "Integration configuration could not be read."); }
   }
   const rollout = roadmapEnabledForShop(shop, environment);
-  add("store_rollout", rollout ? "pass" : "blocked", rollout ? "Exact store is allowlisted." : "Roadmap features are disabled for this store.");
-  add("worker_configuration", rollout && environment.APP_JOBS_DISABLED !== "true" ? "pass" : "blocked", "Configuration check only; process health and actual job completion remain unverified.");
+  add("store_rollout", includeRoadmap && !rollout ? "blocked" : "info", rollout ? "Roadmap enabled for this exact store." : "Original wishlist, email and loyalty features need no roadmap allowlist.");
+  add("worker_configuration", environment.APP_JOBS_DISABLED !== "true" ? "pass" : "blocked", "Worker delivers original-app emails, loyalty expiry and billing reconciliation regardless of roadmap. Process health and actual completion remain unverified.");
   add("installed_journeys", "unknown", "Requires Shopify login, enabled theme/account blocks, test customers and device/provider checks. This command cannot verify them.");
   return { shop, asOf: now.toISOString(), configurationReady: checks.every(check => !["blocked", "unknown"].includes(check.state) || check.name === "installed_journeys"), liveVerified: false, checks };
 }

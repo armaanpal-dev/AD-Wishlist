@@ -4,6 +4,14 @@ Prepared 2026-12-12 for the original launch experience. Copy is proposed, not su
 or published. Keep statements consistent with installed-store behavior before review.
 The dashboard/pricing routing change is local until the backend is deployed.
 
+Review preparation updated 2026-12-18: use [SHOPIFY_REVIEW_TESTING.md](../SHOPIFY_REVIEW_TESTING.md)
+for the exact acceptance walkthrough and release prerequisites. The owner's review store is
+`another-shpyfy-store.myshopify.com`. Privacy policy: <https://anotherdev.in/privacy/wishlist>;
+support: <https://anotherdev.in/support>. Both destinations were observed reachable on
+2026-12-17. The current website terms describe Shoppable Video, so AD Wishlist provides
+its own service information at the app host's `/terms` route. These facts do not establish
+the actual listing, protected-data approvals, hosted prices or live review journeys.
+
 ## Introduction (68 of 100 characters)
 
 Let shoppers save and share wishlists. See which products they want.

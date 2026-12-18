@@ -23,7 +23,10 @@
       "on": "Fatto. Ti scriveremo sui tuoi articoli salvati.",
       "off": "Non riceverai più email sulla tua lista dei desideri.",
       "error": "Non ha funzionato. Riprova.",
-      "close": "Chiudi"
+      "close": "Chiudi",
+      "subscribe": "Iscriviti",
+      "confirmation": "Controlla la tua email e conferma se il negozio lo richiede. Le email dei preferiti iniziano solo quando l’iscrizione è attiva.",
+      "preference": "Questa scelta cambia solo le email dei preferiti. Gli altri abbonamenti restano invariati."
     },
     "loyalty": {
       "title": "I tuoi premi",

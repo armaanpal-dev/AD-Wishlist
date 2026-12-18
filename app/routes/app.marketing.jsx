@@ -193,7 +193,7 @@ export default function MarketingPage() {
             <span className="adw-automation__icon"><AdwIcon name="users" /></span>
             <div style={{ minWidth: 0 }}>
               <div className="adw-row"><h3 className="adw-automation__title">“Email me about my saved items” box</h3><span className={`adw-badge ${askShoppers ? "adw-badge--success" : ""}`}>{askShoppers ? "On" : "Off"}</span></div>
-              <p className="adw-muted adw-small" style={{ marginTop: 2 }}>Signed-in shoppers see it on your wishlist page, and once after they save an item if they are not subscribed yet. Ticking it subscribes them to your email marketing in Shopify.</p>
+              <p className="adw-muted adw-small" style={{ marginTop: 2 }}>Signed-in shoppers see it on your wishlist page, and once after they save an item if they are not subscribed yet. New signups use Shopify&apos;s newsletter form and your store&apos;s email confirmation settings. Already-subscribed shoppers can turn wishlist emails on or off separately.</p>
               {askShoppers && !(paid && sending.ready && automations.some(row => row.active)) && <p className="adw-automation__facts"><span>Shoppers see it once your email account is connected and at least one email above is on.</span></p>}
             </div>
             <Form method="post">

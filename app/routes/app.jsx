@@ -8,6 +8,7 @@ import { adminNavigation, activeAdminGroup, adminGroupHref } from "../utils/admi
 import { roadmapForShop } from "../utils/rollout.server";
 import navigationStyles from "../styles/admin-navigation.css?url";
 import adminUiStyles from "../styles/admin-ui.css?url";
+import { syncShopPlan } from "../utils/app-pricing.server";
 
 export const links = () => [
   { rel: "stylesheet", href: adminUiStyles },
@@ -22,12 +23,16 @@ async function storeHasDataRequests(shop) {
 }
 
 export const loader = async ({ request }) => {
-  const { session, access } = await authenticate.admin(request);
+  const { admin, session, access } = await authenticate.admin(request);
   const shop = session.shop;
 
-  // Subscription webhooks synchronize changes; the pricing route checks Shopify live.
-  // Other admin pages can render from the stored plan without an API round trip.
+  // A store may open a deep link without visiting Home. Refresh periodically there too.
+  // The worker covers changes that happen while no merchant has the app open.
   const dbPlan = await ensurePlanRecord(shop);
+  if (!dbPlan.updatedAt || Date.now() - new Date(dbPlan.updatedAt).getTime() >= 600000) {
+    try { await syncShopPlan({ admin, shop }); }
+    catch { console.warn("[Billing] Subscription refresh unavailable; saved plan retained."); }
+  }
 
   return {
     // eslint-disable-next-line no-undef
@@ -58,6 +63,11 @@ export default function App() {
         <div className="admin-category-nav__links">{activeGroup.pages.map(item => <Link key={item.href} className="admin-category-nav__link" to={item.href} aria-current={pathname.replace(/\/+$/, "") === item.href || item.also?.includes(pathname.replace(/\/+$/, "")) ? "page" : undefined}>{item.label}</Link>)}</div>
       </nav>}
       <Outlet />
+      <footer style={{ padding: "16px", textAlign: "center", fontSize: "13px" }}>
+        <a href="/support" target="_blank" rel="noopener noreferrer">Help &amp; support</a>{" · "}
+        <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a>{" · "}
+        <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a>
+      </footer>
     </AppProvider>
   );
 }

@@ -6,10 +6,6 @@ import { sendingStatus } from "./marketing-emails.server";
 // the store's email permission in Shopify and no earlier unsubscribe from wishlist emails.
 const CUSTOMER_STATE = `#graphql
   query WishlistEmailState($id: ID!) { customer(id: $id) { defaultEmailAddress { emailAddress marketingState } } }`;
-const SUBSCRIBE = `#graphql
-  mutation WishlistEmailSubscribe($input: CustomerEmailMarketingConsentUpdateInput!) {
-    customerEmailMarketingConsentUpdate(input: $input) { customer { defaultEmailAddress { marketingState } } userErrors { field message } }
-  }`;
 // Waiting for a confirmation email, invalid and redacted addresses are left to Shopify.
 const CAN_CHOOSE = ["SUBSCRIBED", "NOT_SUBSCRIBED", "UNSUBSCRIBED"];
 
@@ -39,7 +35,7 @@ export async function emailUpdates({ client, admin, shop, customerId }) {
   const state = await marketingState(admin, customerId);
   if (!CAN_CHOOSE.includes(state)) return hidden;
   const stopped = wishlists.some(wishlist => wishlist.emailPreference?.subscribed === false);
-  return { show: true, on: state === "SUBSCRIBED" && !stopped, ask: state === "NOT_SUBSCRIBED" && !stopped, state };
+  return { show: true, on: state === "SUBSCRIBED" && !stopped, ask: state === "NOT_SUBSCRIBED" && !stopped, signup: state !== "SUBSCRIBED", state };
 }
 
 async function savePreference(client, wishlists, subscribed) {
@@ -54,11 +50,9 @@ export async function setEmailUpdates({ client, admin, shop, customerId, on }) {
   }
   const current = await emailUpdates({ client, admin, shop, customerId });
   if (!current.show) return { error: "unavailable" };
-  if (current.state !== "SUBSCRIBED") {
-    const json = await (await admin.graphql(SUBSCRIBE, { variables: { input: { customerId: gid(customerId), emailMarketingConsent: { marketingState: "SUBSCRIBED", marketingOptInLevel: "SINGLE_OPT_IN" } } } })).json();
-    const result = json.data?.customerEmailMarketingConsentUpdate;
-    if (json.errors?.length || !result || result.userErrors?.length) throw new Error("Subscription refused");
-  }
+  // Shopify's native newsletter form handles new consent, confirmation and CAPTCHA.
+  // This endpoint can only resume wishlist emails for an already-subscribed customer.
+  if (current.state !== "SUBSCRIBED") return { error: "signup_required" };
   await savePreference(client, await wishlistsOf(client, shop, customerId), true);
   return { on: true };
 }

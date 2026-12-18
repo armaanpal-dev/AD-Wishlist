@@ -48,7 +48,7 @@ test("subscription webhook after uninstall skips the plan check", async () => {
 function pricingPage({ sync = async () => {}, planUrl = () => "https://admin.shopify.com/store/a/charges/ad-wishlist/pricing_plans", saved = null, calls = [] } = {}) {
   return load("app/routes/app.pricing.jsx", {
     [shopifyPath]: { authenticate: { admin: async () => ({ admin: {}, session: { shop: "a.myshopify.com" } }) } },
-    [pricingPath]: { syncShopPlan: sync, planSelectionPageUrl: planUrl },
+    [pricingPath]: { syncShopPlan: sync, planSelectionPageUrl: planUrl, partnerApiSettings() {} },
     [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit: async () => ({ isVip: false, planName: saved?.planName || "Free" }) },
     [dbPath]: { default: { plan: { findUnique: async () => saved, createMany: async input => { calls.push(input); saved = { ...input.data[0] }; return { count: 1 }; } } } },
     "react-router": { useLoaderData() {} },

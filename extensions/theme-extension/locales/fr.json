@@ -23,7 +23,10 @@
       "on": "C’est fait. Nous vous écrirons au sujet de vos articles enregistrés.",
       "off": "Vous ne recevrez plus d’e-mails sur votre liste de souhaits.",
       "error": "Cela n’a pas fonctionné. Veuillez réessayer.",
-      "close": "Fermer"
+      "close": "Fermer",
+      "subscribe": "S’inscrire",
+      "confirmation": "Consultez vos e-mails et confirmez si la boutique vous le demande. Les e-mails de favoris commencent après l’activation de votre abonnement.",
+      "preference": "Ce choix concerne uniquement les e-mails de favoris. Vos autres abonnements restent inchangés."
     },
     "loyalty": {
       "title": "Vos récompenses",

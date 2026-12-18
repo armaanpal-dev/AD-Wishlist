@@ -13,6 +13,7 @@
   var DEFAULTS = {
     label: "Email me about my saved items",
     detail: "You'll also get news and offers from {shop}. You can unsubscribe at any time.",
+    preference: "This changes wishlist emails only. Your other email subscriptions stay the same.",
     on: "Done. We'll email you about your saved items.",
     off: "You won't get wishlist emails anymore.",
     error: "That didn't work. Please try again.",
@@ -50,9 +51,17 @@
     return node;
   }
 
-  function box(on, saved) {
+  function box(on, saved, signup) {
     var root = element("section", "wishlist-email-updates");
     root.setAttribute("aria-label", text("label"));
+    if (signup) {
+      // Move the real Liquid form. Shopify handles CAPTCHA and confirmation.
+      var form = document.getElementById(config.signupForm);
+      if (!form) return null;
+      root.appendChild(form);
+      form.addEventListener("submit", function () { keep("localStorage", ANSWERED); });
+      return root;
+    }
     var label = element("label", "wishlist-email-updates__label");
     var input = element("input");
     input.type = "checkbox";
@@ -75,7 +84,7 @@
       }).then(function () { input.disabled = false; });
     });
     root.appendChild(label);
-    root.appendChild(element("p", "wishlist-email-updates__detail", text("detail")));
+    root.appendChild(element("p", "wishlist-email-updates__detail", text("preference")));
     root.appendChild(status);
     return root;
   }
@@ -85,7 +94,8 @@
     if (!list || document.getElementById("wishlist-email-updates")) return;
     load().then(function (state) {
       if (!state.show || document.getElementById("wishlist-email-updates")) return;
-      var root = box(state.on);
+      var root = box(state.on, null, state.signup);
+      if (!root) return;
       root.id = "wishlist-email-updates";
       list.parentNode.insertBefore(root, list);
     }).catch(function () { /* The wishlist works without it. */ });
@@ -99,7 +109,8 @@
       // Once per visit, whatever the answer, so saving several items asks only once.
       keep("sessionStorage", SKIP);
       if (!state.show || !state.ask) return;
-      var root = box(false, function (on) { if (on) setTimeout(function () { root.remove(); }, 5000); });
+      var root = box(false, function (on) { if (on) setTimeout(function () { root.remove(); }, 5000); }, state.signup);
+      if (!root) return;
       root.className += " wishlist-email-updates--ask";
       var close = element("button", "wishlist-email-updates__close", "×");
       close.type = "button";

@@ -41,7 +41,7 @@
 </script>
 <script src="{{ 'wishlist.js' | asset_url }}" defer="defer"></script>
 {% render 'loyalty-config' %}
-{% render 'email-updates' %}
+{% render 'email-updates', block_id: block.id %}
 <script src="{{ 'loyalty.js' | asset_url }}" defer="defer"></script>
 
 <style>

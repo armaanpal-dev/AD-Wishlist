@@ -6,6 +6,9 @@
 .wishlist-email-updates__detail, .wishlist-email-updates__status { margin: 4px 0 0 28px; color: #5c5f62; font-size: 13px; line-height: 1.45; letter-spacing: normal; }
 .wishlist-email-updates__status { color: #202223; font-weight: 600; }
 .wishlist-email-updates__status:empty { display: none; }
+.wishlist-email-updates__signup p { font-size: 13px; line-height: 1.5; margin: 8px 0; }
+.wishlist-email-updates__signup button { margin-top: 12px; padding: 10px 16px; border: 0; border-radius: 6px; background: #202223; color: #fff; font: inherit; cursor: pointer; }
+.wishlist-email-updates__signup button:focus-visible { outline: 2px solid #005bd3; outline-offset: 2px; }
 
 /* Above the "Item Saved" message and the Rewards button, which sit in the bottom corners. */
 .wishlist-email-updates--ask { position: fixed; bottom: 88px; left: 50%; z-index: 2147483000; width: calc(100vw - 24px); max-width: 420px; margin: 0; padding-right: 48px; box-shadow: 0 6px 24px rgb(0 0 0 / 18%); transform: translateX(-50%); }

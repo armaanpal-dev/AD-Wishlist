@@ -46,12 +46,11 @@ Deploy the backend, database migration, Shopify configuration, and theme extensi
    subscription update webhook must be applied. Approve updated scopes if Shopify requests them.
    Existing installations must use the configured `/apps/wishlist` proxy path.
 3. Billing uses Shopify App Pricing. Plans, prices and trials are set in the Partner Dashboard
-   and Shopify hosts the plan page. No extra variables are needed: the app reads the plan and its
-   own handle from the store. Optionally set `SHOPIFY_PARTNER_ID`, `SHOPIFY_PARTNER_APP_ID` and
-   `SHOPIFY_PARTNER_API_ACCESS_TOKEN` to read plans from the Partner API instead, which keeps paid
-   features until the end of the billing cycle after a downgrade or cancellation.
-   `SHOPIFY_APP_HANDLE` optionally overrides the handle used in the plan page link.
-   Development stores get plans at no charge, so there is no test-billing switch.
+   and Shopify hosts the plan page. Configure all three variables `SHOPIFY_PARTNER_ID`,
+   `SHOPIFY_PARTNER_APP_ID` and `SHOPIFY_PARTNER_API_ACCESS_TOKEN` so entitlement follows
+   Shopify's effective subscription through a scheduled downgrade or cancellation. Without this
+   configuration, plan changes are unavailable and saved access is preserved. The app reads its
+   handle from Shopify for the plan page link. Development stores get plans at no charge.
 4. Verify guest saves, login merging, sharing, cart purchases, cancellation, stock alerts,
    and Klaviyo/Flow delivery on an installed store before releasing to customers.
 

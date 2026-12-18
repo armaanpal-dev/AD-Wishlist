@@ -26,14 +26,17 @@ test("scheduled worker selects only due allowlisted forecasts and dispatches thr
       },
     }, $disconnect: async () => { disconnected = true; },
   };
+  db.session = { findMany: async () => [{ shop: "original.myshopify.com" }] };
+  db.plan = { findMany: async query => { assert.equal(query.where.planName.not, "Custom Free"); assert.deepEqual(Array.from(query.where.shop.in), ["original.myshopify.com"]); return [{ shop: "original.myshopify.com" }]; } };
   await load("scripts/scheduled-jobs.mjs", {
     "@prisma/client": { PrismaClient: class { constructor() { return db; } } },
     "node:timers/promises": { setTimeout: async () => handlers.SIGTERM() },
   }, { process: { env: { INTERNAL_APP_URL: "http://127.0.0.1:4181", RECOVERY_CRON_SECRET: "x".repeat(40), APP_ROADMAP_SHOPS: "fixture.myshopify.com" }, on: (name, callback) => { handlers[name] = callback; } }, AbortController, AbortSignal,
     fetch: async (url, options) => {
       if (url.pathname === "/auth/login") return new Response("ready");
-      assert.equal(url.pathname, "/internal/jobs"); assert.equal(options.headers.Authorization, `Bearer ${"x".repeat(40)}`); requests.push(JSON.parse(options.body)); return new Response("{}");
+      assert.equal(url.pathname, JSON.parse(options.body).task === "billing" ? "/internal/billing" : "/internal/jobs"); assert.equal(options.headers.Authorization, `Bearer ${"x".repeat(40)}`); requests.push(JSON.parse(options.body)); return new Response("{}");
     },
   });
+  assert.deepEqual(requests.pop(), { shop: "original.myshopify.com", task: "billing" });
   assert.deepEqual(requests, [{ shop: "uninstalled.myshopify.com", task: "campaign-stops" }, { shop: "rollback.myshopify.com", task: "campaign-stops" }, { shop: "fixture.myshopify.com", task: "forecasts" }, { shop: "original.myshopify.com", task: "marketing-emails" }, { shop: "loyal.myshopify.com", task: "loyalty-expiry" }, { shop: "half-made.myshopify.com", task: "loyalty-expiry" }]); assert.ok(disconnected && purged);
 });

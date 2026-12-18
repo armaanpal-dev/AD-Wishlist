@@ -44,12 +44,12 @@ async function storefront({ customerId = "42", state = "NOT_SUBSCRIBED", setting
 
 test("the box shows the shopper's real choice and only asks people who never chose", async () => {
   const shown = async options => (await storefront(options)).read();
-  assert.deepEqual(await shown(), { show: true, on: false, ask: true });
-  assert.deepEqual(await shown({ state: "SUBSCRIBED" }), { show: true, on: true, ask: false });
-  assert.deepEqual(await shown({ state: "UNSUBSCRIBED" }), { show: true, on: false, ask: false }, "someone who left is never asked again");
+  assert.deepEqual(await shown(), { show: true, on: false, ask: true, signup: true });
+  assert.deepEqual(await shown({ state: "SUBSCRIBED" }), { show: true, on: true, ask: false, signup: false });
+  assert.deepEqual(await shown({ state: "UNSUBSCRIBED" }), { show: true, on: false, ask: false, signup: true }, "someone who left is never asked again");
   const left = [{ id: "w1", emailPreference: { subscribed: false } }];
-  assert.deepEqual(await shown({ state: "SUBSCRIBED", wishlists: left }), { show: true, on: false, ask: false }, "unsubscribed from wishlist emails only");
-  assert.deepEqual(await shown({ wishlists: left }), { show: true, on: false, ask: false });
+  assert.deepEqual(await shown({ state: "SUBSCRIBED", wishlists: left }), { show: true, on: false, ask: false, signup: false }, "unsubscribed from wishlist emails only");
+  assert.deepEqual(await shown({ wishlists: left }), { show: true, on: false, ask: false, signup: true });
 });
 
 test("the box stays hidden when the store could not send, or the shopper cannot choose", async () => {
@@ -62,11 +62,11 @@ test("the box stays hidden when the store could not send, or the shopper cannot 
   assert.deepEqual(await down.read(), { show: false });
 });
 
-test("ticking subscribes the signed-in shopper in Shopify; unticking stops wishlist emails only", async () => {
+test("new consent cannot bypass Shopify's newsletter form; wishlist unsubscribe stays independent", async () => {
   const { choose, calls } = await storefront({ wishlists: [{ id: "w1", emailPreference: null }, { id: "w2", emailPreference: null }] });
-  assert.deepEqual(await choose({ on: true, customerId: "999" }), { status: 200, on: true });
-  assert.deepEqual(plain(calls.consent), [{ customerId: "gid://shopify/Customer/42", emailMarketingConsent: { marketingState: "SUBSCRIBED", marketingOptInLevel: "SINGLE_OPT_IN" } }], "never the ID in the request");
-  assert.deepEqual(calls.preferences, [["w1", true, true, true], ["w2", true, true, true]]);
+  assert.deepEqual(await choose({ on: true, customerId: "999" }), { status: 409, error: "signup_required" });
+  assert.deepEqual(calls.consent, []);
+  assert.deepEqual(calls.preferences, []);
 
   const back = await storefront({ state: "SUBSCRIBED", wishlists: [{ id: "w1", emailPreference: { subscribed: false } }] });
   assert.equal((await back.choose({ on: true })).on, true); assert.equal(back.calls.consent.length, 0, "already subscribed in Shopify"); assert.equal(back.calls.preferences[0][1], true);
@@ -85,7 +85,7 @@ test("a choice is refused without a sign-in, from another website, or when nothi
   assert.equal(calls.consent.length + calls.preferences.length, 0);
   const closed = await storefront({ active: false });
   assert.equal((await closed.choose({ on: true })).status, 409); assert.equal(closed.calls.consent.length, 0);
-  for (const options of [{ refuse: true }, { offline: true }]) {
+  for (const options of [{ offline: true }]) {
     const failing = await storefront(options), answer = await failing.choose({ on: true });
     assert.deepEqual(answer, { status: 502, error: "Could not be saved" }, "Shopify's wording is not passed on"); assert.equal(failing.calls.preferences.length, 0, "not recorded as on");
   }
@@ -125,7 +125,7 @@ test("after a save the box asks once, starts unticked, and ticking it signs the 
   await view.run();
   assert.deepEqual(view.requests, [["GET", "/fr/apps/wishlist/email-updates", undefined]]);
   const box = view.box(); assert.match(box.className, /--ask/);
-  assert.match(box.textContent, /Email me about my saved items/); assert.match(box.textContent, /news and offers from My \$& Store\./);
+  assert.match(box.textContent, /Email me about my saved items/); assert.match(box.textContent, /wishlist emails only/);
   assert.equal(view.find(node => node.type === "checkbox").checked, false, "never ticked in advance");
   await view.fire("wishlist:saved"); assert.equal(view.requests.length, 1, "a second save does not ask again");
   const input = await tick(view, true);
@@ -162,13 +162,26 @@ test("the wishlist page keeps the box above the list, follows the choice, and un
 test("the theme loads the box only for signed-in shoppers, with every text translated", async () => {
   const snippet = await ext("snippets/email-updates.liquid"), script = await ext("assets/email-updates.js");
   assert.match(snippet, /\{%- if customer and customer\.email != blank -%\}/); assert.doesNotMatch(snippet, /<script src=|stylesheet_tag/, "its files load only when needed");
-  for (const block of ["wishlist_in_products", "wishlist_page"]) assert.match(await ext(`blocks/${block}.liquid`), /render 'email-updates'/);
+  for (const block of ["wishlist_in_products", "wishlist_page"]) assert.match(await ext(`blocks/${block}.liquid`), /render 'email-updates', block_id: block.id/);
   assert.match(await ext("assets/wishlist.js"), /renderWishlist\(items\);[\s\S]{0,200}new CustomEvent\("wishlist:loaded"\)/);
   const keys = [...snippet.matchAll(/'wishlist\.email_updates\.(\w+)' \| t/g)].map(match => match[1]);
-  assert.deepEqual(keys, ["label", "detail", "on", "off", "error", "close"]);
+  assert.ok(keys.includes("subscribe") && keys.includes("confirmation") && keys.includes("preference"));
   for (const language of ["en.default", "fr", "de", "es", "it", "pt"]) {
     const texts = JSON.parse(await ext(`locales/${language}.json`)).wishlist.email_updates;
-    for (const key of keys) { assert.equal(typeof texts[key], "string", `${language}: ${key}`); if (language === "en.default") assert.ok(script.includes(`${key}: ${JSON.stringify(texts[key])}`), key); }
+    for (const key of keys) { assert.equal(typeof texts[key], "string", `${language}: ${key}`); if (language === "en.default" && !["subscribe", "confirmation"].includes(key)) assert.ok(script.includes(`${key}: ${JSON.stringify(texts[key])}`), key); }
     assert.match(texts.detail, /\{shop\}/, language);
   }
+});
+
+test("the signup uses a real native customer form and never declares confirmation complete", async () => {
+  const snippet = await ext("snippets/email-updates.liquid");
+  assert.match(snippet, /form 'customer'/);
+  assert.match(snippet, /name="contact\[email\]" value="\{\{ customer\.email \| escape \}\}"/);
+  assert.match(snippet, /type="checkbox" required/);
+  assert.doesNotMatch(snippet, /checked(?:=|\s|>)/);
+  assert.match(snippet, /form\.errors/);
+  assert.match(snippet, /form\.posted_successfully\?/);
+  const pending = await storefront({ state: "PENDING" });
+  assert.equal((await pending.choose({ on: true })).status, 409);
+  assert.equal(pending.calls.consent.length + pending.calls.preferences.length, 0);
 });
