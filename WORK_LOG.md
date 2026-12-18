@@ -1145,6 +1145,41 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:eea3f26d6397551e50d1a6feb0b192c11e3df8a2 -->
+### Push eea3f26: recorded 2026-12-18T12:46:24.350Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/eea3f26d6397551e50d1a6feb0b192c11e3df8a2).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/90d21c969add2bb6925c2dad6953bb26088037f8...eea3f26d6397551e50d1a6feb0b192c11e3df8a2).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [eea3f26](https://github.com/armaanpal-dev/AD-Wishlist/commit/eea3f26d6397551e50d1a6feb0b192c11e3df8a2) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [2c063a0](https://github.com/armaanpal-dev/AD-Wishlist/commit/2c063a00d0c842b2d10cdef040d2d101aecd3114) Points On Profile Page
+- [ee17f7c](https://github.com/armaanpal-dev/AD-Wishlist/commit/ee17f7cf388e4bf00df157183004d742a0e32986) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.customer.loyalty.jsx](<app/routes/api.customer.loyalty.jsx>).
+- Changed: [app/routes/api.loyalty.jsx](<app/routes/api.loyalty.jsx>).
+- Changed: [app/routes/app.loyalty.jsx](<app/routes/app.loyalty.jsx>).
+- Changed: [app/utils/loyalty.server.js](<app/utils/loyalty.server.js>).
+- Changed: [extensions/customer-account-ui/README.md](<extensions/customer-account-ui/README.md>).
+- Changed: [extensions/customer-account-ui/locales/en.default.json](<extensions/customer-account-ui/locales/en.default.json>).
+- Changed: [extensions/customer-account-ui/locales/fr.json](<extensions/customer-account-ui/locales/fr.json>).
+- Changed: [extensions/customer-account-ui/shopify.d.ts](<extensions/customer-account-ui/shopify.d.ts>).
+- Changed: [extensions/customer-account-ui/src/LoyaltyBlock.jsx](<extensions/customer-account-ui/src/LoyaltyBlock.jsx>).
+- Changed: [extensions/customer-account-ui/src/OrderStatusBlock.jsx](<extensions/customer-account-ui/src/OrderStatusBlock.jsx>).
+- Changed: [extensions/theme-extension/assets/loyalty.css](<extensions/theme-extension/assets/loyalty.css>).
+- Changed: [extensions/theme-extension/assets/loyalty.js](<extensions/theme-extension/assets/loyalty.js>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:90d21c969add2bb6925c2dad6953bb26088037f8 -->
 ### Push 90d21c9: recorded 2026-12-18T12:29:02.619Z
 
