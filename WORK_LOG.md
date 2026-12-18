@@ -1145,6 +1145,32 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:54d01e5f13c0f256aeed0119fe6b66bd5bac7ff6 -->
+### Push 54d01e5: recorded 2026-12-18T10:23:37.321Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/54d01e5f13c0f256aeed0119fe6b66bd5bac7ff6).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/93c2ed8ff8df38e0b12007e47675fec90f649ccd...54d01e5f13c0f256aeed0119fe6b66bd5bac7ff6).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [54d01e5](https://github.com/armaanpal-dev/AD-Wishlist/commit/54d01e5f13c0f256aeed0119fe6b66bd5bac7ff6) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [5bbb2b5](https://github.com/armaanpal-dev/AD-Wishlist/commit/5bbb2b56d53daa9684ef406060ab5b1cddf6ccbd) Version Parser
+- [8da56bc](https://github.com/armaanpal-dev/AD-Wishlist/commit/8da56bc551cf35ea2d8e846af2f21282c0a91afc) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [SHOPIFY\_REVIEW\_READINESS.md](<SHOPIFY_REVIEW_READINESS.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [extensions/customer-account-ui/manifest.json](<extensions/customer-account-ui/manifest.json>).
+- Changed: [extensions/theme-extension/snippets/email-updates.liquid](<extensions/theme-extension/snippets/email-updates.liquid>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:93c2ed8ff8df38e0b12007e47675fec90f649ccd -->
 ### Push 93c2ed8: recorded 2026-12-18T10:18:24.623Z
 
