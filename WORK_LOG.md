@@ -1145,6 +1145,53 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:2578d81d6f89db13ea10638d3d7f954dce967b6e -->
+### Push 2578d81: recorded 2026-12-16T18:53:17.594Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/2578d81d6f89db13ea10638d3d7f954dce967b6e).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/b674b1f2b9fc976d63971274c485a64197680ef7...2578d81d6f89db13ea10638d3d7f954dce967b6e).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [2578d81](https://github.com/armaanpal-dev/AD-Wishlist/commit/2578d81d6f89db13ea10638d3d7f954dce967b6e) Subscription Setting
+- [d2e51e5](https://github.com/armaanpal-dev/AD-Wishlist/commit/d2e51e59b70f52c3a68a86398c4521dc402ee066) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/routes/api.email-updates.jsx](<app/routes/api.email-updates.jsx>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Changed: [app/routes/app.marketing.jsx](<app/routes/app.marketing.jsx>).
+- Added: [app/utils/email-updates.server.js](<app/utils/email-updates.server.js>).
+- Changed: [app/utils/marketing-emails.server.js](<app/utils/marketing-emails.server.js>).
+- Changed: [app/utils/storefront.server.js](<app/utils/storefront.server.js>).
+- Added: [extensions/theme-extension/assets/email-updates.css](<extensions/theme-extension/assets/email-updates.css>).
+- Added: [extensions/theme-extension/assets/email-updates.js](<extensions/theme-extension/assets/email-updates.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_in\_products.liquid](<extensions/theme-extension/blocks/wishlist_in_products.liquid>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_page.liquid](<extensions/theme-extension/blocks/wishlist_page.liquid>).
+- Changed: [extensions/theme-extension/locales/de.json](<extensions/theme-extension/locales/de.json>).
+- Changed: [extensions/theme-extension/locales/en.default.json](<extensions/theme-extension/locales/en.default.json>).
+- Changed: [extensions/theme-extension/locales/es.json](<extensions/theme-extension/locales/es.json>).
+- Changed: [extensions/theme-extension/locales/fr.json](<extensions/theme-extension/locales/fr.json>).
+- Changed: [extensions/theme-extension/locales/it.json](<extensions/theme-extension/locales/it.json>).
+- Changed: [extensions/theme-extension/locales/pt.json](<extensions/theme-extension/locales/pt.json>).
+- Added: [extensions/theme-extension/snippets/email-updates.liquid](<extensions/theme-extension/snippets/email-updates.liquid>).
+- Added: [prisma/migrations/20261217090000\_ask\_shoppers\_to\_subscribe/migration.sql](<prisma/migrations/20261217090000_ask_shoppers_to_subscribe/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/customer-loyalty-points.test.mjs](<tests/customer-loyalty-points.test.mjs>).
+- Added: [tests/email-updates.test.mjs](<tests/email-updates.test.mjs>).
+- Changed: [tests/marketing-emails.test.mjs](<tests/marketing-emails.test.mjs>).
+- Changed: [tests/marketing-pages.test.mjs](<tests/marketing-pages.test.mjs>).
+- Changed: [tests/rollout.test.mjs](<tests/rollout.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:b674b1f2b9fc976d63971274c485a64197680ef7 -->
 ### Push b674b1f: recorded 2026-12-16T18:19:53.495Z
 
