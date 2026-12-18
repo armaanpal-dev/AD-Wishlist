@@ -13,7 +13,8 @@
   {%- form 'customer', id: signup_id, class: 'wishlist-email-updates__signup' -%}
     <input type="hidden" name="contact[tags]" value="newsletter">
     <input type="hidden" name="contact[email]" value="{{ customer.email | escape }}">
-    <p>{{ 'wishlist.email_updates.detail' | t | replace: '{shop}', shop.name | escape }}</p>
+    {%- capture shop_name_placeholder -%}{shop}{%- endcapture -%}
+    <p>{{ 'wishlist.email_updates.detail' | t | replace: shop_name_placeholder, shop.name | escape }}</p>
     <label class="wishlist-email-updates__label">
       <input type="checkbox" required name="contact[accepts_marketing]" value="true">
       <span>{{ 'wishlist.email_updates.label' | t | escape }}</span>

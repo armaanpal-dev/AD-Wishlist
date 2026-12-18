@@ -10273,3 +10273,15 @@ Changed:
 **Files and checks.** Updated `WORK_LOG.md` and `SHOPIFY_REVIEW_READINESS.md` to record this result. The final readiness command exited 1 because the review shop has no unexpired offline session. Its JSON report passed billing configuration, encryption format, database migrations and worker configuration. A separate read-only Partner API query returned HTTP 200 and confirmed the supplied app identity. This does not establish `activeSubscription` access for the review shop, Shopify-hosted pricing setup, store installation, theme activation, or shopper-facing acceptance.
 
 **Next evidence required.** Install/authenticate the app on the review store before checking its stored session and querying its live subscription. Verify Shopify-hosted plan configuration and complete the documented fresh-install and installed-store acceptance run after publishing local code and releasing the Shopify app/extension. Do not rotate `RECOVERY_CREDENTIAL_KEY`; it already passes and must remain stable to decrypt stored provider credentials.
+
+## 2026-12-18 - Fix Liquid parser error blocking Shopify version creation
+
+**Reported.** Shopify CLI could not create an app version because `snippets/email-updates.liquid` used the literal `'{shop}'` inside a Liquid output expression, which Shopify's Liquid parser treated as malformed variable syntax.
+
+**Change by surface.** Storefront theme extension: capture the `{shop}` placeholder in a whitespace-trimmed Liquid capture, then pass that variable to `replace`. The shopper still sees the translated consent detail with the shop name. Admin frontend, customer-account extension, backend, database and external services: no behavior change.
+
+**Files.** Updated `extensions/theme-extension/snippets/email-updates.liquid`, `SHOPIFY_REVIEW_READINESS.md` and this work log. No migration or environment configuration change.
+
+**Check.** `shopify app build --no-input` passed. Shopify CLI ran Theme Check for the theme app extension and bundled both `theme-extension` and `customer-account-ui` successfully. `git diff --check` passed (only the repository's existing LF-to-CRLF notices).
+
+**Release status.** This fixes the reported local validation error, but no app version was created or released and no deployment was triggered. The remaining live review-store acceptance evidence is still outstanding.
