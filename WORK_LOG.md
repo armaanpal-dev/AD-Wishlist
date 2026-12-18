@@ -1145,6 +1145,75 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:93c2ed8ff8df38e0b12007e47675fec90f649ccd -->
+### Push 93c2ed8: recorded 2026-12-18T10:18:24.623Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/93c2ed8ff8df38e0b12007e47675fec90f649ccd).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/2578d81d6f89db13ea10638d3d7f954dce967b6e...93c2ed8ff8df38e0b12007e47675fec90f649ccd).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [93c2ed8](https://github.com/armaanpal-dev/AD-Wishlist/commit/93c2ed8ff8df38e0b12007e47675fec90f649ccd) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [88f158c](https://github.com/armaanpal-dev/AD-Wishlist/commit/88f158c8eef386e73f7fd2dc0b9bb5253a840bcc) Review Ready Change Commit
+- [95b2120](https://github.com/armaanpal-dev/AD-Wishlist/commit/95b2120933a86737e4a9f2f3a630075ee62c95c8) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [.github/workflows/ci.yml](<.github/workflows/ci.yml>).
+- Changed: [.gitignore](<.gitignore>).
+- Changed: [.npmrc](<.npmrc>).
+- Changed: [README.md](<README.md>).
+- Added: [SHOPIFY\_REVIEW\_READINESS.md](<SHOPIFY_REVIEW_READINESS.md>).
+- Added: [SHOPIFY\_REVIEW\_TESTING.md](<SHOPIFY_REVIEW_TESTING.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/components/PublicPage.jsx](<app/components/PublicPage.jsx>).
+- Changed: [app/graphQl/query.js](<app/graphQl/query.js>).
+- Changed: [app/routes.js](<app/routes.js>).
+- Changed: [app/routes/api.email-updates.jsx](<app/routes/api.email-updates.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/app.marketing.jsx](<app/routes/app.marketing.jsx>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Added: [app/routes/internal.billing.jsx](<app/routes/internal.billing.jsx>).
+- Added: [app/routes/privacy-policy.jsx](<app/routes/privacy-policy.jsx>).
+- Added: [app/routes/privacy.jsx](<app/routes/privacy.jsx>).
+- Added: [app/routes/support.jsx](<app/routes/support.jsx>).
+- Added: [app/routes/terms.jsx](<app/routes/terms.jsx>).
+- Changed: [app/utils/app-pricing.server.js](<app/utils/app-pricing.server.js>).
+- Changed: [app/utils/email-updates.server.js](<app/utils/email-updates.server.js>).
+- Added: [app/utils/public-info.server.js](<app/utils/public-info.server.js>).
+- Changed: [docs/app-store-listing.md](<docs/app-store-listing.md>).
+- Changed: [extensions/customer-account-ui/package.json](<extensions/customer-account-ui/package.json>).
+- Changed: [extensions/customer-account-ui/shopify.extension.toml](<extensions/customer-account-ui/shopify.extension.toml>).
+- Changed: [extensions/theme-extension/assets/email-updates.css](<extensions/theme-extension/assets/email-updates.css>).
+- Changed: [extensions/theme-extension/assets/email-updates.js](<extensions/theme-extension/assets/email-updates.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_in\_products.liquid](<extensions/theme-extension/blocks/wishlist_in_products.liquid>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_page.liquid](<extensions/theme-extension/blocks/wishlist_page.liquid>).
+- Changed: [extensions/theme-extension/locales/de.json](<extensions/theme-extension/locales/de.json>).
+- Changed: [extensions/theme-extension/locales/en.default.json](<extensions/theme-extension/locales/en.default.json>).
+- Changed: [extensions/theme-extension/locales/es.json](<extensions/theme-extension/locales/es.json>).
+- Changed: [extensions/theme-extension/locales/fr.json](<extensions/theme-extension/locales/fr.json>).
+- Changed: [extensions/theme-extension/locales/it.json](<extensions/theme-extension/locales/it.json>).
+- Changed: [extensions/theme-extension/locales/pt.json](<extensions/theme-extension/locales/pt.json>).
+- Changed: [extensions/theme-extension/snippets/email-updates.liquid](<extensions/theme-extension/snippets/email-updates.liquid>).
+- Changed: [package-lock.json](<package-lock.json>).
+- Changed: [package.json](<package.json>).
+- Changed: [scripts/check-release-readiness.mjs](<scripts/check-release-readiness.mjs>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [shopify.app.toml](<shopify.app.toml>).
+- Changed: [tests/app-pricing.test.mjs](<tests/app-pricing.test.mjs>).
+- Changed: [tests/billing-and-pages.test.mjs](<tests/billing-and-pages.test.mjs>).
+- Changed: [tests/email-updates.test.mjs](<tests/email-updates.test.mjs>).
+- Changed: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Changed: [tests/release-readiness.test.mjs](<tests/release-readiness.test.mjs>).
+- Added: [tests/submission-fixes.test.mjs](<tests/submission-fixes.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:2578d81d6f89db13ea10638d3d7f954dce967b6e -->
 ### Push 2578d81: recorded 2026-12-16T18:53:17.594Z
 
