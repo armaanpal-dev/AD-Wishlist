@@ -1146,6 +1146,42 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:f4965da8bca73a4c46f2c2327000cd60fd2dc500 -->
+### Push f4965da: recorded 2026-12-19T15:05:58.035Z
+
+Branch: **main**. [Pushed commit](https://github.com/armaanpal-dev/AD-Wishlist/commit/f4965da8bca73a4c46f2c2327000cd60fd2dc500).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/armaanpal-dev/AD-Wishlist/compare/95044f0ae2676a93ef993132ff4ea5db3ac8c4bd...f4965da8bca73a4c46f2c2327000cd60fd2dc500).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [f4965da](https://github.com/armaanpal-dev/AD-Wishlist/commit/f4965da8bca73a4c46f2c2327000cd60fd2dc500) Merge branch 'main' of https://github.com/armaanpal-dev/AD-Wishlist
+- [93bb5fe](https://github.com/armaanpal-dev/AD-Wishlist/commit/93bb5fe85175e7aa28481047f55ad29b13fd5bbc) Complete Fix
+- [e2e276c](https://github.com/armaanpal-dev/AD-Wishlist/commit/e2e276cdc4afd7248cacca333ed58cb45a2d8ffd) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [extensions/customer-account-ui/locales/en.default.json](<extensions/customer-account-ui/locales/en.default.json>).
+- Changed: [extensions/customer-account-ui/locales/fr.json](<extensions/customer-account-ui/locales/fr.json>).
+- Changed: [extensions/customer-account-ui/src/LoyaltyBlock.jsx](<extensions/customer-account-ui/src/LoyaltyBlock.jsx>).
+- Changed: [extensions/theme-extension/assets/email-updates.css](<extensions/theme-extension/assets/email-updates.css>).
+- Changed: [extensions/theme-extension/assets/email-updates.js](<extensions/theme-extension/assets/email-updates.js>).
+- Changed: [extensions/theme-extension/assets/loyalty.css](<extensions/theme-extension/assets/loyalty.css>).
+- Changed: [extensions/theme-extension/assets/loyalty.js](<extensions/theme-extension/assets/loyalty.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/snippets/email-updates.liquid](<extensions/theme-extension/snippets/email-updates.liquid>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Changed: [tests/email-updates.test.mjs](<tests/email-updates.test.mjs>).
+- Changed: [tests/loyalty-storefront.test.mjs](<tests/loyalty-storefront.test.mjs>).
+- Changed: [tests/product-card-click.test.mjs](<tests/product-card-click.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:95044f0ae2676a93ef993132ff4ea5db3ac8c4bd -->
 ### Push 95044f0: recorded 2026-12-19T13:43:37.497Z
 
