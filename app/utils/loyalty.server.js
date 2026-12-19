@@ -55,7 +55,14 @@ export function displayFields(form) {
 // The program's public rules, shared by the storefront and customer-account endpoints.
 export const loyaltyRules = (program, signedIn) => ({ enabled: true, display: program.storefrontDisplay, signedIn, pointsPerUnit: program.pointsPerUnit,
   rewardPoints: program.rewardPoints, rewardValue: program.rewardValue, currency: program.currency, pendingDays: program.pendingDays, pointsExpiryMonths: program.pointsExpiryMonths });
-export const grantedScopes = session => String(session?.scope || "").split(",").map(scope => scope.trim()).filter(Boolean);
+// Shopify's stored scope string lists only write_discounts once it is granted, although
+// write access includes read access; add the implied read scopes so the coupon-deletion
+// check (read_discounts) matches what Shopify actually allows.
+export const grantedScopes = session => {
+  const listed = String(session?.scope || "").split(",").map(scope => scope.trim()).filter(Boolean);
+  const implied = listed.filter(scope => scope.startsWith("write_")).map(scope => `read_${scope.slice(6)}`);
+  return [...new Set([...listed, ...implied])];
+};
 
 // What every storefront page is told (inside the existing customization response), so a
 // store with the program off or set to customer accounts only loads no loyalty code.

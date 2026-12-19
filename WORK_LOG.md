@@ -478,6 +478,7 @@ the uninstall handler deletes the store's saved app records.
 | `shopify.app.toml` | Links this code to the AD Wishlist Shopify app (`client_id`); app URL, permissions, app proxy, webhook subscriptions, and the network access declaration (`[network_access]`) |
 | `shopify.web.toml` | Commands Shopify CLI runs for local server development |
 | `vite.config.js` | Development server/bundler configuration, hosts, and hot reload |
+| `react-router.config.js` | React Router build settings. Lists the app's own public domain (from `shopify.app.toml` `application_url`, plus `SHOPIFY_APP_URL` at build time) in `allowedActionOrigins`, so admin form saves pass React Router's origin check behind Railway's HTTPS proxy |
 | `tsconfig.json` | Root typecheck configuration |
 | `.eslintrc.cjs`, `.eslintignore` | Code-quality rules and generated-file exclusions |
 | `.editorconfig`, `.prettierignore` | Editor/formatting conventions and exclusions |
@@ -10562,3 +10563,24 @@ Changed:
 **Files and effects.** Changed `app/utils/loyalty.server.js`, `extensions/theme-extension/assets/loyalty.js`, `extensions/theme-extension/assets/loyalty.css`, both customer-account locale files, `extensions/customer-account-ui/src/LoyaltyBlock.jsx` and this guide. Admin setting and database schema are unchanged; no live coupon, balance, deployment or migration was changed.
 
 **Checks.** `npm run typecheck`, `npm run build`, `shopify app build --no-input` and `git diff --check` passed. Tests were not run. Live storefront/customer-account behavior remains unverified until these local changes are released.
+
+## 2026-12-19 - Fix every admin Save and storefront/customer-account coupon deletion
+
+**Reported.** Deleting a loyalty coupon showed a confirmation, then the coupon stayed. The owner also asked for every admin link and button to be clicked and checked.
+
+**How it was checked.** Claude in Chrome was not connected, so a separate Chromium window was driven with Playwright against the installed store `another-shpyfy-store`. The owner signed in (admin, storefront password and customer account) themselves. Every `/app/*` route was opened, every visible link was listed and about 85 buttons were clicked. Buttons that delete data, disconnect accounts, turn emails on or off, adjust points, send test email or change billing were not clicked.
+
+**Findings.**
+- *Every admin form Save failed* (Loyalty "Save program"/"Save", Storefront preview tabs that post, Settings, Marketing, Flow templates). The browser sent the POST and the server answered 400; the page showed "Something went wrong". Railway logs showed `Error: Bad Request` within 3 ms, before Shopify authentication. Cause: the Dec 18 dependency pin to React Router 7.18.8 (previously 7.15.1 in the lockfile) compares the browser `Origin` (`https://adwishlistapp.anotherdev.in`) with the request URL the server rebuilds. Railway ends HTTPS at its proxy and `react-router-serve` does not trust forwarded headers, so the server sees `http://…` and rejects every action as a possible CSRF attack.
+- *Coupon deletion refused.* The live storefront loyalty response returned `canRedeem: true, canDelete: false`. The stored offline-session scope string lists `write_discounts` but not `read_discounts`, because Shopify includes read access in write access without listing it. `grantedScopes()` therefore said read access was missing, and `deleteUnusedReward` returned "Allow discount access…" for every coupon. The admin Loyalty page did not warn because it reads live scopes through `scopes.query()`.
+- *Links:* no visible link points to a missing page. Twenty `/app/*` routes (campaigns, reports, team, segments and others) return "Page not found" for this store because roadmap features are off for it (`APP_ROADMAP_SHOPS`); nothing in the menu links to them.
+- *Not defects:* Customers "View" works once scrolled into view; email-editor Save/Move buttons that could not be clicked are disabled when nothing changed or the block is already first/last; merge-tag buttons copy to the clipboard; Desktop/Mobile only resize the preview; the storefront `/pages/rewards` 404 is expected because the store uses the floating Rewards button.
+
+**Change.** Added `react-router.config.js` with `allowedActionOrigins` set to the app's own domain. `grantedScopes()` in `app/utils/loyalty.server.js` now adds the matching `read_*` scope for each granted `write_*` scope. Added a unit test in `tests/loyalty.test.mjs`.
+
+**Effects by surface.** Admin frontend: all forms save again once released. Storefront and customer account: Delete on an unused coupon reaches Shopify's usage check and deletion instead of being refused. Backend: the CSRF origin check accepts only the app's own domain; scope reading treats write as including read. Database, migrations and Shopify configuration: unchanged.
+
+**Checks.** Reproduced locally against the built server: a POST with an `http://` URL and `https://` Origin returned 400 with `Error: Bad Request` without the allowed origin, and passed to Shopify authentication with it. `npm run build` compiled `allowedActionOrigins = ["adwishlistapp.anotherdev.in"]`. `npm run typecheck` and `git diff --check` passed. The new scope test passes; the same six other loyalty tests fail with and without this change (pre-existing, not investigated here).
+
+**Not yet done.** Not pushed or deployed. After release, re-test admin saves and an unused-coupon delete on the installed store. The customer used for storefront testing had no coupons, so a live delete has not been observed.
+

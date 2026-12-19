@@ -397,3 +397,15 @@ test("two redemptions at the same moment cannot spend the same points", async ()
   assert.equal(calls.length, 1);
   assert.equal((await loyaltyBalance(client, SHOP, "42", NOW)).available, 100);
 });
+
+test("stored write scopes imply the matching read scope, as Shopify grants them", async () => {
+  const { grantedScopes } = await load("app/utils/loyalty.server.js");
+  // Shopify lists only write_discounts in an access token's scope string once it is granted.
+  const scopes = grantedScopes({ scope: "write_app_proxy,read_orders,write_discounts" });
+  assert.ok(scopes.includes("write_discounts"));
+  assert.ok(scopes.includes("read_discounts"));
+  assert.ok(scopes.includes("read_app_proxy"));
+  assert.equal(grantedScopes({ scope: "" }).length, 0);
+  assert.equal(grantedScopes(null).length, 0);
+  assert.ok(!grantedScopes({ scope: "read_discounts" }).includes("write_discounts"));
+});
