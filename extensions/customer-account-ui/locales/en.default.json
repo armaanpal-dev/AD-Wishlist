@@ -16,15 +16,13 @@
     "minimumPoints": "Redeem at least {{points}} points.",
     "redeemed": "Your reward code is ready. Use it at checkout.",
     "delete": "Delete",
-    "confirmDelete": "Delete this unused coupon and return its points?",
-    "confirm": "Delete coupon",
-    "keep": "Keep coupon",
     "deleted": "Coupon deleted. {{points}} points were returned.",
     "error": "Something went wrong. Please try again.",
     "codeValue": "{{reward}} off",
     "useBy": "Use by {{date}}",
     "copy": "Copy code",
     "earn": "Earn {{points}} points for every {{amount}} you spend. {{rewardPoints}} points = {{reward}} off.",
-    "learnMore": "See how the rewards program works"
+    "learnMore": "See how the rewards program works",
+    "deleteCode": "Delete coupon {{code}}"
   }
 }

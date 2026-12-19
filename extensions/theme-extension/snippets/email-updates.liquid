@@ -14,18 +14,20 @@
     <input type="hidden" name="contact[tags]" value="newsletter">
     <input type="hidden" name="contact[email]" value="{{ customer.email | escape }}">
     {%- capture shop_name_placeholder -%}{shop}{%- endcapture -%}
-    <p>{{ 'wishlist.email_updates.detail' | t | replace: shop_name_placeholder, shop.name | escape }}</p>
+    {%- comment -%} `t` already HTML-escapes translations; escape only the shop name. {%- endcomment -%}
+    {%- assign escaped_shop_name = shop.name | escape -%}
+    <p>{{ 'wishlist.email_updates.detail' | t | replace: shop_name_placeholder, escaped_shop_name }}</p>
     <label class="wishlist-email-updates__label">
       <input type="checkbox" required name="contact[accepts_marketing]" value="true">
-      <span>{{ 'wishlist.email_updates.label' | t | escape }}</span>
+      <span>{{ 'wishlist.email_updates.label' | t }}</span>
     </label>
-    <button type="submit">{{ 'wishlist.email_updates.subscribe' | t | escape }}</button>
-    <p>{{ 'wishlist.email_updates.confirmation' | t | escape }}</p>
+    <button type="submit">{{ 'wishlist.email_updates.subscribe' | t }}</button>
+    <p>{{ 'wishlist.email_updates.confirmation' | t }}</p>
     {%- if form.errors -%}
       <div role="alert">{{ form.errors | default_errors }}</div>
       <script>document.currentScript.parentElement.parentElement.hidden = false;</script>
     {%- elsif form.posted_successfully? -%}
-      <p role="status">{{ 'wishlist.email_updates.confirmation' | t | escape }}</p>
+      <p role="status">{{ 'wishlist.email_updates.confirmation' | t }}</p>
       <script>document.currentScript.parentElement.parentElement.hidden = false;</script>
     {%- endif -%}
   {%- endform -%}

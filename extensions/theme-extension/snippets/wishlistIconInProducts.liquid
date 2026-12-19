@@ -621,7 +621,7 @@
         if (isUpdating) { updateAgain = true; return; }
         isUpdating = true;
         injectHeaderIcon();
-        document.querySelectorAll('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper').forEach((card) => {
+        document.querySelectorAll('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper, .adsf-card').forEach((card) => {
           if (card.querySelector('.wishlist-btn-container') ||
               (card.tagName === 'A' && card.parentElement?.querySelector(':scope > .wishlist-btn-container'))) return;
           if (card.closest('.shopify-section-main-product') && !card.closest('.related-products, .product-recommendations')) return;
@@ -632,7 +632,7 @@
           if (!link) return;
           const handle = productHandle(link.getAttribute('href'));
           if (handle) {
-            let appendTarget = card.querySelector('.card__inner, .product-card__image-wrapper, .card__media, .t4s-product-img, .pr_lazy_img, .product-image, .product-item__image-wrapper, .grid-product__image-wrapper, .collection-item__image') || card;
+            let appendTarget = card.querySelector('.card__inner, .product-card__image-wrapper, .card__media, .t4s-product-img, .pr_lazy_img, .product-image, .product-item__image-wrapper, .grid-product__image-wrapper, .collection-item__image, .adsf-card__media') || card;
             // A button cannot be nested inside a product link. Keep the overlay
             // beside that link while positioning it over the same image area.
             const interactiveAncestor = appendTarget.closest('a, button');
@@ -657,7 +657,7 @@
             let handle = pageHandle;
 
             // Check if this addBtn is inside a standard collection card or related product card
-            const isCard = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, li');
+            const isCard = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .adsf-card, li');
             
             // Strict Modal check: Only true popup overlays/dialogs
             const isStrictModal = addBtn.closest('dialog, .modal, quick-add-modal, [role="dialog"], .fancybox-inner, .mfp-content, .t4s-mfp-content, .drawer');
@@ -681,7 +681,7 @@
               addBtn.closest('.product__info-wrapper, .product__info-container, .product-single, .shopify-section-main-product, .main-product'));
             // #MainContent wraps whole collection pages too. A quick-add form inside another
             // product's card already has that card's heart.
-            const cardHeart = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .collection-item, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper, li')?.querySelector('.wishlist-btn-container');
+            const cardHeart = addBtn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .collection-item, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper, .adsf-card, li')?.querySelector('.wishlist-btn-container');
             if (cardHeart && !isStrictModal && !isPageProduct) return;
 
             // Extract the handle robustly
@@ -757,7 +757,7 @@
 
       // True when the click landed in the heart's own card, not on a header, drawer or popup above it.
       function inHeartCard(heart, target) {
-        const cards = '.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper', overlays = 'dialog, .modal, .drawer, quick-add-modal, [role="dialog"]';
+        const cards = '.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper, .adsf-card', overlays = 'dialog, .modal, .drawer, quick-add-modal, [role="dialog"]';
         if (!target?.closest || target.closest(overlays) !== heart.closest(overlays)) return false;
         for (let card = heart.closest(cards); card; card = card.parentElement?.closest(cards)) if (card.contains(target)) return true;
         return false;
@@ -800,7 +800,7 @@
 
         // 2. Check if clicked on a Collection Card with Swatches (outside modal)
         if (!currentVariantId) {
-            const card = btn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper');
+            const card = btn.closest('.card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper, .adsf-card');
             const isModalContainer = btn.closest('dialog, .modal, quick-add-modal, [role="dialog"], .fancybox-inner, .mfp-content, .t4s-mfp-content, .drawer');
             if (card && !isModalContainer) {
                 const link = card.querySelector('a[href*="/products/"][href*="variant="]');
@@ -813,7 +813,7 @@
 
         // 3. Fallback for form input if still unresolved
         if (!currentVariantId) {
-            const form = btn.closest('form, product-form, .card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper');
+            const form = btn.closest('form, product-form, .card-wrapper, .card, .product-card, .grid-item, .grid-view-item, .product-item, .grid__item, .collection-item, .product-block, .t4s-product, .pr_grid_item, .grid-product, .product-grid-item, .product-wrap, .product-card-wrapper, .adsf-card');
             const idInput = form?.querySelector('select[name="id"], input[name="id"]:checked, input[name="id"][type="hidden"]');
             if (idInput && idInput.value) currentVariantId = idInput.value;
         }

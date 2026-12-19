@@ -15,9 +15,6 @@
     "tooManyPoints": "Vous avez seulement {{points}} points disponibles.",
     "minimumPoints": "Échangez au moins {{points}} points.",
     "delete": "Supprimer",
-    "confirmDelete": "Supprimer ce coupon inutilisé et récupérer ses points ?",
-    "confirm": "Supprimer le coupon",
-    "keep": "Conserver le coupon",
     "deleted": "Coupon supprimé. {{points}} points ont été rendus.",
     "redeemed": "Votre code de récompense est prêt. Utilisez-le au paiement.",
     "error": "Une erreur s’est produite. Veuillez réessayer.",
@@ -25,6 +22,7 @@
     "useBy": "À utiliser avant le {{date}}",
     "copy": "Copier le code",
     "earn": "Gagnez {{points}} points pour chaque {{amount}} dépensé. {{rewardPoints}} points = {{reward}} de réduction.",
-    "learnMore": "Voir comment fonctionne le programme de récompenses"
+    "learnMore": "Voir comment fonctionne le programme de récompenses",
+    "deleteCode": "Supprimer le coupon {{code}}"
   }
 }

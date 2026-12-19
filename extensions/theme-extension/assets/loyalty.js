@@ -21,7 +21,7 @@
     redeem_minimum: "Redeem at least {points} points.",
     redeem_too_many: "You only have {points} available points.",
     delete: "Delete",
-    delete_confirm: "Delete this unused coupon and return {points} points?",
+    deleting: "Deleting…",
     deleted: "Coupon deleted. {points} points were returned.",
     code: "{reward} off: {code}",
     expires: "Use by {date}",
@@ -41,10 +41,13 @@
   function root() { return String(window.wishlist_root_url || "/").replace(/\/?$/, "/"); }
   function endpoint() { return root() + "apps/wishlist/loyalty"; }
   function locale() { return window.wishlist_locale_iso || undefined; }
+  // Shopify's `t` filter HTML-escapes translations (You&#39;ll); this text is set with
+  // textContent, so turn the entities back into characters.
+  function decode(value) { return String(value).replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos);/gi, function (match, code) { var named = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" }[code.toLowerCase()]; if (named) return named; var number = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10); return number > 0 && number < 0x110000 ? String.fromCodePoint(number) : match; }); }
   function text(key, values) {
     var translations = window.wishlist_loyalty_translations || {};
     var own = translations[key];
-    var template = String(own && own.indexOf("translation missing") === -1 ? own : DEFAULTS[key] || "");
+    var template = decode(String(own && own.indexOf("translation missing") === -1 ? own : DEFAULTS[key] || ""));
     return template.replace(/\{(\w+)\}/g, function (match, name) {
       return values && Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match;
     });
@@ -173,9 +176,8 @@
       controls.appendChild(copy);
       var remove = element("button", "wishlist-loyalty__delete", text("delete"));
       remove.type = "button";
-      remove.addEventListener("click", function () {
-        if (window.confirm(text("delete_confirm", { points: count(state.rewards.find(function (reward) { return reward.code === item.code; })?.points || 0) }))) deleteReward(container, remove, item.code, variant);
-      });
+      remove.setAttribute("aria-label", text("delete") + " " + item.code);
+      remove.addEventListener("click", function () { deleteReward(container, remove, item.code, variant); });
       controls.appendChild(remove);
       row.appendChild(controls);
       container.appendChild(row);
@@ -208,8 +210,13 @@
       .catch(function () { load(container, text("error"), variant); });
   }
 
+  // No confirmation: deleting an unused coupon only returns its points. The button shows a
+  // spinner and every coupon action waits until the list reloads.
   function deleteReward(container, button, code, variant) {
-    button.disabled = true;
+    Array.prototype.forEach.call(container.querySelectorAll(".wishlist-loyalty__delete, .wishlist-loyalty__copy, .wishlist-loyalty__redeem"), function (control) { control.disabled = true; });
+    button.classList.add("is-loading");
+    button.setAttribute("aria-busy", "true");
+    button.textContent = text("deleting");
     fetch(endpoint(), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" }, body: "intent=delete&code=" + encodeURIComponent(code) })
       .then(function (response) { return response.json().catch(function () { return {}; }); })
       .then(function (result) { return load(container, result && result.error ? result.error : result && result.deleted ? text("deleted", { points: count(result.points) }) : null, variant); })

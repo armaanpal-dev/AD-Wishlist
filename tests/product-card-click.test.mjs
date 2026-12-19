@@ -80,3 +80,14 @@ test("failed saves roll back the cache and show no successful save message", asy
   assert.deepEqual(f.toasts, ["Fixture limit reached"]);
   assert.equal(f.button.disabled, false);
 });
+
+test("Another Dev Search & Filter cards get a heart and are treated as product cards", () => {
+  // The Search & Filter app renders collection grids as <article class="adsf-card"> with
+  // the image in .adsf-card__media; without these selectors no heart was injected.
+  const inject = source.slice(source.indexOf("function injectElements()"), source.indexOf("const addBtns", source.indexOf("function injectElements()")));
+  assert.match(inject, /querySelectorAll\('[^']*\.adsf-card[,']/);
+  assert.match(inject, /\.adsf-card__media/);
+  const cardLists = source.match(/'\.card-wrapper, \.card, [^']*'/g);
+  assert.ok(cardLists.length >= 5);
+  for (const list of cardLists) assert.match(list, /\.adsf-card[,']/);
+});

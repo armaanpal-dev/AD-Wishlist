@@ -174,7 +174,7 @@ separate delivery paths; see the deployment section before publishing.
 
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
-| Heart placement on product cards | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | `injectElements` / card-injection code; position settings from admin; capture-phase click handling protects against theme card-link overlays | Shopify extension release; test home, collection, search, and dynamically loaded cards |
+| Heart placement on product cards | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | `injectElements` / card-injection code and its card selector lists (theme cards plus Another Dev Search & Filter `.adsf-card`); position settings from admin; capture-phase click handling protects against theme card-link overlays | Shopify extension release; test home, collection, search, and dynamically loaded cards |
 | Product-page Add to Wishlist button | Same snippet | Selected-variant detection and `getCurrentlySelectedVariantId` | Extension release; change size/color before saving |
 | Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed page; the enabled app embed supplies the page runtime if its optional app block is absent | Extension release; click the header icon and verify the list after saving/removing |
 | What happens when a product heart is clicked | Same snippet's capturing delegated click handler | Capture before bubbling theme navigation; resolve variants within the product card/form; locale-root product fetch; one pending request per handle; accepted-save feedback and rollback | Extension release; `tests/product-card-click.test.mjs` and `tests/preview-product-cards.mjs`; keyboard/mobile, theme event conflicts, swatches, dynamic cards, failed product/save requests |
@@ -10583,4 +10583,41 @@ Changed:
 **Checks.** Reproduced locally against the built server: a POST with an `http://` URL and `https://` Origin returned 400 with `Error: Bad Request` without the allowed origin, and passed to Shopify authentication with it. `npm run build` compiled `allowedActionOrigins = ["adwishlistapp.anotherdev.in"]`. `npm run typecheck` and `git diff --check` passed. The new scope test passes; the same six other loyalty tests fail with and without this change (pre-existing, not investigated here).
 
 **Not yet done.** Not pushed or deployed. After release, re-test admin saves and an unused-coupon delete on the installed store. The customer used for storefront testing had no coupons, so a live delete has not been observed.
+
+## 2026-12-19 - Live re-test after release, and hearts on Search & Filter collection grids
+
+**Release observed.** Commit `95044f0` (the admin-save and coupon-deletion fixes from the previous entry) was pushed by the owner; Railway deployment `e3518cd0` reported SUCCESS. Everything below was checked on `another-shpyfy-store` with Playwright after that deployment.
+
+**Admin, verified live.** All 12 reachable admin pages loaded. All 24 distinct links worked, including CSV and Excel exports, Help/Privacy/Terms and "Open customer account settings". About 105 buttons were clicked. Every form save now succeeds: Loyalty "Save program" and "Save", Settings "Save alerts" and "Save integrations", Marketing sender "Save", Flow templates "Save Settings" (Shopify toast), and Storefront "Publish Customization" (POST 200). Also working: Analytics "Refresh Data" (in Shopify's title bar), the Plans Monthly/Annual switch, heart-position buttons, preview tabs and toasts, the email-editor block, move, hide, add and reset controls, merge-tag and HTML copy, Desktop/Mobile preview, customer-list Create/Edit, Customers Import/View/filters, and Loyalty "Adjust points". Disabled email-editor Save/Move buttons are disabled by design until something changes or when a block is first or last. Not clicked, because they delete data, send email or change billing: Delete list, Disconnect Brevo, email Turn on/off, Send test, Switch to Free, plan purchase and Reset to Defaults.
+
+**Storefront and customer account, verified live.** Product-page "Add to wishlist", related-product hearts, the header counter, the wishlist page (Add to Cart, Remove, Share dialog with Copy link and a working shared link, Close) and the Rewards button panel (open, Escape, ×, over-balance validation) all worked. The storefront and customer-account loyalty endpoints now return `canDelete: true`. End-to-end coupon deletion was verified on both surfaces. A test customer was given 500 points with Adjust points, a coupon was redeemed and then deleted on the storefront (`{"deleted":true,"points":500}`). This was repeated in the customer-account Orders block, where "Keep coupon" cancels and "Delete coupon" deletes. Shopify Discounts no longer finds either code (`WL-RVWX433R`, `WL-HT9C7D2F`). The 500 test points were then removed, leaving the test customer at 0 points. The Profile block's "View and manage wishlist" opens `/pages/wishlist`. Test cart items were cleared.
+
+**Problem found: no hearts on the collection grid.** `/collections/all` is rendered by the Another Dev Search & Filter app as `<article class="adsf-card">`, a class the heart injection did not recognise, so no collection card had a heart. Product-page and related-product hearts were unaffected. The card selector lists in `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` now include `.adsf-card`, and `.adsf-card__media` is an image target. The heart is placed beside the card's link inside the positioned article, using the existing overlay and capture-click handling. Added a test in `tests/product-card-click.test.mjs`; it fails without the change and passes with it. `shopify app build --no-input` passed. **Not released.** This storefront change needs `shopify app deploy`; live collection hearts are unverified until then.
+
+**Observed, not changed.**
+- The theme's own `cart-gift-auto.js` adds a gift variant to the cart whenever anything is added, so the cart shows 2 items after one wishlist Add to Cart. This is theme behaviour, not the app.
+- The three preview heart buttons on the admin Storefront page have no accessible name.
+- Six loyalty unit tests and one lint error in `app/utils/loyalty.server.js` were already failing before this work.
+
+## 2026-12-19 - Coupon delete without an alert, coupon cards in customer accounts, email box placement
+
+**Requested.** Show a loader while a coupon is deleted, with no alert. Move the "Email me about my saved items" box, which sat in the middle of the page. Show coupons as cards with buttons on the customer-account Orders and Profile pages.
+
+**Before → after.**
+- *Storefront Rewards panel:* Delete opened a browser `confirm()` alert. It now deletes straight away; the button shows a spinner and "Deleting…" (`aria-busy`), and the coupon's other buttons and Redeem are disabled until the list reloads. Deleting an unused coupon only returns its points, so it needs no confirmation.
+- *Customer accounts (Profile and Orders):* each coupon was one inline row with a separate confirm/keep step. Each coupon is now a bordered card with its value, code, use-by date, "Copy code" and "Delete". Cards sit two per row when there is room, one per row otherwise. Delete runs at once and shows the button's loading state; the confirm, keep and confirmDelete strings were removed and `deleteCode` (accessible name) was added in English and French.
+- *Email box on the wishlist page:* it was a 560px centred box above the "My Wishlist" heading. It is now a full-width row below the list: checkbox and label on the left, Subscribe on the right, explanations underneath.
+- *Email popup after a save:* moved from bottom-centre to the bottom-right corner on screens 750px and wider; phones keep the full-width bottom placement.
+- *Escaped text:* Shopify's `t` filter HTML-escapes translations, so text showed `You&#39;ll`, `We&#39;ll email you…` and `Couldn&#39;t remove this item…`. `email-updates.liquid` no longer escapes `t` output a second time (only the shop name is escaped). `email-updates.js` and `loyalty.js` decode entities before setting `textContent`, as does the wishlist page's remove error in `wishlist.js`. `getTranslation` in `wishlist.js` and the snippet is unchanged, because some callers insert its result as HTML.
+
+**Files.** `extensions/theme-extension/assets/loyalty.js`, `loyalty.css`, `email-updates.js`, `email-updates.css`, `wishlist.js`; `extensions/theme-extension/snippets/email-updates.liquid`; `extensions/customer-account-ui/src/LoyaltyBlock.jsx` and both customer-account locale files; tests `tests/loyalty-storefront.test.mjs` (new test) and `tests/email-updates.test.mjs`. The fake DOM's `insertBefore` now appends when there is no reference node, as browsers do, and the expected order is list then box. Backend, database and admin are unchanged.
+
+**Checks.** Typecheck passed and `shopify app build --no-input` passed. Full suite: 968 tests, 962 pass; the 6 failures are the same tests that failed before this work. Lint on the changed files shows only the existing `no-inner-declarations` error in `loyalty.js`. Previewed on the live store by serving the local storefront JS/CSS through Playwright:
+- the email box renders below the list;
+- the post-save popup sits at the bottom right (24px from the edge);
+- deleting a coupon showed no dialog and showed the "Deleting…" spinner with other buttons disabled. Server reply `{"deleted":true,"points":500}`. The test customer was given 500 points first and set back to 0 afterwards.
+
+The customer-account card layout and the Liquid escaping fix can't be previewed this way and are unverified until released.
+
+**Release needed.** All of this is theme and customer-account extension code: it goes live only with `shopify app deploy`, together with the earlier Search & Filter heart change.
 

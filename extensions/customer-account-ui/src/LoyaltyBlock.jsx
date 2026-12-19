@@ -26,7 +26,7 @@ export function LoyaltyBlock() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [redeemPoints, setRedeemPoints] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState('');
+  const [deleting, setDeleting] = useState('');
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -69,17 +69,18 @@ export function LoyaltyBlock() {
 
   async function deleteReward(code) {
     setBusy(true);
+    setDeleting(code);
     setMessage('');
     try {
       const response = await request('POST', {intent: 'delete', code});
       const json = await response.json().catch(() => ({}));
       setMessage(json.error || t('loyalty.deleted', {points: count(json.points)}));
-      setConfirmDelete('');
     } catch (error) {
       console.error(error);
       setMessage(t('loyalty.error'));
     } finally {
       setBusy(false);
+      setDeleting('');
       setRefresh((value) => value + 1);
     }
   }
@@ -133,23 +134,24 @@ export function LoyaltyBlock() {
         </>
       )}
       {message && <s-banner>{message}</s-banner>}
-      {(state.rewards || []).map((/** @type {any} */ item) => (
-        <s-stack key={item.code} direction="inline" gap="base" alignItems="center">
-          <s-text type="strong">{item.code}</s-text>
-          <s-text>{t('loyalty.codeValue', {reward: money(item.value)})}</s-text>
-          <s-text color="subdued">{t('loyalty.useBy', {date: day(item.expiresAt)})}</s-text>
-          <s-button variant="secondary" commandFor={`loyalty-code-${item.code}`}>{t('loyalty.copy')}</s-button>
-          <s-clipboard-item id={`loyalty-code-${item.code}`} text={item.code} />
-          {confirmDelete !== item.code && <s-button variant="secondary" disabled={busy} onClick={() => setConfirmDelete(item.code)}>{t('loyalty.delete')}</s-button>}
-          {confirmDelete === item.code && (
-            <s-stack direction="inline" gap="base" alignItems="center">
-              <s-text>{t('loyalty.confirmDelete')}</s-text>
-              <s-button variant="primary" loading={busy} onClick={() => deleteReward(item.code)}>{t('loyalty.confirm')}</s-button>
-              <s-button variant="secondary" disabled={busy} onClick={() => setConfirmDelete('')}>{t('loyalty.keep')}</s-button>
-            </s-stack>
-          )}
-        </s-stack>
-      ))}
+      {(state.rewards || []).length > 0 && (
+        <s-grid gridTemplateColumns="@container (inline-size > 520px) 1fr 1fr, 1fr" gap="base">
+          {(state.rewards || []).map((/** @type {any} */ item) => (
+            <s-box key={item.code} border="base" borderRadius="large" padding="base" background="subdued">
+              <s-stack direction="block" gap="small-200">
+                <s-heading>{t('loyalty.codeValue', {reward: money(item.value)})}</s-heading>
+                <s-text type="strong">{item.code}</s-text>
+                <s-text color="subdued">{t('loyalty.useBy', {date: day(item.expiresAt)})}</s-text>
+                <s-stack direction="inline" gap="small-200">
+                  <s-button variant="primary" disabled={busy} commandFor={`loyalty-code-${item.code}`}>{t('loyalty.copy')}</s-button>
+                  <s-clipboard-item id={`loyalty-code-${item.code}`} text={item.code} />
+                  <s-button variant="secondary" tone="critical" loading={deleting === item.code} disabled={busy && deleting !== item.code} accessibilityLabel={t('loyalty.deleteCode', {code: item.code})} onClick={() => deleteReward(item.code)}>{t('loyalty.delete')}</s-button>
+                </s-stack>
+              </s-stack>
+            </s-box>
+          ))}
+        </s-grid>
+      )}
       <s-text color="subdued">
         {t('loyalty.earn', {points: count(state.pointsPerUnit), amount: money(1), rewardPoints: count(state.rewardPoints), reward})}
       </s-text>

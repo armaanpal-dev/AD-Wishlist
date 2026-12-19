@@ -1163,7 +1163,9 @@
       console.error("Remove Error:", err);
       if (itemEl) itemEl.style.opacity = "1";
       const translated = window.wishlist_translations?.remove_error;
-      showActionError(typeof translated === "string" && !translated.includes("translation missing") ? translated : "Couldn't remove this item. Please try again.");
+      // `t` HTML-escapes the text (Couldn&#39;t); showActionError sets textContent, so decode it.
+      const decoded = typeof translated === "string" ? translated.replace(/&#39;|&#x27;|&apos;/gi, "'").replace(/&quot;/gi, '"').replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&amp;/gi, "&") : "";
+      showActionError(decoded && !decoded.includes("translation missing") ? decoded : "Couldn't remove this item. Please try again.");
     } finally {
       pendingRemovals.delete(removalKey);
       if (removeButton?.isConnected) { removeButton.disabled = false; removeButton.removeAttribute("aria-busy"); }

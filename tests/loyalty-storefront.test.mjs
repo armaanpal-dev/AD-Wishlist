@@ -286,3 +286,19 @@ test("a Rewards panel that failed to load says so and tries again when reopened"
   launcher.fire("click"); await settle(); await settle();
   assert.match(panel.textContent, /You have 320 points/);
 });
+
+test("escaped translations read normally, and deleting a coupon shows a loader without a browser alert", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const vm = await import("node:vm");
+  const source = await readFile(path.join(root, "extensions/theme-extension/assets/loyalty.js"), "utf8");
+  // Shopify's `t` filter escapes apostrophes; the panel sets textContent, so it must decode.
+  const window = { wishlist_root_url: "/", wishlist_locale_iso: "en", wishlist_loyalty_translations: { sign_in: "Sign in &amp; you&#39;ll earn &quot;points&quot;" } };
+  vm.runInNewContext(source, { window, document: { readyState: "complete", getElementById: () => null }, Intl, Date, fetch: async () => { throw new Error("no network in tests"); } });
+  const guest = JSON.parse(JSON.stringify(window.ADWishlistLoyalty.model({ enabled: true, signedIn: false, pointsPerUnit: 5, rewardPoints: 500, rewardValue: 5, currency: "USD", rewards: [] })));
+  assert.equal(guest.lines[1], "Sign in & you'll earn \"points\"");
+  assert.doesNotMatch(source, /window\.confirm|confirm\(/, "no browser confirmation before deleting");
+  const remove = source.slice(source.indexOf("function deleteReward"), source.indexOf("// Floating button."));
+  assert.match(remove, /classList\.add\("is-loading"\)/); assert.match(remove, /aria-busy/); assert.match(remove, /text\("deleting"\)/);
+  const css = await readFile(path.join(root, "extensions/theme-extension/assets/loyalty.css"), "utf8");
+  assert.match(css, /\.wishlist-loyalty__delete\.is-loading::before/);
+});

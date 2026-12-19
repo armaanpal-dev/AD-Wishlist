@@ -24,9 +24,12 @@
   var asking = false;
 
   function endpoint() { return String(config.root || "/").replace(/\/?$/, "/") + "apps/wishlist/email-updates"; }
+  // Shopify's `t` filter HTML-escapes translations (You&#39;ll); this text is set with
+  // textContent, so turn the entities back into characters.
+  function decode(value) { return String(value).replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos);/gi, function (match, code) { var named = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" }[code.toLowerCase()]; if (named) return named; var number = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10); return number > 0 && number < 0x110000 ? String.fromCodePoint(number) : match; }); }
   function text(key) {
     var own = config.text && config.text[key];
-    return String(own && own.indexOf("translation missing") === -1 ? own : DEFAULTS[key]).replace("{shop}", function () { return config.shop || ""; });
+    return decode(String(own && own.indexOf("translation missing") === -1 ? own : DEFAULTS[key])).replace("{shop}", function () { return config.shop || ""; });
   }
   // Browsers that block storage throw on every access; the box then only forgets.
   function recall(area, key) { try { return window[area].getItem(key); } catch (error) { return null; } }
@@ -97,7 +100,8 @@
       var root = box(state.on, null, state.signup);
       if (!root) return;
       root.id = "wishlist-email-updates";
-      list.parentNode.insertBefore(root, list);
+      // Below the list, so the page opens with the shopper's saved items and title.
+      list.parentNode.insertBefore(root, list.nextSibling);
     }).catch(function () { /* The wishlist works without it. */ });
   }
 

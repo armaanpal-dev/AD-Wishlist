@@ -101,7 +101,8 @@ function page({ wishlist = false, state = { show: true, on: false, ask: true }, 
     set textContent(value) { this.own = String(value); this.children = []; }
     setAttribute(name, value) { this.attributes[name] = String(value); }
     appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
-    insertBefore(child, before) { child.parentNode = this; this.children.splice(this.children.indexOf(before), 0, child); }
+    // Like the DOM: a missing reference node (null or undefined nextSibling) appends.
+    insertBefore(child, before) { child.parentNode = this; const at = before ? this.children.indexOf(before) : -1; if (at < 0) this.children.push(child); else this.children.splice(at, 0, child); }
     remove() { this.parentNode.children = this.parentNode.children.filter(child => child !== this); }
     addEventListener(name, handler) { this.events[name] = handler; }
     all() { return [this, ...this.children.flatMap(child => child.all())]; }
@@ -146,11 +147,11 @@ test("closing the box is final, and subscribers or people who left are not asked
   const blocked = page({ config: { saved: true }, blocked: true }); await blocked.run(); assert.ok(blocked.box(), "works when the browser blocks storage");
 });
 
-test("the wishlist page keeps the box above the list, follows the choice, and undoes a failed one", async () => {
+test("the wishlist page shows the box below the list, follows the choice, and undoes a failed one", async () => {
   const view = page({ wishlist: true, state: { show: true, on: true, ask: false } });
   await view.run(); assert.equal(view.requests.length, 0, "waits until the list belongs to the shopper");
   await view.fire("wishlist:loaded"); await view.fire("wishlist:loaded");
-  assert.deepEqual(view.wrapper.children.map(node => node.id), ["wishlist-email-updates", "wishlist-grid-container"]);
+  assert.deepEqual(view.wrapper.children.map(node => node.id), ["wishlist-grid-container", "wishlist-email-updates"]);
   assert.doesNotMatch(view.box().className, /--ask/); assert.equal(view.find(node => node.tagName === "BUTTON"), undefined);
   assert.equal(view.find(node => node.type === "checkbox").checked, true);
   await tick(view, false); assert.match(view.box().textContent, /won't get wishlist emails/); assert.ok(view.box(), "the page box stays");

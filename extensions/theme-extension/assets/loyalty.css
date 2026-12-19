@@ -92,3 +92,10 @@
   .adw-loyalty-panel { bottom: 70px; max-height: min(82vh, 680px); }
 }
 @media print { .adw-loyalty-launcher, .adw-loyalty-panel { display: none !important; } }
+
+/* Deleting a coupon: a spinner in the Delete button while the request runs. */
+.wishlist-loyalty__delete.is-loading { display: inline-flex; align-items: center; gap: 6px; cursor: progress; opacity: 1; }
+.wishlist-loyalty__delete.is-loading::before { content: ""; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: adw-loyalty-spin 0.7s linear infinite; }
+.wishlist-loyalty__delete:disabled:not(.is-loading), .wishlist-loyalty__copy:disabled { opacity: 0.5; cursor: not-allowed; }
+@keyframes adw-loyalty-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wishlist-loyalty__delete.is-loading::before { animation-duration: 2s; } }
